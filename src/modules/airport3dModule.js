@@ -66,8 +66,9 @@ export const a3d = {
     { id: 'D_SEMI', type: 'semi', count: 1, x: 196,  z: 14, heading: Math.PI, coupled: false }
   ],
   yubikoshi: { timer: 0, dir: 'fwd', labelJa: '', labelVi: '', labelEn: '', lastStopKey: '', lastRevAt: 0 },
-  ngoDriveScenario: 'SC1', // 'SC1' | 'SC2' | 'SC3' | 'SC4' | 'SC5' (Reverse Trailer Bay Parking)
+  ngoDriveScenario: 'SC1', // 'SC1' | 'SC2' | 'SC3' | 'SC4' | 'SC5' | 'SC6' (5-CP NGO Practical Driving Exam)
   ngoScenarioTime: 0,
+  examRoute: { active: false, cpIdx: 0, passed: false },
   backingBay: { cx: 218, cz: 26, len: 11.4, w: 5.0 },
   backingStatus: { hitchDeg: 0, latErr: 0, angErr: 0, depthPct: 0, jackknife: false, parked: false, hintJa: '', hintVi: '', hintEn: '' },
   prevHitch: null,
@@ -1032,6 +1033,38 @@ function stepPhysics(dt, now) {
       logA3d('ok', `🎉 ミッション ${m.id} 達成 (${a3d.score}/100)`, `🎉 Hoàn thành ${m.id} (${a3d.score}/100)!`, `🎉 Mission ${m.id} Complete (${a3d.score}/100)!`);
     }
   }
+  // SC6: 5-Checkpoint NGO Practical Driving Exam evaluation
+  if (a3d.ngoDriveScenario === 'SC6' && a3d.examRoute && a3d.examRoute.active && !a3d.examRoute.passed) {
+    const cp = NGO_EXAM_CHECKPOINTS[a3d.examRoute.cpIdx];
+    if (cp) {
+      const dist = Math.hypot(v.x - cp.x, v.z - cp.z);
+      if (dist <= cp.r && (!cp.stop || kmh < 1.0)) {
+        a3dAudio.playChirp();
+        a3d.examRoute.cpIdx += 1;
+        if (a3d.examRoute.cpIdx >= NGO_EXAM_CHECKPOINTS.length) {
+          a3d.examRoute.passed = true;
+          const ok = a3d.score >= 80;
+          if (a3d.score > (appState.ngo3dExamBest || 0)) { appState.ngo3dExamBest = a3d.score; saveState(); }
+          if (ok && !appState.airport3dSolved.includes('SC6_EXAM')) { appState.airport3dSolved.push('SC6_EXAM'); saveState(); }
+          logA3d(ok ? 'ok' : 'danger',
+            ok ? `🎓 NGO構内運転 総合実技検定 合格！(${a3d.score}/100)` : `⚠ 検定終了：不合格 (${a3d.score}/100 · 合格基準80点)`,
+            ok ? `🎓 ĐẠT BÀI THI SÁT HẠCH LÁI XE NGO! (${a3d.score}/100)` : `⚠ CHƯA ĐẠT SÁT HẠCH (${a3d.score}/100 · Cần ≥80đ)`,
+            ok ? `🎓 NGO PRACTICAL DRIVING EXAM PASSED! (${a3d.score}/100)` : `⚠ EXAM FAILED (${a3d.score}/100 · Pass ≥80)`
+          );
+        } else {
+          logA3d('ok', `✅ ${cp.ja} クリア！次のチェックポイントへ`, `✅ Đã qua ${cp.vi}! Tiến tới mốc tiếp theo.`, `✅ ${cp.en} Cleared! Proceed to next checkpoint.`);
+        }
+      }
+      const exEl = document.getElementById('a3d-exam-live');
+      if (exEl && now - (a3d._lastBkDomMs || 0) > 150) {
+        a3d._lastBkDomMs = now;
+        const cur = NGO_EXAM_CHECKPOINTS[a3d.examRoute.cpIdx];
+        exEl.innerHTML = a3d.examRoute.passed
+          ? `<div class="alert ${a3d.score >= 80 ? 'alert-ok' : 'alert-danger'}" style="margin:0;padding:7px 9px;font-size:12px;">${a3d.score >= 80 ? t(`🎉 合格！最終スコア ${a3d.score}/100`, `🎉 ĐẠT CHUẨN! Điểm ${a3d.score}/100`, `🎉 PASSED! Score ${a3d.score}/100`) : t(`⚠ 不合格 (${a3d.score}/100)`, `⚠ CHƯA ĐẠT (${a3d.score}/100)`, `⚠ NOT PASSED (${a3d.score}/100)`)}</div>`
+          : `<div class="alert alert-info" style="margin:0;padding:7px 9px;font-size:12px;"><strong>${a3d.examRoute.cpIdx + 1}/5</strong> · ${t(cur.ja, cur.vi, cur.en)} (${Math.round(Math.hypot(v.x - cur.x, v.z - cur.z))}m)</div>`;
+      }
+    }
+  }
   if (hudZone) {
     const warnTxt = inPushbackDanger
       ? t('🛑 地上監視員停止指示 — 航空機出発待機！', '🛑 GIÁM SÁT VIÊN RA HIỆU DỪNG — CHỜ MÁY BAY RA!', '🛑 SPOTTER STOP — HOLD FOR DEPARTING AIRCRAFT!')
@@ -1047,6 +1080,14 @@ function stepPhysics(dt, now) {
   }
   if (hudScr) hudScr.textContent = `SCORE ${a3d.score}/100`;
 }
+
+const NGO_EXAM_CHECKPOINTS = [
+  { x: -31, z: -44, r: 9, stop: true, ja: 'CP1: サービスレーン入口 STOP 一時停止', vi: 'CP1: Dừng hẳn STOP trước đầu Service Lane', en: 'CP1: Full STOP at Service Lane Entry' },
+  { x: 46, z: 39.5, r: 10, stop: true, ja: 'CP2: センターピア根元 STOP 一時停止', vi: 'CP2: Dừng hẳn STOP trước cửa hầm Center Pier', en: 'CP2: Full STOP at Center Pier Tunnel Entry' },
+  { x: 148, z: -38, r: 14, stop: false, ja: 'CP3: 北側スポット後方道路を30km/h以下で通過', vi: 'CP3: Chạy qua đường sau bãi Bắc T1 (≤30 km/h)', en: 'CP3: Cruise North Behind-Stand Road (≤30 km/h)' },
+  { x: 560, z: 48, r: 18, stop: false, ja: 'CP4: 幹線GSE道路で貨物地区(#101)へ進入', vi: 'CP4: Vào trục GSE Spine tới đầu khu Cargo #101', en: 'CP4: Reach Cargo District (#101) via GSE Spine' },
+  { x: -108, z: 18, r: 12, stop: true, ja: 'CP5: ドーリー待機所へ帰還・完全停止で検定完了', vi: 'CP5: Quay về bãi Dolly GSE và dừng hẳn chốt điểm', en: 'CP5: Return to Dolly Staging Bay & Full Stop' }
+];
 
 export function stopAirport3dLoop() {
   if (a3d.rafId) { cancelAnimationFrame(a3d.rafId); a3d.rafId = null; }
@@ -1416,8 +1457,8 @@ export function renderAirport3dUI() {
                 [${curVp.key}] ${t(curVp.ja, curVp.vi, curVp.en)} — ${t(curVp.descJa, curVp.descVi, curVp.descEn)}
               </div>
               ${isDrive ? `
-                <div class="drive-pad" id="a3d-drive-pad">
-                  <div></div><button class="drive-key" data-k="up">▲</button><div></div>
+                <div class="drive-pad" id="a3d-drive-pad" style="touch-action:none;user-select:none;">
+                  <button class="drive-key" data-k="brake" title="${t('ブレーキ', 'Phanh', 'Brake')}" style="background:rgba(220,38,38,0.85);">🛑</button><button class="drive-key" data-k="up">▲</button><div></div>
                   <button class="drive-key" data-k="left">◀</button><button class="drive-key" data-k="down">▼</button><button class="drive-key" data-k="right">▶</button>
                 </div>
               ` : ''}
@@ -1463,6 +1504,7 @@ export function renderAirport3dUI() {
           ${panel('drive', `🚜 ${t('NGO構内運転 実習', 'Bài tập lái xe NGO', 'NGO Driving Drills')}`, `
             <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
               ${[
+                ['SC6', t('🎓 SC6: NGO構内運転 総合実技検定（5チェックポイント・80点合格）', '🎓 SC6: Thi sát hạch lái xe NGO liên hoàn (5 Checkpoints · Đạt ≥80đ)', '🎓 SC6: NGO Full Practical Driving Exam (5 Checkpoints · Pass ≥80)')],
                 ['SC5', t('🅿 SC5: トレーラー牽引バック車庫入れ実習（大型牽引・逆ハンドル練習）', '🅿 SC5: Luyện kéo rơ-moóc lùi vô chuồng BAY 01 (Như lái xe đầu kéo — đánh lái ngược)', '🅿 SC5: Semi-Trailer Reverse Bay Parking Drill (Articulated Counter-Steer)')],
                 ['SC1', t('SC1: 航空機プッシュバック・自走アウト待機（地上監視員の停止合図）', 'SC1: Máy bay sắp đẩy lùi / tự chạy ra — Dừng chờ hiệu lệnh Giám sát viên', 'SC1: Aircraft Pushback / Self-Taxi-Out — Hold for Ground Spotter')],
                 ['SC2', t('SC2: サービスレーン横断・通過後100mブラスト待機', 'SC2: Băng qua Service Lane — Đợi tàu bay đi xa ≥100m tránh Jet Blast', 'SC2: Service Lane Crossing — Wait ≥100m Behind Passing Aircraft')],
@@ -1470,6 +1512,17 @@ export function renderAirport3dUI() {
                 ['SC4', t('SC4: 全高3.8m超迂回・消防所赤回転灯・場周道路ILS赤灯', 'SC4: Xe cao >3.8m vòng mũi Center Pier, Trạm cứu hỏa & Đèn đỏ ILS', 'SC4: High Vehicle >3.8m Detour, Fire Station & Perimeter ILS Red Lamp')]
               ].map(([scid, lbl]) => `<button class="btn btn-sm ${a3d.ngoDriveScenario === scid ? 'btn-primary' : ''}" data-ngosc="${scid}" style="justify-content:flex-start;text-align:left;height:auto;padding:7px 10px;">${lbl}</button>`).join('')}
             </div>
+            ${a3d.ngoDriveScenario === 'SC6' ? `
+              <div style="padding:10px;border-radius:8px;border:1.5px solid var(--ok);background:var(--surface-2);margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <strong style="font-size:12.5px;">🎓 ${t('NGO総合実技検定 (5CP)', 'Sát hạch lái xe NGO (5 CP)', 'NGO Practical Exam (5 CP)')}</strong>
+                  <span class="badge badge-ok">Best: ${appState.ngo3dExamBest || 0}/100</span>
+                </div>
+                <div id="a3d-exam-live">
+                  <div class="alert alert-info" style="margin:0;padding:7px 9px;font-size:12px;">${t('1/5 · サービスレーン入口 STOP で一時停止してください', '1/5 · Chạy tới đầu Service Lane và dừng hẳn tại vạch STOP', '1/5 · Drive to Service Lane entry and make a full STOP')}</div>
+                </div>
+              </div>
+            ` : ''}
             ${a3d.ngoDriveScenario === 'SC5' || a3d.ngoVehMode === 'backing' ? `
               <div style="padding:10px;border-radius:8px;border:1.5px solid var(--accent);background:var(--surface-2);margin-bottom:10px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
@@ -1665,10 +1718,15 @@ export function renderAirport3dUI() {
         a3d.prevHitch = null;
         a3d.vehTrail = [];
         a3d.veh.speed = 0;
-        if (a3d.ngoDriveScenario === 'SC1') { a3d.veh.x = -38; a3d.veh.z = -38; a3d.veh.heading = 0; }
-        else if (a3d.ngoDriveScenario === 'SC2') { a3d.veh.x = -31; a3d.veh.z = -32; a3d.veh.heading = -Math.PI / 2; }
-        else if (a3d.ngoDriveScenario === 'SC3') { a3d.veh.x = -85; a3d.veh.z = -38; a3d.veh.heading = 0; a3d.blastActive = true; }
-        else { a3d.veh.x = -12; a3d.veh.z = 50; a3d.veh.heading = 0; a3d.ngoVehMode = 'high38'; a3d.ilsRedOn = true; }
+        if (a3d.ngoDriveScenario === 'SC6') {
+          a3d.veh.x = -55; a3d.veh.z = -38; a3d.veh.heading = 0;
+          a3d.score = 100;
+          a3d.ngoVehMode = 'standard';
+          a3d.examRoute = { active: true, cpIdx: 0, passed: false };
+        } else if (a3d.ngoDriveScenario === 'SC1') { a3d.veh.x = -38; a3d.veh.z = -38; a3d.veh.heading = 0; a3d.examRoute.active = false; }
+        else if (a3d.ngoDriveScenario === 'SC2') { a3d.veh.x = -31; a3d.veh.z = -32; a3d.veh.heading = -Math.PI / 2; a3d.examRoute.active = false; }
+        else if (a3d.ngoDriveScenario === 'SC3') { a3d.veh.x = -85; a3d.veh.z = -38; a3d.veh.heading = 0; a3d.blastActive = true; a3d.examRoute.active = false; }
+        else { a3d.veh.x = -12; a3d.veh.z = 50; a3d.veh.heading = 0; a3d.ngoVehMode = 'high38'; a3d.ilsRedOn = true; a3d.examRoute.active = false; }
         a3d.trailerHeadings = [a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading];
         a3d.camMode = 'chase';
         renderAirport3dUI();
@@ -1700,9 +1758,21 @@ export function renderAirport3dUI() {
     });
     mount.querySelectorAll('#a3d-drive-pad .drive-key').forEach(btn => {
       const k = btn.dataset.k;
-      const on = e => { e.preventDefault(); a3d.keys[k] = true; btn.classList.add('pressed'); };
-      const off = () => { a3d.keys[k] = false; btn.classList.remove('pressed'); };
-      btn.onmousedown = on; btn.onmouseup = off; btn.onmouseleave = off; btn.ontouchstart = on; btn.ontouchend = off;
+      const on = e => {
+        e.preventDefault();
+        if (btn.setPointerCapture && e.pointerId !== undefined) { try { btn.setPointerCapture(e.pointerId); } catch {} }
+        a3d.keys[k] = true;
+        btn.classList.add('pressed');
+      };
+      const off = e => {
+        if (e && btn.releasePointerCapture && e.pointerId !== undefined) { try { btn.releasePointerCapture(e.pointerId); } catch {} }
+        a3d.keys[k] = false;
+        btn.classList.remove('pressed');
+      };
+      btn.onpointerdown = on;
+      btn.onpointerup = off;
+      btn.onpointercancel = off;
+      btn.onlostpointercapture = off;
     });
   }
 
