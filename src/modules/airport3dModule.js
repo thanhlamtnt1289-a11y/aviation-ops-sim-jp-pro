@@ -1489,6 +1489,7 @@ export function renderAirport3dUI() {
           <div class="airport3d-stage ${a3d.ui.hudInfo ? 'hud-info-open' : ''}" id="a3d-stage-box">
             <canvas id="airport3d-gl"></canvas>
             <canvas id="airport3d-hud2d"></canvas>
+            <button class="a3d-land-exit-btn" id="a3d-land-exit-btn" aria-label="${t('メニュー・戻る', 'Menu / Quay lại', 'Menu / Exit')}">☰</button>
             <div class="a3d-minimap-wrap ${a3d.ui.map ? '' : 'hidden'} ${a3d.ui.mapBig ? 'big' : ''}" id="a3d-minimap-box" title="${t('タップ：拡大／全体切替', 'Chạm: phóng to / toàn đảo', 'Tap: zoom / island')}">
               <canvas id="a3d-minimap"></canvas>
             </div>
@@ -1667,6 +1668,11 @@ export function renderAirport3dUI() {
     landPanelBtn.classList.toggle('btn-primary', a3d.ui.landSide);
     const lay = mount.querySelector('.a3d-layout');
     if (lay) lay.classList.toggle('land-side-open', a3d.ui.landSide);
+  };
+  const landExitBtn = document.getElementById('a3d-land-exit-btn');
+  if (landExitBtn) landExitBtn.onclick = () => {
+    const menuBtn = document.getElementById('btn-mobile-menu');
+    if (menuBtn) menuBtn.click();
   };
 
   if (isFlight) {

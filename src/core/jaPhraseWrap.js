@@ -48,16 +48,23 @@ export function splitJaPhrases(text) {
   const phrases = [];
   let cur = '';
   let prevSeg = '';
+  const OPEN_BRACKET = /^[（(「『【\[]$/;
   for (const { segment: s, isWordLike } of seg.segment(text)) {
+    const lastOpen = Math.max(cur.lastIndexOf('（'), cur.lastIndexOf('('));
+    const lastClose = Math.max(cur.lastIndexOf('）'), cur.lastIndexOf(')'));
+    const inShortParen = lastOpen >= 0 && lastOpen > lastClose && (cur.length - lastOpen) <= 12;
     let attach = false;
     if (!cur) attach = true;
+    else if (OPEN_BRACKET.test(s) && !NO_END.test(cur) && !/\s$/.test(cur)) attach = false; // break before opening bracket so （赤ビーコン） stays together
     else if (!isWordLike) attach = true; // punctuation / spaces stick to the previous phrase
+    else if (inShortParen) attach = true; // keep short parentheticals like （赤ビーコン） intact
     else if (HIRA_ONLY.test(s)) attach = true; // particles & okurigana: は・を・して・ください
     else if (NO_START.test(s)) attach = true;
     else if (NO_END.test(cur)) attach = true;
     else if (KANJI_ONLY.test(prevSeg) && KANJI_START.test(s)) attach = true; // keep kanji compounds: 誘導|路, 水|濡れ
     else if (KATA_ONLY.test(prevSeg) && KATA_ONLY.test(s)) attach = true; // keep katakana compounds
     else if (ALNUM_END.test(cur) && ALNUM_START.test(s)) attach = true; // 3,500m / B787-9 / A-TWY
+    else if (/[A-Za-z]$/.test(cur) && (KANJI_START.test(s) || KATA_ONLY.test(s)) && s.length <= 4 && cur.length <= 12) attach = true; // Latin+JA compounds: GSE運転, PBB接続, ULD搭載
     else if (/[0-9０-９]$/.test(cur) && KANJI_ONLY.test(s) && s.length <= 2) attach = true; // counters: 10機・50問・3分
     else if (prevSeg.length === 1 && PREFIX_KANJI.has(prevSeg) && !NO_START.test(s)) attach = true; // 全|GSE
     else if (/\s$/.test(cur)) attach = true; // a real space is already a break opportunity

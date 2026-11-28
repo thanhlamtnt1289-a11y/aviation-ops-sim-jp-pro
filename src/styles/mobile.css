@@ -20,6 +20,7 @@
 .qz-mobile-lbl,
 .a3d-hud-info-btn,
 .a3d-land-panel-btn,
+.a3d-land-exit-btn,
 .rm-mobile-cta,
 .rm-mobile-toggle,
 .marshal-sig-ico {
@@ -28,6 +29,11 @@
 
 .title-full {
   display: inline;
+}
+
+/* Bug 4 (T02b): keep 8px desktop option spacing inside .qz-opts-col (avoid 8px gap + 8px margin-bottom = 16px) */
+.qz-opts-col > .quiz-opt {
+  margin-bottom: 0;
 }
 
 /* Keep sidebar visible on iPad landscape (>= 1024px) matching spec */
@@ -1195,40 +1201,93 @@
     min-height: 44px;
   }
 
-  /* Fullscreen 3D airport canvas in landscape */
-  .content {
-    padding: 4px calc(10px + env(safe-area-inset-right)) calc(54px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  /* Bug 2 (T02b): Quiz screen in phone landscape — unstick nav & exam head so question + Option A show above the fold */
+  .qz-sticky-nav {
+    position: static;
+    margin-top: 10px;
+    padding: 6px;
+    box-shadow: none;
   }
-  #screen-airport3d.active .subtabs {
-    margin-bottom: 4px;
+  .qz-sticky-nav .btn {
+    min-height: 44px;
   }
-  #screen-airport3d.active .a3d-main-card {
+  .qz-exam-sticky-head {
+    position: static;
+    margin: 0 0 8px;
+    padding: 6px 8px;
+  }
+  .qz-mobile-topic-bar {
+    margin-bottom: 6px;
+  }
+  .qz-question-text {
+    font-size: 16px !important;
+    line-height: 1.45 !important;
+    margin-bottom: 8px !important;
+  }
+
+  /* Bug 3 (T02b): True fullscreen 3D airport canvas in phone landscape */
+  body.a3d-active .topbar,
+  body.a3d-active .bottom-tab-bar,
+  body.a3d-active #screen-airport3d.active .subtabs {
+    display: none !important;
+  }
+  body.a3d-active .content {
+    padding: 0;
+  }
+  body.a3d-active #screen-airport3d.active .a3d-main-card {
     position: relative;
     padding: 0;
+    margin: 0;
     border: none;
+    border-radius: 0;
     background: transparent;
     box-shadow: none;
   }
-  #screen-airport3d.active .airport3d-stage {
-    border-radius: 10px;
+  body.a3d-active #screen-airport3d.active .airport3d-stage {
+    border-radius: 0;
   }
-  #screen-airport3d.active .airport3d-stage #airport3d-gl,
-  #screen-airport3d.active .airport3d-stage #airport3d-hud2d {
-    height: calc(100dvh - 150px);
-    min-height: 220px;
+  body.a3d-active #screen-airport3d.active .airport3d-stage #airport3d-gl,
+  body.a3d-active #screen-airport3d.active .airport3d-stage #airport3d-hud2d {
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+  body.a3d-active #screen-airport3d.active .a3d-land-exit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    z-index: 30;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 10px;
+    background: rgba(10, 20, 36, 0.82);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #F8FAFC;
+    border: 1px solid rgba(148, 163, 184, 0.42);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+  body.a3d-active #screen-airport3d.active .hud-top {
+    padding-left: calc(56px + env(safe-area-inset-left));
   }
   /* Floating translucent toolbar at bottom of 3D viewport */
   #screen-airport3d.active .a3d-toolbar {
     position: absolute;
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
     z-index: 25;
     margin: 0;
     padding: 5px 8px;
     border-radius: 10px;
     background: rgba(10, 20, 36, 0.82);
     backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(148, 163, 184, 0.36);
   }
   #screen-airport3d.active .a3d-toolbar .btn {
@@ -1246,9 +1305,9 @@
   }
   #screen-airport3d.active .a3d-drawer.open {
     position: absolute;
-    left: 8px;
-    right: 8px;
-    bottom: 66px;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(64px + env(safe-area-inset-bottom));
     z-index: 26;
     background: var(--bg-surface);
     border-radius: 10px;
@@ -1262,14 +1321,14 @@
   /* Hide side panels behind slide-over drawer toggled by ☰ */
   #screen-airport3d.active .a3d-side {
     position: fixed;
-    top: 44px;
+    top: 0;
     right: 0;
-    bottom: 48px;
+    bottom: 0;
     width: min(360px, 86vw);
     z-index: 95;
     background: var(--bg-canvas);
     border-left: 1px solid var(--border-strong);
-    padding: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 10px;
     overflow-y: auto;
     transform: translateX(104%);
     transition: transform 0.22s ease;
@@ -1292,4 +1351,24 @@
   /* Turnaround camera/tool groups: wrap inside the card instead of running 400px off-screen */
   .ta-3d-toolbar .ta-tool-grp { min-width: 0; max-width: 100%; flex-wrap: wrap; }
   .ta-3d-toolbar .ta-tool-grp .h-scroll-row { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scroll-snap-type: x proximity; }
+
+  /* Bug 1 (T02b): W&B CG & Consequence SVGs scale to >= 12px rendered text inside horizontal scroll container */
+  #wb-svg-wrap,
+  #wb-conseq-svg-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  #wb-svg-wrap > svg {
+    width: 620px;
+    min-width: 620px;
+    max-height: none !important;
+    height: auto;
+  }
+  #wb-conseq-svg-wrap > svg {
+    width: 688px;
+    min-width: 688px;
+    max-height: none !important;
+    height: auto;
+  }
 }
