@@ -26,8 +26,54 @@ export const wbState = {
   activeFaultPreset: 'normal',
   split3dOpen: true,
   lastResult: null,
-  lastConseq: null
+  lastConseq: null,
+  lmcIdx: 0,
+  lmcPicked: null,
+  lmcScore: 0
 };
+
+const WB_LMC_CASES = [
+  {
+    id: 'LMC1', underloadKg: 1850, tolKg: 500, deltaKg: +240,
+    sitJa: 'Load Sheet確定後（残搭載余裕 1,850kg / LMC許容 ±500kg）：ゲートで乗客2名（+150kg）とベビーカー・手荷物（+90kg）を後部バルクへ追加（合計 +240kg）。',
+    sitVi: 'Sau khi chốt Load Sheet (Underload 1.850 kg / Ngưỡng LMC ±500 kg): Phút chót thêm 2 hành khách (+150 kg) và 90 kg hành lý vào hầm Bulk (tổng +240 kg).',
+    sitEn: 'After final Load Sheet (Underload 1,850 kg / LMC limit ±500 kg): Late addition of 2 pax (+150 kg) and 90 kg gate-check bags in Aft Bulk (total +240 kg).',
+    ans: 'lmc',
+    expJa: '合計+240kgはLMC許容（±500kg）および残搭載余裕（1,850kg）内のため、Load SheetのLMC欄へ手書き追記し機長へ報告すれば出発可能です。',
+    expVi: 'Tổng +240 kg nằm trong ngưỡng LMC (±500 kg) và dưới Underload (1.850 kg) → Ghi bổ sung vào mục LMC trên Load Sheet và báo Cơ trưởng.',
+    expEn: '+240 kg is within both the ±500 kg LMC tolerance and 1,850 kg underload — record as an LMC entry and notify the Captain.'
+  },
+  {
+    id: 'LMC2', underloadKg: 2400, tolKg: 500, deltaKg: +1150,
+    sitJa: 'Load Sheet確定後（残搭載余裕 2,400kg / LMC許容 ±500kg）：急遽、後部貨物室に緊急医療貨物コンテナ1基（+1,150kg）を追加搭載する要請が入った。',
+    sitVi: 'Sau khi chốt Load Sheet (Underload 2.400 kg / Ngưỡng LMC ±500 kg): Có yêu cầu xếp gấp thêm 1 container hàng y tế nặng +1.150 kg vào hầm sau.',
+    sitEn: 'After final Load Sheet (Underload 2,400 kg / LMC limit ±500 kg): Urgent request to load 1 extra medical cargo ULD (+1,150 kg) in the aft hold.',
+    ans: 'reissue',
+    expJa: '残搭載余裕内ですが、+1,150kgはLMC許容値（±500kg）を大幅に超えてCG・THSトリムが大きく変わるため、Load SheetおよびLIRの再作成が必須です。',
+    expVi: 'Dù dưới Underload nhưng +1.150 kg vượt xa ngưỡng LMC (±500 kg), làm thay đổi lớn %MAC và THS Trim → BẮT BUỘC lập lại Load Sheet & LIR mới!',
+    expEn: 'Although below underload, +1,150 kg exceeds the ±500 kg LMC limit and shifts CG/THS trim — a brand-new Load Sheet and LIR must be re-issued.'
+  },
+  {
+    id: 'LMC3', underloadKg: 320, tolKg: 500, deltaKg: +450,
+    sitJa: 'Load Sheet確定後（残搭載余裕 320kg / LMC許容 ±500kg）：貨物係から +450kg の追加荷物搭載を依頼された。',
+    sitVi: 'Sau khi chốt Load Sheet (Underload chỉ còn 320 kg / Ngưỡng LMC ±500 kg): Kho hàng đề nghị chất thêm +450 kg hàng bổ sung.',
+    sitEn: 'After final Load Sheet (Underload only 320 kg / LMC limit ±500 kg): Cargo requests loading an additional +450 kg shipment.',
+    ans: 'refuse',
+    expJa: '+450kgはLMC枠（500kg）より小さく見えても、残搭載余裕（320kg）を超過するためMZFW/MTOW違反となります！搭載拒否（または130kg以上オフロード）が必要です。',
+    expVi: 'Dù +450 kg nhỏ hơn ngưỡng LMC 500 kg nhưng VƯỢT QUÁ Underload (320 kg) → Sẽ làm quá tải MZFW/MTOW! Phải từ chối nhận thêm hoặc dỡ bớt tải.',
+    expEn: 'Even though +450 kg is under the 500 kg LMC cap, it exceeds the 320 kg Underload (causing MZFW/MTOW exceedance) — must refuse or offload!'
+  },
+  {
+    id: 'LMC4', underloadKg: 1500, tolKg: 500, deltaKg: -680,
+    sitJa: 'Load Sheet確定後（残搭載余裕 1,500kg / LMC許容 ±500kg）：団体客8名がNo-showとなり、乗客と手荷物（合計 -680kg）を取り降ろした。',
+    sitVi: 'Sau khi chốt Load Sheet (Underload 1.500 kg / Ngưỡng LMC ±500 kg): Một đoàn 8 khách No-show, phải dỡ cả khách và hành lý (tổng -680 kg).',
+    sitEn: 'After final Load Sheet (Underload 1,500 kg / LMC limit ±500 kg): A group of 8 passengers No-Show; passengers and bags totaling -680 kg are offloaded.',
+    ans: 'reissue',
+    expJa: '重量が減る場合でも絶対値680kgがLMC許容（±500kg）を超えているため、CG変化とV速度更新のためLoad Sheet再作成が必要です。',
+    expVi: 'Ngay cả khi GIẢM tải, độ lệch |-680 kg| vẫn vượt ngưỡng LMC (±500 kg) làm đổi trọng tâm → Bắt buộc lập lại Load Sheet mới!',
+    expEn: 'Even for weight reductions, |-680 kg| exceeds the ±500 kg LMC tolerance — a new Load Sheet must be issued to update CG and V-speeds.'
+  }
+];
 
 let splitScene = null;
 let splitRaf = null;
@@ -487,7 +533,53 @@ export function recalcAndRenderWb() {
     </tbody></table></div>
     <div class="section-label" style="margin-top:12px;">LIR — Load Instruction / Report</div>
     <div class="table-wrap"><table><thead><tr><th>Hold</th><th class="num">Bag</th><th class="num">Cargo</th><th class="num">ULD</th><th class="num">Total/Max</th><th>Positions</th></tr></thead><tbody>${holdRows}</tbody></table></div>
+    ${(() => {
+      const lc = WB_LMC_CASES[wbState.lmcIdx % WB_LMC_CASES.length];
+      const opts = [
+        { id: 'lmc', ja: '✍ LMC欄へ追記・機長報告で出発OK', vi: '✍ Ghi bổ sung mục LMC & báo Cơ trưởng', en: '✍ Record LMC Entry & Notify Captain' },
+        { id: 'reissue', ja: '🔄 LMC許容超過 — Load Sheet再作成必須', vi: '🔄 Vượt ngưỡng LMC — Bắt buộc lập lại Load Sheet', en: '🔄 Exceeds LMC Cap — Re-issue Load Sheet' },
+        { id: 'refuse', ja: '🚫 残搭載余裕超過 — 追加搭載拒否（MTOW/MZFW保護）', vi: '🚫 Vượt Underload — Từ chối nhận thêm tải', en: '🚫 Exceeds Underload — Refuse Extra Load' }
+      ];
+      return `
+        <div style="margin-top:14px;padding:12px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface-2);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <strong class="ja" style="font-size:13px;">⏱ ${t('直前変更 (LMC) 判断トレーニング', 'Thực hành xử lý LMC giờ chót (4 tình huống)', 'Last Minute Change (LMC) Decision Drill (4)')}</strong>
+            <span class="badge badge-accent">${(wbState.lmcIdx % WB_LMC_CASES.length) + 1}/${WB_LMC_CASES.length} · Best ${appState.wbLmcBest || 0}/${WB_LMC_CASES.length}</span>
+          </div>
+          <div class="ja" style="font-size:12.5px;margin-bottom:10px;">${t(lc.sitJa, lc.sitVi, lc.sitEn)}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${opts.map(o => {
+              const cls = wbState.lmcPicked !== null ? (o.id === lc.ans ? 'correct' : (o.id === wbState.lmcPicked ? 'wrong' : '')) : '';
+              return `<button class="quiz-opt ${cls}" data-lmcans="${o.id}" ${wbState.lmcPicked !== null ? 'disabled' : ''}>${t(o.ja, o.vi, o.en)}</button>`;
+            }).join('')}
+          </div>
+          ${wbState.lmcPicked !== null ? `
+            <div class="alert ${wbState.lmcPicked === lc.ans ? 'alert-ok' : 'alert-danger'}" style="margin-top:8px;margin-bottom:6px;font-size:12.5px;">${t(lc.expJa, lc.expVi, lc.expEn)}</div>
+            <button class="btn btn-sm btn-primary" id="wb-lmc-next">${t('次のLMCケース →', 'Ca LMC tiếp theo →', 'Next LMC Case →')}</button>
+          ` : ''}
+        </div>
+      `;
+    })()}
   `;
+
+  document.querySelectorAll('[data-lmcans]').forEach(b => {
+    b.onclick = () => {
+      const lc = WB_LMC_CASES[wbState.lmcIdx % WB_LMC_CASES.length];
+      wbState.lmcPicked = b.dataset.lmcans;
+      if (b.dataset.lmcans === lc.ans) {
+        wbState.lmcScore = Math.min(WB_LMC_CASES.length, wbState.lmcScore + 1);
+        if (wbState.lmcScore > (appState.wbLmcBest || 0)) { appState.wbLmcBest = wbState.lmcScore; saveState(); }
+      }
+      recalcAndRenderWb();
+    };
+  });
+  const lmcN = document.getElementById('wb-lmc-next');
+  if (lmcN) lmcN.onclick = () => {
+    if (wbState.lmcIdx < WB_LMC_CASES.length - 1) wbState.lmcIdx += 1;
+    else { wbState.lmcIdx = 0; wbState.lmcScore = 0; }
+    wbState.lmcPicked = null;
+    recalcAndRenderWb();
+  };
 
   ensureWbSplit3D();
 }
