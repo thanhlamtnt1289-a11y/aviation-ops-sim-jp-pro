@@ -20,6 +20,17 @@ export function renderDashboard(actions) {
     : 0;
   const safetyDone = Object.values(appState.safetyChecked || {}).filter(Boolean).length;
   const a3dDone = (appState.airport3dSolved || []).length + ((appState.exam3dBest || 0) >= 80 ? 1 : 0);
+  const bmCount = Object.keys(appState.quizBookmarks || {}).filter(k => appState.quizBookmarks[k]).length;
+  const practicalMetrics = [
+    { nav: 'ops', icon: '🔦', ja: 'ライトガン', vi: 'Light Gun', en: 'Light Gun', val: `${appState.opsBestLightGun || 0}/5`, ok: (appState.opsBestLightGun || 0) >= 4 },
+    { nav: 'ops', icon: '🔤', ja: 'フォネティック', vi: 'Phonetic', en: 'Phonetic', val: `${appState.opsBestPhonetic || 0}/4`, ok: (appState.opsBestPhonetic || 0) >= 3 },
+    { nav: 'ops', icon: '🧳', ja: '旅客カウンター', vi: 'Quầy Khách', en: 'Pax Counter', val: `${appState.opsBestPaxCounter || 0}/6`, ok: (appState.opsBestPaxCounter || 0) >= 5 },
+    { nav: 'cargo', icon: '🧪', ja: 'DGR隔離', vi: 'Cách ly DGR', en: 'DGR Seg.', val: `${appState.dgrSegBest || 0}/5`, ok: (appState.dgrSegBest || 0) >= 4 },
+    { nav: 'cargo', icon: '📋', ja: 'NOTOC監査', vi: 'Soi NOTOC', en: 'NOTOC Audit', val: appState.notocAuditDone ? 'PASS' : '—', ok: !!appState.notocAuditDone },
+    { nav: 'wb', icon: '⏱', ja: 'W&B LMC', vi: 'W&B LMC', en: 'W&B LMC', val: `${appState.wbLmcBest || 0}/4`, ok: (appState.wbLmcBest || 0) >= 3 },
+    { nav: 'airport3d', icon: '🎓', ja: 'NGO 3D検定', vi: 'Sát hạch 3D NGO', en: 'NGO 3D Exam', val: appState.ngo3dExamBest ? `${appState.ngo3dExamBest}pt` : '—', ok: (appState.ngo3dExamBest || 0) >= 80 },
+    { nav: 'quiz', icon: '★', ja: '保存問題', vi: 'Câu đã lưu', en: 'Saved Qs', val: `${bmCount}`, ok: bmCount === 0 && srsCount === 0 }
+  ];
 
   mount.innerHTML = `
     <div class="dash-hero">
@@ -87,6 +98,21 @@ export function renderDashboard(actions) {
             </div>
           </div>`;
       }).join('')}
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <div class="card-title">
+        <span class="ja">📊 ${t('実技・業務ドリル 達成状況サマリー', 'Tổng hợp Tiến độ Thực hành Nghiệp vụ (P2–P6)', 'Practical Skills & Drill Readiness Summary')}</span>
+        <span class="badge badge-accent">${practicalMetrics.filter(m => m.ok).length} / ${practicalMetrics.length} READY</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;">
+        ${practicalMetrics.map(m => `
+          <button class="btn btn-sm" data-nav="${m.nav}" style="justify-content:space-between;padding:8px 10px;height:auto;border-color:${m.ok ? 'var(--ok)' : 'var(--border)'};background:${m.ok ? 'var(--ok-soft)' : 'var(--surface-2)'};">
+            <span class="ja">${m.icon} ${t(m.ja, m.vi, m.en)}</span>
+            <strong style="font-family:var(--font-mono);color:${m.ok ? 'var(--ok)' : 'var(--text-secondary)'};">${m.val}</strong>
+          </button>
+        `).join('')}
+      </div>
     </div>
 
     <div class="pro-only">
