@@ -1926,9 +1926,9 @@ export function computeViewpointCamera(camMode, isFlightMode, flightPose, veh, o
       const c = orbitCam;
       const ccp = Math.cos(c.pitch), ssp = Math.sin(c.pitch);
       return {
-        pos: [c.tx + Math.sin(c.yaw) * ccp * c.dist, Math.max(3.5, c.ty + ssp * c.dist), c.tz + Math.cos(c.yaw) * ccp * c.dist],
+        pos: [c.tx + Math.sin(c.yaw) * ccp * c.dist, Math.max(1.3, c.ty + ssp * c.dist), c.tz + Math.cos(c.yaw) * ccp * c.dist],
         target: [c.tx, c.ty, c.tz],
-        fov: 48,
+        fov: c.fov || 48,
         povKind: 'orbit'
       };
     }

@@ -390,12 +390,23 @@ function enterOrbitFromCurrentCamera() {
   const sc = scene3d && scene3d.smoothCam;
   if (sc && sc.pos && sc.target) {
     const [px, py, pz] = sc.pos;
-    const [tx, ty, tz] = sc.target;
-    const dx = px - tx, dy = py - ty, dz = pz - tz;
-    const dist = Math.max(8, Math.min(3800, Math.hypot(dx, dy, dz)));
+    let [tx, ty, tz] = sc.target;
+    let dx = px - tx, dy = py - ty, dz = pz - tz;
+    let dist = Math.hypot(dx, dy, dz);
+    if (dist > 60) {
+      // Keep exact same view ray with a 25m orbit radius so eye-level/tower/pilot views orbit smoothly
+      const inv = 1 / dist;
+      tx = px - dx * inv * 25;
+      ty = py - dy * inv * 25;
+      tz = pz - dz * inv * 25;
+      dx = px - tx; dy = py - ty; dz = pz - tz;
+      dist = 25;
+    }
+    dist = Math.max(4, Math.min(3800, dist));
     const yaw = Math.atan2(dx, dz);
-    const pitch = Math.max(0.06, Math.min(1.48, Math.asin(Math.max(-1, Math.min(1, dy / dist)))));
-    a3d.cam = { tx, ty, tz, dist, yaw, pitch };
+    const pitch = Math.max(-1.2, Math.min(1.48, Math.asin(Math.max(-1, Math.min(1, dy / dist)))));
+    const curFov = sc.fov || 48;
+    a3d.cam = { tx, ty, tz, dist, yaw, pitch, fov: curFov, fovFrom: curFov, fovBlendT: 0 };
   }
   setA3dViewpoint('orbit', true);
 }
@@ -1918,7 +1929,7 @@ export function renderAirport3dUI() {
     const dx = e.clientX - a3d.lastMouse.x, dy = e.clientY - a3d.lastMouse.y;
     a3d.lastMouse = { x: e.clientX, y: e.clientY };
     a3d.cam.yaw -= dx * 0.008;
-    a3d.cam.pitch = Math.max(0.06, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+    a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
   };
   canvas.onmouseup = () => { pointerDown = false; a3d.dragging = false; };
   canvas.onmouseleave = () => { pointerDown = false; a3d.dragging = false; };
@@ -1966,7 +1977,7 @@ export function renderAirport3dUI() {
       const dy = e.touches[0].clientY - a3d.lastMouse.y;
       a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       a3d.cam.yaw -= dx * 0.008;
-      a3d.cam.pitch = Math.max(0.06, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+      a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
     } else if (e.touches.length === 2 && pinchDist > 0) {
       const d = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,

@@ -2782,6 +2782,14 @@ export class AirportScene3D {
     const nowMs = now || performance.now();
     const dt = this._lastCamMs ? Math.min(0.1, Math.max(0.001, (nowMs - this._lastCamMs) / 1000)) : 0.016;
     this._lastCamMs = nowMs;
+    // Ease orbit FOV smoothly from previous viewpoint FOV to 48° over 0.6s (zero FOV snap on drag start)
+    if (state.camMode === 'orbit' && state.cam && state.cam.fovFrom != null && state.cam.fovBlendT < 0.6) {
+      state.cam.fovBlendT = Math.min(0.6, state.cam.fovBlendT + dt);
+      const u0 = state.cam.fovBlendT / 0.6;
+      const u = u0 * u0 * (3 - 2 * u0);
+      state.cam.fov = state.cam.fovFrom + (48 - state.cam.fovFrom) * u;
+      targetCam.fov = state.cam.fov;
+    }
     const tp = targetCam.pos, tt = targetCam.target;
     tp[1] = Math.max(1.3, tp[1]); // never below eye height / ground
     const modeKey = `${state.camMode}|${state.subtab}`;
