@@ -1316,8 +1316,8 @@ function viewLabel(id) {
   const vp = A3D_VIEWPOINTS.find(v => v.id === id);
   return vp ? t(vp.ja, vp.vi, vp.en) : id;
 }
-function ocBtn(id, icon, label, active = false) {
-  return `<button class="a3d-oc-btn ${active ? 'on' : ''}" id="${id}"><span class="a3d-oc-ic">${icon}</span><span class="a3d-oc-lb">${label}</span></button>`;
+function ocBtn(id, icon, label, active = false, extraCls = '') {
+  return `<button class="a3d-oc-btn ${active ? 'on' : ''} ${extraCls}" id="${id}"><span class="a3d-oc-ic">${icon}</span><span class="a3d-oc-lb">${label}</span></button>`;
 }
 function renderOnStageControls(isFlight, isDrive) {
   const open = a3d.ui.oc !== false;
@@ -1334,10 +1334,10 @@ function renderOnStageControls(isFlight, isDrive) {
   if (isFlight) {
     items.push(ocBtn('a3d-oc-play', a3d.flightPlaying ? '⏸' : '▶', a3d.flightPlaying ? t('停止', 'Dừng', 'Pause') : t('再生', 'Chạy', 'Play'), a3d.flightPlaying));
     items.push(ocBtn('a3d-oc-next', '⏭', t('次へ', 'Bước sau', 'Next')));
-    items.push(ocBtn('a3d-oc-spd', `${a3d.flightSpeed}x`, t('速度', 'Tốc độ', 'Speed')));
-    items.push(ocBtn('a3d-oc-fleet', '✈', a3d.fleetAircraftId || 'A320', a3d.ui.ocPop === 'fleet'));
+    items.push(ocBtn('a3d-oc-spd', `${a3d.flightSpeed}x`, t('速度', 'Tốc độ', 'Speed'), false, 'a3d-oc-land-only'));
+    items.push(ocBtn('a3d-oc-fleet', '✈', a3d.fleetAircraftId || 'A320', a3d.ui.ocPop === 'fleet', 'a3d-oc-land-only'));
   }
-  items.push(ocBtn('a3d-oc-set', '⚙', t('設定', 'Cài đặt', 'Settings'), a3d.ui.settings));
+  items.push(ocBtn('a3d-oc-set', '⚙', t('設定', 'Cài đặt', 'Settings'), a3d.ui.settings, 'a3d-oc-land-only'));
   if (a3d.expanded) items.push(ocBtn('a3d-oc-bar', '☰', t('ツール', 'Công cụ', 'Tools'), a3d.ui.bar !== false));
   const views = onStageViewList(isFlight, isDrive);
   const fleetIds = Object.keys(AIRCRAFT_PROFILES);
