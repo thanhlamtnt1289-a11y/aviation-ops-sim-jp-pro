@@ -2288,7 +2288,7 @@ body.level-basic .pro-only { display: none !important; }
 .a3d-oc-btn:active { transform: scale(.96); }
 .a3d-oc-btn.on { background: var(--accent, #2563EB); border-color: rgba(255, 255, 255, .35); }
 .a3d-oc-ic { font-size: 17px; line-height: 1; }
-.a3d-oc-lb { font-size: 10px; line-height: 1.1; font-weight: 700; white-space: nowrap; word-break: keep-all; }
+.a3d-oc-lb { font-size: 12px; line-height: 1.1; font-weight: 700; white-space: nowrap; word-break: keep-all; }
 .a3d-oc-handle { min-width: 26px; border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.06); color: #CBD5E1; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .a3d-oc.collapsed .a3d-oc-items { display: none; }
 .a3d-oc.collapsed .a3d-oc-handle { min-width: 56px; height: 40px; font-size: 13px; }
@@ -2320,13 +2320,13 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
   .airport3d-stage .hud-banner { display: none; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .a3d-oc-btn { height: 42px; min-width: 46px; }
-  .a3d-oc-lb { font-size: 9px; }
+  .a3d-oc-btn { min-height: 44px; height: 46px; min-width: 48px; }
+  .a3d-oc-lb { font-size: 12px; }
 }
-/* Phone landscape: the floating toolbar sits on the bottom edge of the 3D view, so lift the pad and rail above it */
+/* Phone landscape: only the on-stage rail (.a3d-oc) is shown so place pad & rail cleanly at bottom */
 @media (max-width: 932px) and (max-height: 500px) and (orientation: landscape) {
   #screen-airport3d.active .a3d-main-card:not(.immersive) .a3d-pad-dock,
-  #screen-airport3d.active .a3d-main-card:not(.immersive) .a3d-oc { bottom: 62px; }
+  #screen-airport3d.active .a3d-main-card:not(.immersive) .a3d-oc { bottom: max(8px, env(safe-area-inset-bottom)); }
   #screen-airport3d.active .a3d-main-card.immersive .a3d-drawer.open { position: static !important; box-shadow: none; }
   #screen-airport3d.active .a3d-main-card.immersive .a3d-toolbar { padding: 3px 6px; }
 }

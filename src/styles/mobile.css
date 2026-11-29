@@ -1225,10 +1225,17 @@
     margin-bottom: 8px !important;
   }
 
-  /* Bug 3 (T02b): True fullscreen 3D airport canvas in phone landscape */
+  /* Bug 3 (T02b) + Part D (T05): True fullscreen 3D airport canvas in phone landscape with zero page scroll & single control bar */
+  body.a3d-active {
+    overflow: hidden;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
   body.a3d-active .topbar,
   body.a3d-active .bottom-tab-bar,
-  body.a3d-active #screen-airport3d.active .subtabs {
+  body.a3d-active footer[data-i18n="footerDisclaimer"],
+  body.a3d-active #screen-airport3d.active .subtabs,
+  body.a3d-active #screen-airport3d.active .a3d-toolbar {
     display: none !important;
   }
   body.a3d-active .content {
@@ -1370,5 +1377,11 @@
     min-width: 688px;
     max-height: none !important;
     height: auto;
+  }
+  /* Part D (T05): ensure ZFW/TOW/LW small radial gauge SVG text renders >= 12px on <= 900px */
+  .efb-gauge-card svg {
+    max-width: 164px !important;
+    min-width: 136px;
+    width: 140px;
   }
 }

@@ -707,13 +707,13 @@ export function renderWbRadialGaugeSvg(label, actualKg, maxKg, macVal, isOk, uni
     const glowCol = !isOk ? 'rgba(244,63,94,0.55)' : (pct > 94 ? 'rgba(245,158,11,0.45)' : 'rgba(56,189,248,0.5)');
     return `
       <div class="efb-gauge-card ${isOk ? '' : 'err'}">
-        <svg viewBox="0 0 100 62" width="100%" style="max-width:136px;display:block;margin:0 auto;">
+        <svg viewBox="0 0 100 62" width="100%" style="max-width:152px;display:block;margin:0 auto;">
           <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="7" stroke-linecap="round"/>
           <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="${strokeCol}" stroke-width="7" stroke-linecap="round"
             stroke-dasharray="${arcLen.toFixed(1)}" stroke-dashoffset="${dashOff.toFixed(1)}" style="filter:drop-shadow(0 0 4px ${glowCol});"/>
-          <text x="${cx}" y="${cy - 14}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#94A3B8" font-family="monospace">${label}</text>
+          <text x="${cx}" y="${cy - 15}" text-anchor="middle" font-size="9.2" font-weight="700" fill="#94A3B8" font-family="monospace">${label}</text>
           <text x="${cx}" y="${cy - 1}" text-anchor="middle" font-size="13" font-weight="800" fill="${isOk ? '#F0F9FF' : '#FDA4AF'}" font-family="monospace">${pct.toFixed(1)}%</text>
-          <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-size="7.5" fill="#7DD3FC" font-family="monospace">${macVal.toFixed(1)}% MAC</text>
+          <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="9.0" fill="#7DD3FC" font-family="monospace">${macVal.toFixed(1)}% MAC</text>
         </svg>
         <div style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:${isOk ? '#E2EEF9' : '#FDA4AF'};margin-top:2px;">${fmtWeight(actualKg, unit)} ${unit}</div>
         <div style="font-family:var(--font-mono);font-size:10px;color:#94A3B8;">MAX ${fmtWeight(maxKg, unit)} ${unit}</div>

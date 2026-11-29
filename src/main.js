@@ -253,6 +253,7 @@ export function switchModule(mod, skipHash = false) {
     sec.classList.toggle('active', sec.id === `screen-${mod}`);
   });
   document.body.classList.toggle('a3d-active', mod === 'airport3d');
+  if (mod === 'airport3d' && typeof window !== 'undefined') window.scrollTo(0, 0);
   renderRoadmapNav(goRoadmap);
 
   setTopbarTitle(mod);

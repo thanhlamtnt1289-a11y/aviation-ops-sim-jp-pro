@@ -425,7 +425,19 @@ export function recalcAndRenderWb() {
   `;
 
   document.getElementById('wb-mac-live-tag').textContent = `TOW ${res.towMac.toFixed(1)}% MAC (${res.towLimits.fwdMac.toFixed(1)}–${res.towLimits.aftMac.toFixed(1)}%)`;
-  document.getElementById('wb-svg-wrap').innerHTML = renderCgEnvelopeSvg(res, p, conseq, u);
+  const svgWrap = document.getElementById('wb-svg-wrap');
+  svgWrap.innerHTML = renderCgEnvelopeSvg(res, p, conseq, u);
+  // T05 Part D: on narrow screens where #wb-svg-wrap scrolls horizontally, center the TOW point
+  if (svgWrap.scrollWidth > svgWrap.clientWidth) {
+    const svgEl = svgWrap.querySelector('svg');
+    const towTxt = svgEl && [...svgEl.querySelectorAll('text')].find(el => (el.textContent || '').trim().startsWith('TOW'));
+    const vbW = svgEl && svgEl.viewBox && svgEl.viewBox.baseVal ? svgEl.viewBox.baseVal.width : 480;
+    const tx = towTxt ? parseFloat(towTxt.getAttribute('x') || '0') : vbW * 0.5;
+    if (vbW > 0 && tx > 0) {
+      const targetScroll = (tx / vbW) * svgEl.clientWidth - svgWrap.clientWidth * 0.5;
+      svgWrap.scrollLeft = Math.max(0, Math.min(svgWrap.scrollWidth - svgWrap.clientWidth, targetScroll));
+    }
+  }
 
   document.getElementById('wb-err-aft-val').textContent = `+${fmtWeight(wbState.simError.unreportedAftKg, u)} ${u}`;
   document.getElementById('wb-err-fwd-val').textContent = `+${fmtWeight(wbState.simError.unreportedFwdKg, u)} ${u}`;

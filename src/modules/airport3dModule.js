@@ -1323,14 +1323,21 @@ function renderOnStageControls(isFlight, isDrive) {
   if (isFlight) {
     items.push(ocBtn('a3d-oc-play', a3d.flightPlaying ? '⏸' : '▶', a3d.flightPlaying ? t('停止', 'Dừng', 'Pause') : t('再生', 'Chạy', 'Play'), a3d.flightPlaying));
     items.push(ocBtn('a3d-oc-next', '⏭', t('次へ', 'Bước sau', 'Next')));
+    items.push(ocBtn('a3d-oc-spd', `${a3d.flightSpeed}x`, t('速度', 'Tốc độ', 'Speed')));
+    items.push(ocBtn('a3d-oc-fleet', '✈', a3d.fleetAircraftId || 'A320', a3d.ui.ocPop === 'fleet'));
   }
+  items.push(ocBtn('a3d-oc-set', '⚙', t('設定', 'Cài đặt', 'Settings'), a3d.ui.settings));
   if (a3d.expanded) items.push(ocBtn('a3d-oc-bar', '☰', t('ツール', 'Công cụ', 'Tools'), a3d.ui.bar !== false));
   const views = onStageViewList(isFlight, isDrive);
+  const fleetIds = Object.keys(AIRCRAFT_PROFILES);
   return `
     <div class="a3d-oc ${open ? '' : 'collapsed'}" id="a3d-oc">
       <div class="a3d-oc-pop ${a3d.ui.ocPop === 'views' && open ? 'open' : ''}" id="a3d-oc-pop">
         ${views.map(id => `<button class="a3d-oc-chip ${a3d.camMode === id ? 'on' : ''} ${isDrive || BASIC_VIEWS.includes(id) ? '' : 'pro-only'}" data-ocvp="${id}">${viewLabel(id)}</button>`).join('')}
       </div>
+      ${isFlight ? `<div class="a3d-oc-pop ${a3d.ui.ocPop === 'fleet' && open ? 'open' : ''}" id="a3d-oc-fleet-pop">
+        ${fleetIds.map(fid => `<button class="a3d-oc-chip ${a3d.fleetAircraftId === fid ? 'on' : ''}" data-ocfleet="${fid}">✈ ${fid}</button>`).join('')}
+      </div>` : ''}
       <div class="a3d-oc-rail">
         <div class="a3d-oc-items">${items.join('')}</div>
         <button class="a3d-oc-handle" id="a3d-oc-handle" aria-label="${open ? t('閉じる', 'Thu gọn', 'Hide') : t('操作パネル', 'Mở nút điều khiển', 'Show controls')}">${open ? '›' : '‹ 🎛'}</button>
@@ -1367,6 +1374,10 @@ function wireOnStageControls() {
   const pd = $('a3d-oc-pad'); if (pd) pd.onclick = () => { a3d.ui.pad = a3d.ui.pad === false; rerender(); };
   const pl = $('a3d-oc-play'); if (pl) pl.onclick = () => { const b = $('a3d-flight-play'); if (b) b.click(); renderAirport3dUI(); };
   const nx = $('a3d-oc-next'); if (nx) nx.onclick = () => { const b = $('a3d-flight-next'); if (b) b.click(); };
+  const sp = $('a3d-oc-spd'); if (sp) sp.onclick = () => { const b = $('a3d-flight-spd'); if (b) b.click(); renderAirport3dUI(); };
+  const fl = $('a3d-oc-fleet'); if (fl) fl.onclick = () => { a3d.ui.ocPop = a3d.ui.ocPop === 'fleet' ? null : 'fleet'; renderAirport3dUI(); };
+  oc.querySelectorAll('[data-ocfleet]').forEach(b => { b.onclick = () => { a3d.fleetAircraftId = b.dataset.ocfleet; a3d.ui.ocPop = null; renderAirport3dUI(); }; });
+  const st = $('a3d-oc-set'); if (st) st.onclick = () => { a3d.ui.settings = !a3d.ui.settings; a3d.ui.views = false; renderAirport3dUI(); };
   const br = $('a3d-oc-bar'); if (br) br.onclick = () => { a3d.ui.bar = a3d.ui.bar === false; rerender(); };
 }
 if (typeof window !== 'undefined' && !window.__a3dImmersiveWired) {
