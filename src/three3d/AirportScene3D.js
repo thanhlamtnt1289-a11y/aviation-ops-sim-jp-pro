@@ -882,10 +882,10 @@ export class AirportScene3D {
       const bodyW = fuseR + 6.8;
       const wingW = halfSpan + 3.8;
       // Only forward-of-wing ESA staging bays (no rear ESA inside the taxi-in wing-sweep corridor!)
-      // Starboard (-X) forward ESA: x in [cx-(wingW-0.5), cx-(bodyW+1.8)], z in [ecz+halfL*0.60, ecz+halfL+6.5]
-      addDashedBox(sp.cx - (wingW - 0.5), ecz + halfL * 0.60, sp.cx - (bodyW + 1.8), ecz + halfL + 6.5);
-      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings
-      addDashedBox(sp.cx + (bodyW + 3.0), ecz + halfL - 1.5, sp.cx + (wingW - 0.5), ecz + halfL + 6.5);
+      // Starboard (-X) forward ESA: x in [cx-(wingW-0.5), cx-(bodyW+1.8)], z in [ecz+halfL*0.636, ecz+halfL+7.5] (Spot 7: [-45.8,-21.2] x [16.8,38.5])
+      addDashedBox(sp.cx - (wingW - 0.5), ecz + halfL * 0.636, sp.cx - (bodyW + 1.8), ecz + halfL + 7.5);
+      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings (Spot 7: [2.4,25.8] x [29.5,38.5])
+      addDashedBox(sp.cx + (bodyW + 3.0), ecz + halfL - 1.5, sp.cx + (wingW - 0.5), ecz + halfL + 7.5);
     });
 
     // Helper for painted stand badges, lead-in lines & authentic Wing-Hugging Open-Back Red ERA across T1, Pier, T2, Remote & Cargo!
@@ -1759,21 +1759,25 @@ export class AirportScene3D {
       doorL1: { x: X0 + r + 0.25, z: W('doorL1'), h: ap.doorL1.y * s - 1.25 },
       cargoSill: ap.cargoFwd.y * s
     };
-    // Standby positions strictly inside forward-of-wing ESA boxes (outside red ERA AND clear of taxi-in wing-sweep corridor for ALL 10 aircraft types)
-    // Front -X ESA: x in [-45.8, -21.2], z in [15.4, 37.5] (all z >= 18.0 > every aircraft's parked wing leading edge)
-    // Front +X ESA: x in [2.4, 25.8],    z in [29.5, 37.5] (forward of PBB zone & parked wings)
-    L.gpuStandby = { x: X0 - 14.5, z: 34.5 };
-    L.catStandby = { x: X0 - 14.5, z: 29.0 };
-    L.loaderStandby = { x: X0 - 14.5, z: 23.5 };
-    L.beltStandby = { x: X0 - 14.5, z: 18.0 };
-    L.dollyStandby = { x: X0 - 25.0, z: 34.5 };
-    L.fuelStandby = { x: X0 - 25.0, z: 29.0 };
-    L.lavStandby = { x: X0 - 25.0, z: 23.5 };
-    L.beltTractorStandby = { x: X0 - 25.0, z: 18.0 };
+    // Standby positions strictly inside forward-of-wing ESA boxes with >= 1.2m Box3 clearance between every pair of vehicles:
+    // Front -X ESA: x in [-45.8, -21.2], z in [16.8, 38.5]
+    //   Col 1 (inner, yaw=PI/2): gpu, catering, loader, belt, lav
+    //   Col 2 (mid, yaw=0): dollyTrain (len 15.3m)
+    //   Col 3 (outer, yaw=0): beltTractor (len 15.3m)
+    //   Top-left (yaw=PI/2): fuel/hydrant above the two dolly trains
+    // Front +X ESA: x in [2.4, 25.8], z in [29.5, 38.5] (tug + water)
+    L.gpuStandby = { x: X0 - 16.0, z: 36.2 };
+    L.catStandby = { x: X0 - 16.0, z: 32.0 };
+    L.loaderStandby = { x: X0 - 16.0, z: 27.2 };
+    L.beltStandby = { x: X0 - 16.5, z: 22.8 };
+    L.lavStandby = { x: X0 - 16.0, z: 18.8 };
+    L.dollyStandby = { x: X0 - 24.0, z: 23.0 };
+    L.beltTractorStandby = { x: X0 - 29.2, z: 23.0 };
+    L.fuelStandby = { x: X0 - 27.0, z: 35.8 };
     L.dolly = { x: L.loader.x - 6.8, z: L.loader.z - 0.5 };
     L.beltTractor = { x: L.belt.x - 6.2, z: L.belt.z - 0.6 };
-    L.tugStandby = { x: X0 + 16.5, z: 33.5 };
-    L.waterStandby = { x: X0 + 24.5, z: 33.5 };
+    L.tugStandby = { x: X0 + 20.5, z: 34.0 };
+    L.waterStandby = { x: X0 + 31.0, z: 34.0 };
     this.spot7Layout = L;
 
     // Type-specific nose-wheel stop bar (yellow "T") on the Spot 7 lead-in line — the marshaller drill target
@@ -2010,7 +2014,7 @@ export class AirportScene3D {
     stage(this.spot7DollyTrain, L.dollyStandby.x, L.dollyStandby.z, 0);
     stage(this.spot7Belt, L.beltStandby.x, L.beltStandby.z, PI / 2);
     stage(this.spot7BeltTractor, L.beltTractorStandby.x, L.beltTractorStandby.z, 0);
-    stage(this.spot7Hydrant, L.fuelStandby.x, L.fuelStandby.z, 0);
+    stage(this.spot7Hydrant, L.fuelStandby.x, L.fuelStandby.z, PI / 2);
     stage(this.spot7Lav, L.lavStandby.x, L.lavStandby.z, PI / 2);
     stage(this.spot7Water, L.waterStandby.x, L.waterStandby.z, -PI / 2);
     stage(this.spot7Tug, L.tugStandby.x, L.tugStandby.z, -PI / 2);

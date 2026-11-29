@@ -172,3 +172,34 @@ Yêu cầu: chỉ thêm 3 nút mới (tốc độ, máy bay, ⚙) vào thanh tro
 - [ ] Kéo 8 px từ marshaller / tháp / phi công / flight_follow: khung hình đổi < 8% (ghi số đo vào PR).
 - [ ] iPhone SE 375×667 và iPhone 15 390×844 dọc: không trùng nút, không nút nào bị che; xoay ngang giữ như hiện tại.
 - [ ] Tăng `CACHE_NAME` v34 → v35, build lại bản offline.
+
+---
+
+## Vòng 3 — review lại PR T05 (Claude, 2026-11-29, commit `2e3cf4f`)
+
+### Đã đạt
+- **R1:** mọi xe chờ đều ở phía trước cánh, ngoài ERA và ngoài dải cánh quét khi lăn vào, cho cả 10 loại máy bay. Script `check_era_standby.mjs` mới đọc toạ độ thật trong code; chạy trên commit cũ `6165b12` thì **FAIL** đúng 5 xe / 3 xe như Claude đo → script đã tin được. Xe vào cửa phía sau đi vòng ngoài đầu cánh.
+- **R2:** chuyển sang xoay tự do không còn nhảy hình. Khung hình chỉ khác do FOV lướt về 48° và thanh nút hiện lên — đúng thiết kế. Click 10 lần vẫn giữ góc.
+- **R3:** iPhone dọc chỉ còn 5 nút trong khung, không nút nào bị che; xoay ngang đủ 8 nút, không còn thanh cũ.
+- Không cuộn ngang, không lỗi console, `node --check` OK, bản offline khớp, SW v35.
+
+### R4 — Xe đứng chờ đè lên nhau trong ô ESA phía trước −X (cần sửa trước khi merge)
+Claude dựng mesh thật bằng `buildTurnaroundGseMesh()` tại đúng vị trí/hướng chờ và đo khung bao (Box3):
+
+| Xe | Khung bao x | Khung bao z |
+|---|---|---|
+| beltTractor (mesh `dolly_train`, dài 15.3 m theo z) | −36.6 … −33.4 | 12.8 … 28.1 |
+| dollyTrain (mesh `dolly_train`) | −36.6 … −33.4 | 29.3 … **44.6** |
+| hydrant | −37.3 … −33.5 | 25.7 … 32.3 |
+| lav | −38.0 … −31.8 | 22.1 … 24.9 |
+
+→ **beltTractor đè hydrant (3.2 × 2.4 m) và lav (3.2 × 2.9 m); dollyTrain đè hydrant (3.2 × 3.0 m).** dollyTrain còn thò ra ngoài ô ESA (ô kết thúc ở z = 37.5).
+
+Yêu cầu:
+1. Xếp lại vị trí chờ sao cho **khung bao các xe không chồng nhau** (cách nhau ≥ 1.0 m) và **nằm trọn trong ô ESA đã vẽ**. Gợi ý: 2 đoàn `dolly_train` (dài ~15 m) đặt thành 1 cột riêng ở x ≈ X0 − 31 (−41), xoay dọc theo z, mỗi đoàn 1 nửa ô; hydrant và lav ở cột x ≈ −35 bị dời tương ứng, hoặc mở rộng ô ESA ra phía −X (vẫn ngoài dải cánh của B77W: x ≤ −46.9 là biên đầu cánh + 4.5 m — ô không được vượt quá biên đó vào trong).
+2. Nâng script kiểm tra: dùng **khung bao mesh thật** (dựng mesh bằng Three.js trong Node như Claude đã làm, hoặc bảng kích thước xe lấy từ mesh) thay cho điểm tâm. Kiểm tra cả 4 góc khung bao: ngoài ERA, ngoài dải cánh, trong ô ESA, không chồng xe khác.
+3. Tăng `CACHE_NAME` v35 → v36, build lại bản offline.
+
+### Nghiệm thu vòng 3
+- [ ] `node scripts/check_era_standby.mjs` PASS với kiểm tra khung bao; chạy trên `2e3cf4f` phải FAIL (bắt được 3 cặp chồng nhau ở trên).
+- [ ] Ảnh nhìn từ trên (top view) Spot 7 ở pha 1 cho A320 và B77W: các xe xếp gọn trong ô trắng, không xe nào chạm nhau.
