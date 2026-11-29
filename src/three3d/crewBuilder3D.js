@@ -221,15 +221,19 @@ export function animateTractorDriver(ttMesh, opts = {}) {
 // ALL NGO AIRPORT DOLLY TYPES (AKE, AKH, PMC, BULK BAGGAGE CART, SEMI-TRAILER)
 // =========================================================================
 export const DOLLY_TYPES = {
-  ake:  { id: 'ake',  wheelBase: 3.15, emptyMassKg: 420,  loadedMassKg: 1580, lateralGrip: 0.82, swayGain: 1.00, maxSafeKmh: 15, nameJa: 'コンテナドーリー (AKE/LD-3)', nameVi: 'Dolly Container AKE (LD-3)', nameEn: 'Container Dolly (AKE / LD-3)' },
-  akh:  { id: 'akh',  wheelBase: 3.10, emptyMassKg: 380,  loadedMassKg: 1180, lateralGrip: 0.90, swayGain: 0.85, maxSafeKmh: 15, nameJa: '低床ドーリー (AKH/A320系)', nameVi: 'Dolly Thấp AKH (A320/A321)', nameEn: 'Low-Profile Dolly (AKH / A320)' },
-  pmc:  { id: 'pmc',  wheelBase: 3.85, emptyMassKg: 750,  loadedMassKg: 4600, lateralGrip: 0.68, swayGain: 1.38, maxSafeKmh: 15, nameJa: 'パレットドーリー (96" PMC/PAG)', nameVi: 'Dolly Pallet 96" (PMC / PAG)', nameEn: 'Pallet Dolly (96" PMC / PAG)' },
-  bulk: { id: 'bulk', wheelBase: 3.05, emptyMassKg: 340,  loadedMassKg: 940,  lateralGrip: 0.72, swayGain: 1.48, maxSafeKmh: 15, nameJa: '手荷物カート (バルク/幌付)', nameVi: 'Xe lồng hành lý rời (Bulk Cart)', nameEn: 'Bulk Baggage Cart (Covered)' },
-  semi: { id: 'semi', wheelBase: 6.10, emptyMassKg: 3200, loadedMassKg: 9500, lateralGrip: 0.76, swayGain: 1.25, maxSafeKmh: 15, nameJa: '大型セミトレーラー (20ft/2ULD)', nameVi: 'Rơ-moóc dài Semi-Trailer (2 ULD)', nameEn: 'Long Semi-Trailer (Dual ULD)' }
+  // Dimensions derived directly from createDollyUnit3D() mesh geometry:
+  //   pivotZ = front deck drawbar pivot, drawbarLen = drawbar shaft to hitch eye,
+  //   L = pivotZ + drawbarLen (hitch-to-axle), axleToRear = axle-to-rear pintle hook.
+  ake:  { id: 'ake',  wheelBase: 3.47, pivotZ: 1.20, drawbarLen: 0.95, axleToRear: 1.32, emptyMassKg: 420,  loadedMassKg: 1580, lateralGrip: 0.82, swayGain: 1.00, maxSafeKmh: 15, nameJa: 'コンテナドーリー (AKE/LD-3)', nameVi: 'Dolly Container AKE (LD-3)', nameEn: 'Container Dolly (AKE / LD-3)' },
+  akh:  { id: 'akh',  wheelBase: 3.39, pivotZ: 1.18, drawbarLen: 0.92, axleToRear: 1.29, emptyMassKg: 380,  loadedMassKg: 1180, lateralGrip: 0.90, swayGain: 0.85, maxSafeKmh: 15, nameJa: '低床ドーリー (AKH/A320系)', nameVi: 'Dolly Thấp AKH (A320/A321)', nameEn: 'Low-Profile Dolly (AKH / A320)' },
+  pmc:  { id: 'pmc',  wheelBase: 4.47, pivotZ: 1.62, drawbarLen: 1.10, axleToRear: 1.75, emptyMassKg: 750,  loadedMassKg: 4600, lateralGrip: 0.68, swayGain: 1.38, maxSafeKmh: 15, nameJa: 'パレットドーリー (96" PMC/PAG)', nameVi: 'Dolly Pallet 96" (PMC / PAG)', nameEn: 'Pallet Dolly (96" PMC / PAG)' },
+  bulk: { id: 'bulk', wheelBase: 3.47, pivotZ: 1.20, drawbarLen: 0.95, axleToRear: 1.32, emptyMassKg: 340,  loadedMassKg: 940,  lateralGrip: 0.72, swayGain: 1.48, maxSafeKmh: 15, nameJa: '手荷物カート (バルク/幌付)', nameVi: 'Xe lồng hành lý rời (Bulk Cart)', nameEn: 'Bulk Baggage Cart (Covered)' },
+  semi: { id: 'semi', wheelBase: 6.10, pivotZ: 0.00, drawbarLen: 3.10, axleToRear: 3.00, emptyMassKg: 3200, loadedMassKg: 9500, lateralGrip: 0.76, swayGain: 1.25, maxSafeKmh: 15, nameJa: '大型セミトレーラー (20ft/2ULD)', nameVi: 'Rơ-moóc dài Semi-Trailer (2 ULD)', nameEn: 'Long Semi-Trailer (Dual ULD)' }
 };
 
 export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
   const g = new THREE.Group();
+  const spec = DOLLY_TYPES[dollyType] || DOLLY_TYPES.ake;
   const matFrame = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.45 });
   const matDeck = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.35 });
   const matYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
@@ -253,11 +257,31 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
       });
     });
   };
+  // Articulated drawbar child group pivoted at front of deck so tip always locks onto parent rear hitch
+  const addArticulatedDrawbar = (barY, barW, barH) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, barY, spec.pivotZ);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(barW, barH, spec.drawbarLen), matFrame);
+    bar.position.set(0, 0, spec.drawbarLen * 0.5);
+    bar.castShadow = true;
+    pivot.add(bar);
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 8, 14), matYellow);
+    eye.rotation.x = Math.PI / 2;
+    eye.position.set(0, 0, spec.drawbarLen);
+    pivot.add(eye);
+    g.add(pivot);
+    // Rear pintle hook at -axleToRear
+    add(new THREE.BoxGeometry(0.14, 0.12, 0.16), matFrame, 0, barY, -spec.axleToRear + 0.06);
+    g.userData.drawbarPivot = pivot;
+    g.userData.pivotZ = spec.pivotZ;
+    g.userData.drawbarLen = spec.drawbarLen;
+    g.userData.axleToRear = spec.axleToRear;
+  };
 
   if (dollyType === 'pmc') {
     // Wide 96"×125" Pallet Dolly with rollers + blue waterproof tarped cargo stack + yellow/red net
     add(new THREE.BoxGeometry(2.55, 0.18, 3.35), matDeck, 0, 0.48, 0);
-    add(new THREE.BoxGeometry(0.14, 0.10, 1.10), matFrame, 0, 0.46, 2.15);
+    addArticulatedDrawbar(0.46, 0.14, 0.10);
     add(new THREE.BoxGeometry(0.10, 0.22, 3.30), matYellow, -1.24, 0.62, 0);
     add(new THREE.BoxGeometry(0.10, 0.22, 3.30), matYellow, 1.24, 0.62, 0);
     // Aluminum PMC base + cargo stack + tarpaulin
@@ -268,7 +292,7 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
   } else if (dollyType === 'bulk') {
     // Covered Bulk Baggage Cart with cage rails + blue canvas roof + colorful suitcases inside
     add(new THREE.BoxGeometry(1.56, 0.15, 2.48), matDeck, 0, 0.44, 0);
-    add(new THREE.BoxGeometry(0.10, 0.08, 0.95), matFrame, 0, 0.44, 1.65);
+    addArticulatedDrawbar(0.44, 0.10, 0.08);
     [[-0.75, 1.15], [0.75, 1.15], [-0.75, -1.15], [0.75, -1.15]].forEach(([px, pz]) => {
       add(new THREE.BoxGeometry(0.07, 1.38, 0.07), matFrame, px, 1.15, pz);
     });
@@ -281,7 +305,7 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
   } else if (dollyType === 'akh') {
     // Low-profile Bilateral-Bevel AKH (LD-3-45) Dolly for A320/A321
     add(new THREE.BoxGeometry(1.72, 0.16, 2.42), matDeck, 0, 0.44, 0);
-    add(new THREE.BoxGeometry(0.10, 0.08, 0.95), matFrame, 0, 0.44, 1.62);
+    addArticulatedDrawbar(0.44, 0.10, 0.08);
     add(new THREE.BoxGeometry(0.08, 0.20, 2.38), matYellow, -0.82, 0.56, 0);
     add(new THREE.BoxGeometry(0.08, 0.20, 2.38), matYellow, 0.82, 0.56, 0);
     add(new THREE.BoxGeometry(1.56, 1.06, 1.98), matAlu, 0, 1.05, 0);
@@ -290,7 +314,7 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
   } else {
     // Standard AKE (LD-3) Container Dolly with outboard bevel & airline stripe
     add(new THREE.BoxGeometry(1.66, 0.16, 2.48), matDeck, 0, 0.44, 0);
-    add(new THREE.BoxGeometry(0.10, 0.08, 0.95), matFrame, 0, 0.44, 1.65);
+    addArticulatedDrawbar(0.44, 0.10, 0.08);
     add(new THREE.BoxGeometry(0.08, 0.22, 2.42), matYellow, -0.79, 0.58, 0);
     add(new THREE.BoxGeometry(0.08, 0.22, 2.42), matYellow, 0.79, 0.58, 0);
     add(new THREE.BoxGeometry(1.50, 1.44, 1.92), matAlu, 0, 1.24, 0);

@@ -834,77 +834,133 @@ function stepPhysics(dt, now) {
 
     if (!isTowingActive || numUnits <= 0) {
       a3d.cartPoses = [];
+      a3d.dollyChain = null;
       a3d.swayIntensity = 0;
     } else {
-    if (!a3d.prevHitch || Math.hypot(curHx0 - a3d.prevHitch.x, curHz0 - a3d.prevHitch.z) > 6.0) {
+      // Non-slip geometric multi-trailer kinematics (exact for both forward off-tracking & reverse counter-steer)
+      const L_i = (dSpec.pivotZ || 0) + (dSpec.drawbarLen || 2.15);
+      const M_i = dSpec.axleToRear || 1.32;
+      const needReset = !a3d.prevHitch
+        || !Array.isArray(a3d.dollyChain)
+        || a3d.dollyChain.length !== numUnits
+        || a3d.dollyChainSpecId !== dSpec.id
+        || Math.hypot(curHx0 - a3d.prevHitch.x, curHz0 - a3d.prevHitch.z) > 6.0;
+
+      if (needReset) {
+        a3d.prevHitch = { x: curHx0, z: curHz0 };
+        a3d.dollyChainSpecId = dSpec.id;
+        a3d.dollyChain = [];
+        let hx = curHx0, hz = curHz0;
+        for (let ci = 0; ci < numUnits; ci++) {
+          const phi = (a3d.trailerHeadings && a3d.trailerHeadings[ci] != null) ? a3d.trailerHeadings[ci] : v.heading;
+          const ux = Math.cos(phi), uz = Math.sin(phi);
+          const ax = hx - ux * L_i, az = hz - uz * L_i;
+          const rx = ax - ux * M_i, rz = az - uz * M_i;
+          a3d.dollyChain.push({ hx, hz, ax, az, rx, rz, heading: phi });
+          hx = rx; hz = rz;
+        }
+      }
+
+      const prevH0x = a3d.prevHitch.x;
+      const prevH0z = a3d.prevHitch.z;
+      const totalStep = Math.hypot(curHx0 - prevH0x, curHz0 - prevH0z);
+      const subSteps = Math.max(1, Math.ceil(totalStep / 0.25));
+      const maxHitchRad = 78 * Math.PI / 180; // ±78° physical bumper limit
+
+      for (let st = 1; st <= subSteps; st++) {
+        const frac = st / subSteps;
+        let targetHx = prevH0x + (curHx0 - prevH0x) * frac;
+        let targetHz = prevH0z + (curHz0 - prevH0z) * frac;
+        let parentHdg = v.heading;
+
+        for (let ci = 0; ci < numUnits; ci++) {
+          const unit = a3d.dollyChain[ci];
+          const dx = targetHx - unit.hx;
+          const dz = targetHz - unit.hz;
+          const ux0 = Math.cos(unit.heading);
+          const uz0 = Math.sin(unit.heading);
+          // Non-slip axle constraint: axle moves strictly along unit's previous heading vector u_i
+          const proj = dx * ux0 + dz * uz0;
+          const candAx = unit.ax + ux0 * proj;
+          const candAz = unit.az + uz0 * proj;
+          let phi = Math.atan2(targetHz - candAz, targetHx - candAx);
+          let diff = wrapAngle(phi - parentHdg);
+          if (Math.abs(diff) > maxHitchRad) {
+            diff = Math.sign(diff) * maxHitchRad;
+            phi = wrapAngle(parentHdg + diff);
+          }
+          const ux = Math.cos(phi), uz = Math.sin(phi);
+          unit.hx = targetHx;
+          unit.hz = targetHz;
+          unit.heading = phi;
+          unit.ax = targetHx - ux * L_i;
+          unit.az = targetHz - uz * L_i;
+          unit.rx = unit.ax - ux * M_i;
+          unit.rz = unit.az - uz * M_i;
+
+          targetHx = unit.rx;
+          targetHz = unit.rz;
+          parentHdg = phi;
+        }
+      }
+
+      // Display-only visual sway (<= 2 deg = 0.035 rad), never fed back into kinematics
+      const maxVisSway = 2 * Math.PI / 180;
+      const loadMul = a3d.dollyLoad === 'empty' ? 1.25 : 0.70;
+      const swayBase = Math.max(-1, Math.min(1, -tractorYawRate * Math.abs(v.speed) * 0.04 * (dSpec.swayGain || 1.0) * loadMul));
+      let maxHitchDeg = 0;
+      let parentHdgOut = v.heading;
+      const cartPoses = a3d.dollyChain.map((u, ci) => {
+        a3d.trailerHeadings[ci] = u.heading;
+        const hitchDeg = Math.abs(wrapAngle(u.heading - parentHdgOut)) * 180 / Math.PI;
+        if (hitchDeg > maxHitchDeg) maxHitchDeg = hitchDeg;
+        parentHdgOut = u.heading;
+        const visSway = Math.max(-maxVisSway, Math.min(maxVisSway, swayBase * maxVisSway * (0.5 + ci * 0.18)));
+        return {
+          x: u.ax,
+          z: u.az,
+          hx: u.hx,
+          hz: u.hz,
+          rx: u.rx,
+          rz: u.rz,
+          heading: u.heading,
+          visualSway: visSway,
+          hitchDeg
+        };
+      });
+
+      // Jackknife warning when reversing with hitch angle >= 62°
+      if (v.speed < -0.15 && maxHitchDeg >= 62 && now - (a3d.lastJackknifeWarn || 0) > 2200) {
+        a3d.lastJackknifeWarn = now;
+        logA3d(
+          'danger',
+          `⚠ ジャックナイフ警告（連結角 ${Math.round(maxHitchDeg)}°）！前進して姿勢を戻してください`,
+          `⚠ Cảnh báo gập khớp Jackknife (${Math.round(maxHitchDeg)}°)! Hãy tiến nhẹ để thẳng đoàn xe`,
+          `⚠ Jackknife Warning (${Math.round(maxHitchDeg)}°)! Pull forward to straighten the train`
+        );
+      }
+
+      // Optional debug verification log when ?debug=dolly is enabled
+      if (typeof window !== 'undefined' && window.location && window.location.search.includes('debug=dolly')) {
+        a3d._dollyDbgFrame = (a3d._dollyDbgFrame || 0) + 1;
+        if (a3d._dollyDbgFrame % 30 === 0) {
+          let maxTipErr = 0;
+          cartPoses.forEach(cp => {
+            const visPhi = cp.heading + (cp.visualSway || 0);
+            const pvX = cp.x + Math.cos(visPhi) * (dSpec.pivotZ || 0);
+            const pvZ = cp.z + Math.sin(visPhi) * (dSpec.pivotZ || 0);
+            const barHdg = Math.atan2(cp.hz - pvZ, cp.hx - pvX);
+            const tipX = pvX + Math.cos(barHdg) * (dSpec.drawbarLen || 0);
+            const tipZ = pvZ + Math.sin(barHdg) * (dSpec.drawbarLen || 0);
+            maxTipErr = Math.max(maxTipErr, Math.hypot(tipX - cp.hx, tipZ - cp.hz));
+          });
+          console.log('[debug=dolly]', { units: numUnits, maxHitchDeg: +maxHitchDeg.toFixed(1), maxTipErrM: +maxTipErr.toFixed(4) });
+        }
+      }
+
+      a3d.swayIntensity = Math.min(1, maxHitchDeg / 78);
       a3d.prevHitch = { x: curHx0, z: curHz0 };
-      if (!a3d.trailerHeadings || a3d.trailerHeadings.length < 6) {
-        a3d.trailerHeadings = [v.heading, v.heading, v.heading, v.heading, v.heading, v.heading];
-      }
-      a3d.trailerAngVels = [0, 0, 0, 0, 0, 0];
-    }
-    if (!a3d.trailerAngVels || a3d.trailerAngVels.length < 6) a3d.trailerAngVels = [0, 0, 0, 0, 0, 0];
-
-    const cartPoses = [];
-    let parentHdg = v.heading;
-    let hitchX = curHx0;
-    let hitchZ = curHz0;
-    let prevHx = a3d.prevHitch.x;
-    let prevHz = a3d.prevHitch.z;
-    const dtSafe = Math.max(0.008, dt);
-    const loadWhipMul = a3d.dollyLoad === 'empty' ? 1.24 : 0.96; // light/empty carts bounce & whip easily; heavy carts carry momentum
-    const grip = dSpec.lateralGrip || 0.8;
-    const swayGain = dSpec.swayGain || 1.0;
-    let maxSway = 0;
-
-    for (let ci = 0; ci < numUnits; ci++) {
-      let phi = a3d.trailerHeadings[ci] ?? parentHdg;
-      let phiVel = a3d.trailerAngVels[ci] || 0;
-      const dHx = hitchX - prevHx;
-      const dHz = hitchZ - prevHz;
-      const stepDist = Math.hypot(dHx, dHz);
-
-      if (stepDist > 0.0005) {
-        const lateralDisp = -Math.sin(phi) * dHx + Math.cos(phi) * dHz;
-        const omegaKin = lateralDisp / (wheelBase * dtSafe);
-        // Centrifugal whip / fishtailing grows rearward along the dolly train (rearward amplification!)
-        const amp = (1 + ci * 0.24) * swayGain * loadWhipMul / grip;
-        const speedSqFactor = (v.speed * Math.abs(v.speed)) * 0.018;
-        const whipTorque = -tractorYawRate * speedSqFactor * amp;
-        const damping = 7.5 * grip + Math.abs(v.speed) * 0.65;
-        phiVel += ((omegaKin - phiVel) * damping + whipTorque) * dtSafe;
-        phi = wrapAngle(phi + phiVel * dtSafe);
-        maxSway = Math.max(maxSway, Math.min(1, Math.abs(phiVel - omegaKin) * 0.45 + Math.abs(wrapAngle(phi - parentHdg)) * 0.55));
-      } else {
-        phiVel *= Math.max(0, 1 - dtSafe * 8);
-      }
-
-      // Physical hitch bumper limit (±78°) so trailer never clips into TT cab
-      let diff = wrapAngle(phi - parentHdg);
-      if (Math.abs(diff) > 1.36) {
-        diff = Math.sign(diff) * 1.36;
-        phi = wrapAngle(parentHdg + diff);
-        phiVel *= 0.2;
-      }
-      a3d.trailerHeadings[ci] = phi;
-      a3d.trailerAngVels[ci] = phiVel;
-
-      const cx = hitchX - Math.cos(phi) * (wheelBase * 0.52);
-      const cz = hitchZ - Math.sin(phi) * (wheelBase * 0.52);
-      cartPoses.push({ x: cx, z: cz, heading: phi });
-
-      // Next trailer's hitch is at the rear of this cart
-      const nextPrevHx = prevHx - Math.cos(phi) * wheelBase;
-      const nextPrevHz = prevHz - Math.sin(phi) * wheelBase;
-      hitchX = hitchX - Math.cos(phi) * wheelBase;
-      hitchZ = hitchZ - Math.sin(phi) * wheelBase;
-      prevHx = nextPrevHx;
-      prevHz = nextPrevHz;
-      parentHdg = phi;
-    }
-    a3d.swayIntensity = maxSway;
-    a3d.prevHitch = { x: curHx0, z: curHz0 };
-    a3d.cartPoses = cartPoses;
+      a3d.cartPoses = cartPoses;
     }
 
     // SC5 Live Reverse Bay-Parking Telemetry, Counter-Steer Assistant & Cone Collision Grading

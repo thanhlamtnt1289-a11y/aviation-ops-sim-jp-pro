@@ -2539,10 +2539,24 @@ export class AirportScene3D {
       Object.entries(this.towedCartPools || {}).forEach(([dtKey, pool]) => {
         const usePool = showCarts && dtKey === activeDollyType;
         pool.forEach((cart, ci) => {
-          if (usePool && state.cartPoses[ci]) {
+          const cp = state.cartPoses[ci];
+          if (usePool && cp) {
             cart.visible = true;
-            cart.position.set(state.cartPoses[ci].x, 0, state.cartPoses[ci].z);
-            cart.rotation.y = Math.PI / 2 - state.cartPoses[ci].heading;
+            const visPhi = cp.heading + (cp.visualSway || 0);
+            cart.position.set(cp.x, 0, cp.z);
+            cart.rotation.y = Math.PI / 2 - visPhi;
+            // Aim articulated drawbar directly at parent hitch H_i so tip never gaps or clips
+            const piv = cart.userData && cart.userData.drawbarPivot;
+            if (piv && cp.hx != null && cp.hz != null) {
+              const pz = cart.userData.pivotZ || 0;
+              const pvX = cp.x + Math.cos(visPhi) * pz;
+              const pvZ = cp.z + Math.sin(visPhi) * pz;
+              const barWorldHdg = Math.atan2(cp.hz - pvZ, cp.hx - pvX);
+              let relYaw = visPhi - barWorldHdg;
+              while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+              while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+              piv.rotation.y = relYaw;
+            }
           } else {
             cart.visible = false;
           }
@@ -2564,10 +2578,11 @@ export class AirportScene3D {
               sClone.visible = true;
               grp.add(sClone);
             } else {
-              const wb = (DOLLY_TYPES[wd.type] || DOLLY_TYPES.ake).wheelBase;
+              const ds = DOLLY_TYPES[wd.type] || DOLLY_TYPES.ake;
+              const pitch = (ds.pivotZ || 1.2) + (ds.drawbarLen || 0.95) + (ds.axleToRear || 1.32);
               for (let ui = 0; ui < wd.count; ui++) {
                 const uMesh = createDollyUnit3D(wd.type, ui);
-                uMesh.position.set(0, 0, -ui * wb);
+                uMesh.position.set(0, 0, -ui * pitch);
                 grp.add(uMesh);
               }
             }
