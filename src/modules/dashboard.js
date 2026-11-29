@@ -57,7 +57,11 @@ export function renderDashboard(actions) {
     </div>
 
     <div class="roadmap-head">
-      <h3 class="ja">🧭 ${t('受験ロードマップ：1号 → GSE運転 → 搭載 → 2号', 'Lộ trình thi: Số 1 → Bằng lái GSE → Xếp hàng → Số 2', 'Certification path: SSW (i) → GSE permit → Loading → SSW (ii)')}</h3>
+      <h3 class="ja">🧭 ${t(
+        '<span style="white-space:nowrap">受験ロードマップ：</span><span style="white-space:nowrap">1号</span> → <span style="white-space:nowrap">GSE運転</span> → <span style="white-space:nowrap">搭載</span> → <span style="white-space:nowrap">2号</span>',
+        '<span style="white-space:nowrap">Lộ trình thi:</span> <span style="white-space:nowrap">Số 1</span> → <span style="white-space:nowrap">Bằng lái GSE</span> → <span style="white-space:nowrap">Xếp hàng</span> → <span style="white-space:nowrap">Số 2</span>',
+        '<span style="white-space:nowrap">Certification path:</span> <span style="white-space:nowrap">SSW (i)</span> → <span style="white-space:nowrap">GSE permit</span> → <span style="white-space:nowrap">Loading</span> → <span style="white-space:nowrap">SSW (ii)</span>'
+      )}</h3>
       <span class="badge badge-neutral" style="font-family:var(--font-sans);">${isPro() ? 'Pro' : t('初心者モード', 'Chế độ Người mới', 'Beginner mode')}</span>
     </div>
     <div class="roadmap-grid">

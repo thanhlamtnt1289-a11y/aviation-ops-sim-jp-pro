@@ -367,9 +367,13 @@ function renderFlightPhasePanel() {
   }
 }
 
-export function setA3dViewpoint(vpId) {
+export function setA3dViewpoint(vpId, fromManualOrbit = false) {
   a3d.camMode = vpId;
+  if (!fromManualOrbit) a3d.prevCamMode = null;
   document.querySelectorAll('[data-vp]').forEach(b => b.classList.toggle('btn-primary', b.dataset.vp === vpId));
+  document.querySelectorAll('[data-ocvp]').forEach(b => b.classList.toggle('on', b.dataset.ocvp === vpId));
+  const retBtn = document.getElementById('a3d-return-vp');
+  if (retBtn) retBtn.style.display = (a3d.camMode === 'orbit' && a3d.prevCamMode && a3d.prevCamMode !== 'orbit') ? 'inline-flex' : 'none';
   const vp = A3D_VIEWPOINTS.find(v => v.id === vpId);
   const descEl = document.getElementById('a3d-vp-desc');
   if (descEl && vp) {
@@ -378,6 +382,33 @@ export function setA3dViewpoint(vpId) {
     clearTimeout(setA3dViewpoint._fade);
     setA3dViewpoint._fade = setTimeout(() => descEl.classList.add('faded'), 5000);
   }
+}
+
+function enterOrbitFromCurrentCamera() {
+  if (a3d.camMode === 'orbit') return;
+  a3d.prevCamMode = a3d.camMode;
+  const sc = scene3d && scene3d.smoothCam;
+  if (sc && sc.pos && sc.target) {
+    const [px, py, pz] = sc.pos;
+    let [tx, ty, tz] = sc.target;
+    let dx = px - tx, dy = py - ty, dz = pz - tz;
+    let dist = Math.hypot(dx, dy, dz);
+    if (dist > 60) {
+      // Keep exact same view ray with a 25m orbit radius so eye-level/tower/pilot views orbit smoothly
+      const inv = 1 / dist;
+      tx = px - dx * inv * 25;
+      ty = py - dy * inv * 25;
+      tz = pz - dz * inv * 25;
+      dx = px - tx; dy = py - ty; dz = pz - tz;
+      dist = 25;
+    }
+    dist = Math.max(4, Math.min(3800, dist));
+    const yaw = Math.atan2(dx, dz);
+    const pitch = Math.max(-1.2, Math.min(1.48, Math.asin(Math.max(-1, Math.min(1, dy / dist)))));
+    const curFov = sc.fov || 48;
+    a3d.cam = { tx, ty, tz, dist, yaw, pitch, fov: curFov, fovFrom: curFov, fovBlendT: 0 };
+  }
+  setA3dViewpoint('orbit', true);
 }
 
 function wrapAngle(a) {
@@ -814,77 +845,133 @@ function stepPhysics(dt, now) {
 
     if (!isTowingActive || numUnits <= 0) {
       a3d.cartPoses = [];
+      a3d.dollyChain = null;
       a3d.swayIntensity = 0;
     } else {
-    if (!a3d.prevHitch || Math.hypot(curHx0 - a3d.prevHitch.x, curHz0 - a3d.prevHitch.z) > 6.0) {
+      // Non-slip geometric multi-trailer kinematics (exact for both forward off-tracking & reverse counter-steer)
+      const L_i = (dSpec.pivotZ || 0) + (dSpec.drawbarLen || 2.15);
+      const M_i = dSpec.axleToRear || 1.32;
+      const needReset = !a3d.prevHitch
+        || !Array.isArray(a3d.dollyChain)
+        || a3d.dollyChain.length !== numUnits
+        || a3d.dollyChainSpecId !== dSpec.id
+        || Math.hypot(curHx0 - a3d.prevHitch.x, curHz0 - a3d.prevHitch.z) > 6.0;
+
+      if (needReset) {
+        a3d.prevHitch = { x: curHx0, z: curHz0 };
+        a3d.dollyChainSpecId = dSpec.id;
+        a3d.dollyChain = [];
+        let hx = curHx0, hz = curHz0;
+        for (let ci = 0; ci < numUnits; ci++) {
+          const phi = (a3d.trailerHeadings && a3d.trailerHeadings[ci] != null) ? a3d.trailerHeadings[ci] : v.heading;
+          const ux = Math.cos(phi), uz = Math.sin(phi);
+          const ax = hx - ux * L_i, az = hz - uz * L_i;
+          const rx = ax - ux * M_i, rz = az - uz * M_i;
+          a3d.dollyChain.push({ hx, hz, ax, az, rx, rz, heading: phi });
+          hx = rx; hz = rz;
+        }
+      }
+
+      const prevH0x = a3d.prevHitch.x;
+      const prevH0z = a3d.prevHitch.z;
+      const totalStep = Math.hypot(curHx0 - prevH0x, curHz0 - prevH0z);
+      const subSteps = Math.max(1, Math.ceil(totalStep / 0.25));
+      const maxHitchRad = 78 * Math.PI / 180; // ±78° physical bumper limit
+
+      for (let st = 1; st <= subSteps; st++) {
+        const frac = st / subSteps;
+        let targetHx = prevH0x + (curHx0 - prevH0x) * frac;
+        let targetHz = prevH0z + (curHz0 - prevH0z) * frac;
+        let parentHdg = v.heading;
+
+        for (let ci = 0; ci < numUnits; ci++) {
+          const unit = a3d.dollyChain[ci];
+          const dx = targetHx - unit.hx;
+          const dz = targetHz - unit.hz;
+          const ux0 = Math.cos(unit.heading);
+          const uz0 = Math.sin(unit.heading);
+          // Non-slip axle constraint: axle moves strictly along unit's previous heading vector u_i
+          const proj = dx * ux0 + dz * uz0;
+          const candAx = unit.ax + ux0 * proj;
+          const candAz = unit.az + uz0 * proj;
+          let phi = Math.atan2(targetHz - candAz, targetHx - candAx);
+          let diff = wrapAngle(phi - parentHdg);
+          if (Math.abs(diff) > maxHitchRad) {
+            diff = Math.sign(diff) * maxHitchRad;
+            phi = wrapAngle(parentHdg + diff);
+          }
+          const ux = Math.cos(phi), uz = Math.sin(phi);
+          unit.hx = targetHx;
+          unit.hz = targetHz;
+          unit.heading = phi;
+          unit.ax = targetHx - ux * L_i;
+          unit.az = targetHz - uz * L_i;
+          unit.rx = unit.ax - ux * M_i;
+          unit.rz = unit.az - uz * M_i;
+
+          targetHx = unit.rx;
+          targetHz = unit.rz;
+          parentHdg = phi;
+        }
+      }
+
+      // Display-only visual sway (<= 2 deg = 0.035 rad), never fed back into kinematics
+      const maxVisSway = 2 * Math.PI / 180;
+      const loadMul = a3d.dollyLoad === 'empty' ? 1.25 : 0.70;
+      const swayBase = Math.max(-1, Math.min(1, -tractorYawRate * Math.abs(v.speed) * 0.04 * (dSpec.swayGain || 1.0) * loadMul));
+      let maxHitchDeg = 0;
+      let parentHdgOut = v.heading;
+      const cartPoses = a3d.dollyChain.map((u, ci) => {
+        a3d.trailerHeadings[ci] = u.heading;
+        const hitchDeg = Math.abs(wrapAngle(u.heading - parentHdgOut)) * 180 / Math.PI;
+        if (hitchDeg > maxHitchDeg) maxHitchDeg = hitchDeg;
+        parentHdgOut = u.heading;
+        const visSway = Math.max(-maxVisSway, Math.min(maxVisSway, swayBase * maxVisSway * (0.5 + ci * 0.18)));
+        return {
+          x: u.ax,
+          z: u.az,
+          hx: u.hx,
+          hz: u.hz,
+          rx: u.rx,
+          rz: u.rz,
+          heading: u.heading,
+          visualSway: visSway,
+          hitchDeg
+        };
+      });
+
+      // Jackknife warning when reversing with hitch angle >= 62°
+      if (v.speed < -0.15 && maxHitchDeg >= 62 && now - (a3d.lastJackknifeWarn || 0) > 2200) {
+        a3d.lastJackknifeWarn = now;
+        logA3d(
+          'danger',
+          `⚠ ジャックナイフ警告（連結角 ${Math.round(maxHitchDeg)}°）！前進して姿勢を戻してください`,
+          `⚠ Cảnh báo gập khớp Jackknife (${Math.round(maxHitchDeg)}°)! Hãy tiến nhẹ để thẳng đoàn xe`,
+          `⚠ Jackknife Warning (${Math.round(maxHitchDeg)}°)! Pull forward to straighten the train`
+        );
+      }
+
+      // Optional debug verification log when ?debug=dolly is enabled
+      if (typeof window !== 'undefined' && window.location && window.location.search.includes('debug=dolly')) {
+        a3d._dollyDbgFrame = (a3d._dollyDbgFrame || 0) + 1;
+        if (a3d._dollyDbgFrame % 30 === 0) {
+          let maxTipErr = 0;
+          cartPoses.forEach(cp => {
+            const visPhi = cp.heading + (cp.visualSway || 0);
+            const pvX = cp.x + Math.cos(visPhi) * (dSpec.pivotZ || 0);
+            const pvZ = cp.z + Math.sin(visPhi) * (dSpec.pivotZ || 0);
+            const barHdg = Math.atan2(cp.hz - pvZ, cp.hx - pvX);
+            const tipX = pvX + Math.cos(barHdg) * (dSpec.drawbarLen || 0);
+            const tipZ = pvZ + Math.sin(barHdg) * (dSpec.drawbarLen || 0);
+            maxTipErr = Math.max(maxTipErr, Math.hypot(tipX - cp.hx, tipZ - cp.hz));
+          });
+          console.log('[debug=dolly]', { units: numUnits, maxHitchDeg: +maxHitchDeg.toFixed(1), maxTipErrM: +maxTipErr.toFixed(4) });
+        }
+      }
+
+      a3d.swayIntensity = Math.min(1, maxHitchDeg / 78);
       a3d.prevHitch = { x: curHx0, z: curHz0 };
-      if (!a3d.trailerHeadings || a3d.trailerHeadings.length < 6) {
-        a3d.trailerHeadings = [v.heading, v.heading, v.heading, v.heading, v.heading, v.heading];
-      }
-      a3d.trailerAngVels = [0, 0, 0, 0, 0, 0];
-    }
-    if (!a3d.trailerAngVels || a3d.trailerAngVels.length < 6) a3d.trailerAngVels = [0, 0, 0, 0, 0, 0];
-
-    const cartPoses = [];
-    let parentHdg = v.heading;
-    let hitchX = curHx0;
-    let hitchZ = curHz0;
-    let prevHx = a3d.prevHitch.x;
-    let prevHz = a3d.prevHitch.z;
-    const dtSafe = Math.max(0.008, dt);
-    const loadWhipMul = a3d.dollyLoad === 'empty' ? 1.24 : 0.96; // light/empty carts bounce & whip easily; heavy carts carry momentum
-    const grip = dSpec.lateralGrip || 0.8;
-    const swayGain = dSpec.swayGain || 1.0;
-    let maxSway = 0;
-
-    for (let ci = 0; ci < numUnits; ci++) {
-      let phi = a3d.trailerHeadings[ci] ?? parentHdg;
-      let phiVel = a3d.trailerAngVels[ci] || 0;
-      const dHx = hitchX - prevHx;
-      const dHz = hitchZ - prevHz;
-      const stepDist = Math.hypot(dHx, dHz);
-
-      if (stepDist > 0.0005) {
-        const lateralDisp = -Math.sin(phi) * dHx + Math.cos(phi) * dHz;
-        const omegaKin = lateralDisp / (wheelBase * dtSafe);
-        // Centrifugal whip / fishtailing grows rearward along the dolly train (rearward amplification!)
-        const amp = (1 + ci * 0.24) * swayGain * loadWhipMul / grip;
-        const speedSqFactor = (v.speed * Math.abs(v.speed)) * 0.018;
-        const whipTorque = -tractorYawRate * speedSqFactor * amp;
-        const damping = 7.5 * grip + Math.abs(v.speed) * 0.65;
-        phiVel += ((omegaKin - phiVel) * damping + whipTorque) * dtSafe;
-        phi = wrapAngle(phi + phiVel * dtSafe);
-        maxSway = Math.max(maxSway, Math.min(1, Math.abs(phiVel - omegaKin) * 0.45 + Math.abs(wrapAngle(phi - parentHdg)) * 0.55));
-      } else {
-        phiVel *= Math.max(0, 1 - dtSafe * 8);
-      }
-
-      // Physical hitch bumper limit (±78°) so trailer never clips into TT cab
-      let diff = wrapAngle(phi - parentHdg);
-      if (Math.abs(diff) > 1.36) {
-        diff = Math.sign(diff) * 1.36;
-        phi = wrapAngle(parentHdg + diff);
-        phiVel *= 0.2;
-      }
-      a3d.trailerHeadings[ci] = phi;
-      a3d.trailerAngVels[ci] = phiVel;
-
-      const cx = hitchX - Math.cos(phi) * (wheelBase * 0.52);
-      const cz = hitchZ - Math.sin(phi) * (wheelBase * 0.52);
-      cartPoses.push({ x: cx, z: cz, heading: phi });
-
-      // Next trailer's hitch is at the rear of this cart
-      const nextPrevHx = prevHx - Math.cos(phi) * wheelBase;
-      const nextPrevHz = prevHz - Math.sin(phi) * wheelBase;
-      hitchX = hitchX - Math.cos(phi) * wheelBase;
-      hitchZ = hitchZ - Math.sin(phi) * wheelBase;
-      prevHx = nextPrevHx;
-      prevHz = nextPrevHz;
-      parentHdg = phi;
-    }
-    a3d.swayIntensity = maxSway;
-    a3d.prevHitch = { x: curHx0, z: curHz0 };
-    a3d.cartPoses = cartPoses;
+      a3d.cartPoses = cartPoses;
     }
 
     // SC5 Live Reverse Bay-Parking Telemetry, Counter-Steer Assistant & Cone Collision Grading
@@ -1229,8 +1316,8 @@ function viewLabel(id) {
   const vp = A3D_VIEWPOINTS.find(v => v.id === id);
   return vp ? t(vp.ja, vp.vi, vp.en) : id;
 }
-function ocBtn(id, icon, label, active = false) {
-  return `<button class="a3d-oc-btn ${active ? 'on' : ''}" id="${id}"><span class="a3d-oc-ic">${icon}</span><span class="a3d-oc-lb">${label}</span></button>`;
+function ocBtn(id, icon, label, active = false, extraCls = '') {
+  return `<button class="a3d-oc-btn ${active ? 'on' : ''} ${extraCls}" id="${id}"><span class="a3d-oc-ic">${icon}</span><span class="a3d-oc-lb">${label}</span></button>`;
 }
 function renderOnStageControls(isFlight, isDrive) {
   const open = a3d.ui.oc !== false;
@@ -1247,14 +1334,21 @@ function renderOnStageControls(isFlight, isDrive) {
   if (isFlight) {
     items.push(ocBtn('a3d-oc-play', a3d.flightPlaying ? '⏸' : '▶', a3d.flightPlaying ? t('停止', 'Dừng', 'Pause') : t('再生', 'Chạy', 'Play'), a3d.flightPlaying));
     items.push(ocBtn('a3d-oc-next', '⏭', t('次へ', 'Bước sau', 'Next')));
+    items.push(ocBtn('a3d-oc-spd', `${a3d.flightSpeed}x`, t('速度', 'Tốc độ', 'Speed'), false, 'a3d-oc-land-only'));
+    items.push(ocBtn('a3d-oc-fleet', '✈', a3d.fleetAircraftId || 'A320', a3d.ui.ocPop === 'fleet', 'a3d-oc-land-only'));
   }
+  items.push(ocBtn('a3d-oc-set', '⚙', t('設定', 'Cài đặt', 'Settings'), a3d.ui.settings, 'a3d-oc-land-only'));
   if (a3d.expanded) items.push(ocBtn('a3d-oc-bar', '☰', t('ツール', 'Công cụ', 'Tools'), a3d.ui.bar !== false));
   const views = onStageViewList(isFlight, isDrive);
+  const fleetIds = Object.keys(AIRCRAFT_PROFILES);
   return `
     <div class="a3d-oc ${open ? '' : 'collapsed'}" id="a3d-oc">
       <div class="a3d-oc-pop ${a3d.ui.ocPop === 'views' && open ? 'open' : ''}" id="a3d-oc-pop">
         ${views.map(id => `<button class="a3d-oc-chip ${a3d.camMode === id ? 'on' : ''} ${isDrive || BASIC_VIEWS.includes(id) ? '' : 'pro-only'}" data-ocvp="${id}">${viewLabel(id)}</button>`).join('')}
       </div>
+      ${isFlight ? `<div class="a3d-oc-pop ${a3d.ui.ocPop === 'fleet' && open ? 'open' : ''}" id="a3d-oc-fleet-pop">
+        ${fleetIds.map(fid => `<button class="a3d-oc-chip ${a3d.fleetAircraftId === fid ? 'on' : ''}" data-ocfleet="${fid}">✈ ${fid}</button>`).join('')}
+      </div>` : ''}
       <div class="a3d-oc-rail">
         <div class="a3d-oc-items">${items.join('')}</div>
         <button class="a3d-oc-handle" id="a3d-oc-handle" aria-label="${open ? t('閉じる', 'Thu gọn', 'Hide') : t('操作パネル', 'Mở nút điều khiển', 'Show controls')}">${open ? '›' : '‹ 🎛'}</button>
@@ -1291,6 +1385,10 @@ function wireOnStageControls() {
   const pd = $('a3d-oc-pad'); if (pd) pd.onclick = () => { a3d.ui.pad = a3d.ui.pad === false; rerender(); };
   const pl = $('a3d-oc-play'); if (pl) pl.onclick = () => { const b = $('a3d-flight-play'); if (b) b.click(); renderAirport3dUI(); };
   const nx = $('a3d-oc-next'); if (nx) nx.onclick = () => { const b = $('a3d-flight-next'); if (b) b.click(); };
+  const sp = $('a3d-oc-spd'); if (sp) sp.onclick = () => { const b = $('a3d-flight-spd'); if (b) b.click(); renderAirport3dUI(); };
+  const fl = $('a3d-oc-fleet'); if (fl) fl.onclick = () => { a3d.ui.ocPop = a3d.ui.ocPop === 'fleet' ? null : 'fleet'; renderAirport3dUI(); };
+  oc.querySelectorAll('[data-ocfleet]').forEach(b => { b.onclick = () => { a3d.fleetAircraftId = b.dataset.ocfleet; a3d.ui.ocPop = null; renderAirport3dUI(); }; });
+  const st = $('a3d-oc-set'); if (st) st.onclick = () => { a3d.ui.settings = !a3d.ui.settings; a3d.ui.views = false; renderAirport3dUI(); };
   const br = $('a3d-oc-bar'); if (br) br.onclick = () => { a3d.ui.bar = a3d.ui.bar === false; rerender(); };
 }
 if (typeof window !== 'undefined' && !window.__a3dImmersiveWired) {
@@ -1489,6 +1587,7 @@ export function renderAirport3dUI() {
           <div class="airport3d-stage ${a3d.ui.hudInfo ? 'hud-info-open' : ''}" id="a3d-stage-box">
             <canvas id="airport3d-gl"></canvas>
             <canvas id="airport3d-hud2d"></canvas>
+            <button class="a3d-land-exit-btn" id="a3d-land-exit-btn" aria-label="${t('メニュー・戻る', 'Menu / Quay lại', 'Menu / Exit')}">☰</button>
             <div class="a3d-minimap-wrap ${a3d.ui.map ? '' : 'hidden'} ${a3d.ui.mapBig ? 'big' : ''}" id="a3d-minimap-box" title="${t('タップ：拡大／全体切替', 'Chạm: phóng to / toàn đảo', 'Tap: zoom / island')}">
               <canvas id="a3d-minimap"></canvas>
             </div>
@@ -1506,6 +1605,7 @@ export function renderAirport3dUI() {
               <div class="hud-pill pro-only a3d-hud-secondary" id="a3d-vp-desc" style="font-family:var(--font-sans);font-size:11.5px;">
                 [${curVp.key}] ${t(curVp.ja, curVp.vi, curVp.en)} — ${t(curVp.descJa, curVp.descVi, curVp.descEn)}
               </div>
+              <button class="btn btn-sm btn-primary" id="a3d-return-vp" style="display:${a3d.camMode === 'orbit' && a3d.prevCamMode && a3d.prevCamMode !== 'orbit' ? 'inline-flex' : 'none'};pointer-events:auto;margin-left:6px;">↺ ${t('元の視点へ', 'Về góc đã chọn', 'Back to view')}</button>
             </div>
             ${isDrive && a3d.ui.pad !== false ? `
               <div class="drive-pad a3d-pad-dock" id="a3d-drive-pad">
@@ -1668,6 +1768,11 @@ export function renderAirport3dUI() {
     const lay = mount.querySelector('.a3d-layout');
     if (lay) lay.classList.toggle('land-side-open', a3d.ui.landSide);
   };
+  const landExitBtn = document.getElementById('a3d-land-exit-btn');
+  if (landExitBtn) landExitBtn.onclick = () => {
+    const menuBtn = document.getElementById('btn-mobile-menu');
+    if (menuBtn) menuBtn.click();
+  };
 
   if (isFlight) {
     document.getElementById('a3d-fleet-sel').onchange = e => { a3d.fleetAircraftId = e.target.value; };
@@ -1684,8 +1789,8 @@ export function renderAirport3dUI() {
     mount.querySelectorAll('[data-msig]').forEach(b => {
       b.onclick = () => {
         a3d.marshallerDemoSignal = b.dataset.msig || null;
-        // Watch the signal from behind the marshaller so the arm movement and the aircraft response are both visible
-        if (a3d.marshallerDemoSignal && a3d.camMode !== 'marshaller') a3d.camMode = 'marshal_rear';
+        // Only switch to marshal_rear if still on default flight_follow; preserve any viewpoint the user explicitly picked
+        if (a3d.marshallerDemoSignal && a3d.camMode === 'flight_follow') setA3dViewpoint('marshal_rear');
         mount.querySelectorAll('[data-msig]').forEach(x => x.classList.toggle('btn-primary', (x.dataset.msig || null) === a3d.marshallerDemoSignal));
         mount.querySelectorAll('[data-vp]').forEach(x => x.classList.toggle('btn-primary', x.dataset.vp === a3d.camMode));
         return;
@@ -1797,49 +1902,61 @@ export function renderAirport3dUI() {
     });
   }
 
-  // Orbit drag + smooth wheel zoom (in Drive chase/backing/top, zooms around vehicle smoothly without yanking away!)
+  const retVpBtn = document.getElementById('a3d-return-vp');
+  if (retVpBtn) retVpBtn.onclick = () => {
+    if (a3d.prevCamMode && a3d.prevCamMode !== 'orbit') setA3dViewpoint(a3d.prevCamMode);
+  };
+
+  // Orbit drag (>= 6px threshold so plain click/tap NEVER changes viewpoint) + smooth wheel zoom
   const canvas = document.getElementById('airport3d-gl');
+  let pointerDown = false;
+  let dragStart = { x: 0, y: 0 };
   canvas.onmousedown = e => {
-    a3d.dragging = true;
+    pointerDown = true;
+    a3d.dragging = false;
+    dragStart = { x: e.clientX, y: e.clientY };
     a3d.lastMouse = { x: e.clientX, y: e.clientY };
-    if (a3d.camMode !== 'orbit') {
-      if (a3d.subtab === 'drive') {
-        a3d.cam.tx = a3d.veh.x;
-        a3d.cam.ty = 2;
-        a3d.cam.tz = a3d.veh.z;
-        a3d.cam.dist = Math.max(24, Math.min(90, 32 * (a3d.driveZoom || 1)));
-      }
-      setA3dViewpoint('orbit');
-    }
   };
   canvas.onmousemove = e => {
-    if (!a3d.dragging) return;
+    if (!pointerDown) return;
+    if (!a3d.dragging) {
+      if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 6) return;
+      a3d.dragging = true;
+      enterOrbitFromCurrentCamera();
+      a3d.lastMouse = { x: e.clientX, y: e.clientY };
+      return;
+    }
     const dx = e.clientX - a3d.lastMouse.x, dy = e.clientY - a3d.lastMouse.y;
     a3d.lastMouse = { x: e.clientX, y: e.clientY };
     a3d.cam.yaw -= dx * 0.008;
-    a3d.cam.pitch = Math.max(0.10, Math.min(1.42, a3d.cam.pitch + dy * 0.006));
+    a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
   };
-  canvas.onmouseup = () => { a3d.dragging = false; };
-  canvas.onmouseleave = () => { a3d.dragging = false; };
+  canvas.onmouseup = () => { pointerDown = false; a3d.dragging = false; };
+  canvas.onmouseleave = () => { pointerDown = false; a3d.dragging = false; };
   canvas.onwheel = e => {
     e.preventDefault();
     if (a3d.subtab === 'drive' && (a3d.camMode === 'chase' || a3d.camMode === 'backing' || a3d.camMode === 'top')) {
       a3d.driveZoom = Math.max(0.55, Math.min(2.6, (a3d.driveZoom || 1.0) + e.deltaY * 0.0012));
       return;
     }
-    if (a3d.camMode !== 'orbit') setA3dViewpoint('orbit');
+    enterOrbitFromCurrentCamera();
     const factor = e.deltaY > 0 ? 1.12 : 0.89;
-    a3d.cam.dist = Math.max(18, Math.min(3800, a3d.cam.dist * factor));
+    a3d.cam.dist = Math.max(8, Math.min(3800, a3d.cam.dist * factor));
   };
 
   renderIncidentOverlay();
-  // Touch orbit (1-finger) + pinch zoom (2-finger) for iPhone / iPad
+  // Touch orbit (1-finger >= 6px) + pinch zoom (2-finger) for iPhone / iPad
   let pinchDist = 0;
+  let touchDown = false;
+  let touchStart = { x: 0, y: 0 };
   canvas.ontouchstart = e => {
     if (e.touches.length === 1) {
-      a3d.dragging = true;
+      touchDown = true;
+      a3d.dragging = false;
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     } else if (e.touches.length === 2) {
+      touchDown = false;
       a3d.dragging = false;
       pinchDist = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
@@ -1848,13 +1965,19 @@ export function renderAirport3dUI() {
     }
   };
   canvas.ontouchmove = e => {
-    if (e.touches.length === 1 && a3d.dragging) {
+    if (e.touches.length === 1 && touchDown) {
+      if (!a3d.dragging) {
+        if (Math.hypot(e.touches[0].clientX - touchStart.x, e.touches[0].clientY - touchStart.y) < 6) return;
+        a3d.dragging = true;
+        enterOrbitFromCurrentCamera();
+        a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        return;
+      }
       const dx = e.touches[0].clientX - a3d.lastMouse.x;
       const dy = e.touches[0].clientY - a3d.lastMouse.y;
-      if (Math.abs(dx) + Math.abs(dy) > 3 && a3d.camMode !== 'orbit') setA3dViewpoint('orbit');
       a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       a3d.cam.yaw -= dx * 0.008;
-      a3d.cam.pitch = Math.max(0.10, Math.min(1.42, a3d.cam.pitch + dy * 0.006));
+      a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
     } else if (e.touches.length === 2 && pinchDist > 0) {
       const d = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
@@ -1862,11 +1985,11 @@ export function renderAirport3dUI() {
       );
       const ratio = pinchDist / Math.max(10, d);
       pinchDist = d;
-      if (a3d.camMode !== 'orbit') setA3dViewpoint('orbit');
-      a3d.cam.dist = Math.max(18, Math.min(3800, a3d.cam.dist * ratio));
+      enterOrbitFromCurrentCamera();
+      a3d.cam.dist = Math.max(8, Math.min(3800, a3d.cam.dist * ratio));
     }
   };
-  canvas.ontouchend = () => { a3d.dragging = false; pinchDist = 0; };
+  canvas.ontouchend = () => { touchDown = false; a3d.dragging = false; pinchDist = 0; };
 
   startAirport3dLoop();
 }

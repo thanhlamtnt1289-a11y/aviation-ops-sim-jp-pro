@@ -202,6 +202,30 @@ export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fus
   ];
 }
 
+// World-space ERA polygon for a spot entry in A3D_SPOTS (identical params to AirportScene3D rendering)
+export function getSpotEraPolygon(spot) {
+  const halfSpan = spot.wingHalf || 18;
+  const halfL = spot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
+  const ecz = spot.eraCz ?? spot.cz;
+  const fuseR = halfSpan > 20 ? 2.6 : 1.9;
+  const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR);
+  return localPts.map(([lx, lz]) => [spot.cx + lx, ecz + lz]);
+}
+
+// Pure ray-casting point-in-polygon check against the real wing-hugging ERA polygon
+export function isInsideEra(x, z, spot) {
+  const poly = getSpotEraPolygon(spot);
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], zi = poly[i][1];
+    const xj = poly[j][0], zj = poly[j][1];
+    const intersect = ((zi > z) !== (zj > z)) &&
+      (x < ((xj - xi) * (z - zi)) / (zj - zi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
 function populateTextbookSpotMarkings(group, opts = {}) {
   const halfL = opts.halfL || 32.0;
   const halfSpan = opts.halfSpan || 30.5;

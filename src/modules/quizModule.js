@@ -96,6 +96,7 @@ export function openQuizTopic(topic = 'all') {
   quizState.topic = topic;
   quizState.idx = 0;
   renderQuizModule();
+  if (typeof window !== 'undefined') window.scrollTo(0, 0);
 }
 export function openQuizExam() {
   stopQuizTimer();
@@ -103,6 +104,7 @@ export function openQuizExam() {
   quizState.examActive = false;
   quizState.examFinished = false;
   renderQuizModule();
+  if (typeof window !== 'undefined') window.scrollTo(0, 0);
 }
 
 export function openNgoExamMode() {
@@ -111,6 +113,7 @@ export function openNgoExamMode() {
   quizState.topic = 'ngo_driving';
   quizState.idx = 0;
   renderQuizModule();
+  if (typeof window !== 'undefined') window.scrollTo(0, 0);
 }
 
 function renderVisual(visualKey) {
@@ -163,6 +166,7 @@ function startTimedExam(pool, count, minutes, examType) {
     if (quizState.examRemainingSec <= 0) finishTimedExam();
   }, 1000);
   renderQuizModule();
+  if (typeof window !== 'undefined') window.scrollTo(0, 0);
 }
 
 function finishTimedExam() {
@@ -192,6 +196,7 @@ function finishTimedExam() {
   saveState();
   updateProgressBadges();
   renderQuizModule();
+  if (typeof window !== 'undefined') window.scrollTo(0, 0);
 }
 
 export function renderQuizModule() {

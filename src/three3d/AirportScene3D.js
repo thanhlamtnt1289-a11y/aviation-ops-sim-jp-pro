@@ -22,7 +22,7 @@ import {
   createArticulatedCrew3D,
   animateCrewSignal
 } from './crewBuilder3D.js';
-import { computeWingHuggingEraPolyline } from './TurnaroundScene3D.js';
+import { computeWingHuggingEraPolyline, isInsideEra } from './TurnaroundScene3D.js';
 import { buildGse, buildTurnaroundGseMesh } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
 
@@ -881,8 +881,11 @@ export class AirportScene3D {
 
       const bodyW = fuseR + 6.8;
       const wingW = halfSpan + 3.8;
-      addDashedBox(sp.cx - (wingW - 0.5), ecz + halfL * 0.45, sp.cx - (bodyW + 1.8), ecz + halfL + 6.5);
-      addDashedBox(sp.cx - (wingW - 0.5), ecz - (halfL + 3.5), sp.cx - (bodyW + 1.8), ecz - 12.5);
+      // Only forward-of-wing ESA staging bays (no rear ESA inside the taxi-in wing-sweep corridor!)
+      // Starboard (-X) forward ESA: x in [cx-(wingW-0.5), cx-(bodyW+1.8)], z in [ecz+halfL*0.636, ecz+halfL+7.5] (Spot 7: [-45.8,-21.2] x [16.8,38.5])
+      addDashedBox(sp.cx - (wingW - 0.5), ecz + halfL * 0.636, sp.cx - (bodyW + 1.8), ecz + halfL + 7.5);
+      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings (Spot 7: [2.4,25.8] x [29.5,38.5])
+      addDashedBox(sp.cx + (bodyW + 3.0), ecz + halfL - 1.5, sp.cx + (wingW - 0.5), ecz + halfL + 7.5);
     });
 
     // Helper for painted stand badges, lead-in lines & authentic Wing-Hugging Open-Back Red ERA across T1, Pier, T2, Remote & Cargo!
@@ -1224,7 +1227,7 @@ export class AirportScene3D {
     this.dynamicGroup.add(this.spot7Tug);
 
     this.deiceTruck = createGseMesh('deice');
-    this.deiceTruck.position.set(-20, 0, 5);
+    this.deiceTruck.position.set(-41, 0, 34);
     this.dynamicGroup.add(this.deiceTruck);
 
     // Chocks & Safety Cones
@@ -1756,16 +1759,25 @@ export class AirportScene3D {
       doorL1: { x: X0 + r + 0.25, z: W('doorL1'), h: ap.doorL1.y * s - 1.25 },
       cargoSill: ap.cargoFwd.y * s
     };
-    L.loaderStandby = { x: L.loader.x - 12.5, z: L.loader.z + 3.5 };
+    // Standby positions strictly inside forward-of-wing ESA boxes with >= 1.2m Box3 clearance between every pair of vehicles:
+    // Front -X ESA: x in [-45.8, -21.2], z in [16.8, 38.5]
+    //   Col 1 (inner, yaw=PI/2): gpu, catering, loader, belt, lav
+    //   Col 2 (mid, yaw=0): dollyTrain (len 15.3m)
+    //   Col 3 (outer, yaw=0): beltTractor (len 15.3m)
+    //   Top-left (yaw=PI/2): fuel/hydrant above the two dolly trains
+    // Front +X ESA: x in [2.4, 25.8], z in [29.5, 38.5] (tug + water)
+    L.gpuStandby = { x: X0 - 16.0, z: 36.2 };
+    L.catStandby = { x: X0 - 16.0, z: 32.0 };
+    L.loaderStandby = { x: X0 - 16.0, z: 27.2 };
+    L.beltStandby = { x: X0 - 16.5, z: 22.8 };
+    L.lavStandby = { x: X0 - 16.0, z: 18.8 };
+    L.dollyStandby = { x: X0 - 24.0, z: 23.0 };
+    L.beltTractorStandby = { x: X0 - 29.2, z: 23.0 };
+    L.fuelStandby = { x: X0 - 27.0, z: 35.8 };
     L.dolly = { x: L.loader.x - 6.8, z: L.loader.z - 0.5 };
-    L.beltStandby = { x: L.belt.x - 12.0, z: L.belt.z - 4.3 };
     L.beltTractor = { x: L.belt.x - 6.2, z: L.belt.z - 0.6 };
-    L.gpuStandby = { x: X0 - r - 15.5, z: noseZ + 6.5 };
-    L.catStandby = { x: X0 - r - 16.5, z: L.cat.z + 7.5 };
-    L.fuelStandby = { x: L.fuel.x - 8.0, z: L.fuel.z - 26 };
-    L.lavStandby = { x: L.lav.x - 10, z: L.lav.z - 8 };
-    L.waterStandby = { x: L.water.x + 11, z: L.water.z - 7 };
-    L.tugStandby = { x: X0 + r + 12.5, z: noseZ + 8 };
+    L.tugStandby = { x: X0 + 20.5, z: 34.0 };
+    L.waterStandby = { x: X0 + 31.0, z: 34.0 };
     this.spot7Layout = L;
 
     // Type-specific nose-wheel stop bar (yellow "T") on the Spot 7 lead-in line — the marshaller drill target
@@ -1967,14 +1979,42 @@ export class AirportScene3D {
     };
     // Drive a vehicle from its ESA standby box to its docking point (u: 0 = standby, 1 = docked)
     const drive = (mesh, from, to, yaw, u) => stage(mesh, lerp(from.x, to.x, ease(u)), lerp(from.z, to.z, ease(u)), yaw);
+    // Multi-waypoint drive so aft-of-wing GSE route around the wingtip instead of cutting under wings/engines
+    const drivePath = (mesh, pts, dockYaw, u) => {
+      const eu = ease(u);
+      if (eu <= 0.001) return stage(mesh, pts[0].x, pts[0].z, dockYaw);
+      if (eu >= 0.999) return stage(mesh, pts[pts.length - 1].x, pts[pts.length - 1].z, dockYaw);
+      const segs = [];
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+        segs.push(len);
+        total += len;
+      }
+      let d = eu * total;
+      for (let i = 0; i < segs.length; i++) {
+        if (d <= segs[i] || i === segs.length - 1) {
+          const f = segs[i] > 1e-4 ? d / segs[i] : 1;
+          const x = lerp(pts[i].x, pts[i + 1].x, f);
+          const z = lerp(pts[i].z, pts[i + 1].z, f);
+          const segYaw = Math.atan2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+          return stage(mesh, x, z, i === segs.length - 1 && f > 0.7 ? dockYaw : segYaw);
+        }
+        d -= segs[i];
+      }
+    };
+    const clearXNeg = L.x0 - (L.halfSpan + 4.5);
+    const clearXPos = L.x0 + (L.halfSpan + 4.5);
+    const aroundWingNeg = (from, to) => [from, { x: clearXNeg, z: from.z }, { x: clearXNeg, z: to.z }, to];
+    const aroundWingPos = (from, to) => [from, { x: clearXPos, z: from.z }, { x: clearXPos, z: to.z }, to];
 
     // Default: every vehicle waits in its ESA standby box outside the ERA
     stage(this.spot7Gpu, L.gpuStandby.x, L.gpuStandby.z, PI * 0.5);
     stage(this.spot7Catering, L.catStandby.x, L.catStandby.z, PI / 2);
-    stage(this.spot7DollyTrain, L.dolly.x - 6.0, L.dolly.z + 3.0, 0);
+    stage(this.spot7DollyTrain, L.dollyStandby.x, L.dollyStandby.z, 0);
     stage(this.spot7Belt, L.beltStandby.x, L.beltStandby.z, PI / 2);
-    stage(this.spot7BeltTractor, L.beltTractor.x - 6.0, L.beltTractor.z - 3.0, 0);
-    stage(this.spot7Hydrant, L.fuelStandby.x, L.fuelStandby.z, 0);
+    stage(this.spot7BeltTractor, L.beltTractorStandby.x, L.beltTractorStandby.z, 0);
+    stage(this.spot7Hydrant, L.fuelStandby.x, L.fuelStandby.z, PI / 2);
     stage(this.spot7Lav, L.lavStandby.x, L.lavStandby.z, PI / 2);
     stage(this.spot7Water, L.waterStandby.x, L.waterStandby.z, -PI / 2);
     stage(this.spot7Tug, L.tugStandby.x, L.tugStandby.z, -PI / 2);
@@ -2007,8 +2047,13 @@ export class AirportScene3D {
       ldUd.uldMesh.position.z = uldZ;
     };
     const dockBelt = (u, dir) => {
-      drive(this.spot7Belt, L.beltStandby, L.belt, PI / 2, u);
-      drive(this.spot7BeltTractor, { x: L.beltTractor.x - 6.0, z: L.beltTractor.z - 3.0 }, L.beltTractor, 0, u);
+      if (L.isBeltOnly) {
+        drive(this.spot7Belt, L.beltStandby, L.belt, PI / 2, u);
+        drive(this.spot7BeltTractor, L.beltTractorStandby, L.beltTractor, 0, u);
+      } else {
+        drivePath(this.spot7Belt, aroundWingNeg(L.beltStandby, L.belt), PI / 2, u);
+        drivePath(this.spot7BeltTractor, aroundWingNeg(L.beltTractorStandby, L.beltTractor), 0, u);
+      }
       if (u >= 0.92 && beltUd.boomGroup) {
         beltUd.boomGroup.rotation.x = -beltUd.dockAng;
         beltUd.bags.forEach((b, bi) => {
@@ -2037,7 +2082,7 @@ export class AirportScene3D {
 
     if (!isFlight) {
       const drvSc = state.ngoLiveAc || null;
-      const isDep = drvSc && (drvSc.mode === 'pushback' || drvSc.mode === 'taxi_cross' || drvSc.mode === 'runup');
+      const isDep = drvSc && drvSc.mode !== 'parked';
       if (!isDep) {
         loaderAt(1, sillLift, -1.2);
         dockGpu(1);
@@ -2052,6 +2097,12 @@ export class AirportScene3D {
         }
       }
       return { cargoOpen: !isDep, galleyOpen: false };
+    }
+
+    // Marshal lead-in drill: aircraft is moving into spot → all GSE must remain outside ERA in ESA
+    if (state.marshalDrill && state.marshalDrill.active) {
+      loaderAt(0, 0.85, -1.2);
+      return { cargoOpen: false, galleyOpen: false };
     }
 
     let cargoOpen = false, galleyOpen = false;
@@ -2073,7 +2124,7 @@ export class AirportScene3D {
         ? (ph === 5 ? (-1.2 + ((cyc - 0.42) / 0.3) * 4.2) : (3.0 - ((cyc - 0.42) / 0.3) * 4.2))
         : -1.2;
       loaderAt(app, app >= 0.95 ? (0.72 + liftFrac * (sillLift - 0.72)) : 0.85, uldZ);
-      if (!L.isBeltOnly) drive(this.spot7DollyTrain, { x: L.dolly.x - 6.0, z: L.dolly.z + 3.0 }, L.dolly, 0, app);
+      if (!L.isBeltOnly) drive(this.spot7DollyTrain, L.dollyStandby, L.dolly, 0, app);
       dockBelt(app, ph === 5 ? 1 : -1);
     } else if (ph === 4) {
       // Servicing: catering R1, hydrant fuel under starboard wing, lav & potable water at aft panels
@@ -2090,19 +2141,20 @@ export class AirportScene3D {
         catUd.scissorPivot.scale.y = Math.max(0.3, catUd.vanGroup.position.y - 0.92);
         catUd.outriggers.forEach(o => { o.group.visible = true; o.group.scale.x = 1.0; });
       }
-      drive(this.spot7Hydrant, L.fuelStandby, L.fuel, 0, app);
+      drivePath(this.spot7Hydrant, aroundWingNeg(L.fuelStandby, L.fuel), 0, app);
       if (app >= 0.92 && fuelUd.fuelHookups) {
         fuelUd.fuelHookups.visible = true;
         fuelUd.liftDeck.position.y = fuelUd.dockDeckY;
       }
-      drive(this.spot7Lav, L.lavStandby, L.lav, PI / 2, app);
+      drivePath(this.spot7Lav, aroundWingNeg(L.lavStandby, L.lav), PI / 2, app);
       if (app >= 0.92 && lavUd.serviceHose) { lavUd.serviceHose.visible = true; lavUd.serviceLift.position.y = lavUd.dockLiftY; }
-      drive(this.spot7Water, L.waterStandby, L.water, -PI / 2, app);
+      drivePath(this.spot7Water, aroundWingPos(L.waterStandby, L.water), -PI / 2, app);
       if (app >= 0.92 && watUd.serviceHose) { watUd.serviceHose.visible = true; watUd.serviceLift.position.y = watUd.dockLiftY; }
     } else if (ph === 6) {
       // Departure prep: GSE withdraws to ESA, pushback tug couples to nose gear
       dockGpu(1 - p);
       loaderAt(1 - p, 0.85, -1.2);
+      if (!L.isBeltOnly) drive(this.spot7DollyTrain, L.dollyStandby, L.dolly, 0, 1 - p);
       dockBelt(1 - p, 1);
       const tugU = Math.min(1, p * 1.4);
       stage(this.spot7Tug, lerp(L.tugStandby.x, 0, ease(tugU)), lerp(L.tugStandby.z, L.tugCoupleZ, ease(tugU)), tugU > 0.6 ? PI : -PI / 2 + (PI / 2) * ease((tugU - 0.2) / 0.4));
@@ -2116,8 +2168,8 @@ export class AirportScene3D {
       if (tugUd.beacon) tugUd.beacon.visible = Math.floor(tSec * 4.5) % 2 === 0;
     } else if (ph === 8) {
       loaderAt(0, 0.85, -1.2);
-      const u = Math.min(1, p * 2.5);
-      stage(this.spot7Tug, lerp(-16, -24, u), lerp(-58, -38, u), 0);
+      const u = Math.min(1, p * 2.0);
+      drivePath(this.spot7Tug, [{ x: -16, z: -58 }, { x: clearXPos, z: -42 }, { x: clearXPos, z: L.tugStandby.z }, L.tugStandby], -PI / 2, u);
     }
 
     return { cargoOpen, galleyOpen };
@@ -2518,10 +2570,24 @@ export class AirportScene3D {
       Object.entries(this.towedCartPools || {}).forEach(([dtKey, pool]) => {
         const usePool = showCarts && dtKey === activeDollyType;
         pool.forEach((cart, ci) => {
-          if (usePool && state.cartPoses[ci]) {
+          const cp = state.cartPoses[ci];
+          if (usePool && cp) {
             cart.visible = true;
-            cart.position.set(state.cartPoses[ci].x, 0, state.cartPoses[ci].z);
-            cart.rotation.y = Math.PI / 2 - state.cartPoses[ci].heading;
+            const visPhi = cp.heading + (cp.visualSway || 0);
+            cart.position.set(cp.x, 0, cp.z);
+            cart.rotation.y = Math.PI / 2 - visPhi;
+            // Aim articulated drawbar directly at parent hitch H_i so tip never gaps or clips
+            const piv = cart.userData && cart.userData.drawbarPivot;
+            if (piv && cp.hx != null && cp.hz != null) {
+              const pz = cart.userData.pivotZ || 0;
+              const pvX = cp.x + Math.cos(visPhi) * pz;
+              const pvZ = cp.z + Math.sin(visPhi) * pz;
+              const barWorldHdg = Math.atan2(cp.hz - pvZ, cp.hx - pvX);
+              let relYaw = visPhi - barWorldHdg;
+              while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+              while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+              piv.rotation.y = relYaw;
+            }
           } else {
             cart.visible = false;
           }
@@ -2543,10 +2609,11 @@ export class AirportScene3D {
               sClone.visible = true;
               grp.add(sClone);
             } else {
-              const wb = (DOLLY_TYPES[wd.type] || DOLLY_TYPES.ake).wheelBase;
+              const ds = DOLLY_TYPES[wd.type] || DOLLY_TYPES.ake;
+              const pitch = (ds.pivotZ || 1.2) + (ds.drawbarLen || 0.95) + (ds.axleToRear || 1.32);
               for (let ui = 0; ui < wd.count; ui++) {
                 const uMesh = createDollyUnit3D(wd.type, ui);
-                uMesh.position.set(0, 0, -ui * wb);
+                uMesh.position.set(0, 0, -ui * pitch);
                 grp.add(uMesh);
               }
             }
@@ -2719,9 +2786,18 @@ export class AirportScene3D {
     const nowMs = now || performance.now();
     const dt = this._lastCamMs ? Math.min(0.1, Math.max(0.001, (nowMs - this._lastCamMs) / 1000)) : 0.016;
     this._lastCamMs = nowMs;
+    // Ease orbit FOV smoothly from previous viewpoint FOV to 48° over 0.6s (zero FOV snap on drag start)
+    if (state.camMode === 'orbit' && state.cam && state.cam.fovFrom != null && state.cam.fovBlendT < 0.6) {
+      state.cam.fovBlendT = Math.min(0.6, state.cam.fovBlendT + dt);
+      const u0 = state.cam.fovBlendT / 0.6;
+      const u = u0 * u0 * (3 - 2 * u0);
+      state.cam.fov = state.cam.fovFrom + (48 - state.cam.fovFrom) * u;
+      targetCam.fov = state.cam.fov;
+    }
     const tp = targetCam.pos, tt = targetCam.target;
     tp[1] = Math.max(1.3, tp[1]); // never below eye height / ground
     const modeKey = `${state.camMode}|${state.subtab}`;
+    const isCrewPov = targetCam.povKind === 'marshaller' || targetCam.povKind === 'headset' || targetCam.povKind === 'loadmaster';
     if (!this.smoothCam || state.dragging) {
       this.smoothCam = { pos: [...tp], target: [...tt], fov: targetCam.fov };
       this._camTrans = null;
@@ -2730,8 +2806,15 @@ export class AirportScene3D {
       // Far jumps (e.g. island overview → marshaller) cut instantly; near ones blend in 0.6s
       this._camTrans = jump > 450 ? null : { from: { pos: [...this.smoothCam.pos], target: [...this.smoothCam.target], fov: this.smoothCam.fov }, t: 0, dur: 0.6 };
       if (!this._camTrans) this.smoothCam = { pos: [...tp], target: [...tt], fov: targetCam.fov };
+    } else if (isCrewPov && !this._camTrans && this._lastTargetPos) {
+      // Smooth 0.6s glide when attached crew member repositions > 3m between turnaround phases
+      const crewJump = Math.hypot(tp[0] - this._lastTargetPos[0], tp[1] - this._lastTargetPos[1], tp[2] - this._lastTargetPos[2]);
+      if (crewJump > 3.0) {
+        this._camTrans = { from: { pos: [...this.smoothCam.pos], target: [...this.smoothCam.target], fov: this.smoothCam.fov }, t: 0, dur: 0.6 };
+      }
     }
     this._camModeKey = modeKey;
+    this._lastTargetPos = [...tp];
     if (this._camTrans) {
       const tr = this._camTrans;
       tr.t += dt;
