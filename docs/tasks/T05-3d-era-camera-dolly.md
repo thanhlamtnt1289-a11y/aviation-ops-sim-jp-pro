@@ -128,3 +128,47 @@ Mỗi bước thời gian, lần lượt từ toa 1 tới toa N:
 - [ ] Không hồi quy T02/T02b: không cuộn ngang ở 375/390/430/820/1180/1440 px; desktop 1440×900 các màn ngoài 3D không đổi.
 - [ ] Không lỗi console JA/VI/EN; `node --check` các file .js đã sửa; `python3 scripts/build_singlefile.py` OK.
 - [ ] PR có mục **Cần Claude xác minh** (đặc biệt: kích thước `drawbarLen/axleToRear` lấy từ đâu, vị trí ESA bên +X).
+
+---
+
+## Vòng 2 — kết quả review PR T05 (Claude, 2026-11-29) — sửa tiếp trên cùng nhánh `agent/T05-3d-era-camera-dolly`
+
+### Đã đạt (giữ nguyên)
+- Không xe nào đứng trong ERA; ô ESA không chạm vạch ERA; GSE đứng chờ trong pha 0–1 và khi tập dẫn máy bay.
+- Click 10 lần lên khung 3D không đổi góc nhìn; nút "↺ Về góc đã chọn" hoạt động.
+- Dolly: chạy đúng code PR trong Node: cua 90° tiến → góc khớp lớn nhất ~41° rồi về 0°, mũi càng luôn trùng móc (sai số 0); lùi thẳng giữ thẳng; lùi có lái → gập tới 78° + cảnh báo ≥ 62° (đúng vật lý).
+- iPhone ngang: 3D không cuộn, 1 thanh điều khiển, nút ☰ luôn thấy, nhãn 12px, nút 46px. W&B: mọi chữ SVG ≥ 12.3px, điểm TOW tự vào giữa. Thi bấm giờ mở ra ở đầu trang.
+
+### R1 — Vị trí chờ phía sau nằm trên đường cánh máy bay khi lăn vào (chặn merge)
+Máy bay vào Spot 7 **đầu trước, từ phía −z** (đường `taxiIn` đi thẳng theo x = −10 từ z = −235 lên z ≈ 10). Khi lăn vào, cánh quét toàn bộ dải `|x − X0| ≤ nửa sải cánh` ở **phía sau vị trí cánh khi đỗ**. Ô ESA phía sau (z −50.5…−25.2) nằm đúng trong dải đó → xe đứng chờ ở đây sẽ bị cánh quét trúng (Claude đã yêu cầu dùng ô này ở vòng 1 — đây là lỗi của đặc tả, cần sửa lại):
+
+| Máy bay (nửa sải cánh) | Xe nằm trên đường cánh khi lăn vào (khoảng cách tới tâm đường lead-in) |
+|---|---|
+| A320 / A321 / B738 (17.9 m), E190 (14.4 m) | belt (−15 m), hydrant (−15.5 m), water (+16.5 m) |
+| B763 (23.8 m), B788/B789 (30.1 m), B77W/A359/B77F (32.4 m) | belt, xe kéo belt (−25 m), hydrant, lav (−25 m), water |
+
+Yêu cầu:
+1. **Bỏ mọi vị trí chờ phía sau cánh.** Mọi xe chờ ở: ô ESA phía trước −X (cạnh mũi, z ≥ mép trước cánh khi đỗ), hoặc ngoài dải cánh lớn nhất: `|x − X0| ≥ 32.4 + 3 = 35.4 m` (tức x ≤ −45.4 hoặc x ≥ 25.4). Xe nước (+X): đặt phía trước +X ngoài vùng PBB hoặc x ≥ 25.4.
+2. Ô ESA vẽ trên mặt đất phải khớp với vị trí chờ mới; bỏ hoặc dời 2 ô ESA phía sau ra ngoài dải cánh.
+3. Khi xe từ chỗ chờ vào cửa (pha ≥ 2), không đi đường thẳng xuyên dưới cánh/động cơ: đi qua 1–2 điểm trung gian bên ngoài đầu cánh rồi mới vào cửa.
+4. **Sửa `scripts/check_era_standby.mjs`**: hiện script chép cứng toạ độ và giống nhau cho mọi máy bay nên không bắt được lỗi. Phải: (a) đọc toạ độ chờ thật từ `AirportScene3D.js` (parse `L.xxxStandby` hoặc tách hàm layout thuần ra file riêng để import); (b) với từng loại máy bay trong `AIRCRAFT_3D_SPECS`, kiểm tra thêm **dải quét khi lăn vào**: báo lỗi nếu `|x − X0| < nửa sải cánh + 3` và `z <` vị trí cánh khi đỗ; (c) exit 1 nếu có lỗi.
+
+### R2 — Bắt đầu kéo/cuộn từ góc nhìn ngang mắt vẫn nhảy hình
+Đo trên desktop (máy bay đứng yên, kéo 8 px): khung hình đổi **34%** ở góc marshaller, **31%** tháp, **23%** phi công (flight_follow 7%). Một nấc cuộn chuột: 22–25%.
+Nguyên nhân trong `enterOrbitFromCurrentCamera()`: (a) orbit chỉ cho camera **cao hơn** tâm (`pitch ≥ 0.06`) nên khi đang nhìn lên máy bay (camera thấp hơn tâm), camera bị lật lên cao; (b) tâm orbit = điểm đang nhìn (có thể là máy bay ở xa hàng trăm mét) → bán kính quá lớn; (c) FOV orbit cố định 48° trong khi marshaller 55°, phi công 58°.
+Yêu cầu: cho `pitch` âm (tối thiểu −1.2 rad, camera không xuống dưới 1.3 m); nếu khoảng cách tới tâm > 60 m thì đặt tâm orbit ở điểm cách camera 25 m theo hướng nhìn; giữ FOV hiện tại khi vừa chuyển sang orbit rồi lướt dần về 48° trong 0.6 s. **Tiêu chí:** kéo 8 px từ mọi góc → khung hình đổi < 8%.
+
+### R3 — iPhone dọc: thanh điều khiển trong khung 3D bị tràn và trùng nút (hồi quy)
+Thêm nút tốc độ/máy bay/cài đặt vào thanh trong khung làm thanh này có 8 nút dọc (8 × 46 px) → trên iPhone SE cao hơn khung 3D (374 px), nút trên cùng bị nút ⓘ che. Đồng thời thanh cũ (▶ 1x A320 🎥 🗺 ⚙) vẫn hiện ngay phía trên → **trùng nút**.
+Yêu cầu: chỉ thêm 3 nút mới (tốc độ, máy bay, ⚙) vào thanh trong khung **khi xoay ngang**; ở dọc giữ như trước T05 (hoặc ẩn thanh cũ và cho thanh trong khung nằm ngang, cuộn ngang). Không nút nào bị che bởi HUD ⓘ.
+
+### R4 — Góp ý thêm (không chặn merge)
+- Càng kéo hiện luôn thẳng hàng với thân dolly (mô hình 1 khớp/toa). Dolly mâm xoay thật có 2 khớp (càng + trục trước, rồi thân) nên khi cua càng gập so với thân — có thể làm ở task sau.
+- Lùi đoàn nhiều dolly gập rất nhanh (đúng vật lý). Nếu quy định sân đỗ NGO cấm lùi khi kéo đoàn dolly thì nên chặn hoặc cảnh báo ngay khi lùi với ≥ 2 dolly (kiểm tra lại trong tài liệu NGO trước khi làm).
+
+### Nghiệm thu vòng 2
+- [ ] `node scripts/check_era_standby.mjs` bắt được lỗi cũ (chạy thử trên commit `6165b12` phải FAIL), và PASS sau khi sửa — cả kiểm tra ERA lẫn dải quét khi lăn vào, cho cả 10 loại máy bay.
+- [ ] Clip A320 và B77W lăn vào Spot 7: không xe nào nằm dưới đường cánh.
+- [ ] Kéo 8 px từ marshaller / tháp / phi công / flight_follow: khung hình đổi < 8% (ghi số đo vào PR).
+- [ ] iPhone SE 375×667 và iPhone 15 390×844 dọc: không trùng nút, không nút nào bị che; xoay ngang giữ như hiện tại.
+- [ ] Tăng `CACHE_NAME` v34 → v35, build lại bản offline.

@@ -881,15 +881,11 @@ export class AirportScene3D {
 
       const bodyW = fuseR + 6.8;
       const wingW = halfSpan + 3.8;
-      const wingTipTrailZ = -halfSpan * 0.32 - 4.8;
-      const rearEsaMaxZ = ecz + wingTipTrailZ - 2.0;
-      const rearEsaMinZ = ecz - (halfL + 3.5);
-      // Starboard (-X) forward & aft ESA staging bays — strictly outside the red ERA
-      addDashedBox(sp.cx - (wingW - 0.5), ecz + halfL * 0.45, sp.cx - (bodyW + 1.8), ecz + halfL + 6.5);
-      addDashedBox(sp.cx - (wingW - 0.5), rearEsaMinZ, sp.cx - (bodyW + 1.8), rearEsaMaxZ);
-      // Port (+X) aft ESA staging bay (water truck) & forward tug ESA bay — outside both ERA and PBB zone
-      addDashedBox(sp.cx + (bodyW + 1.8), rearEsaMinZ, sp.cx + (wingW - 0.5), rearEsaMaxZ);
-      addDashedBox(sp.cx + (bodyW + 3.0), ecz + halfL - 1.5, sp.cx + (bodyW + 12.0), ecz + halfL + 6.5);
+      // Only forward-of-wing ESA staging bays (no rear ESA inside the taxi-in wing-sweep corridor!)
+      // Starboard (-X) forward ESA: x in [cx-(wingW-0.5), cx-(bodyW+1.8)], z in [ecz+halfL*0.60, ecz+halfL+6.5]
+      addDashedBox(sp.cx - (wingW - 0.5), ecz + halfL * 0.60, sp.cx - (bodyW + 1.8), ecz + halfL + 6.5);
+      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings
+      addDashedBox(sp.cx + (bodyW + 3.0), ecz + halfL - 1.5, sp.cx + (wingW - 0.5), ecz + halfL + 6.5);
     });
 
     // Helper for painted stand badges, lead-in lines & authentic Wing-Hugging Open-Back Red ERA across T1, Pier, T2, Remote & Cargo!
@@ -1231,7 +1227,7 @@ export class AirportScene3D {
     this.dynamicGroup.add(this.spot7Tug);
 
     this.deiceTruck = createGseMesh('deice');
-    this.deiceTruck.position.set(-38, 0, 32);
+    this.deiceTruck.position.set(-41, 0, 34);
     this.dynamicGroup.add(this.deiceTruck);
 
     // Chocks & Safety Cones
@@ -1763,23 +1759,21 @@ export class AirportScene3D {
       doorL1: { x: X0 + r + 0.25, z: W('doorL1'), h: ap.doorL1.y * s - 1.25 },
       cargoSill: ap.cargoFwd.y * s
     };
-    // Standby positions strictly inside Spot 7 ESA boxes (outside red ERA for ALL 10 aircraft types)
-    // Front -X ESA: x in [-45.8, -21.2], z in [9.55, 37.5]
-    // Rear  -X ESA: x in [-45.8, -21.2], z in [-50.5, -25.2]
-    // Rear  +X ESA: x in [1.2, 25.8],    z in [-50.5, -25.2]
-    // Front +X Tug ESA: x in [2.4, 11.4], z in [29.5, 37.5]
-    L.gpuStandby = { x: X0 - 15.0, z: 33.0 };
-    L.catStandby = { x: X0 - 15.0, z: 26.0 };
-    L.loaderStandby = { x: X0 - 15.5, z: 18.5 };
-    L.dollyStandby = { x: X0 - 24.5, z: 18.5 };
+    // Standby positions strictly inside forward-of-wing ESA boxes (outside red ERA AND clear of taxi-in wing-sweep corridor for ALL 10 aircraft types)
+    // Front -X ESA: x in [-45.8, -21.2], z in [15.4, 37.5] (all z >= 18.0 > every aircraft's parked wing leading edge)
+    // Front +X ESA: x in [2.4, 25.8],    z in [29.5, 37.5] (forward of PBB zone & parked wings)
+    L.gpuStandby = { x: X0 - 14.5, z: 34.5 };
+    L.catStandby = { x: X0 - 14.5, z: 29.0 };
+    L.loaderStandby = { x: X0 - 14.5, z: 23.5 };
+    L.beltStandby = { x: X0 - 14.5, z: 18.0 };
+    L.dollyStandby = { x: X0 - 25.0, z: 34.5 };
+    L.fuelStandby = { x: X0 - 25.0, z: 29.0 };
+    L.lavStandby = { x: X0 - 25.0, z: 23.5 };
+    L.beltTractorStandby = { x: X0 - 25.0, z: 18.0 };
     L.dolly = { x: L.loader.x - 6.8, z: L.loader.z - 0.5 };
-    L.beltStandby = { x: X0 - 15.0, z: -29.5 };
-    L.beltTractorStandby = { x: X0 - 25.0, z: -29.5 };
     L.beltTractor = { x: L.belt.x - 6.2, z: L.belt.z - 0.6 };
-    L.fuelStandby = { x: X0 - 15.5, z: -37.5 };
-    L.lavStandby = { x: X0 - 25.0, z: -37.5 };
-    L.waterStandby = { x: X0 + 16.5, z: -30.0 };
     L.tugStandby = { x: X0 + 16.5, z: 33.5 };
+    L.waterStandby = { x: X0 + 24.5, z: 33.5 };
     this.spot7Layout = L;
 
     // Type-specific nose-wheel stop bar (yellow "T") on the Spot 7 lead-in line — the marshaller drill target
@@ -1981,6 +1975,34 @@ export class AirportScene3D {
     };
     // Drive a vehicle from its ESA standby box to its docking point (u: 0 = standby, 1 = docked)
     const drive = (mesh, from, to, yaw, u) => stage(mesh, lerp(from.x, to.x, ease(u)), lerp(from.z, to.z, ease(u)), yaw);
+    // Multi-waypoint drive so aft-of-wing GSE route around the wingtip instead of cutting under wings/engines
+    const drivePath = (mesh, pts, dockYaw, u) => {
+      const eu = ease(u);
+      if (eu <= 0.001) return stage(mesh, pts[0].x, pts[0].z, dockYaw);
+      if (eu >= 0.999) return stage(mesh, pts[pts.length - 1].x, pts[pts.length - 1].z, dockYaw);
+      const segs = [];
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+        segs.push(len);
+        total += len;
+      }
+      let d = eu * total;
+      for (let i = 0; i < segs.length; i++) {
+        if (d <= segs[i] || i === segs.length - 1) {
+          const f = segs[i] > 1e-4 ? d / segs[i] : 1;
+          const x = lerp(pts[i].x, pts[i + 1].x, f);
+          const z = lerp(pts[i].z, pts[i + 1].z, f);
+          const segYaw = Math.atan2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+          return stage(mesh, x, z, i === segs.length - 1 && f > 0.7 ? dockYaw : segYaw);
+        }
+        d -= segs[i];
+      }
+    };
+    const clearXNeg = L.x0 - (L.halfSpan + 4.5);
+    const clearXPos = L.x0 + (L.halfSpan + 4.5);
+    const aroundWingNeg = (from, to) => [from, { x: clearXNeg, z: from.z }, { x: clearXNeg, z: to.z }, to];
+    const aroundWingPos = (from, to) => [from, { x: clearXPos, z: from.z }, { x: clearXPos, z: to.z }, to];
 
     // Default: every vehicle waits in its ESA standby box outside the ERA
     stage(this.spot7Gpu, L.gpuStandby.x, L.gpuStandby.z, PI * 0.5);
@@ -2021,8 +2043,13 @@ export class AirportScene3D {
       ldUd.uldMesh.position.z = uldZ;
     };
     const dockBelt = (u, dir) => {
-      drive(this.spot7Belt, L.beltStandby, L.belt, PI / 2, u);
-      drive(this.spot7BeltTractor, L.beltTractorStandby, L.beltTractor, 0, u);
+      if (L.isBeltOnly) {
+        drive(this.spot7Belt, L.beltStandby, L.belt, PI / 2, u);
+        drive(this.spot7BeltTractor, L.beltTractorStandby, L.beltTractor, 0, u);
+      } else {
+        drivePath(this.spot7Belt, aroundWingNeg(L.beltStandby, L.belt), PI / 2, u);
+        drivePath(this.spot7BeltTractor, aroundWingNeg(L.beltTractorStandby, L.beltTractor), 0, u);
+      }
       if (u >= 0.92 && beltUd.boomGroup) {
         beltUd.boomGroup.rotation.x = -beltUd.dockAng;
         beltUd.bags.forEach((b, bi) => {
@@ -2110,14 +2137,14 @@ export class AirportScene3D {
         catUd.scissorPivot.scale.y = Math.max(0.3, catUd.vanGroup.position.y - 0.92);
         catUd.outriggers.forEach(o => { o.group.visible = true; o.group.scale.x = 1.0; });
       }
-      drive(this.spot7Hydrant, L.fuelStandby, L.fuel, 0, app);
+      drivePath(this.spot7Hydrant, aroundWingNeg(L.fuelStandby, L.fuel), 0, app);
       if (app >= 0.92 && fuelUd.fuelHookups) {
         fuelUd.fuelHookups.visible = true;
         fuelUd.liftDeck.position.y = fuelUd.dockDeckY;
       }
-      drive(this.spot7Lav, L.lavStandby, L.lav, PI / 2, app);
+      drivePath(this.spot7Lav, aroundWingNeg(L.lavStandby, L.lav), PI / 2, app);
       if (app >= 0.92 && lavUd.serviceHose) { lavUd.serviceHose.visible = true; lavUd.serviceLift.position.y = lavUd.dockLiftY; }
-      drive(this.spot7Water, L.waterStandby, L.water, -PI / 2, app);
+      drivePath(this.spot7Water, aroundWingPos(L.waterStandby, L.water), -PI / 2, app);
       if (app >= 0.92 && watUd.serviceHose) { watUd.serviceHose.visible = true; watUd.serviceLift.position.y = watUd.dockLiftY; }
     } else if (ph === 6) {
       // Departure prep: GSE withdraws to ESA, pushback tug couples to nose gear
@@ -2137,8 +2164,8 @@ export class AirportScene3D {
       if (tugUd.beacon) tugUd.beacon.visible = Math.floor(tSec * 4.5) % 2 === 0;
     } else if (ph === 8) {
       loaderAt(0, 0.85, -1.2);
-      const u = Math.min(1, p * 2.5);
-      stage(this.spot7Tug, lerp(-16, -24, u), lerp(-58, -38, u), 0);
+      const u = Math.min(1, p * 2.0);
+      drivePath(this.spot7Tug, [{ x: -16, z: -58 }, { x: clearXPos, z: -42 }, { x: clearXPos, z: L.tugStandby.z }, L.tugStandby], -PI / 2, u);
     }
 
     return { cargoOpen, galleyOpen };
