@@ -2743,6 +2743,7 @@ export class AirportScene3D {
     const tp = targetCam.pos, tt = targetCam.target;
     tp[1] = Math.max(1.3, tp[1]); // never below eye height / ground
     const modeKey = `${state.camMode}|${state.subtab}`;
+    const isCrewPov = targetCam.povKind === 'marshaller' || targetCam.povKind === 'headset' || targetCam.povKind === 'loadmaster';
     if (!this.smoothCam || state.dragging) {
       this.smoothCam = { pos: [...tp], target: [...tt], fov: targetCam.fov };
       this._camTrans = null;
@@ -2751,8 +2752,15 @@ export class AirportScene3D {
       // Far jumps (e.g. island overview → marshaller) cut instantly; near ones blend in 0.6s
       this._camTrans = jump > 450 ? null : { from: { pos: [...this.smoothCam.pos], target: [...this.smoothCam.target], fov: this.smoothCam.fov }, t: 0, dur: 0.6 };
       if (!this._camTrans) this.smoothCam = { pos: [...tp], target: [...tt], fov: targetCam.fov };
+    } else if (isCrewPov && !this._camTrans && this._lastTargetPos) {
+      // Smooth 0.6s glide when attached crew member repositions > 3m between turnaround phases
+      const crewJump = Math.hypot(tp[0] - this._lastTargetPos[0], tp[1] - this._lastTargetPos[1], tp[2] - this._lastTargetPos[2]);
+      if (crewJump > 3.0) {
+        this._camTrans = { from: { pos: [...this.smoothCam.pos], target: [...this.smoothCam.target], fov: this.smoothCam.fov }, t: 0, dur: 0.6 };
+      }
     }
     this._camModeKey = modeKey;
+    this._lastTargetPos = [...tp];
     if (this._camTrans) {
       const tr = this._camTrans;
       tr.t += dt;

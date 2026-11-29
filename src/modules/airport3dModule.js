@@ -367,9 +367,13 @@ function renderFlightPhasePanel() {
   }
 }
 
-export function setA3dViewpoint(vpId) {
+export function setA3dViewpoint(vpId, fromManualOrbit = false) {
   a3d.camMode = vpId;
+  if (!fromManualOrbit) a3d.prevCamMode = null;
   document.querySelectorAll('[data-vp]').forEach(b => b.classList.toggle('btn-primary', b.dataset.vp === vpId));
+  document.querySelectorAll('[data-ocvp]').forEach(b => b.classList.toggle('on', b.dataset.ocvp === vpId));
+  const retBtn = document.getElementById('a3d-return-vp');
+  if (retBtn) retBtn.style.display = (a3d.camMode === 'orbit' && a3d.prevCamMode && a3d.prevCamMode !== 'orbit') ? 'inline-flex' : 'none';
   const vp = A3D_VIEWPOINTS.find(v => v.id === vpId);
   const descEl = document.getElementById('a3d-vp-desc');
   if (descEl && vp) {
@@ -378,6 +382,22 @@ export function setA3dViewpoint(vpId) {
     clearTimeout(setA3dViewpoint._fade);
     setA3dViewpoint._fade = setTimeout(() => descEl.classList.add('faded'), 5000);
   }
+}
+
+function enterOrbitFromCurrentCamera() {
+  if (a3d.camMode === 'orbit') return;
+  a3d.prevCamMode = a3d.camMode;
+  const sc = scene3d && scene3d.smoothCam;
+  if (sc && sc.pos && sc.target) {
+    const [px, py, pz] = sc.pos;
+    const [tx, ty, tz] = sc.target;
+    const dx = px - tx, dy = py - ty, dz = pz - tz;
+    const dist = Math.max(8, Math.min(3800, Math.hypot(dx, dy, dz)));
+    const yaw = Math.atan2(dx, dz);
+    const pitch = Math.max(0.06, Math.min(1.48, Math.asin(Math.max(-1, Math.min(1, dy / dist)))));
+    a3d.cam = { tx, ty, tz, dist, yaw, pitch };
+  }
+  setA3dViewpoint('orbit', true);
 }
 
 function wrapAngle(a) {
@@ -1507,6 +1527,7 @@ export function renderAirport3dUI() {
               <div class="hud-pill pro-only a3d-hud-secondary" id="a3d-vp-desc" style="font-family:var(--font-sans);font-size:11.5px;">
                 [${curVp.key}] ${t(curVp.ja, curVp.vi, curVp.en)} — ${t(curVp.descJa, curVp.descVi, curVp.descEn)}
               </div>
+              <button class="btn btn-sm btn-primary" id="a3d-return-vp" style="display:${a3d.camMode === 'orbit' && a3d.prevCamMode && a3d.prevCamMode !== 'orbit' ? 'inline-flex' : 'none'};pointer-events:auto;margin-left:6px;">↺ ${t('元の視点へ', 'Về góc đã chọn', 'Back to view')}</button>
             </div>
             ${isDrive && a3d.ui.pad !== false ? `
               <div class="drive-pad a3d-pad-dock" id="a3d-drive-pad">
@@ -1690,8 +1711,8 @@ export function renderAirport3dUI() {
     mount.querySelectorAll('[data-msig]').forEach(b => {
       b.onclick = () => {
         a3d.marshallerDemoSignal = b.dataset.msig || null;
-        // Watch the signal from behind the marshaller so the arm movement and the aircraft response are both visible
-        if (a3d.marshallerDemoSignal && a3d.camMode !== 'marshaller') a3d.camMode = 'marshal_rear';
+        // Only switch to marshal_rear if still on default flight_follow; preserve any viewpoint the user explicitly picked
+        if (a3d.marshallerDemoSignal && a3d.camMode === 'flight_follow') setA3dViewpoint('marshal_rear');
         mount.querySelectorAll('[data-msig]').forEach(x => x.classList.toggle('btn-primary', (x.dataset.msig || null) === a3d.marshallerDemoSignal));
         mount.querySelectorAll('[data-vp]').forEach(x => x.classList.toggle('btn-primary', x.dataset.vp === a3d.camMode));
         return;
@@ -1803,49 +1824,61 @@ export function renderAirport3dUI() {
     });
   }
 
-  // Orbit drag + smooth wheel zoom (in Drive chase/backing/top, zooms around vehicle smoothly without yanking away!)
+  const retVpBtn = document.getElementById('a3d-return-vp');
+  if (retVpBtn) retVpBtn.onclick = () => {
+    if (a3d.prevCamMode && a3d.prevCamMode !== 'orbit') setA3dViewpoint(a3d.prevCamMode);
+  };
+
+  // Orbit drag (>= 6px threshold so plain click/tap NEVER changes viewpoint) + smooth wheel zoom
   const canvas = document.getElementById('airport3d-gl');
+  let pointerDown = false;
+  let dragStart = { x: 0, y: 0 };
   canvas.onmousedown = e => {
-    a3d.dragging = true;
+    pointerDown = true;
+    a3d.dragging = false;
+    dragStart = { x: e.clientX, y: e.clientY };
     a3d.lastMouse = { x: e.clientX, y: e.clientY };
-    if (a3d.camMode !== 'orbit') {
-      if (a3d.subtab === 'drive') {
-        a3d.cam.tx = a3d.veh.x;
-        a3d.cam.ty = 2;
-        a3d.cam.tz = a3d.veh.z;
-        a3d.cam.dist = Math.max(24, Math.min(90, 32 * (a3d.driveZoom || 1)));
-      }
-      setA3dViewpoint('orbit');
-    }
   };
   canvas.onmousemove = e => {
-    if (!a3d.dragging) return;
+    if (!pointerDown) return;
+    if (!a3d.dragging) {
+      if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 6) return;
+      a3d.dragging = true;
+      enterOrbitFromCurrentCamera();
+      a3d.lastMouse = { x: e.clientX, y: e.clientY };
+      return;
+    }
     const dx = e.clientX - a3d.lastMouse.x, dy = e.clientY - a3d.lastMouse.y;
     a3d.lastMouse = { x: e.clientX, y: e.clientY };
     a3d.cam.yaw -= dx * 0.008;
-    a3d.cam.pitch = Math.max(0.10, Math.min(1.42, a3d.cam.pitch + dy * 0.006));
+    a3d.cam.pitch = Math.max(0.06, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
   };
-  canvas.onmouseup = () => { a3d.dragging = false; };
-  canvas.onmouseleave = () => { a3d.dragging = false; };
+  canvas.onmouseup = () => { pointerDown = false; a3d.dragging = false; };
+  canvas.onmouseleave = () => { pointerDown = false; a3d.dragging = false; };
   canvas.onwheel = e => {
     e.preventDefault();
     if (a3d.subtab === 'drive' && (a3d.camMode === 'chase' || a3d.camMode === 'backing' || a3d.camMode === 'top')) {
       a3d.driveZoom = Math.max(0.55, Math.min(2.6, (a3d.driveZoom || 1.0) + e.deltaY * 0.0012));
       return;
     }
-    if (a3d.camMode !== 'orbit') setA3dViewpoint('orbit');
+    enterOrbitFromCurrentCamera();
     const factor = e.deltaY > 0 ? 1.12 : 0.89;
-    a3d.cam.dist = Math.max(18, Math.min(3800, a3d.cam.dist * factor));
+    a3d.cam.dist = Math.max(8, Math.min(3800, a3d.cam.dist * factor));
   };
 
   renderIncidentOverlay();
-  // Touch orbit (1-finger) + pinch zoom (2-finger) for iPhone / iPad
+  // Touch orbit (1-finger >= 6px) + pinch zoom (2-finger) for iPhone / iPad
   let pinchDist = 0;
+  let touchDown = false;
+  let touchStart = { x: 0, y: 0 };
   canvas.ontouchstart = e => {
     if (e.touches.length === 1) {
-      a3d.dragging = true;
+      touchDown = true;
+      a3d.dragging = false;
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     } else if (e.touches.length === 2) {
+      touchDown = false;
       a3d.dragging = false;
       pinchDist = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
@@ -1854,13 +1887,19 @@ export function renderAirport3dUI() {
     }
   };
   canvas.ontouchmove = e => {
-    if (e.touches.length === 1 && a3d.dragging) {
+    if (e.touches.length === 1 && touchDown) {
+      if (!a3d.dragging) {
+        if (Math.hypot(e.touches[0].clientX - touchStart.x, e.touches[0].clientY - touchStart.y) < 6) return;
+        a3d.dragging = true;
+        enterOrbitFromCurrentCamera();
+        a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        return;
+      }
       const dx = e.touches[0].clientX - a3d.lastMouse.x;
       const dy = e.touches[0].clientY - a3d.lastMouse.y;
-      if (Math.abs(dx) + Math.abs(dy) > 3 && a3d.camMode !== 'orbit') setA3dViewpoint('orbit');
       a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       a3d.cam.yaw -= dx * 0.008;
-      a3d.cam.pitch = Math.max(0.10, Math.min(1.42, a3d.cam.pitch + dy * 0.006));
+      a3d.cam.pitch = Math.max(0.06, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
     } else if (e.touches.length === 2 && pinchDist > 0) {
       const d = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
@@ -1868,11 +1907,11 @@ export function renderAirport3dUI() {
       );
       const ratio = pinchDist / Math.max(10, d);
       pinchDist = d;
-      if (a3d.camMode !== 'orbit') setA3dViewpoint('orbit');
-      a3d.cam.dist = Math.max(18, Math.min(3800, a3d.cam.dist * ratio));
+      enterOrbitFromCurrentCamera();
+      a3d.cam.dist = Math.max(8, Math.min(3800, a3d.cam.dist * ratio));
     }
   };
-  canvas.ontouchend = () => { a3d.dragging = false; pinchDist = 0; };
+  canvas.ontouchend = () => { touchDown = false; a3d.dragging = false; pinchDist = 0; };
 
   startAirport3dLoop();
 }
