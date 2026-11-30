@@ -93,8 +93,8 @@ const KY_QUESTIONS = [
     qVi: '【KY①】Máy bay đang lăn vào spot (đèn beacon đỏ đang sáng). Xe GSE phải đứng chờ ở đâu?',
     qEn: '【KY①】Inbound aircraft entering stand (red beacon ON). Where must GSE wait?',
     opts: [
-      { ok: true,  ja: '赤線ERAの外側（白破線のESA待機枠）で完全停止し、輪止め・ビーコン消灯後に進入', vi: 'Dừng hẳn ngoài vạch đỏ ERA (trong ô trắng ESA), chỉ vào sau khi chèn bánh & tắt beacon', en: 'Hold outside red ERA inside white ESA box until chocks ON & beacon OFF' },
-      { ok: false, ja: '作業時間短縮のため、翼端の内側まで先に近づいて待機する', vi: 'Tiến sẵn vào sát dưới đầu cánh để tiết kiệm thời gian bốc xếp', en: 'Pre-position inside the wingtip area to save turnaround time' }
+      { ok: true,  ja: '赤線ERA外の白破線ESAで停止し、輪止め完了と消灯を確認後に進入する', vi: 'Dừng ngoài vạch đỏ ERA trong ô trắng ESA, chờ chèn bánh và tắt beacon rồi mới vào', en: 'Hold outside red ERA in white ESA bay until chocks are set and beacon is OFF' },
+      { ok: false, ja: '作業短縮のため翼端付近のERA内まで先に前進し、停止線前で待機する', vi: 'Tiến sẵn vào trong vùng ERA gần đầu cánh để tiết kiệm thời gian bốc xếp hành lý', en: 'Pre-position inside the ERA near wingtip area to save turnaround loading time' }
     ]
   },
   {
@@ -103,8 +103,8 @@ const KY_QUESTIONS = [
     qVi: '【KY②】Khi có "Cảnh báo sét (dừng làm việc ngoài sân đỗ)" trong ca, hành động đúng là gì?',
     qEn: '【KY②】When a Lightning Ramp-Closure Alert is issued during shift, what is the correct action?',
     opts: [
-      { ok: false, ja: '出発遅延を防ぐため、プッシュバックと給油だけは続行する', vi: 'Vẫn tiếp tục đẩy lùi và nạp nhiên liệu để tránh trễ giờ bay', en: 'Continue pushback and fueling to prevent departure delay' },
-      { ok: true,  ja: '直ちに屋外作業・給油・ヘッドセット接続を中止し、安全な屋内へ避難する', vi: 'Lập tức dừng mọi việc ngoài trời (kể cả nạp nhiên liệu, headset) và sơ tán vào nhà', en: 'Immediately suspend all outdoor ramp work, fueling & headset ops and shelter indoors' }
+      { ok: false, ja: '定時出発を優先し、給油・ヘッドセット接続と手荷物搭載だけは続行する', vi: 'Ưu tiên đúng giờ bay, vẫn tiếp tục nạp nhiên liệu, đeo headset và xếp hành lý', en: 'Prioritize on-time departure and continue fueling, headset ops and baggage loading' },
+      { ok: true,  ja: '直ちに屋外作業・給油・ヘッドセット接続を中止し、安全な屋内へ避難する', vi: 'Lập tức dừng mọi việc ngoài trời (gồm nạp nhiên liệu, headset) và sơ tán vào nhà', en: 'Immediately suspend all outdoor ramp work, fueling and headset ops and shelter indoors' }
     ]
   }
 ];
@@ -521,6 +521,9 @@ function renderShiftActive(mount, sh) {
           <button class="btn btn-sm btn-primary" id="sh-finish-btn">🏁 ${t('シフト終了・日報', 'Kết thúc ca & Báo cáo', 'End Shift & Report')}</button>
         </div>
       </div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
+        ⏸ ${t('※実習画面を開いている間、シフト時計は自動的に一時停止します。', '※Đồng hồ ca tự động tạm dừng khi bạn mở bài thực hành.', '※Shift clock pauses automatically while you are inside a practice drill.')}
+      </div>
     </div>
 
     ${pendingEvent ? `
@@ -594,7 +597,20 @@ function renderShiftActive(mount, sh) {
       ev.resolved = true;
       ev.choiceOk = op.ok;
       if (ev.kind === 'delay') {
-        sh.tasks.forEach(tk => { if (tk.status === 'pending') tk.dueMin += 20; });
+        const targetTask = sh.tasks.find(tk => tk.status === 'pending' || tk.status === 'active');
+        const delayedRotId = targetTask ? targetTask.rotId : null;
+        if (delayedRotId) {
+          sh.tasks.forEach(tk => { if (tk.rotId === delayedRotId && (tk.status === 'pending' || tk.status === 'active')) tk.dueMin += 20; });
+          const day = getScheduleDay(sh.dayId);
+          const rot = day.rotations.find(r => r.id === delayedRotId);
+          if (rot) {
+            sh.flightOverrides = sh.flightOverrides || {};
+            sh.flightOverrides[delayedRotId] = {
+              eta: formatTimeMin(parseTimeMin(rot.eta) + 20),
+              etd: formatTimeMin(parseTimeMin(rot.etd) + 20)
+            };
+          }
+        }
       }
       if (!op.ok) {
         sh.safetyErrors = (sh.safetyErrors || 0) + 1;

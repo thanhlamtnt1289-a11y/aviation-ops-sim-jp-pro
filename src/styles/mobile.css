@@ -1386,6 +1386,25 @@
   }
 
   /* T06: Schedule (FIDS/Gantt/Detail) & Shift Duty mobile-first responsive layout */
+  .sched-filter-toggle {
+    display: inline-flex;
+  }
+  .sched-filter-row {
+    display: none;
+  }
+  .sched-filter-row.open {
+    display: flex;
+  }
+  #screen-shift .select,
+  #screen-schedule .select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  #screen-shift label {
+    width: 100%;
+    min-width: 0;
+  }
   .fids-grid {
     grid-template-columns: 1fr;
   }

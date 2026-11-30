@@ -14,6 +14,7 @@ export const scheduleUI = {
   scope: 'ALL',         // 'ALL' | 'dom' | 'intl'
   spot: 'ALL',
   selectedId: null,
+  filtersOpen: false,
   timerId: null
 };
 
@@ -164,10 +165,11 @@ export function renderScheduleModule() {
         <div class="sched-clock-ctrls">
           <button class="btn btn-sm ${clk.paused ? 'btn-primary' : ''}" id="sched-toggle-pause">${clk.paused ? '▶ ' + t('再開', 'Chạy', 'Play') : '⏸ ' + t('一時停止', 'Tạm dừng', 'Pause')}</button>
           ${[1, 5, 20, 60].map(sp => `<button class="btn btn-sm ${clk.speed === sp ? 'btn-primary' : ''}" data-spd="${sp}">×${sp}</button>`).join('')}
+          <button class="btn btn-sm sched-filter-toggle ${scheduleUI.filtersOpen ? 'btn-primary' : ''}" id="sched-toggle-filters">⚙ ${t('絞込', 'Bộ lọc', 'Filters')}</button>
           <button class="btn btn-sm btn-primary" id="sched-go-shift">👷 ${t('この日のシフト実習へ', 'Vào ca trực ngày này', 'Start Shift Duty')}</button>
         </div>
       </div>
-      <div class="sched-filter-row">
+      <div class="sched-filter-row ${scheduleUI.filtersOpen ? 'open' : ''}">
         <select class="select" id="sched-day-sel" aria-label="${t('運航日', 'Ngày bay', 'Day')}">
           ${SCHEDULE_DAYS.map(d => `<option value="${d.id}" ${d.id === day.id ? 'selected' : ''}>${t(d.ja, d.vi, d.en)}</option>`).join('')}
         </select>
@@ -242,6 +244,8 @@ export function renderScheduleModule() {
   mount.querySelector('#sched-go-shift').onclick = () => {
     if (_actions && _actions.openShift) _actions.openShift();
   };
+  const fBtn = mount.querySelector('#sched-toggle-filters');
+  if (fBtn) fBtn.onclick = () => { scheduleUI.filtersOpen = !scheduleUI.filtersOpen; renderScheduleModule(); };
   mount.querySelectorAll('[data-open-rot]').forEach(el => {
     el.onclick = () => openScheduleFlight(el.dataset.openRot);
   });
@@ -417,8 +421,9 @@ function renderDetailTab(rot, clockMin) {
         </div>
       ` : ''}
 
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;align-items:center;">
         <button class="btn btn-primary" id="sched-open-3d">▶ ${t('この便を3Dで見る', 'Xem chuyến này ở 3D', 'View Flight in 3D')} (${rot.acType})</button>
+        ${(rot.acType === 'DHC8' || rot.acType === 'B773') ? `<span class="badge badge-neutral">${t('※3Dは代替機体モデルで表示', '※3D dùng mô hình tàu bay thay thế', '※3D uses substitute airframe model')}</span>` : ''}
         ${rot.linkWb ? `<button class="btn" id="sched-open-wb">⚖ ${t('この便のW&Bを作成', 'Làm W&B chuyến này', 'Open W&B Scenario')} (${rot.linkWb})</button>` : ''}
         <button class="btn" id="sched-open-shift-rot">👷 ${t('シフト任務へ進む', 'Vào ca trực', 'Go to Shift Duty')}</button>
       </div>

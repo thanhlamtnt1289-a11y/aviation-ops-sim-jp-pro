@@ -2,14 +2,14 @@
 // T06 PART A — TRAINING FLIGHT SCHEDULE DATA, SHIFT CLOCK & ROLE MAP
 // =====================================================================
 // Sources & operational references (for reviewer verification):
-//   - Turnaround minimums:
-//       * LCC narrowbody (A320 / T2): 25–35 min (Airbus A320 ACAP Sec 5.2; Peach/Jetstar Japan turnaround guide)
-//       * Domestic narrowbody (A320/B738/A321/E190/DHC8): 35–50 min (JEAE GHtext_1 p.42–45; Boeing 737-800 ACAP)
+//   - Turnaround durations (training estimates aligned with manufacturer ACAP & IATA AHM 810):
+//       * LCC narrowbody (A320 / T2): 25–35 min (training estimate / Airbus A320 ACAP turnaround range)
+//       * Domestic narrowbody (A320/B738/A321/E190/DHC8): 35–50 min (training estimate / Boeing 737-800 ACAP)
 //       * International widebody (B763/B788/B789/A359/B773): 60–120 min (IATA AHM 810; B787/A350 ACAP)
-//       * Cargo freighter (B77F): 75–120 min (Boeing 777F ACAP main-deck ULD loading cycle)
+//       * Cargo freighter (B77F): 75–120 min (training estimate / Boeing 777F ACAP main-deck ULD cycle)
 //   - Cargo cut-off & boarding milestones:
-//       * Domestic: Boarding STD-20~30m, Cargo cut-off STD-35m, Door close STD-10m (ANA/JAL Domestic GH standard)
-//       * International: Boarding STD-30~40m, Cargo cut-off STD-60m, Door close STD-10m (IATA AHM / sws_ii_GH)
+//       * Domestic & International cut-off / boarding offsets are training estimates (訓練用目安 / ước lượng tập huấn)
+//         for ground handling workflow practice (sws_ii_GH, IATA AHM).
 //   - Note: All flight numbers (NH 31xx, JL 32xx, MM 81xx, GK 82xx, NH 85xx), times, and loads are
 //     TRAINING DATA ONLY (訓練用データ / Dữ liệu tập huấn / Training data), not real airline schedules.
 
