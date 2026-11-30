@@ -315,14 +315,30 @@ export class AirportScene3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this._ctxLost = false;
+    this._farLod = false;
+    const ensureDiag = () => {
+      if (typeof window === 'undefined') return null;
+      window.__a3dDiag = window.__a3dDiag || {
+        contextLostCount: 0,
+        contextRestoredCount: 0,
+        controllerChangeCount: 0,
+        navType: (typeof performance !== 'undefined' && performance.getEntriesByType?.('navigation')?.[0]?.type) || 'unknown'
+      };
+      return window.__a3dDiag;
+    };
+    ensureDiag();
     this._onCtxLost = e => {
       e.preventDefault();
       this._ctxLost = true;
-      console.warn('[AirportScene3D] WebGL context lost — waiting for restore without page reload');
+      const d = ensureDiag();
+      if (d) d.contextLostCount++;
+      console.warn('[AirportScene3D] WebGL context lost — waiting for restore without page reload', d);
     };
     this._onCtxRestored = () => {
       this._ctxLost = false;
-      console.info('[AirportScene3D] WebGL context restored — rebuilding renderer state');
+      const d = ensureDiag();
+      if (d) d.contextRestoredCount++;
+      console.info('[AirportScene3D] WebGL context restored — rebuilding renderer state', d);
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 0.98;
       this.renderer.shadowMap.enabled = true;
@@ -2425,8 +2441,12 @@ export class AirportScene3D {
     const rawDpr = window.devicePixelRatio || 1;
     const isIOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
     const camPos = this.smoothCam ? this.smoothCam.pos : [0, 20, 40];
-    const camDist = Math.hypot(camPos[0], camPos[1], camPos[2]);
-    const farLod = camDist > 600;
+    const camTgt = this.smoothCam ? this.smoothCam.target : [0, 0, 0];
+    // T07 V3: Measure viewing distance |pos - target| (not distance from origin) with 600m/500m hysteresis
+    const viewDist = Math.hypot(camPos[0] - camTgt[0], camPos[1] - camTgt[1], camPos[2] - camTgt[2]);
+    if (!this._farLod && viewDist > 600) this._farLod = true;
+    else if (this._farLod && viewDist < 500) this._farLod = false;
+    const farLod = this._farLod;
     const maxDpr = farLod ? 1.0 : (isIOS ? 1.25 : 1.5);
     const dpr = state.gfxQuality === 'low' ? 0.85 : (state.gfxQuality === 'med' ? Math.min(rawDpr, Math.min(1.2, maxDpr)) : Math.min(rawDpr, maxDpr));
 

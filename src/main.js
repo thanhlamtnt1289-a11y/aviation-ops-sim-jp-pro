@@ -403,6 +403,15 @@ function registerPWA() {
       bar.querySelector('#pwa-reload-later').onclick = () => bar.remove();
     };
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (typeof window !== 'undefined') {
+        window.__a3dDiag = window.__a3dDiag || {
+          contextLostCount: 0,
+          contextRestoredCount: 0,
+          controllerChangeCount: 0,
+          navType: (typeof performance !== 'undefined' && performance.getEntriesByType?.('navigation')?.[0]?.type) || 'unknown'
+        };
+        window.__a3dDiag.controllerChangeCount++;
+      }
       if (!hadController || prompted) return;
       prompted = true;
       // T07 Part A: NEVER auto-reload during 3D, W&B, ULD or active session — show user-controlled toast instead
