@@ -1402,6 +1402,21 @@
   .shift-role-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* S1 (T06 R2): 2-tier stacked shift task cards so text always gets 100% width on 375/390px */
+  .shift-task-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .shift-task-info {
+    width: 100%;
+    min-width: 0;
+    flex: none;
+  }
+  .shift-task-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
   .sched-clock-ctrls .btn,
   .sched-jump-grp .btn,
   .sched-filter-row .select,

@@ -135,3 +135,52 @@ Thêm module `schedule` vào `MODULE_TITLES` / `MOBILE_TITLES` (`src/main.js`), 
 - [ ] PR có mục **Cần Claude xác minh**:
   - giờ ca, thời gian quay đầu, mốc khoá hàng (cut-off), quy định cảnh báo sét, các bước xử lý DGR/PRM;
   - ghi nguồn tham khảo cho từng mục.
+
+---
+
+## Vòng 2 — kết quả review PR T06 (Claude, 2026-11-30, commit `5d242bd`)
+
+### Đã đạt
+- `check_schedule.mjs` PASS. Claude kiểm tra độc lập: 62 rotation (23/20/19), **0 trùng spot** (dùng ETA/ETD + đệm 10'), mọi thời gian quay đầu ≥ mức tối thiểu, mọi `acType` có trong `AIRCRAFT_PROFILES`, mọi `linkWb` tồn tại.
+- FIDS / Gantt / Chi tiết chuyến đủ JA/VI/EN; không cuộn ngang ở 375/390/844×390/820/1440; không lỗi console; bản offline khớp và có đủ 2 màn mới; mở 3D từ chi tiết chuyến được; ca dở lưu được sau khi tải lại trang; KY → bắt đầu ca → danh sách nhiệm vụ đúng chuyến.
+
+### S1 — iPhone: danh sách nhiệm vụ trong ca bị bóp còn 1 ký tự mỗi dòng (chặn merge)
+Ở 390 px, cột chữ của mỗi nhiệm vụ co lại còn ~1 ký tự ("期 / 限 / 06: / 10 / · / NH / 310 / 1…") vì cụm nút (trạng thái + "実習を開く" + "完了報告") chiếm hết chiều ngang.
+→ Trên ≤ 900 px: mỗi nhiệm vụ là 1 thẻ 2 tầng — tầng trên: giờ hạn · số hiệu · spot · máy bay + tên nhiệm vụ (rộng 100%); tầng dưới: trạng thái + nút. Kiểm tra cả JA/VI/EN.
+
+### S2 — Hoàn thành nhiệm vụ không cần làm bài (chặn merge)
+1. Nút **"✓ 完了報告 / Báo xong"** cho ngay 88 điểm và "đúng giờ" mà không cần mở bài → cả ca có thể qua chỉ bằng bấm nút.
+2. Chỉ 4/13 loại bài có báo điểm về ca: marshal drill 3D, turnaround, W&B, ULD build-up (+ thi bấm giờ). **Không có** báo điểm: `ops/marshal`, `ops/pushback`, `ops/ngoguide`, `airport3d/drive`, `airport3d/ops3d`, `airport3d/flight`, `cargo/dgr`, `pax`, `safety`.
+3. W&B và ULD chỉ báo khi giải kịch bản **lần đầu tiên** (callback nằm trong `if (!includes(...))`) và luôn là 95 điểm; W&B FAIL không báo. Người đã từng giải S01 sẽ không bao giờ hoàn thành được nhiệm vụ W&B trong ca.
+4. Lỗi an toàn nặng chỉ đến từ câu hỏi sự kiện; lỗi thật trong bài (vượt vạch dừng, vào ERA khi beacon sáng, chạy quá tốc độ khi lái 3D) không được tính.
+
+Yêu cầu:
+- Bỏ "Báo xong" cho nhiệm vụ có bài thực hành. Chỉ giữ cho nhiệm vụ dạng "đọc/kiểm tra" và khi đó phải trả lời 1 câu hỏi kiểm tra ngắn (đúng mới xong).
+- Thêm báo điểm thật (`window.__reportShiftTaskResult(mod, score, safetyErrors, severeReason)`) cho **mọi** đích bài trong `SHIFT_ROLES`, đặt ở chỗ bài kết thúc, **không phụ thuộc lần đầu giải**, điểm = điểm thật của bài, FAIL cũng báo.
+- Lỗi nặng trong bài (ERA khi beacon ON, vượt vạch dừng > 3 m, quá tốc độ NGO, bỏ qua sét) → truyền `severeReason`.
+- `reportShiftTaskResult` phải kiểm tra đúng cả `sub` (không chỉ `mod`) để bài khác cùng module không hoàn thành nhầm nhiệm vụ.
+
+### S3 — Ngắt dòng cắt đôi từ (chặn merge — quy tắc bắt buộc của dự án)
+Thẻ vị trí ở màn chọn ca: "トーイングトラク / ター運転", "ロードコントロー / ル". → Áp dụng `jaPhraseWrap` / `nowrap` theo cụm cho tên vị trí, mô tả, tên nhiệm vụ; rà toàn bộ 2 màn mới ở 375/390 px, JA/VI/EN.
+
+### S4 — Gantt tự nhảy về đầu mỗi phút ảo
+Đồng hồ chạy làm `renderScheduleModule()` vẽ lại cả màn → `.gantt-scroll` về `scrollLeft = 0` (đo: kéo tới 250 → 3 giây sau về 0 ở ×60). Ở ×60 là mỗi giây, không xem nổi Gantt trên điện thoại.
+→ Mỗi tick chỉ cập nhật đồng hồ, vạch đỏ giờ hiện tại và ô trạng thái; vẽ lại toàn bộ chỉ khi đổi tab/bộ lọc. Nếu bắt buộc vẽ lại thì lưu và khôi phục `scrollLeft` + vị trí cuộn trang. Áp dụng cả cho màn ca.
+
+### S5 — Góp ý (không chặn, làm luôn nếu nhanh)
+- Chữ 11.5 px trên điện thoại (tiêu đề cột FIDS, giờ trên Gantt, nhãn KPI chi tiết chuyến) → ≥ 12 px.
+- Màn chọn ca 390 px: ô chọn ngày rộng hơn thẻ, mũi tên bị cắt.
+- Bảng giờ bay trên điện thoại: phần điều khiển chiếm cả màn đầu, FIDS chỉ thấy 3 dòng → gom bộ lọc (ngày/ca/terminal/spot) vào 1 nút "⚙ Bộ lọc" mở bottom sheet.
+- 6 rotation dùng DHC8/B773 chưa có model 3D (app tự thay máy bay khác) → ghi chú "Mô hình thay thế" hoặc dùng B77W thay B773.
+- Sự kiện "trễ 20 phút" đang dời **mọi** nhiệm vụ chờ; chỉ dời nhiệm vụ của chuyến bị trễ.
+- Đồng hồ ca dừng khi người học đang làm bài (vòng lặp chỉ chạy ở 2 màn mới) → ghi rõ trong UI "Đồng hồ ca tạm dừng khi đang làm bài" hoặc cho đồng hồ chạy nền.
+- Câu KY: đáp án đúng là phương án dài nhất (giống lỗi T04) → cân độ dài phương án.
+- Nguồn tham khảo trong `flightSchedule.js` ("Peach/Jetstar Japan turnaround guide", "ANA/JAL Domestic GH standard", số trang JEAE) chưa kiểm chứng được → chỉ ghi nguồn có thật, còn lại ghi "ước lượng tập huấn".
+
+### Nghiệm thu vòng 2
+- [ ] iPhone 375/390: thẻ nhiệm vụ đọc được 1 lượt, không cột nào < 60% bề ngang.
+- [ ] Không thể hoàn thành nhiệm vụ có bài thực hành mà không làm bài; làm lại kịch bản đã giải vẫn hoàn thành được; W&B FAIL → điểm thấp.
+- [ ] Vượt vạch dừng / vào ERA khi beacon sáng trong bài → ca không đạt, báo cáo ghi rõ lý do.
+- [ ] Gantt giữ vị trí cuộn khi đồng hồ chạy ×60 trong 30 giây.
+- [ ] Không còn từ bị cắt đôi ở 2 màn mới (JA/VI/EN, 375/390).
+- [ ] Tăng `CACHE_NAME` v37 → v38, build lại bản offline.

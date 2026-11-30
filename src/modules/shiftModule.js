@@ -515,14 +515,14 @@ function renderShiftActive(mount, sh) {
       <div class="card-title">📝 ${t('本日の担当タスクリスト', 'Danh sách nhiệm vụ theo giờ trong ca', 'Shift Mission Queue')} (${sh.tasks.filter(x => x.status === 'done_ontime' || x.status === 'done_late').length}/${sh.tasks.length})</div>
       <div class="shift-task-list">
         ${sh.tasks.map(tk => `
-          <div class="shift-task-row ${tk.status}">
-            <div style="min-width:0;flex:1;">
+          <div class="shift-task-row ${tk.status}" data-task-id="${tk.id}">
+            <div class="shift-task-info">
               <div class="mono" style="font-size:12.5px;color:var(--text-secondary);">
                 ${t('期限', 'Hạn', 'Due')} <strong>${formatTimeMin(tk.dueMin)}</strong> · ${tk.flightNo} · Spot ${tk.spot} · ${tk.acType}
               </div>
-              <div class="ja" style="font-weight:700;margin-top:2px;">${t(tk.titleJa, tk.titleVi, tk.titleEn)}</div>
+              <div class="ja shift-task-title" style="font-weight:700;margin-top:2px;">${t(tk.titleJa, tk.titleVi, tk.titleEn)}</div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div class="shift-task-actions">
               ${stBadge(tk.status)}
               ${tk.score !== null ? `<span class="badge badge-neutral mono">${tk.score}pt</span>` : ''}
               ${(tk.status === 'pending' || tk.status === 'active') ? `
