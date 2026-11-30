@@ -1019,5 +1019,61 @@ export const NGO_DRIVING_QUIZ = [
     expJa: 'エプロン運用規程第14条により「車両、機材その他の物件を放置すること」は禁止されています。GSEは必ず白線で指示された所定の置き場所へ戻します。',
     expVi: 'Điều 14 nghiêm cấm để xe, thiết bị, vật dụng tùy tiện trên sân đỗ; mọi xe GSE sau khi dùng xong phải đỗ đúng vị trí kẻ vạch trắng quy định.',
     expEn: 'Article 14 prohibits abandoning vehicles, equipment, or items on the apron. Always return GSE to designated white-lined parking bays.'
+  },
+  {
+    id: 'NGO51', topic: 'ngo_driving',
+    qJa: 'NGO現場運用における手荷物バルクカートの最大牽引台数と連結ルールとして正しいものはどれですか？',
+    qVi: 'Theo vận hành thực tế tại sân bay NGO, số xe bulk hành lý kéo tối đa và cách ghép đoàn đúng là gì?',
+    qEn: 'Under NGO field operations, what is the maximum number of bulk baggage carts and their coupling rule?',
+    optsJa: [
+      '最大4台までで、2台ずつの独立した2列車に分けて牽引する',
+      '最大6台（3台×2グループを連続連結する3+3方式）',
+      '最大8台まで連結可能で、空車時は速度制限30km/hで走行可',
+      '最大3台までに制限され、4台以上の連続連結は全面禁止'
+    ],
+    optsVi: [
+      'Tối đa 4 xe, bắt buộc tách làm 2 chuyến nhỏ mỗi chuyến 2 xe riêng biệt',
+      'Tối đa 6 xe, ghép thành 2 nhóm 3 xe nối liền nhau (3 + 3)',
+      'Tối đa 8 xe khi chạy rỗng và được phép di chuyển tới 30 km/h trên sân',
+      'Chỉ được kéo tối đa 3 xe mỗi chuyến, cấm tuyệt đối nối từ 4 xe trở lên'
+    ],
+    optsEn: [
+      'Maximum 4 carts, split into two separate trips of 2 carts each',
+      'Maximum 6 carts coupled as two continuous 3-cart groups (3+3)',
+      'Up to 8 carts when empty, allowed to travel up to 30 km/h on apron',
+      'Strictly capped at 3 carts total, forbidding any 4+ cart trains'
+    ],
+    ans: 1,
+    expJa: 'NGO現場運用（Lâm確認 2026-12-01）：バルクカートは最大6台まで牽引可能で、4台以上の場合は「3台＋3台」の2グループを連続連結して運行します（制限速度15km/h）。',
+    expVi: 'Vận hành thực tế tại NGO (Lâm xác nhận 2026-12-01): Xe bulk kéo tối đa 6 xe, khi kéo hơn 3 xe sẽ ghép thành 2 nhóm 3 xe nối liền nhau (3 + 3), tốc độ tối đa 15 km/h.',
+    expEn: 'NGO field operations (confirmed 2026-12-01): Bulk carts are limited to 6 units max, arranged as two continuous 3-cart groups (3+3) at max 15 km/h.'
+  },
+  {
+    id: 'NGO52', topic: 'ngo_driving',
+    qJa: 'NGO現場運用における96"パレットドーリー（PMC/PAG）の最大牽引台数（空車・実車）の正しい組み合わせは？',
+    qVi: 'Theo vận hành thực tế tại NGO, giới hạn kéo tối đa của Dolly 96" (PMC/PAG) khi rỗng và khi có hàng là bao nhiêu?',
+    qEn: 'Under NGO field operations, what is the maximum towing limit for 96" (PMC/PAG) pallet dollies when empty vs. loaded?',
+    optsJa: [
+      '空車・実車ともに他のドーリーと同じく最大6台まで牽引可能',
+      '空車は最大3台まで、実車は最大2台まで連結して牽引可能',
+      '空車は最大5台まで、実車（貨物積載時）は最大1台のみ',
+      '空車は最大4台まで、実車は最大3台まで連結して牽引可能'
+    ],
+    optsVi: [
+      'Cả rỗng lẫn có hàng đều kéo tối đa 6 toa như dolly AKE/AKH thông thường',
+      'Khi rỗng kéo tối đa 3 toa, khi chở hàng nặng kéo tối đa 2 toa mỗi chuyến',
+      'Khi rỗng kéo tối đa 5 toa, khi có hàng chỉ được kéo tối đa 1 toa',
+      'Khi rỗng kéo tối đa 4 toa, khi có hàng kéo tối đa 3 toa tốc độ 15 km/h'
+    ],
+    optsEn: [
+      'Maximum 6 dollies for both empty and loaded, identical to AKE/AKH',
+      'Maximum 3 dollies when empty and up to 2 dollies when fully loaded',
+      'Maximum 5 dollies when empty, and strictly 1 dolly when loaded',
+      'Maximum 4 dollies when empty and up to 3 dollies when loaded at 15 km/h'
+    ],
+    ans: 2,
+    expJa: 'NGO現場運用（Lâm確認 2026-12-01）：96"パレットドーリー（PMC/PAG）は重量と幅が大きいため、空車は最大5台、貨物を積載した実車は1台のみに厳格制限されます。',
+    expVi: 'Vận hành thực tế tại NGO (Lâm xác nhận 2026-12-01): Dolly 96" (PMC/PAG) kích thước và tải trọng rất lớn nên khi rỗng chỉ kéo tối đa 5 toa, còn khi có hàng chỉ kéo duy nhất 1 toa.',
+    expEn: 'NGO field operations (confirmed 2026-12-01): Because 96" PMC/PAG dollies are wide and heavy, towing is capped at 5 empty units or strictly 1 loaded unit.'
   }
 ];
