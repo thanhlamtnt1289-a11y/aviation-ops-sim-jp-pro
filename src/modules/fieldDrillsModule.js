@@ -297,6 +297,9 @@ export function renderFieldDrillsModule() {
           opsState.marshalScore += 1;
           if (opsState.marshalScore > (appState.opsBestMarshal || 0)) { appState.opsBestMarshal = opsState.marshalScore; saveState(); }
         }
+        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+          window.__reportShiftTaskResult('ops', 'marshal', b.dataset.mans === sig.id ? 100 : 40, b.dataset.mans === sig.id ? 0 : 1, null);
+        }
         renderFieldDrillsModule();
       };
     });
@@ -333,6 +336,9 @@ export function renderFieldDrillsModule() {
           opsState.pbScore += 1;
           a3dAudio.playChirp();
           if (opsState.pbStepIdx === 4) { appState.opsPushbackDone = true; saveState(); }
+        }
+        if (opsState.pbStepIdx === 4 && typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+          window.__reportShiftTaskResult('ops', 'pushback', Math.round((opsState.pbScore / 5) * 100), st.opts[idx].ok ? 0 : 1, null);
         }
         renderFieldDrillsModule();
       };

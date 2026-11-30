@@ -131,10 +131,13 @@ export function initWbModule(actions) {
         appState.wbSolved.push(wbState.scenarioId);
         saveState();
       }
+      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('wb', null, 100, 0, null);
       box.className = 'alert alert-ok';
       box.innerHTML = t(`合格（PASS）！シナリオ ${wbState.scenarioId} の制限をすべて満たしています。`, `ĐẠT (PASS)! Kịch bản ${wbState.scenarioId} thỏa mãn toàn bộ giới hạn.`, `PASS! Scenario ${wbState.scenarioId} satisfies all weight & CG limits.`);
       document.getElementById('wb-solved-count').textContent = `${appState.wbSolved.length} / ${WB_SCENARIOS.length}`;
     } else {
+      const failScore = Math.max(20, 70 - res.violations.length * 15);
+      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('wb', null, failScore, res.violations.length, null);
       box.className = 'alert alert-danger';
       box.innerHTML = t(`未達成（FAIL）: ${res.violations.length} 件の制限違反があります。`, `CHƯA ĐẠT (FAIL): Còn ${res.violations.length} vi phạm giới hạn.`, `FAIL: ${res.violations.length} limit violation(s) remaining.`);
     }

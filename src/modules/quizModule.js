@@ -184,6 +184,7 @@ function finishTimedExam() {
     }
   });
   const pct = quizState.examQuestions.length > 0 ? Math.round((correct / quizState.examQuestions.length) * 100) : 0;
+  if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('quiz', null, pct, 0, null);
   appState.quizStats.answered += quizState.examQuestions.length;
   appState.quizStats.correct += correct;
   if (quizState.examType === 'tg2') {

@@ -1384,4 +1384,77 @@
     min-width: 136px;
     width: 140px;
   }
+
+  /* T06: Schedule (FIDS/Gantt/Detail) & Shift Duty mobile-first responsive layout */
+  .sched-filter-toggle {
+    display: inline-flex;
+  }
+  .sched-filter-row {
+    display: none;
+  }
+  .sched-filter-row.open {
+    display: flex;
+  }
+  #screen-shift .select,
+  #screen-schedule .select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  #screen-shift label {
+    width: 100%;
+    min-width: 0;
+  }
+  .fids-grid {
+    grid-template-columns: 1fr;
+  }
+  .fids-table {
+    font-size: 13.5px;
+  }
+  .fids-table th, .fids-table td {
+    padding: 10px 7px;
+  }
+  .sched-kpi-grid,
+  .shift-score-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shift-role-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* S1 (T06 R2): 2-tier stacked shift task cards so text always gets 100% width on 375/390px */
+  .shift-task-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .shift-task-info {
+    width: 100%;
+    min-width: 0;
+    flex: none;
+  }
+  .shift-task-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .sched-clock-ctrls .btn,
+  .sched-jump-grp .btn,
+  .sched-filter-row .select,
+  .shift-role-card,
+  .shift-task-row .btn,
+  .gantt-bar {
+    min-height: 44px;
+  }
+  .gantt-bar {
+    font-size: 12px;
+  }
+  .gantt-sub {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  /* S3 (T06 R2): 1-column role cards on narrow phones so long katakana role names never split mid-word */
+  .shift-role-grid {
+    grid-template-columns: 1fr;
+  }
 }

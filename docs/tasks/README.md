@@ -16,10 +16,11 @@ Xong thì báo Claude: **"review PR T0x"** — Claude sẽ kiểm tra, sửa n�
 |---|---|---|---|---|
 | [T01](T01-tg2-question-bank.md) | Ngân hàng 60 câu hỏi 特定技能2号 (JA/VI/EN) | **Gemini** | Cao | ✅ Đã gộp (PR #4) |
 | [T02](T02-responsive-mobile.md) | Viết lại giao diện iPhone / iPad: dễ nhìn, dễ bấm | **Antigravity** | Cao | ✅ Đã gộp (PR #6) |
-| [T02b](T02b-mobile-fixes.md) | Sửa 5 lỗi còn lại sau T02 (biểu đồ W&B, Thi/3D màn ngang, desktop, ngắt dòng) | **Antigravity** | Cao | Đang review (PR T02b) |
-| [T05](T05-3d-era-camera-dolly.md) | 3D: GSE ngoài ERA khi máy bay vào spot · góc nhìn không tự nhảy · khớp nối dolly tiến/lùi · dọn nốt T02b | **Antigravity / Gemini** | Cao | Chờ làm |
+| [T02b](T02b-mobile-fixes.md) | Sửa 5 lỗi còn lại sau T02 (biểu đồ W&B, Thi/3D màn ngang, desktop, ngắt dòng) | **Antigravity** | Cao | ✅ Đã gộp (cùng PR #17) |
+| [T05](T05-3d-era-camera-dolly.md) | 3D: GSE ngoài ERA khi máy bay vào spot · góc nhìn không tự nhảy · khớp nối dolly tiến/lùi · dọn nốt T02b | **Antigravity / Gemini** | Cao | ✅ Đã gộp (PR #17) |
 | [T03](T03-glossary-consistency.md) | Rà soát thuật ngữ 3 ngôn ngữ thống nhất toàn app | **Gemini** | Trung bình | Chờ làm |
 | [T04](T04-distractor-length.md) | Cân độ dài phương án nhiễu (TG1 110 câu + NGO 50 câu) | **Gemini** | Cao | Chờ làm |
+| [T06](T06-flight-schedule-shift-missions.md) | Bảng giờ bay (FIDS, Gantt spot, chi tiết chuyến) + nhiệm vụ theo ca ở 8 vị trí | **Antigravity** | Cao | Chờ làm |
 
 Làm **song song** được: T01 và T03 sửa file dữ liệu khác nhau, T02 chỉ sửa CSS/markup. Mỗi task 1 PR riêng.
 

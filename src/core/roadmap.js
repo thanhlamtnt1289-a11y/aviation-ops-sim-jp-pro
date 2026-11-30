@@ -15,6 +15,7 @@ export const ROADMAP = [
       { id: 'tg1_pax', mod: 'pax', icon: '🧳', ja: '旅客サービス・PRM', vi: 'Hành khách & PRM', en: 'Passengers & PRM' },
       { id: 'tg1_safety', mod: 'safety', icon: '🛡', ja: '安全・FOD・SMS', vi: 'An toàn, FOD & SMS', en: 'Safety, FOD & SMS' },
       { id: 'tg1_dict', mod: 'ops', sub: 'dict', icon: '📖', ja: '3言語用語辞典', vi: 'Từ điển thuật ngữ', en: 'Trilingual glossary', pro: true },
+      { id: 'tg1_shift', mod: 'shift', role: 'ramp_loader', shift: 'early', icon: '🗓', ja: 'シフト実習（ランプ・旅客）', vi: 'Ca thực tập (Bốc xếp / Quầy)', en: 'Shift duty (Ramp / Pax)' },
       { id: 'tg1_exam', mod: 'quiz', topic: 'stage_tg1', icon: '📝', ja: '1号 模擬試験', vi: 'Thi thử Số 1', en: 'SSW (i) mock exam', exam: true }
     ]
   },
@@ -28,6 +29,7 @@ export const ROADMAP = [
       { id: 'gse_drive', mod: 'airport3d', sub: 'drive', icon: '🚜', ja: '3D構内運転実習', vi: 'Lái xe 3D thực hành', en: '3D driving practice' },
       { id: 'gse_ops3d', mod: 'airport3d', sub: 'ops3d', icon: '🖱', ja: '3D実技（FOD・PBB）', vi: 'Thực hành 3D (FOD, PBB)', en: '3D hands-on (FOD, PBB)' },
       { id: 'gse_mca', mod: 'ops', sub: 'mca', icon: '📻', ja: 'MCA無線・フォネティック', vi: 'Bộ đàm MCA & phiên âm', en: 'MCA radio & phonetics', pro: true },
+      { id: 'gse_shift', mod: 'shift', role: 'gse_driver', shift: 'early', icon: '🗓', ja: 'シフト実習（GSE運転）', vi: 'Ca thực tập (Lái xe GSE)', en: 'Shift duty (GSE Driver)' },
       { id: 'gse_exam', mod: 'quiz', topic: 'ngo_driving', icon: '📝', ja: 'NGO運転 模擬試験', vi: 'Thi thử bằng lái NGO', en: 'NGO driving mock exam', exam: true }
     ]
   },
@@ -40,6 +42,7 @@ export const ROADMAP = [
       { id: 'cg_uld', mod: 'cargo', sub: 'uld', icon: '📦', ja: 'ULD規格図鑑', vi: 'Danh mục chuẩn ULD', en: 'ULD types guide' },
       { id: 'cg_dgr', mod: 'cargo', sub: 'dgr', icon: '☢', ja: '危険物 (DGR)', vi: 'Hàng nguy hiểm (DGR)', en: 'Dangerous goods (DGR)' },
       { id: 'cg_flow', mod: 'cargo', sub: 'flow', icon: '🔄', ja: '輸出入・NACCS', vi: 'Xuất nhập khẩu & NACCS', en: 'Export/import & NACCS', pro: true },
+      { id: 'cg_shift', mod: 'shift', role: 'uld_buildup', shift: 'night', icon: '🗓', ja: 'シフト実習（夜勤ULD）', vi: 'Ca thực tập (Đóng ULD đêm)', en: 'Shift duty (Night ULD)' },
       { id: 'cg_exam', mod: 'quiz', topic: 'cargo', icon: '📝', ja: '貨物 模擬試験', vi: 'Thi thử Hàng hóa', en: 'Cargo mock exam', exam: true }
     ]
   },
@@ -51,6 +54,7 @@ export const ROADMAP = [
       { id: 'tg2_wb', mod: 'wb', icon: '⚖', ja: '重量重心 (W&B)', vi: 'Cân bằng tải (W&B)', en: 'Weight & Balance' },
       { id: 'tg2_drill', mod: 'airport3d', sub: 'flight', action: 'drill', icon: '🚧', ja: '3D誘導実習（マーシャラー）', vi: 'Tập dẫn tàu 3D (Marshaller)', en: '3D marshalling drill' },
       { id: 'tg2_cycle', mod: 'airport3d', sub: 'flight', icon: '✈', ja: '離着陸〜出発 全工程3D', vi: 'Toàn chu trình bay 3D', en: 'Full flight cycle 3D', pro: true },
+      { id: 'tg2_shift', mod: 'shift', role: 'load_control', shift: 'late', icon: '🗓', ja: 'シフト実習（搭載管理・誘導）', vi: 'Ca thực tập (Load Control / 2号)', en: 'Shift duty (Load Control)' },
       { id: 'tg2_exam', mod: 'quiz', topic: 'stage_tg2', icon: '📝', ja: '2号 総合模擬試験', vi: 'Thi thử Số 2 tổng hợp', en: 'SSW (ii) full mock', exam: true },
       { id: 'tg2_timed', mod: 'quiz', mode: 'exam', icon: '⏱', ja: '本番形式タイマー試験', vi: 'Thi tính giờ như thật', en: 'Timed real-format exam', pro: true }
     ]
@@ -100,6 +104,14 @@ export function renderRoadmapNav(onGo) {
       <span class="nav-code">⌂</span>
       <span>${t('学習ロードマップ', 'Lộ trình học', 'Learning roadmap')}</span>
       <span class="nav-badge" id="badge-dashboard">0%</span>
+    </button>
+    <button class="nav-btn ${activeMod === 'schedule' ? 'active' : ''}" data-quick-mod="schedule">
+      <span class="nav-code">🗓</span>
+      <span>${t('フライト時刻表 (FIDS)', 'Bảng giờ bay (FIDS)', 'Flight Schedule (FIDS)')}</span>
+    </button>
+    <button class="nav-btn ${activeMod === 'shift' ? 'active' : ''}" data-quick-mod="shift">
+      <span class="nav-code">👷</span>
+      <span>${t('シフト実習 (勤務体験)', 'Ca trực thực tập', 'Shift Duty Missions')}</span>
     </button>`;
 
   const stages = ROADMAP.map(st => {
@@ -137,6 +149,9 @@ export function renderRoadmapNav(onGo) {
     ${stages}`;
 
   mount.querySelector('[data-hub]').onclick = () => onGo({ mod: 'dashboard' });
+  mount.querySelectorAll('[data-quick-mod]').forEach(b => {
+    b.onclick = () => onGo({ mod: b.dataset.quickMod });
+  });
   mount.querySelectorAll('[data-level]').forEach(b => {
     b.onclick = () => {
       appState.userLevel = b.dataset.level;

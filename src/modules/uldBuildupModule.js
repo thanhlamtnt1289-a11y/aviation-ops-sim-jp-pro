@@ -2127,6 +2127,10 @@ export function renderUldBuildupUI() {
           updateProgressBadges();
         }
       }
+      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+        const uldScore = typeof res.score === 'number' ? res.score : (res.passed ? 95 : 45);
+        window.__reportShiftTaskResult('cargo', 'buildup', res.passed ? uldScore : Math.min(55, uldScore), res.passed ? 0 : 1, null);
+      }
       renderUldBuildupUI();
     };
   }
