@@ -27,6 +27,9 @@ import {
 import {
   initScheduleModule, renderScheduleModule, stopScheduleClockLoop
 } from './modules/scheduleModule.js';
+import {
+  initShiftModule, renderShiftModule, openShiftPreset
+} from './modules/shiftModule.js';
 import { AIRCRAFT_PROFILES, WB_SCENARIOS } from './data/aircraft.js';
 import { A3D_AIRPORTS } from './data/airports.js';
 
@@ -40,7 +43,8 @@ const MODULE_TITLES = {
   safety: ['E. 安全管理・FOD・コンプライアンス（JCAB/SMS）', 'E. An toàn Sân đỗ, FOD & Luật JCAB/SMS', 'E. Safety, FOD & Compliance (JCAB/SMS)'],
   quiz: ['F. 特定技能 ＆ NGO車両運転講習 総合試験（342問）', 'F. Ôn thi Kỹ năng Đặc định & Bằng lái Sân đỗ NGO (342 câu)', 'F. SSW & NGO Airside Driving Exam Suite (342 Qs)'],
   ops: ['H. マーシャリング・ライトガン・MCA無線・音声辞典', 'H. Marshalling, Light Gun, MCA Radio & Từ điển', 'H. Marshalling, Light Gun, MCA Radio & Dictionary'],
-  schedule: ['I. フライトスケジュール（FIDS・スポット・便詳細）', 'I. Bảng giờ bay (FIDS · Biểu đồ Spot · Chi tiết)', 'I. Flight Schedule Board (FIDS · Gantt · Detail)']
+  schedule: ['I. フライトスケジュール（FIDS・スポット・便詳細）', 'I. Bảng giờ bay (FIDS · Biểu đồ Spot · Chi tiết)', 'I. Flight Schedule Board (FIDS · Gantt · Detail)'],
+  shift: ['J. シフト実習・勤務ミッション（8職種・KY・日報）', 'J. Nhiệm vụ theo ca làm việc (8 vị trí · KY · Báo cáo)', 'J. Shift Duty & Missions (8 Roles · KY · Daily Report)']
 };
 
 const MOBILE_TITLES = {
@@ -53,7 +57,8 @@ const MOBILE_TITLES = {
   safety: ['安全・FOD・SMS', 'An toàn SMS', 'Safety & SMS'],
   quiz: ['模擬試験 (342問)', 'Ôn thi (342 câu)', 'Exam (342 Qs)'],
   ops: ['合図・無線・辞典', 'Tín hiệu & Radio', 'Signals & Radio'],
-  schedule: ['フライト時刻表', 'Bảng giờ bay', 'Schedule']
+  schedule: ['フライト時刻表', 'Bảng giờ bay', 'Schedule'],
+  shift: ['シフト実習', 'Ca trực thực tập', 'Shift Duty']
 };
 
 const PRIMARY_BTABS = new Set(['dashboard', 'airport3d', 'quiz', 'cargo']);
@@ -251,7 +256,7 @@ export function switchModule(mod, skipHash = false) {
   if (appState.activeModule === 'turnaround' && mod !== 'turnaround') stopTurnaround3D();
   if (appState.activeModule === 'cargo' && mod !== 'cargo') stopCargo3D();
   if (appState.activeModule === 'quiz' && mod !== 'quiz') stopQuizTimer();
-  if (appState.activeModule === 'schedule' && mod !== 'schedule') stopScheduleClockLoop();
+  if ((appState.activeModule === 'schedule' || appState.activeModule === 'shift') && mod !== 'schedule' && mod !== 'shift') stopScheduleClockLoop();
 
   appState.activeModule = mod;
   saveState();
@@ -302,6 +307,8 @@ function goRoadmap(item, opts = {}) {
   } else if (item.mod === 'quiz') {
     if (item.mode === 'exam') openQuizExam();
     else openQuizTopic(item.topic || 'all');
+  } else if (item.mod === 'shift' && (item.role || item.shift)) {
+    openShiftPreset(item.role, item.shift || 'early');
   }
 }
 export { goRoadmap };
@@ -319,6 +326,7 @@ function renderActiveModule() {
     case 'quiz': renderQuizModule(); break;
     case 'ops': renderFieldDrillsModule(); break;
     case 'schedule': renderScheduleModule(); break;
+    case 'shift': renderShiftModule(); break;
   }
 }
 
@@ -578,6 +586,15 @@ function bootstrap() {
       loadWbScenario(scId, false);
     },
     openShift: () => switchModule('shift')
+  });
+  initShiftModule({
+    go: (m) => switchModule(m),
+    openTaskTarget: (tg) => {
+      if (!tg || !tg.mod) return;
+      if (tg.acType && tg.mod === 'airport3d') a3d.fleetAircraftId = tg.acType;
+      goRoadmap(tg);
+      if (tg.mod === 'wb' && tg.linkWb) loadWbScenario(tg.linkWb, false);
+    }
   });
   initCommandPalette(navActions);
   setTurnaroundNavCallback((wbAcId, airportCode, liveryId) => {

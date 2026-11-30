@@ -391,6 +391,7 @@ function renderTurnaroundControlsAndChecklist() {
           saveState();
           updateProgressBadges();
         }
+        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('turnaround', finalScore, 0);
       }
       renderTurnaroundControlsAndChecklist();
     };

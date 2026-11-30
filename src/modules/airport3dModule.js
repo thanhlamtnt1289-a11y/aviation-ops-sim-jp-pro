@@ -1450,6 +1450,7 @@ function updateMarshalDrill(dt) {
     logA3d(ok ? 'ok' : 'danger', codeJa, codeVi, codeEn);
     if (ok) { a3dAudio.playChirp(); appState.marshalDrillPassed = true; saveState(); }
     else a3dAudio.playCrash(0.4);
+    if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('airport3d', ok ? 100 : 50, ok ? 0 : 1);
     renderAirport3dUI();
   };
   if (overshoot > 3.0) return finish(false, '停止線を3m以上超過！PBB・GSEと接触の危険', 'Vượt vạch dừng hơn 3m! Nguy cơ đâm PBB/GSE', 'Overran the stop bar by >3m — PBB/GSE collision risk');

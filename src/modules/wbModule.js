@@ -129,6 +129,7 @@ export function initWbModule(actions) {
     if (res.status === 'PASS') {
       if (!appState.wbSolved.includes(wbState.scenarioId)) {
         appState.wbSolved.push(wbState.scenarioId);
+        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('wb', 95, 0);
         saveState();
       }
       box.className = 'alert alert-ok';

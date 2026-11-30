@@ -158,6 +158,22 @@ export function renderDashboard(actions) {
 
       <div class="card">
         <div class="card-title">
+          <span class="ja">🗓 ${t('フライト時刻表 ＆ シフト実習（直近3シフト）', 'Bảng giờ bay & Lịch sử Ca trực (3 ca gần nhất)', 'Flight Schedule & Recent Shifts (Last 3)')}</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button class="btn btn-sm btn-primary" data-nav="schedule">🗓 ${t('フライト時刻表 (FIDS)', 'Mở Bảng giờ bay (FIDS)', 'Open Flight Schedule')}</button>
+          <button class="btn btn-sm" data-nav="shift">👷 ${t('シフト実習を始める', 'Bắt đầu Ca trực thực tập', 'Start Shift Duty')}</button>
+        </div>
+        ${(appState.shiftHistory || []).length ? (appState.shiftHistory || []).slice(0, 3).map(h => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;font-size:12.5px;">
+            <span><strong>${h.roleName}</strong> · ${h.dayId} (${h.shiftId}) · <span class="mono">${h.overall}%</span></span>
+            <span class="badge ${h.passed ? 'badge-ok' : 'badge-danger'}">${h.passed ? t('合格', 'Đạt', 'PASS') : t('不合格', 'Không đạt', 'FAIL')}</span>
+          </div>
+        `).join('') : `<div style="font-size:12.5px;color:var(--text-muted);">${t('まだ完了したシフトはありません。上のボタンから1勤務シフトを体験しましょう。', 'Chưa có ca trực nào hoàn thành. Hãy bấm nút trên để thử 1 ca làm việc thực tế.', 'No completed shifts yet. Start a shift duty session above.')}</div>`}
+      </div>
+
+      <div class="card">
+        <div class="card-title">
           <span class="ja">${t('高速アクセス ＆ 3言語切替・PWA案内', 'Mẹo truy cập siêu tốc, Đổi 3 ngôn ngữ & Cài App PWA', 'Fast Access, Trilingual Mode & Offline PWA')}</span>
         </div>
         <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--text-secondary);">

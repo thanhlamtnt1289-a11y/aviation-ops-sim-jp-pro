@@ -2123,6 +2123,7 @@ export function renderUldBuildupUI() {
         if (!Array.isArray(appState.uldSolved)) appState.uldSolved = [];
         if (!appState.uldSolved.includes(uldSimState.missionId)) {
           appState.uldSolved.push(uldSimState.missionId);
+          if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('cargo', 95, 0);
           saveState();
           updateProgressBadges();
         }

@@ -1,5 +1,5 @@
 // Aviation Ops Sim JP Pro — Offline-First Service Worker (PWA)
-const CACHE_NAME = 'aviation-ops-sim-jp-pro-v36';
+const CACHE_NAME = 'aviation-ops-sim-jp-pro-v37';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -27,6 +27,7 @@ const CORE_ASSETS = [
   './src/data/quizBankTg2.js',
   './src/data/quizBankS2Official.js',
   './src/data/dictionary.js',
+  './src/data/flightSchedule.js',
   './src/engines/wbEngine.js',
   './src/engines/audioEngine.js',
   './src/three3d/aircraftBuilder3D.js',
@@ -42,7 +43,9 @@ const CORE_ASSETS = [
   './src/modules/opsModules.js',
   './src/modules/uldBuildupModule.js',
   './src/modules/quizModule.js',
-  './src/modules/fieldDrillsModule.js'
+  './src/modules/fieldDrillsModule.js',
+  './src/modules/scheduleModule.js',
+  './src/modules/shiftModule.js'
 ];
 
 self.addEventListener('install', event => {
