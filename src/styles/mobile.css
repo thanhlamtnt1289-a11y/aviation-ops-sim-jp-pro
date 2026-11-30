@@ -1409,10 +1409,10 @@
     grid-template-columns: 1fr;
   }
   .fids-table {
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .fids-table th, .fids-table td {
-    padding: 10px 7px;
+    padding: 9px 6px;
   }
   .sched-kpi-grid,
   .shift-score-grid {

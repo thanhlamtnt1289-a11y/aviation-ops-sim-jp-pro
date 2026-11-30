@@ -209,6 +209,79 @@ export function loadWbScenario(scId, useSolution = false) {
   recalcAndRenderWb();
 }
 
+// T06c #3: Build a flight-specific unbalanced LIR/LMC load from shift rotation's real rot.load
+// so learner MUST actively redistribute pax/cargo to pass CG envelope (never auto-PASS on click).
+export function loadWbFromShiftFlight(flightInfo) {
+  const acId = (flightInfo && AIRCRAFT_PROFILES[flightInfo.acType]) ? flightInfo.acType : 'A320';
+  const p = AIRCRAFT_PROFILES[acId];
+  wbState.aircraftId = acId;
+  wbState.dow = p.dow;
+  wbState.dowArm = p.dowArm;
+  wbState.stdPaxWt = 75;
+  wbState.simError = { unreportedAftKg: 0, unreportedFwdKg: 0 };
+  wbState.activeFaultPreset = 'normal';
+
+  const inp = makeBalancedDefaultInput(p);
+  const ld = (flightInfo && flightInfo.load) || { pax: 150, bagPcs: 110, cargoKg: 1200, uld: [] };
+  const totalPax = ld.pax || 0;
+  const totalCargo = Math.round((ld.bagPcs || 0) * 14 + (ld.cargoKg || 0));
+
+  // Intentionally pack pax & cargo aft-heavy so initial CG violates AFT limit until learner balances it
+  if (p.paxZones && p.paxZones.length) {
+    let rem = totalPax;
+    for (let i = p.paxZones.length - 1; i >= 0; i--) {
+      const z = p.paxZones[i];
+      const put = i === 0 ? Math.min(z.maxPax, rem) : Math.min(z.maxPax, Math.round(rem * 0.72));
+      inp.pax[z.id] = put;
+      rem = Math.max(0, rem - put);
+    }
+  }
+  if (p.holds && p.holds.length) {
+    p.holds.forEach(h => { inp.holds[h.id] = 0; });
+    let remKg = Math.max(1800, totalCargo);
+    for (let i = p.holds.length - 1; i >= 0; i--) {
+      const h = p.holds[i];
+      const put = Math.min(h.maxKg, remKg);
+      inp.holds[h.id] = put;
+      remKg = Math.max(0, remKg - put);
+    }
+  }
+
+  wbState.input = inp;
+  // Guarantee initial state is FAIL (unbalanced) so learner must adjust LIR/LMC
+  let check = calculateWeightAndBalance(getCurrentWbInputKg(), p);
+  if (check.status === 'PASS' && p.holds && p.holds.length >= 2) {
+    const fwd = p.holds[0];
+    const aft = p.holds[p.holds.length - 1];
+    inp.holds[fwd.id] = 0;
+    inp.holds[aft.id] = Math.min(aft.maxKg, (inp.holds[aft.id] || 0) + Math.round(aft.maxKg * 0.65));
+    if (p.paxZones && p.paxZones.length >= 2) {
+      const fz = p.paxZones[0];
+      const az = p.paxZones[p.paxZones.length - 1];
+      const mv = Math.min(inp.pax[fz.id] || 0, Math.max(0, az.maxPax - (inp.pax[az.id] || 0)));
+      inp.pax[fz.id] = (inp.pax[fz.id] || 0) - mv;
+      inp.pax[az.id] = (inp.pax[az.id] || 0) + mv;
+    }
+  }
+
+  const acSel = document.getElementById('wb-aircraft');
+  if (acSel) acSel.value = acId;
+  renderWbScenarioInfo();
+  renderWbInputs();
+  recalcAndRenderWb();
+
+  const solBox = document.getElementById('wb-solution-box');
+  if (solBox) {
+    solBox.style.display = 'block';
+    solBox.className = 'alert alert-warn';
+    solBox.innerHTML = t(
+      `📋 <strong>シフト任務 ${flightInfo.flightNo || ''} (${acId})</strong>：旅客 ${totalPax}名・手荷物 ${ld.bagPcs || 0}個・貨物 ${ld.cargoKg || 0}kg。初期搭載は重心（CG）が不均衡です。貨物室・客室配分を調整してPASSさせてください。`,
+      `📋 <strong>Nhiệm vụ ca ${flightInfo.flightNo || ''} (${acId})</strong>: ${totalPax} khách · ${ld.bagPcs || 0} kiện hành lý · ${ld.cargoKg || 0} kg hàng. Tải ban đầu đang lệch CG — hãy tự phân bổ lại LIR/LMC rồi bấm Kiểm tra để đạt PASS!`,
+      `📋 <strong>Shift Flight ${flightInfo.flightNo || ''} (${acId})</strong>: ${totalPax} pax · ${ld.bagPcs || 0} bags · ${ld.cargoKg || 0} kg cargo. Initial load is out of CG trim — rebalance holds/cabin and Verify to PASS.`
+    );
+  }
+}
+
 export function applyWbFaultPreset(presetId) {
   const p = AIRCRAFT_PROFILES[wbState.aircraftId];
   wbState.activeFaultPreset = presetId;

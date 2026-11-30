@@ -606,6 +606,11 @@ export function renderCargoModule() {
 // ============================================================
 // MODULE E: COMPLIANCE, FOD & SAFETY (JCAB / SMS)
 // ============================================================
+const safetySessionTicks = new Set();
+export function resetSafetyShiftSession() {
+  safetySessionTicks.clear();
+}
+
 export function renderSafetyModule() {
   const mount = document.getElementById('safety-mount');
   if (!mount) return;
@@ -621,7 +626,10 @@ export function renderSafetyModule() {
             ${t('指差呼称（指さし確認）を行いながら各項目をチェックしてください。', 'Thực hiện chỉ tay hô xác nhận cho từng hạng mục an toàn.', 'Verify each safety item using point-and-call confirmation.')}
           </div>
         </div>
-        <span class="badge ${done >= total ? 'badge-ok' : 'badge-accent'}">${done} / ${total} CHECKED</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="badge ${done >= total ? 'badge-ok' : 'badge-accent'}">${done} / ${total} CHECKED</span>
+          ${appState.activeShift && appState.activeShift.phase === 'active' ? `<span class="badge badge-info">${t('今回シフト点検', 'Kiểm tra lượt này', 'Session Check')}: ${Math.min(4, safetySessionTicks.size)}/4</span>` : ''}
+        </div>
       </div>
       <div class="progress-bar-wrap" style="margin-top:10px;"><div class="progress-bar-fill" style="width:${Math.round((done / Math.max(1, total)) * 100)}%"></div></div>
     </div>
@@ -649,11 +657,14 @@ export function renderSafetyModule() {
   mount.querySelectorAll('[data-saf]').forEach(cb => {
     cb.onchange = () => {
       appState.safetyChecked[cb.dataset.saf] = cb.checked;
+      if (cb.checked) safetySessionTicks.add(cb.dataset.saf);
+      else safetySessionTicks.delete(cb.dataset.saf);
       saveState();
       updateProgressBadges();
-      const newDone = Object.values(appState.safetyChecked || {}).filter(Boolean).length;
-      if (cb.checked && newDone >= 4 && typeof window !== 'undefined' && window.__reportShiftTaskResult) {
-        window.__reportShiftTaskResult('safety', null, Math.min(100, Math.round((newDone / Math.max(1, total)) * 100) + 40), 0, null);
+      // T06c #5: Count ONLY items ticked during this shift task session (require >= 4 fresh ticks)
+      if (cb.checked && safetySessionTicks.size >= 4 && typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+        window.__reportShiftTaskResult('safety', null, 100, 0, null);
+        safetySessionTicks.clear();
       }
       renderSafetyModule();
     };

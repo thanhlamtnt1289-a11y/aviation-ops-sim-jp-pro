@@ -273,15 +273,17 @@ function renderFidsTab(list, clockMin) {
   const renderRows = (rows, isDep) => rows.map(r => {
     const st = computeFlightStatus(r, clockMin);
     const sched = isDep ? r.std : r.sta;
-    const est = isDep ? r.etd : r.eta;
-    const isLate = parseTimeMin(est) > parseTimeMin(sched);
+    const est = (isDep ? r.etd : r.eta).replace(/^\+/, '');
+    const isLate = parseTimeMin(isDep ? r.etd : r.eta) > parseTimeMin(sched);
+    const timeCell = isLate
+      ? `<span>${sched}</span><br><span class="fids-late">→${est}</span>`
+      : `<span>${sched}</span>`;
     const fltNo = isDep ? r.depNo : r.arrNo;
     const city = isDep ? `→ ${r.to}` : `← ${r.from}`;
     return `
       <tr class="fids-row ${st === 'delayed' ? 'is-delayed' : ''}" data-open-rot="${r.id}" tabindex="0" role="button">
-        <td class="mono">${sched}</td>
-        <td class="mono ${isLate ? 'fids-late' : ''}">${est.replace(/^\+/, '')}</td>
-        <td class="mono"><strong>${fltNo}</strong></td>
+        <td class="mono fids-col-flt"><strong>${fltNo}</strong></td>
+        <td class="mono">${timeCell}</td>
         <td class="mono">${city}</td>
         <td class="mono">${r.acType}</td>
         <td class="mono">S${r.spot}</td>
@@ -293,9 +295,8 @@ function renderFidsTab(list, clockMin) {
   const head = (isDep) => `
     <thead>
       <tr>
-        <th>${isDep ? 'STD' : 'STA'}</th>
-        <th>${isDep ? 'ETD' : 'ETA'}</th>
-        <th>${t('便名', 'Chuyến', 'Flight')}</th>
+        <th class="fids-col-flt">${t('便名', 'Chuyến', 'Flight')}</th>
+        <th>${isDep ? 'STD/ETD' : 'STA/ETA'}</th>
         <th>${isDep ? t('行先', 'Đến', 'To') : t('出発地', 'Từ', 'From')}</th>
         <th>${t('機種', 'Tàu bay', 'A/C')}</th>
         <th>Spot</th>
@@ -354,10 +355,14 @@ function renderGanttTab(list, clockMin) {
       const left = Math.max(0, Math.round((a - startH * 60) * pxPerMin));
       const width = Math.max(46, Math.round((d - a) * pxPerMin));
       const cls = conflict ? 'is-conflict' : (isDelayed ? 'is-delayed' : '');
+      const barInner = width < 70
+        ? `<span class="mono gantt-lbl"><strong>${r.arrNo}</strong></span>`
+        : (width < 115
+          ? `<span class="mono gantt-lbl"><strong>${r.arrNo}</strong></span><span class="mono gantt-sub">${r.from}→${r.to}</span>`
+          : `<span class="mono gantt-lbl"><strong>${r.arrNo}</strong> · ${r.acType}</span><span class="mono gantt-sub">${r.from}→${r.to}</span>`);
       return `
-        <button class="gantt-bar ${cls}" style="left:${left}px;width:${width}px;" data-open-rot="${r.id}" title="${r.arrNo}/${r.depNo} ${r.acType} (${r.eta}–${r.etd})">
-          <span class="mono"><strong>${r.arrNo}</strong> · ${r.acType}</span>
-          <span class="mono gantt-sub">${r.from}→${r.to}</span>
+        <button class="gantt-bar ${cls} ${width < 70 ? 'is-narrow' : ''}" style="left:${left}px;width:${width}px;" data-open-rot="${r.id}" title="${r.arrNo}/${r.depNo} ${r.acType} (${r.eta}–${r.etd})">
+          ${barInner}
         </button>
       `;
     }).join('');

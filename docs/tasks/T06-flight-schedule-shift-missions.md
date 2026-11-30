@@ -184,3 +184,22 @@ Thẻ vị trí ở màn chọn ca: "トーイングトラク / ター運転", "
 - [ ] Gantt giữ vị trí cuộn khi đồng hồ chạy ×60 trong 30 giây.
 - [ ] Không còn từ bị cắt đôi ở 2 màn mới (JA/VI/EN, 375/390).
 - [ ] Tăng `CACHE_NAME` v37 → v38, build lại bản offline.
+
+---
+
+## Vòng 3 — review PR T06 (Claude, 2026-11-30, commit `28736e7`) — ĐẠT, cho merge. Việc còn lại làm ở task sau (không chặn)
+
+### Đã đạt (đo trên iPhone 390 px)
+- S1: thẻ nhiệm vụ 2 tầng, phần chữ rộng 302/328 px.
+- S2: bỏ nút "Báo xong"; bài khác module/sub **không** hoàn thành nhầm nhiệm vụ (đang làm drill 3D → báo `ops/marshal` hoặc `airport3d/drive` bị từ chối, `airport3d/flight` được nhận); W&B báo điểm cả khi đã giải trước đó; lỗi nặng ghi vào `severeErrors`.
+- S3: tên vị trí JA/VI/EN chỉ xuống dòng giữa cụm từ (トーイングトラクター ｜ 運転).
+- S4: chạy ×60 trong 30 giây, Gantt giữ `scrollLeft = 250`, trang giữ vị trí cuộn, đồng hồ 06:00 → 06:30.
+- FIDS thấy 6 dòng ở màn đầu (trước 3). Không lỗi console; bản offline khớp; SW v38.
+
+### Việc còn lại (task sau)
+1. **FIDS trên iPhone:** cột 状況 bị cắt ở mép phải ("搭乗中", "到着済" chỉ còn nửa chữ) → bỏ cột "ETA" khi trùng STA, hoặc cho bảng cuộn ngang trong thẻ với cột số hiệu dính trái.
+2. **Gantt:** nhãn trên thanh hẹp tràn ra ngoài/đè viền (Spot 81 "NH 3105 · A320 CTS→OKA", Spot 14 bị cắt chữ đầu) → thanh < 70 px chỉ hiện số hiệu, chi tiết khi chạm.
+3. **W&B trong ca quá dễ:** kịch bản S01 (cân bằng chuẩn) đạt PASS ngay khi bấm "Kiểm tra" mà không cần sửa gì → nhiệm vụ load control xong với 100 điểm. Mỗi chuyến nên sinh tải riêng từ `rot.load` (khách, hành lý, cargo, ULD) để người học phải tự lập LIR/LMC.
+4. **Marshaller (ops/marshal):** trả lời **1 tín hiệu** là xong nhiệm vụ → yêu cầu chuỗi 5 tín hiệu, điểm = % đúng.
+5. **An toàn:** đếm tổng ô đã tick từ trước (lưu vĩnh viễn) nên người đã tick ≥ 4 ô chỉ cần tick 1 ô là xong → đếm ô tick **trong lượt nhiệm vụ này**.
+6. **Câu kiểm tra nhanh** dùng chung 1 câu 2 phương án cho mọi nhiệm vụ đọc → mỗi loại nhiệm vụ 3 câu riêng, 4 phương án, lấy ngẫu nhiên.

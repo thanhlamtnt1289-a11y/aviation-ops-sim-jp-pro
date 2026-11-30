@@ -25,6 +25,8 @@ export const opsState = {
   marshalQuizIdx: 0,
   marshalScore: 0,
   marshalAnswered: null,
+  marshalShiftCount: 0,
+  marshalShiftCorrect: 0,
   // Pushback state
   pbStepIdx: 0,
   pbChosen: null,
@@ -33,6 +35,13 @@ export const opsState = {
   dictQuery: '',
   dictCat: 'all'
 };
+
+export function resetMarshalShiftSession() {
+  opsState.marshalMode = 'drill';
+  opsState.marshalAnswered = null;
+  opsState.marshalShiftCount = 0;
+  opsState.marshalShiftCorrect = 0;
+}
 
 export function openFieldSubtab(tab) {
   const valid = ['lightgun', 'mca', 'ngoguide', 'marshal', 'pushback', 'dict'];
@@ -283,7 +292,7 @@ export function renderFieldDrillsModule() {
             </div>
             ${opsState.marshalAnswered !== null ? `<div class="alert ${opsState.marshalAnswered === sig.id ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(sig.descJa, sig.descVi, sig.descEn || sig.en)}</div><button class="btn btn-sm btn-primary" id="m-next">${t('次へ →', 'Tiếp →', 'Next →')}</button>` : ''}
           </div>
-          <div class="card"><div class="card-title"><span>${t('スコア', 'Điểm số', 'Score')}</span></div><div class="kpi-grid"><div class="kpi-box ok"><div class="kpi-label">${t('現在', 'Hiện tại', 'Score')}</div><div class="kpi-val">${opsState.marshalScore}</div></div><div class="kpi-box"><div class="kpi-label">${t('最高', 'Cao nhất', 'Best')}</div><div class="kpi-val">${appState.opsBestMarshal || 0}</div></div></div></div>
+          <div class="card"><div class="card-title"><span>${t('スコア', 'Điểm số', 'Score')}</span><span class="badge badge-info">${t('連続演習', 'Chuỗi 5 tín hiệu', '5-Signal Drill')}: ${Math.min(5, opsState.marshalShiftCount)}/5</span></div><div class="kpi-grid"><div class="kpi-box ok"><div class="kpi-label">${t('現在', 'Hiện tại', 'Score')}</div><div class="kpi-val">${opsState.marshalScore}</div></div><div class="kpi-box"><div class="kpi-label">${t('最高', 'Cao nhất', 'Best')}</div><div class="kpi-val">${appState.opsBestMarshal || 0}</div></div></div></div>
         </div>
       `}
     `;
@@ -293,12 +302,22 @@ export function renderFieldDrillsModule() {
     mount.querySelectorAll('[data-mans]').forEach(b => {
       b.onclick = () => {
         opsState.marshalAnswered = b.dataset.mans;
-        if (b.dataset.mans === sig.id) {
+        const ok = b.dataset.mans === sig.id;
+        if (ok) {
           opsState.marshalScore += 1;
           if (opsState.marshalScore > (appState.opsBestMarshal || 0)) { appState.opsBestMarshal = opsState.marshalScore; saveState(); }
         }
-        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
-          window.__reportShiftTaskResult('ops', 'marshal', b.dataset.mans === sig.id ? 100 : 40, b.dataset.mans === sig.id ? 0 : 1, null);
+        // T06c #4: Require 5-signal sequence before completing shift marshaller task (score = % correct)
+        opsState.marshalShiftCount = (opsState.marshalShiftCount || 0) + 1;
+        if (ok) opsState.marshalShiftCorrect = (opsState.marshalShiftCorrect || 0) + 1;
+        if (opsState.marshalShiftCount >= 5) {
+          const pct = Math.round((opsState.marshalShiftCorrect / 5) * 100);
+          const errs = 5 - opsState.marshalShiftCorrect;
+          if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+            window.__reportShiftTaskResult('ops', 'marshal', pct, errs, null);
+          }
+          opsState.marshalShiftCount = 0;
+          opsState.marshalShiftCorrect = 0;
         }
         renderFieldDrillsModule();
       };
