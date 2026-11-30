@@ -17,7 +17,7 @@ import {
   openA3dSubtab, startMarshalDrill
 } from './modules/airport3dModule.js';
 import {
-  renderFieldDrillsModule, openDictionaryQuery, openFieldSubtab
+  renderFieldDrillsModule, openDictionaryQuery, openFieldSubtab, resetMarshalShiftSession
 } from './modules/fieldDrillsModule.js';
 import { renderQuizModule, openNgoExamMode, stopQuizTimer, openQuizTopic, openQuizExam } from './modules/quizModule.js';
 import {
@@ -593,6 +593,10 @@ function bootstrap() {
       if (!tg || !tg.mod) return;
       if (tg.acType && tg.mod === 'airport3d') a3d.fleetAircraftId = tg.acType;
       goRoadmap(tg);
+      if (tg.mod === 'ops' && tg.sub === 'marshal') {
+        resetMarshalShiftSession();
+        renderFieldDrillsModule();
+      }
       if (tg.mod === 'wb') {
         if (tg.load) loadWbFromShiftFlight(tg);
         else if (tg.linkWb) loadWbScenario(tg.linkWb, false);
