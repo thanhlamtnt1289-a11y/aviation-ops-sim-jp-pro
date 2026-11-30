@@ -22,7 +22,82 @@ const shiftUI = {
   kyAnswers: {},
   handoverSel: {},
   checkTaskId: null,
+  checkQuizIdx: 0,
   checkWrong: false
+};
+
+// T06c #6: 3 unique 4-option verification questions per read-only task category (random pick, balanced lengths)
+const VERIFY_QUIZ_BANK = {
+  ngoguide: [
+    {
+      qJa: '【NGO運転確認①】ドーリーを牽引して制限区域内を走行する際の最高制限速度は？',
+      qVi: '【Kiểm tra lái xe NGO ①】Tốc độ tối đa khi kéo đoàn dolly trong khu vực hạn chế sân đỗ NGO là bao nhiêu?',
+      qEn: '【NGO Driving Check ①】What is the maximum speed limit when towing dollies on the NGO airside?',
+      opts: [
+        { ok: false, ja: '制限区域内の一般道路と同じ 30 km/h 以下で走行する', vi: 'Chạy tối đa 30 km/h như đường công vụ thông thường trong sân đỗ', en: 'Up to 30 km/h, the same as general airside service roads' },
+        { ok: true,  ja: '牽引時は 15 km/h 以下を厳守し、カーブではさらに減速する', vi: 'Bắt buộc không vượt quá 15 km/h và giảm tốc thêm khi vào cua', en: 'Strictly 15 km/h or below, slowing further on turns' },
+        { ok: false, ja: '見通しが良いエプロン直線区間のみ 25 km/h 以下まで可', vi: 'Được phép chạy tới 25 km/h trên đoạn đường thẳng thoáng tầm nhìn', en: 'Up to 25 km/h permitted on straight clear apron stretches' },
+        { ok: false, ja: '空車ドーリーであれば 20 km/h 以下まで走行してよい', vi: 'Nếu kéo dolly rỗng không tải thì được chạy tối đa 20 km/h', en: 'Up to 20 km/h when towing empty unladen baggage dollies' }
+      ]
+    },
+    {
+      qJa: '【NGO運転確認②】駐機中航空機の赤ビーコンが点灯している場合、ERA（赤線）への進入は？',
+      qVi: '【Kiểm tra lái xe NGO ②】Khi đèn beacon đỏ của máy bay đang bật sáng, quy định vào vùng ERA (vạch đỏ) là gì?',
+      qEn: '【NGO Driving Check ②】When an aircraft red anti-collision beacon is ON, what is the rule for entering ERA?',
+      opts: [
+        { ok: true,  ja: '車両の進入は一切禁止。ERA外で停止し消灯・輪止めを待つ', vi: 'Cấm tuyệt đối mọi xe vào ERA; dừng ngoài ERA chờ tắt beacon & chèn bánh', en: 'Strictly prohibited; hold outside ERA until beacon OFF & chocks set' },
+        { ok: false, ja: 'ヘッドライトを消灯し徐行すれば翼端付近まで進入できる', vi: 'Có thể tắt đèn pha đi chậm vào sát vùng đầu cánh chờ sẵn', en: 'Allowed to creep near wingtip area if headlights are turned off' },
+        { ok: false, ja: 'ハザードランプを点灯すればベルトローダーのみ進入可能', vi: 'Chỉ xe belt loader bật đèn hazard được phép tiến vào trước', en: 'Only belt loaders with hazard flashers ON may enter early' },
+        { ok: false, ja: '誘導員の合図がなくても機体前方の貨物室側なら進入できる', vi: 'Không cần tín hiệu vẫn có thể vào phía hầm hàng trước mũi tàu', en: 'Permitted on forward cargo side without marshaller clearance' }
+      ]
+    },
+    {
+      qJa: '【NGO運転確認③】航空機が自走または牽引で後方を通過した直後のジェットブラスト安全離隔は？',
+      qVi: '【Kiểm tra lái xe NGO ③】Khoảng cách an toàn tránh luồng phản lực (Jet Blast) phía sau máy bay đang lăn là bao nhiêu?',
+      qEn: '【NGO Driving Check ③】What minimum rear clearance must vehicles maintain behind a taxiing jet for jet blast?',
+      opts: [
+        { ok: false, ja: '機体後方 30 m 以上離れていれば車両の横断通行は可能', vi: 'Cách đuôi máy bay tối thiểu 30 m là xe có thể cắt ngang an toàn', en: 'At least 30 m behind the aircraft tail is safe to cross' },
+        { ok: false, ja: '機体後方 50 m 以上確保すればドーリー牽引車でも通過可', vi: 'Giữ khoảng cách 50 m phía sau là xe kéo dolly có thể đi qua', en: 'At least 50 m behind allows even towed dolly trains to pass' },
+        { ok: true,  ja: '機体後方 100 m 以上（大型機はさらに広く）待機し安全確認', vi: 'Dừng chờ cách đuôi máy bay tối thiểu 100 m và xác nhận an toàn', en: 'Hold at least 100 m behind the aircraft until jet blast clears' },
+        { ok: false, ja: 'アイドリング状態であれば後方 15 m 離れて徐行通過できる', vi: 'Nếu động cơ ở chế độ cầm chừng chỉ cần cách đuôi 15 m đi chậm', en: 'If engines are at idle, 15 m clearance is sufficient at low speed' }
+      ]
+    }
+  ],
+  flight: [
+    {
+      qJa: '【出発確認①】プッシュバック開始前、GSE車両と地上作業員が確認すべき必須事項は？',
+      qVi: '【Kiểm tra xuất phát ①】Trước khi bắt đầu đẩy lùi (Pushback), điều kiện bắt buộc với GSE và mặt đất là gì?',
+      qEn: '【Departure Check ①】Before pushback starts, what mandatory ramp clearance must be confirmed?',
+      opts: [
+        { ok: true,  ja: '全GSEのERA外退避・FODなし・輪止め撤去・バイパスピン装着', vi: 'Rút hết GSE khỏi ERA, sạch FOD, tháo chèn bánh và cắm bypass pin', en: 'All GSE outside ERA, FOD clear, chocks removed & bypass pin inserted' },
+        { ok: false, ja: 'ベルトローダーのみ機体横に待機させ、エンジン始動後に移動', vi: 'Để sẵn belt loader cạnh thân tàu bay rồi rút sau khi nổ động cơ', en: 'Keep belt loader beside fuselage and move it after engine start' },
+        { ok: false, ja: 'バイパスピンはプッシュバック完了後に装着してステアリング固定', vi: 'Chỉ cắm chốt bypass pin sau khi đẩy lùi xong để khóa bánh mũi', en: 'Insert steering bypass pin only after pushback finishes to lock nose' },
+        { ok: false, ja: '輪止めはトーイングバー接続後も外さずエンジン始動まで残す', vi: 'Giữ nguyên chèn bánh sau khi nối cần đẩy cho tới khi nổ động cơ', en: 'Leave wheel chocks in place after towbar connection until engine start' }
+      ]
+    },
+    {
+      qJa: '【出発確認②】プッシュバック完了後、ヘッドセットマンが機長へ出発OKを示す際の必須確認は？',
+      qVi: '【Kiểm tra xuất phát ②】Sau khi đẩy lùi xong, nhân viên headset phải xác nhận gì trước khi vẫy tay OK cho cơ trưởng?',
+      qEn: '【Departure Check ②】After pushback completes, what must the headset operator show the flight crew for All-Clear?',
+      opts: [
+        { ok: false, ja: 'トーイングバーを付けたまま片手を上げて離脱合図を出す', vi: 'Giữ nguyên cần đẩy, giơ một tay lên báo hiệu sẵn sàng khởi hành', en: 'Leave towbar attached and raise one hand to signal taxi clearance' },
+        { ok: true,  ja: 'バイパスピン（赤リボン）を明示して安全圏から親指を立て合図', vi: 'Giơ rõ chốt bypass pin (dây đỏ) cho cơ trưởng thấy từ vị trí an toàn', en: 'Display removed bypass pin (red streamer) clearly from a safe position' },
+        { ok: false, ja: '機体真下に立ったまま無線の音声だけで出発許可を伝える', vi: 'Đứng ngay dưới gầm mũi tàu và chỉ báo bằng giọng nói qua bộ đàm', en: 'Stand directly under nose gear and confirm verbally by radio only' },
+        { ok: false, ja: 'ヘッドセットを接続したまま主脚後方へ移動して待機する', vi: 'Vẫn cắm dây headset rồi đi lùi về phía sau càng chính chờ tàu lăn', en: 'Keep headset plugged in while stepping back toward main landing gear' }
+      ]
+    },
+    {
+      qJa: '【到着確認③】航空機がスポットに停止後、最初にGSEが機体へ接近してよいタイミングは？',
+      qVi: '【Kiểm tra đón tàu ③】Sau khi máy bay dừng tại spot, thời điểm đầu tiên xe GSE được phép tiến vào ERA là khi nào?',
+      qEn: '【Arrival Check ③】After an aircraft stops on stand, when may GSE first cross the red ERA line?',
+      opts: [
+        { ok: false, ja: '機体が停止線まで残り 5 m に減速した時点で進入を開始する', vi: 'Khi máy bay giảm tốc còn cách vạch dừng 5 m là bắt đầu tiến vào', en: 'As soon as the aircraft slows within 5 m of the stop bar' },
+        { ok: false, ja: '前脚が停止線に乗った瞬間（ビーコン点灯中でも可）に進入する', vi: 'Ngay khi bánh mũi chạm vạch dừng kể cả đèn beacon vẫn đang sáng', en: 'The instant nose gear touches stop bar even while beacon is ON' },
+        { ok: false, ja: 'PBBがドアL1に接続し終える前に貨物車だけ先に接近してよい', vi: 'Xe hàng được phép vào trước khi tắt beacon để mở hầm hàng sớm', en: 'Cargo loaders may approach before beacon OFF to open holds early' },
+        { ok: true,  ja: '完全停止・輪止め設置・エンジン停止と赤ビーコン消灯を確認後', vi: 'Chỉ sau khi máy bay dừng hẳn, đã chèn bánh và đèn beacon đỏ tắt hẳn', en: 'Only after full stop, chocks installed, and red beacon confirmed OFF' }
+      ]
+    }
+  ]
 };
 
 // S2: Real completion callback matching BOTH mod & sub; score === null records severe safety fault mid-drill
@@ -561,16 +636,22 @@ function renderShiftActive(mount, sh) {
                   : ''}
               ` : ''}
             </div>
-            ${shiftUI.checkTaskId === tk.id ? `
+            ${shiftUI.checkTaskId === tk.id ? (() => {
+              const bankKey = (tk.target && tk.target.sub === 'ngoguide') ? 'ngoguide' : 'flight';
+              const bank = VERIFY_QUIZ_BANK[bankKey] || VERIFY_QUIZ_BANK.flight;
+              const q = bank[shiftUI.checkQuizIdx % bank.length];
+              return `
               <div style="width:100%;margin-top:8px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--bg-subtle);border:1px solid var(--border-strong);">
-                <div class="ja" style="font-weight:700;font-size:13px;margin-bottom:6px;">${t('【完了確認】出発プッシュバック開始前、GSE車両と地上作業員が確認すべき最重要事項は？', '【Xác nhận hoàn thành】Trước khi đẩy lùi (Pushback), yêu cầu bắt buộc với GSE và mặt đất là gì?', '【Completion Check】Before pushback starts, what must be verified for GSE and ramp?')}</div>
+                <div class="ja" style="font-weight:700;font-size:13px;margin-bottom:6px;">${t(q.qJa, q.qVi, q.qEn)}</div>
                 <div style="display:flex;flex-direction:column;gap:6px;">
-                  <button class="quiz-opt" data-chk-ans="${tk.id}" data-ok="1" style="margin-bottom:0;">A. ${t('全GSEのERA外退避・FODなし・輪止め撤去・バイパスピン装着を確認', 'Rút toàn bộ GSE ngoài ERA, sạch FOD, tháo chèn bánh và cắm bypass pin', 'Confirm all GSE outside ERA, FOD clear, chocks removed & bypass pin inserted')}</button>
-                  <button class="quiz-opt" data-chk-ans="${tk.id}" data-ok="0" style="margin-bottom:0;">B. ${t('ベルトローダーのみ機体横に待機させ、エンジン始動後に移動させる', 'Để sẵn belt loader cạnh thân tàu bay rồi di chuyển sau khi nổ động cơ', 'Leave belt loader beside fuselage and move it after engine start')}</button>
+                  ${q.opts.map((op, oi) => `
+                    <button class="quiz-opt" data-chk-ans="${tk.id}" data-ok="${op.ok ? '1' : '0'}" style="margin-bottom:0;">${String.fromCharCode(65 + oi)}. ${t(op.ja, op.vi, op.en)}</button>
+                  `).join('')}
                 </div>
                 ${shiftUI.checkWrong ? `<div style="color:var(--danger);font-size:12.5px;margin-top:4px;">✗ ${t('不正解です。安全規程を再確認してください。', 'Chưa đúng. Hãy kiểm tra lại quy định an toàn.', 'Incorrect. Please review the safety procedure.')}</div>` : ''}
               </div>
-            ` : ''}
+              `;
+            })() : ''}
           </div>
         `).join('')}
       </div>
@@ -637,7 +718,9 @@ function renderShiftActive(mount, sh) {
 
   mount.querySelectorAll('[data-check-task]').forEach(b => {
     b.onclick = () => {
-      shiftUI.checkTaskId = shiftUI.checkTaskId === b.dataset.checkTask ? null : b.dataset.checkTask;
+      const opening = shiftUI.checkTaskId !== b.dataset.checkTask;
+      shiftUI.checkTaskId = opening ? b.dataset.checkTask : null;
+      if (opening) shiftUI.checkQuizIdx = Math.floor(Math.random() * 3);
       shiftUI.checkWrong = false;
       renderShiftModule();
     };

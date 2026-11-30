@@ -1,5 +1,5 @@
 // Aviation Ops Sim JP Pro — Offline-First Service Worker (PWA)
-const CACHE_NAME = 'aviation-ops-sim-jp-pro-v38';
+const CACHE_NAME = 'aviation-ops-sim-jp-pro-v39';
 const CORE_ASSETS = [
   './',
   './index.html',
