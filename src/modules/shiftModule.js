@@ -204,7 +204,7 @@ function buildTasksForShift(dayId, shiftId, roleId, proMode) {
       spot: r.spot,
       dueMin: t1Due,
       titleJa: ja1, titleVi: vi1, titleEn: en1,
-      target: { ...primaryTarget, linkWb: r.linkWb, acType: r.acType },
+      target: { ...primaryTarget, linkWb: r.linkWb, acType: r.acType, flightNo: r.arrNo, load: r.load },
       status: 'pending',
       score: null
     });
@@ -230,7 +230,7 @@ function buildTasksForShift(dayId, shiftId, roleId, proMode) {
       spot: r.spot,
       dueMin: t2Due,
       titleJa: ja2, titleVi: vi2, titleEn: en2,
-      target: { ...secondaryTarget, linkWb: r.linkWb, acType: r.acType },
+      target: { ...secondaryTarget, linkWb: r.linkWb, acType: r.acType, flightNo: r.depNo, load: r.load },
       status: 'pending',
       score: null
     });

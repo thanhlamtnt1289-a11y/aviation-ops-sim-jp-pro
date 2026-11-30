@@ -8,7 +8,7 @@ import { initJaPhraseWrap } from './core/jaPhraseWrap.js';
 import { renderRoadmapNav, applyLevelClass, isPro } from './core/roadmap.js';
 import { renderDashboard } from './modules/dashboard.js';
 import {
-  wbState, initWbModule, selectWbAircraft, loadWbScenario,
+  wbState, initWbModule, selectWbAircraft, loadWbScenario, loadWbFromShiftFlight,
   renderWbScenarioInfo, renderWbInputs, recalcAndRenderWb, ensureWbSplit3D, stopWbSplit3D
 } from './modules/wbModule.js';
 import {
@@ -593,7 +593,10 @@ function bootstrap() {
       if (!tg || !tg.mod) return;
       if (tg.acType && tg.mod === 'airport3d') a3d.fleetAircraftId = tg.acType;
       goRoadmap(tg);
-      if (tg.mod === 'wb' && tg.linkWb) loadWbScenario(tg.linkWb, false);
+      if (tg.mod === 'wb') {
+        if (tg.load) loadWbFromShiftFlight(tg);
+        else if (tg.linkWb) loadWbScenario(tg.linkWb, false);
+      }
     }
   });
   initCommandPalette(navActions);
