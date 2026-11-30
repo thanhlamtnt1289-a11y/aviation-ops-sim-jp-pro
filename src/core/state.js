@@ -28,7 +28,10 @@ export const DEFAULT_STATE = {
   activeStage: 'tg1', // current roadmap stage: 'tg1' | 'gse' | 'cargo' | 'tg2'
   navItem: null,
   stageOpen: {},
-  marshalDrillPassed: false
+  marshalDrillPassed: false,
+  shiftClock: { dayId: 'DAY1', clockMin: 360, speed: 5, paused: false },
+  shiftHistory: [],
+  activeShift: null
 };
 
 function clone(obj) {
@@ -47,7 +50,10 @@ export function loadState() {
       ...clone(DEFAULT_STATE),
       ...parsed,
       lang: validLang,
-      quizStats: { ...DEFAULT_STATE.quizStats, ...(parsed.quizStats || {}) }
+      quizStats: { ...DEFAULT_STATE.quizStats, ...(parsed.quizStats || {}) },
+      shiftClock: { ...DEFAULT_STATE.shiftClock, ...(parsed.shiftClock || {}) },
+      shiftHistory: Array.isArray(parsed.shiftHistory) ? parsed.shiftHistory : [],
+      activeShift: parsed.activeShift || null
     };
   } catch {
     return clone(DEFAULT_STATE);

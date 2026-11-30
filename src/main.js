@@ -24,6 +24,9 @@ import {
   taState, renderTurnaroundModule, stopTurnaround3D, setTurnaroundNavCallback,
   renderPaxModule, renderCargoModule, openCargoSubtab, stopCargo3D, renderSafetyModule
 } from './modules/opsModules.js';
+import {
+  initScheduleModule, renderScheduleModule, stopScheduleClockLoop
+} from './modules/scheduleModule.js';
 import { AIRCRAFT_PROFILES, WB_SCENARIOS } from './data/aircraft.js';
 import { A3D_AIRPORTS } from './data/airports.js';
 
@@ -36,7 +39,8 @@ const MODULE_TITLES = {
   cargo: ['C. 3D ULDビルドアップ実技ゲーム・航空貨物・IATA危険物', 'C. Trò chơi Đóng hàng ULD 3D thực tế, Hàng hóa & IATA DGR', 'C. Realistic 3D ULD Build-up Sim, Air Cargo & IATA DGR'],
   safety: ['E. 安全管理・FOD・コンプライアンス（JCAB/SMS）', 'E. An toàn Sân đỗ, FOD & Luật JCAB/SMS', 'E. Safety, FOD & Compliance (JCAB/SMS)'],
   quiz: ['F. 特定技能 ＆ NGO車両運転講習 総合試験（342問）', 'F. Ôn thi Kỹ năng Đặc định & Bằng lái Sân đỗ NGO (342 câu)', 'F. SSW & NGO Airside Driving Exam Suite (342 Qs)'],
-  ops: ['H. マーシャリング・ライトガン・MCA無線・音声辞典', 'H. Marshalling, Light Gun, MCA Radio & Từ điển', 'H. Marshalling, Light Gun, MCA Radio & Dictionary']
+  ops: ['H. マーシャリング・ライトガン・MCA無線・音声辞典', 'H. Marshalling, Light Gun, MCA Radio & Từ điển', 'H. Marshalling, Light Gun, MCA Radio & Dictionary'],
+  schedule: ['I. フライトスケジュール（FIDS・スポット・便詳細）', 'I. Bảng giờ bay (FIDS · Biểu đồ Spot · Chi tiết)', 'I. Flight Schedule Board (FIDS · Gantt · Detail)']
 };
 
 const MOBILE_TITLES = {
@@ -48,7 +52,8 @@ const MOBILE_TITLES = {
   cargo: ['ULD・貨物・DGR', 'Xếp hàng ULD', 'ULD & Cargo'],
   safety: ['安全・FOD・SMS', 'An toàn SMS', 'Safety & SMS'],
   quiz: ['模擬試験 (342問)', 'Ôn thi (342 câu)', 'Exam (342 Qs)'],
-  ops: ['合図・無線・辞典', 'Tín hiệu & Radio', 'Signals & Radio']
+  ops: ['合図・無線・辞典', 'Tín hiệu & Radio', 'Signals & Radio'],
+  schedule: ['フライト時刻表', 'Bảng giờ bay', 'Schedule']
 };
 
 const PRIMARY_BTABS = new Set(['dashboard', 'airport3d', 'quiz', 'cargo']);
@@ -105,6 +110,7 @@ function renderMoreSheet() {
   if (!body) return;
   if (title) title.textContent = t('その他のモジュール', 'Các module khác', 'More Modules');
   const items = [
+    { mod: 'schedule', icon: '🗓', ja: 'フライト時刻表 (FIDS)', vi: 'Lịch bay (FIDS)', en: 'Flight Schedule' },
     { mod: 'wb', icon: '⚖', ja: '重量重心 (W&B)', vi: 'Cân bằng tải (W&B)', en: 'Weight & Balance' },
     { mod: 'turnaround', icon: '⏱', ja: 'ターンアラウンド (5空港)', vi: 'Quy trình Turnaround', en: 'Turnaround Simulator' },
     { mod: 'pax', icon: '🧳', ja: '旅客サービス・PRM', vi: 'Hành khách & PRM', en: 'Passenger Service & PRM' },
@@ -245,6 +251,7 @@ export function switchModule(mod, skipHash = false) {
   if (appState.activeModule === 'turnaround' && mod !== 'turnaround') stopTurnaround3D();
   if (appState.activeModule === 'cargo' && mod !== 'cargo') stopCargo3D();
   if (appState.activeModule === 'quiz' && mod !== 'quiz') stopQuizTimer();
+  if (appState.activeModule === 'schedule' && mod !== 'schedule') stopScheduleClockLoop();
 
   appState.activeModule = mod;
   saveState();
@@ -311,6 +318,7 @@ function renderActiveModule() {
     case 'safety': renderSafetyModule(); break;
     case 'quiz': renderQuizModule(); break;
     case 'ops': renderFieldDrillsModule(); break;
+    case 'schedule': renderScheduleModule(); break;
   }
 }
 
@@ -558,6 +566,19 @@ function bootstrap() {
 
   initWbModule(navActions);
   initAirport3dModule();
+  initScheduleModule({
+    open3DWithFlight: (rot) => {
+      if (rot && rot.acType) a3d.fleetAircraftId = rot.acType;
+      if (rot && rot.airline) { appState.livery = rot.airline; saveState(); }
+      switchModule('airport3d');
+      openA3dSubtab('flight');
+    },
+    openWbScenario: (scId) => {
+      switchModule('wb');
+      loadWbScenario(scId, false);
+    },
+    openShift: () => switchModule('shift')
+  });
   initCommandPalette(navActions);
   setTurnaroundNavCallback((wbAcId, airportCode, liveryId) => {
     if (liveryId) {

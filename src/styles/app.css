@@ -2342,3 +2342,67 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .a3d-main-card.immersive .a3d-toolbar-left { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .a3d-main-card.immersive .a3d-toolbar-left > * { flex: 0 0 auto; }
 .a3d-main-card.immersive .a3d-toolbar-right { flex: 0 0 auto; }
+
+/* =====================================================================
+   T06 — FLIGHT SCHEDULE BOARD (FIDS · GANTT · DETAIL) & SHIFT DUTY
+   ===================================================================== */
+.sched-top-card { margin-bottom: 12px; }
+.sched-top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.sched-clock-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sched-clock-time { font-family: var(--font-mono); font-size: 22px; font-weight: 800; color: var(--accent); letter-spacing: 0.04em; }
+.sched-wx-pill { font-size: 12.5px; color: var(--text-secondary); }
+.sched-clock-ctrls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.sched-filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sched-jump-grp { display: flex; gap: 6px; flex-wrap: wrap; }
+.fids-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fids-panel { min-width: 0; }
+.fids-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.fids-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fids-table th, .fids-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.fids-table th { font-size: 11.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+.fids-row { cursor: pointer; transition: background 0.12s; }
+.fids-row:hover { background: var(--bg-subtle); }
+.fids-late { color: var(--warn); font-weight: 700; }
+.mono { font-family: var(--font-mono); }
+
+/* Spot Gantt Timeline */
+.gantt-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.gantt-inner { position: relative; }
+.gantt-head, .gantt-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
+.gantt-head { background: var(--bg-subtle); font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.gantt-spot-lbl { position: sticky; left: 0; z-index: 4; width: 92px; flex: 0 0 92px; padding: 10px 8px; background: var(--bg-surface); border-right: 1px solid var(--border-strong); display: flex; align-items: center; font-size: 12.5px; font-weight: 700; }
+.gantt-head .gantt-spot-lbl { background: var(--bg-subtle); z-index: 5; }
+.gantt-hours { position: relative; height: 34px; }
+.gantt-hour { position: absolute; top: 8px; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); border-left: 1px dashed var(--border); padding-left: 4px; }
+.gantt-track { position: relative; height: 48px; background: var(--bg-canvas); }
+.gantt-now-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); z-index: 3; pointer-events: none; }
+.gantt-bar { position: absolute; top: 5px; height: 38px; border-radius: 6px; padding: 3px 6px; background: var(--bg-surface); border: 1.5px solid var(--accent); color: var(--text-primary); display: flex; flex-direction: column; justify-content: center; text-align: left; overflow: hidden; cursor: pointer; font-size: 12px; line-height: 1.15; z-index: 2; }
+.gantt-bar.is-delayed { border-color: var(--warn); }
+.gantt-bar.is-conflict { border-color: var(--danger); }
+.gantt-sub { font-size: 11px; color: var(--text-secondary); }
+
+/* Flight Detail */
+.sched-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.sched-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.sched-kpi { padding: 10px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border); }
+.sched-kpi-lbl { font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px; }
+.sched-kpi-val { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.sched-milestones { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.sched-ms-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border); font-size: 13.5px; }
+.sched-ms-row.done { border-color: var(--ok); }
+.sched-ms-time { font-weight: 700; min-width: 58px; color: var(--accent); }
+.sched-ms-dot { font-weight: 800; color: var(--ok); width: 16px; text-align: center; }
+
+/* Shift Duty Module */
+.shift-role-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.shift-role-card { text-align: left; padding: 10px 12px; border-radius: var(--radius-sm); border: 1.5px solid var(--border-strong); background: var(--bg-surface); color: var(--text-primary); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.shift-role-card.active { border-color: var(--accent); background: var(--accent-soft); }
+.shift-task-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.shift-task-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--bg-surface); flex-wrap: wrap; }
+.shift-task-row.done_ontime { border-left: 4px solid var(--ok); }
+.shift-task-row.done_late { border-left: 4px solid var(--warn); }
+.shift-task-row.missed { border-left: 4px solid var(--danger); opacity: 0.85; }
+.shift-task-row.active { border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.shift-event-banner { padding: 12px 14px; border-radius: var(--radius-sm); border: 1.5px solid var(--warn); background: var(--bg-subtle); margin-bottom: 12px; }
+.shift-event-banner.critical { border-color: var(--danger); }
+.shift-score-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
