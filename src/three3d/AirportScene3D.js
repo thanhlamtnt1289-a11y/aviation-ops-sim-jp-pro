@@ -314,7 +314,27 @@ export class AirportScene3D {
     this.renderer.toneMappingExposure = 0.98;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+    this._ctxLost = false;
+    this._onCtxLost = e => {
+      e.preventDefault();
+      this._ctxLost = true;
+      console.warn('[AirportScene3D] WebGL context lost — waiting for restore without page reload');
+    };
+    this._onCtxRestored = () => {
+      this._ctxLost = false;
+      console.info('[AirportScene3D] WebGL context restored — rebuilding renderer state');
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 0.98;
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.envKey = null;
+      this._updateEnvironment('day');
+      this.builtAirportId = null;
+      this.builtFleetId = null;
+      this.renderer.shadowMap.needsUpdate = true;
+    };
+    canvas.addEventListener('webglcontextlost', this._onCtxLost, false);
+    canvas.addEventListener('webglcontextrestored', this._onCtxRestored, false);
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0xbcdaf5, 420, 6400);
@@ -2398,12 +2418,17 @@ export class AirportScene3D {
   }
 
   renderFrame(state, now) {
-    if (this.disposed) return;
+    if (this.disposed || this._ctxLost) return;
     const rect = this.canvas.getBoundingClientRect();
     const W = Math.max(240, Math.round(rect.width));
     const H = Math.max(200, Math.round(rect.height));
     const rawDpr = window.devicePixelRatio || 1;
-    const dpr = state.gfxQuality === 'low' ? 0.85 : (state.gfxQuality === 'med' ? Math.min(rawDpr, 1.2) : Math.min(rawDpr, 1.5));
+    const isIOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+    const camPos = this.smoothCam ? this.smoothCam.pos : [0, 20, 40];
+    const camDist = Math.hypot(camPos[0], camPos[1], camPos[2]);
+    const farLod = camDist > 600;
+    const maxDpr = farLod ? 1.0 : (isIOS ? 1.25 : 1.5);
+    const dpr = state.gfxQuality === 'low' ? 0.85 : (state.gfxQuality === 'med' ? Math.min(rawDpr, Math.min(1.2, maxDpr)) : Math.min(rawDpr, maxDpr));
 
     if (this.canvas.width !== Math.round(W * dpr) || this.canvas.height !== Math.round(H * dpr)) {
       this.renderer.setPixelRatio(dpr);
@@ -2425,7 +2450,10 @@ export class AirportScene3D {
 
     this.sunLight.intensity = isNight ? 0.45 : (isSunset ? 1.85 : (wx === 'rain' || wx === 'fog' ? 1.15 : 2.2));
     this.sunLight.color.setHex(isNight ? 0x6b8cc9 : (isSunset ? 0xff9f5a : 0xfff8eb));
-    this.sunLight.castShadow = state.gfxQuality !== 'low';
+    this.sunLight.castShadow = state.gfxQuality !== 'low' && !farLod;
+    if (farLod) {
+      [this.crewMarshaller, this.crewWingL, this.crewWingR, this.crewHeadset, this.crewLoadmaster, this.crewFueler].forEach(c => { if (c) c.visible = false; });
+    }
     this.hemiLight.intensity = isNight ? 0.3 : (isSunset ? 0.45 : 0.5);
     const glassEm = isNight ? 0x403214 : (isSunset ? 0x261808 : 0x000000);
     if (this.glassMat) this.glassMat.emissive.setHex(glassEm);

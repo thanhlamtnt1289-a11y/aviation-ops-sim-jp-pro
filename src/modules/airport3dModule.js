@@ -1143,8 +1143,23 @@ function stepPhysics(dt, now) {
   if (hudScr) hudScr.textContent = `SCORE ${a3d.score}/100`;
 }
 
+export function saveA3dResume() {
+  appState.a3dResume = {
+    subtab: a3d.subtab,
+    flightPhaseIdx: a3d.flightPhaseIdx,
+    flightProgress: Number((a3d.flightProgress || 0).toFixed(3)),
+    fleetAircraftId: a3d.fleetAircraftId,
+    camMode: a3d.camMode,
+    veh: { x: Number(a3d.veh.x.toFixed(2)), z: Number(a3d.veh.z.toFixed(2)), heading: Number(a3d.veh.heading.toFixed(3)) },
+    missionId: a3d.missionId,
+    savedAt: Date.now()
+  };
+  saveState();
+}
+
 export function stopAirport3dLoop() {
   if (a3d.rafId) { cancelAnimationFrame(a3d.rafId); a3d.rafId = null; }
+  saveA3dResume();
 }
 
 function drawNgoMinimap() {
@@ -1265,6 +1280,10 @@ export async function startAirport3dLoop() {
       stepPhysics(dt, now);
       scene3d.renderFrame({ ...a3d, lang: appState.lang, liveryId: appState.livery || 'ANA', wbConseq: wbState.aircraftId === a3d.fleetAircraftId ? wbState.lastConseq : null }, now);
       drawNgoMinimap();
+      if (!a3d._lastResumeSave || now - a3d._lastResumeSave > 5000) {
+        a3d._lastResumeSave = now;
+        saveA3dResume();
+      }
       a3d.rafId = requestAnimationFrame(loop);
     };
     a3d.rafId = requestAnimationFrame(loop);
@@ -1383,21 +1402,88 @@ function wireOnStageControls() {
   sb.addEventListener('pointerdown', wake, { passive: true });
   oc.addEventListener('pointerenter', wake);
   wake();
-  $('a3d-oc-handle').onclick = () => { a3d.ui.oc = a3d.ui.oc === false; a3d.ui.ocPop = null; rerender(); };
+  // T07 Part A: update on-stage controls IN-PLACE (never call renderAirport3dUI() which destroys WebGL canvas!)
+  $('a3d-oc-handle').onclick = () => {
+    a3d.ui.oc = a3d.ui.oc === false;
+    a3d.ui.ocPop = null;
+    saveOcPrefs();
+    oc.classList.toggle('collapsed', a3d.ui.oc === false);
+    const pop = $('a3d-oc-pop'); if (pop) pop.classList.remove('open');
+    const fpop = $('a3d-oc-fleet-pop'); if (fpop) fpop.classList.remove('open');
+    $('a3d-oc-handle').textContent = a3d.ui.oc === false ? '‹ 🎛' : '›';
+  };
   $('a3d-oc-full').onclick = () => setImmersive(!a3d.expanded);
-  $('a3d-oc-views').onclick = () => { a3d.ui.ocPop = a3d.ui.ocPop === 'views' ? null : 'views'; $('a3d-oc-pop').classList.toggle('open', a3d.ui.ocPop === 'views'); $('a3d-oc-views').classList.toggle('on', a3d.ui.ocPop === 'views'); };
-  oc.querySelectorAll('[data-ocvp]').forEach(b => { b.onclick = () => { setA3dViewpoint(b.dataset.ocvp); a3d.ui.ocPop = null; renderAirport3dUI(); }; });
-  $('a3d-oc-map').onclick = () => { a3d.ui.map = !a3d.ui.map; renderAirport3dUI(); };
-  const c = $('a3d-oc-couple'); if (c) c.onclick = () => { toggleCoupleDolly(); renderAirport3dUI(); };
+  $('a3d-oc-views').onclick = () => {
+    a3d.ui.ocPop = a3d.ui.ocPop === 'views' ? null : 'views';
+    const pop = $('a3d-oc-pop'); if (pop) pop.classList.toggle('open', a3d.ui.ocPop === 'views');
+    const fpop = $('a3d-oc-fleet-pop'); if (fpop) fpop.classList.remove('open');
+    $('a3d-oc-views').classList.toggle('on', a3d.ui.ocPop === 'views');
+    const fb = $('a3d-oc-fleet'); if (fb) fb.classList.remove('on');
+  };
+  oc.querySelectorAll('[data-ocvp]').forEach(b => {
+    b.onclick = () => {
+      setA3dViewpoint(b.dataset.ocvp);
+      a3d.ui.ocPop = null;
+      const pop = $('a3d-oc-pop'); if (pop) pop.classList.remove('open');
+      $('a3d-oc-views').classList.remove('on');
+    };
+  });
+  $('a3d-oc-map').onclick = () => {
+    a3d.ui.map = !a3d.ui.map;
+    $('a3d-oc-map').classList.toggle('on', a3d.ui.map);
+    const mb = $('a3d-minimap-box'); if (mb) mb.classList.toggle('hidden', !a3d.ui.map);
+    const tm = $('a3d-toggle-map'); if (tm) tm.classList.toggle('btn-primary', a3d.ui.map);
+  };
+  const c = $('a3d-oc-couple'); if (c) c.onclick = () => { toggleCoupleDolly(); };
   const y = $('a3d-oc-yubi'); if (y) y.onclick = () => triggerYubikoshi((a3d.veh.speed || 0) < -0.1 || a3d.keys.down ? 'rev' : 'fwd');
-  const pd = $('a3d-oc-pad'); if (pd) pd.onclick = () => { a3d.ui.pad = a3d.ui.pad === false; rerender(); };
-  const pl = $('a3d-oc-play'); if (pl) pl.onclick = () => { const b = $('a3d-flight-play'); if (b) b.click(); renderAirport3dUI(); };
+  const pd = $('a3d-oc-pad'); if (pd) pd.onclick = () => {
+    a3d.ui.pad = a3d.ui.pad === false;
+    saveOcPrefs();
+    pd.classList.toggle('on', a3d.ui.pad !== false);
+    const dp = $('a3d-drive-pad'); if (dp) dp.style.display = a3d.ui.pad !== false ? '' : 'none';
+  };
+  const pl = $('a3d-oc-play'); if (pl) pl.onclick = () => {
+    const b = $('a3d-flight-play'); if (b) b.click();
+    pl.classList.toggle('on', a3d.flightPlaying);
+    const ic = pl.querySelector('.a3d-oc-ic'); if (ic) ic.textContent = a3d.flightPlaying ? '⏸' : '▶';
+    const lb = pl.querySelector('.a3d-oc-lb'); if (lb) lb.textContent = a3d.flightPlaying ? t('停止', 'Dừng', 'Pause') : t('再生', 'Chạy', 'Play');
+  };
   const nx = $('a3d-oc-next'); if (nx) nx.onclick = () => { const b = $('a3d-flight-next'); if (b) b.click(); };
-  const sp = $('a3d-oc-spd'); if (sp) sp.onclick = () => { const b = $('a3d-flight-spd'); if (b) b.click(); renderAirport3dUI(); };
-  const fl = $('a3d-oc-fleet'); if (fl) fl.onclick = () => { a3d.ui.ocPop = a3d.ui.ocPop === 'fleet' ? null : 'fleet'; renderAirport3dUI(); };
-  oc.querySelectorAll('[data-ocfleet]').forEach(b => { b.onclick = () => { a3d.fleetAircraftId = b.dataset.ocfleet; a3d.ui.ocPop = null; renderAirport3dUI(); }; });
-  const st = $('a3d-oc-set'); if (st) st.onclick = () => { a3d.ui.settings = !a3d.ui.settings; a3d.ui.views = false; renderAirport3dUI(); };
-  const br = $('a3d-oc-bar'); if (br) br.onclick = () => { a3d.ui.bar = a3d.ui.bar === false; rerender(); };
+  const sp = $('a3d-oc-spd'); if (sp) sp.onclick = () => {
+    const b = $('a3d-flight-spd'); if (b) b.click();
+    const ic = sp.querySelector('.a3d-oc-ic'); if (ic) ic.textContent = `${a3d.flightSpeed}x`;
+  };
+  const fl = $('a3d-oc-fleet'); if (fl) fl.onclick = () => {
+    a3d.ui.ocPop = a3d.ui.ocPop === 'fleet' ? null : 'fleet';
+    const fpop = $('a3d-oc-fleet-pop'); if (fpop) fpop.classList.toggle('open', a3d.ui.ocPop === 'fleet');
+    const pop = $('a3d-oc-pop'); if (pop) pop.classList.remove('open');
+    fl.classList.toggle('on', a3d.ui.ocPop === 'fleet');
+    $('a3d-oc-views').classList.remove('on');
+  };
+  oc.querySelectorAll('[data-ocfleet]').forEach(b => {
+    b.onclick = () => {
+      a3d.fleetAircraftId = b.dataset.ocfleet;
+      a3d.ui.ocPop = null;
+      const fpop = $('a3d-oc-fleet-pop'); if (fpop) fpop.classList.remove('open');
+      if (fl) { fl.classList.remove('on'); const lb = fl.querySelector('.a3d-oc-lb'); if (lb) lb.textContent = a3d.fleetAircraftId; }
+      const sel = $('a3d-fleet-sel'); if (sel) sel.value = a3d.fleetAircraftId;
+      oc.querySelectorAll('[data-ocfleet]').forEach(x => x.classList.toggle('on', x.dataset.ocfleet === a3d.fleetAircraftId));
+    };
+  });
+  const st = $('a3d-oc-set'); if (st) st.onclick = () => {
+    a3d.ui.settings = !a3d.ui.settings;
+    a3d.ui.views = false;
+    st.classList.toggle('on', a3d.ui.settings);
+    const ds = $('a3d-drawer-settings'); if (ds) ds.classList.toggle('open', a3d.ui.settings);
+    const dv = $('a3d-drawer-views'); if (dv) dv.classList.remove('open');
+  };
+  const br = $('a3d-oc-bar'); if (br) br.onclick = () => {
+    a3d.ui.bar = a3d.ui.bar === false;
+    saveOcPrefs();
+    br.classList.toggle('on', a3d.ui.bar !== false);
+    const mc = document.querySelector('#screen-airport3d .a3d-main-card');
+    if (mc) mc.classList.toggle('bar-hidden', a3d.expanded && a3d.ui.bar === false);
+  };
 }
 if (typeof window !== 'undefined' && !window.__a3dImmersiveWired) {
   window.__a3dImmersiveWired = true;
@@ -1496,7 +1582,17 @@ export function renderAirport3dUI() {
   const fac = A3D_FACILITIES.find(f => f.id === a3d.selectedFacility) || A3D_FACILITIES[0];
   const curVp = A3D_VIEWPOINTS.find(v => v.id === a3d.camMode) || A3D_VIEWPOINTS[0];
 
-  mount.innerHTML = `
+  const resumeBanner = (appState.a3dResume && !a3d._resumeHandled) ? `
+    <div id="a3d-resume-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1.5px solid var(--accent);font-size:13px;">
+      <span>🔄 ${t('前回の3Dシミュレーションの続きから再開しますか？', 'Tiếp tục mô phỏng 3D từ vị trí lần trước?', 'Resume 3D simulation where you left off?')} (${appState.a3dResume.fleetAircraftId} · ${appState.a3dResume.subtab})</span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm btn-primary" id="a3d-resume-yes">▶ ${t('再開する', 'Tiếp tục', 'Resume')}</button>
+        <button class="btn btn-sm" id="a3d-resume-no">✕ ${t('最初から', 'Từ đầu', 'Fresh start')}</button>
+      </div>
+    </div>
+  ` : '';
+
+  mount.innerHTML = `${resumeBanner}
     <div class="subtabs">
       <button class="subtab ${isFlight ? 'active' : ''}" data-st="flight">${t('1. 離着陸・地上スタッフ連携 (Three.js PBR)', '1. Cất/Hạ cánh & Nhân viên (Three.js PBR)', '1. Flight Cycle & Ground Crew (Three.js PBR)')}</button>
       <button class="subtab ${isDrive ? 'active' : ''}" data-st="drive">${t(`2. NGOセントレア構内運転実習 (${appState.airport3dSolved.length}/3)`, `2. Thực hành Lái xe NGO Centrair (${appState.airport3dSolved.length}/3)`, `2. NGO Centrair Airside Driving (${appState.airport3dSolved.length}/3)`)}</button>
@@ -1716,6 +1812,30 @@ export function renderAirport3dUI() {
       </div>
     </div>
   `;
+
+  const resYes = document.getElementById('a3d-resume-yes');
+  if (resYes) resYes.onclick = () => {
+    const r = appState.a3dResume;
+    a3d._resumeHandled = true;
+    if (r) {
+      a3d.subtab = r.subtab || 'flight';
+      a3d.flightPhaseIdx = r.flightPhaseIdx ?? 0;
+      a3d.flightProgress = r.flightProgress ?? 0;
+      a3d.fleetAircraftId = r.fleetAircraftId || 'A320';
+      a3d.camMode = r.camMode || 'flight_follow';
+      if (r.veh) { a3d.veh.x = r.veh.x; a3d.veh.z = r.veh.z; a3d.veh.heading = r.veh.heading; }
+      if (r.missionId) a3d.missionId = r.missionId;
+    }
+    renderAirport3dUI();
+  };
+  const resNo = document.getElementById('a3d-resume-no');
+  if (resNo) resNo.onclick = () => {
+    a3d._resumeHandled = true;
+    appState.a3dResume = null;
+    saveState();
+    const bar = document.getElementById('a3d-resume-bar');
+    if (bar) bar.remove();
+  };
 
   mount.querySelectorAll('[data-st]').forEach(b => { b.onclick = () => openA3dSubtab(b.dataset.st); });
   {
@@ -1954,7 +2074,8 @@ export function renderAirport3dUI() {
     }
     enterOrbitFromCurrentCamera();
     const factor = e.deltaY > 0 ? 1.12 : 0.89;
-    a3d.cam.dist = Math.max(8, Math.min(3800, a3d.cam.dist * factor));
+    const maxDist = (typeof window !== 'undefined' && window.innerWidth <= 900) ? 1500 : 3800;
+    a3d.cam.dist = Math.max(8, Math.min(maxDist, a3d.cam.dist * factor));
   };
 
   renderIncidentOverlay();
@@ -1999,7 +2120,8 @@ export function renderAirport3dUI() {
       const ratio = pinchDist / Math.max(10, d);
       pinchDist = d;
       enterOrbitFromCurrentCamera();
-      a3d.cam.dist = Math.max(8, Math.min(3800, a3d.cam.dist * ratio));
+      const maxDist = (typeof window !== 'undefined' && window.innerWidth <= 900) ? 1500 : 3800;
+      a3d.cam.dist = Math.max(8, Math.min(maxDist, a3d.cam.dist * ratio));
     }
   };
   canvas.ontouchend = () => { touchDown = false; a3d.dragging = false; pinchDist = 0; };

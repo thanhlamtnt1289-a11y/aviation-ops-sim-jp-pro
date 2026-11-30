@@ -31,7 +31,8 @@ export const DEFAULT_STATE = {
   marshalDrillPassed: false,
   shiftClock: { dayId: 'DAY1', clockMin: 360, speed: 5, paused: false },
   shiftHistory: [],
-  activeShift: null
+  activeShift: null,
+  a3dResume: null
 };
 
 function clone(obj) {
