@@ -219,6 +219,149 @@ export const BASE_PALLET_CATALOG = {
 };
 
 // =====================================================================
+// 2B. AIRCRAFT FLOOR LOAD LIMITS & MULTI-SIZE SPREADERS (T07 Part D)
+// =====================================================================
+// Sources:
+// - Airbus A320 / Boeing 737-800 WBM: Lower deck area load limit ~150 lb/ft² (732 kg/m²)
+// - Boeing 777 / 787 / A350 WBM & IATA ULD Regulations (ULDR): Lower deck ~200 lb/ft² (976 kg/m²)
+// - Boeing 777F / 747F WBM: Main deck standard ~300 lb/ft² (1,465 kg/m²), center heavy zone ~400 lb/ft² (1,953 kg/m²)
+// Note: Exact airline/compartment limits vary by station (STA) — values below are training references.
+export const AIRCRAFT_FLOOR_LIMITS = {
+  NB_LD: {
+    id: 'NB_LD', limitKgM2: 732, lbFt2: 150,
+    source: 'Airbus A320 / Boeing 737-800 WBM (training ref.)',
+    ja: 'ナローボディ下部貨物室 (A320/B738): 732 kg/m² (150 lb/ft²)',
+    vi: 'Khoang dưới thân hẹp (A320/B738): 732 kg/m² (150 lb/ft²)',
+    en: 'Narrowbody Lower Deck (A320/B738): 732 kg/m² (150 lb/ft²)'
+  },
+  WB_LD: {
+    id: 'WB_LD', limitKgM2: 976, lbFt2: 200,
+    source: 'Boeing 777/787 WBM & IATA ULDR (training ref.)',
+    ja: 'ワイドボディ下部貨物室 (B787/B777/A350): 976 kg/m² (200 lb/ft²)',
+    vi: 'Khoang dưới thân rộng (B787/B777/A350): 976 kg/m² (200 lb/ft²)',
+    en: 'Widebody Lower Deck (B787/B777/A350): 976 kg/m² (200 lb/ft²)'
+  },
+  WB_MD_STD: {
+    id: 'WB_MD_STD', limitKgM2: 1465, lbFt2: 300,
+    source: 'Boeing 777F / 747F WBM Main Deck Std (training ref.)',
+    ja: '貨物機メインデッキ標準区画 (B777F/B747F): 1,465 kg/m² (300 lb/ft²)',
+    vi: 'Khoang chính máy bay hàng hóa — Vùng chuẩn (B777F): 1.465 kg/m² (300 lb/ft²)',
+    en: 'Freighter Main Deck Std Zone (B777F/B747F): 1,465 kg/m² (300 lb/ft²)'
+  },
+  WB_MD_HEAVY: {
+    id: 'WB_MD_HEAVY', limitKgM2: 1953, lbFt2: 400,
+    source: 'Boeing 777F / 747F WBM Center Wing-Box Zone (training ref.)',
+    ja: '貨物機メインデッキ中央重荷重区画 (B777F): 1,953 kg/m² (400 lb/ft²)',
+    vi: 'Khoang chính máy bay hàng hóa — Vùng tải nặng (B777F): 1.953 kg/m² (400 lb/ft²)',
+    en: 'Freighter Main Deck Heavy Zone (B777F): 1,953 kg/m² (400 lb/ft²)'
+  }
+};
+
+// Shoring / Spreader sizes based on IATA ULDR §7 Load Spreading & Japan air cargo warehouse timber/plywood stock.
+// Self-weight estimated at ~600 kg/m³ structural spruce/plywood (training estimate — verify against carrier stock).
+export const SPREADER_TYPES = {
+  NONE: {
+    id: 'NONE', lCm: 0, wCm: 0, hCm: 0, wtKg: 0, areaM2: 0,
+    source: 'Direct placement (no spreader)',
+    ja: 'なし（スプレッダー不使用）',
+    vi: 'Không dùng Spreader (đặt trực tiếp)',
+    en: 'None (No Spreader Board)'
+  },
+  PLANK_1: {
+    id: 'PLANK_1', lCm: 150, wCm: 20, hCm: 5, wtKg: 8, areaM2: 0.30,
+    source: 'IATA ULDR §7 timber plank 150×20×5 cm (est. 8 kg)',
+    ja: '木製角材 1本 (150×20×5cm · 8kg · 0.30m²) — 点荷重・小型脚向け',
+    vi: 'Ván gỗ đơn 1 tấm (150×20×5 cm · 8 kg · 0,30 m²) — Kê chân điểm nhỏ',
+    en: 'Single Timber Plank (150×20×5 cm · 8 kg · 0.30 m²) — Point-foot shoring'
+  },
+  PLANK_2: {
+    id: 'PLANK_2', lCm: 150, wCm: 60, hCm: 5, wtKg: 16, areaM2: 0.90,
+    source: 'IATA ULDR §7 twin planks 2×(150×30×5 cm) (est. 16 kg)',
+    ja: '木製補強板 2枚組 (150×60×5cm · 16kg · 0.90m²) — 中量貨物向け',
+    vi: 'Bộ 2 ván gỗ (150×60×5 cm · 16 kg · 0,90 m²) — Hàng nặng vừa',
+    en: 'Twin Timber Planks (150×60×5 cm · 16 kg · 0.90 m²) — Medium-heavy cargo'
+  },
+  PLANK_3: {
+    id: 'PLANK_3', lCm: 180, wCm: 90, hCm: 5, wtKg: 26, areaM2: 1.62,
+    source: 'IATA ULDR §7 triple planks 3×(180×30×5 cm) (est. 26 kg)',
+    ja: '木製補強板 3枚組 (180×90×5cm · 26kg · 1.62m²) — 長尺・機械類',
+    vi: 'Bộ 3 ván gỗ (180×90×5 cm · 26 kg · 1,62 m²) — Kiện máy dài',
+    en: 'Triple Timber Planks (180×90×5 cm · 26 kg · 1.62 m²) — Long machinery'
+  },
+  BOARD_120x100: {
+    id: 'BOARD_120x100', lCm: 120, wCm: 100, hCm: 4, wtKg: 18, areaM2: 1.20,
+    source: 'Warehouse plywood sheet 120×100×4 cm (est. 18 kg)',
+    ja: '合板スプレッダー 120×100cm (4cm厚 · 18kg · 1.20m²) — PLA狭幅適合',
+    vi: 'Tấm phân tải 120×100 cm (dày 4 cm · 18 kg · 1,20 m²) — Vừa mâm PLA/AKE',
+    en: 'Plywood Spreader 120×100 cm (4 cm · 18 kg · 1.20 m²) — Fits PLA/AKE'
+  },
+  BOARD_150x120: {
+    id: 'BOARD_150x120', lCm: 150, wCm: 120, hCm: 5, wtKg: 28, areaM2: 1.80,
+    source: 'Standard heavy shoring board 150×120×5 cm (est. 28 kg)',
+    ja: '標準重量物スプレッダー 150×120cm (5cm厚 · 28kg · 1.80m²) — PMC標準',
+    vi: 'Tấm phân tải chuẩn 150×120 cm (dày 5 cm · 28 kg · 1,80 m²) — Chuẩn PMC',
+    en: 'Standard Heavy Spreader 150×120 cm (5 cm · 28 kg · 1.80 m²) — PMC Standard'
+  },
+  BOARD_200x120: {
+    id: 'BOARD_200x120', lCm: 200, wCm: 120, hCm: 6, wtKg: 42, areaM2: 2.40,
+    source: 'Wide heavy shoring board 200×120×6 cm (est. 42 kg)',
+    ja: '大型スプレッダー 200×120cm (6cm厚 · 42kg · 2.40m²) — CNC/タービン用',
+    vi: 'Tấm phân tải lớn 200×120 cm (dày 6 cm · 42 kg · 2,40 m²) — Máy CNC/Tua-bin',
+    en: 'Large Heavy Spreader 200×120 cm (6 cm · 42 kg · 2.40 m²) — CNC/Turbine'
+  },
+  BOARD_244x150: {
+    id: 'BOARD_244x150', lCm: 244, wCm: 150, hCm: 6, wtKg: 62, areaM2: 3.66,
+    source: 'Full 96"×60" freighter shoring board 244×150×6 cm (est. 62 kg)',
+    ja: '特大スプレッダー 244×150cm (6cm厚 · 62kg · 3.66m²) — 96"/125" PMC・PGA専用',
+    vi: 'Tấm phân tải đại 244×150 cm (dày 6 cm · 62 kg · 3,66 m²) — Chỉ cho PMC/PGA 96"×125"',
+    en: 'Extra-Large Spreader 244×150 cm (6 cm · 62 kg · 3.66 m²) — 96"/125" PMC/PGA Only'
+  }
+};
+
+/**
+ * Exact floor contact pressure calculation with optional spreader board (T07 Part D).
+ * Formula: pressure = (cargoKg + spreaderKg) / effectiveAreaM2  [kg/m²]
+ */
+export function calcSpreaderFloorPressure({
+  cargoKg = 0,
+  cargoLCm = 100,
+  cargoWCm = 100,
+  spreaderId = 'NONE',
+  floorLimitKgM2 = 976,
+  uldUsableLCm = 300,
+  uldUsableWCm = 228
+} = {}) {
+  const sp = SPREADER_TYPES[spreaderId] || SPREADER_TYPES.NONE;
+  const cargoAreaM2 = Math.max(0.01, (cargoLCm * cargoWCm) / 10000);
+  const pBeforeExact = cargoKg / cargoAreaM2;
+
+  const fitsUld = sp.id === 'NONE'
+    || (sp.lCm <= uldUsableLCm && sp.wCm <= uldUsableWCm)
+    || (sp.wCm <= uldUsableLCm && sp.lCm <= uldUsableWCm);
+
+  const spreaderKg = sp.id === 'NONE' ? 0 : sp.wtKg;
+  const effAreaM2 = sp.id === 'NONE' ? cargoAreaM2 : Math.max(cargoAreaM2, sp.areaM2);
+  const pAfterExact = (cargoKg + spreaderKg) / effAreaM2;
+
+  return {
+    spreader: sp,
+    fitsUld,
+    cargoKg,
+    spreaderKg,
+    totalKg: cargoKg + spreaderKg,
+    cargoAreaM2: Number(cargoAreaM2.toFixed(2)),
+    effAreaM2: Number(effAreaM2.toFixed(2)),
+    pBeforeExact,
+    pAfterExact,
+    pBefore: Math.round(pBeforeExact),
+    pAfter: Math.round(pAfterExact),
+    limitKgM2: floorLimitKgM2,
+    needsSpreader: pBeforeExact > floorLimitKgM2,
+    pass: fitsUld && pAfterExact <= floorLimitKgM2
+  };
+}
+
+// =====================================================================
 // 3. CARGO TEMPLATES (LIGHT HAND-LOAD vs HEAVY FORKLIFT CARGO)
 // =====================================================================
 export const CARGO_TEMPLATES = {
@@ -318,6 +461,14 @@ export const CARGO_TEMPLATES = {
     ja: '輸出用大型オートバイ (204×68×110cm · 260kg) [専用バイクスキッド＋タイダウン必須]',
     vi: 'Mô-tô phân khối lớn xuất khẩu (204×68×110 cm · 260 kg) [Bắt buộc kê バイクスキッド + Tie-down]',
     en: 'Export Sport Motorcycle (204×68×110 cm · 260 kg) [Mandatory Bike Skid + Tie-Down]'
+  },
+  HEAVY_DIE_1150: {
+    tpl: 'HEAVY_DIE_1150', mode: 'forklift', lCm: 90, wCm: 80, hCm: 65, wtKg: 1150, color: 0x334155,
+    marks: ['HEAVY', 'THIS_SIDE_UP'],
+    recPallets: ['SKID_SPREADER', 'ISO_120x100'],
+    ja: '高密度プレス金型 (90×80×65cm · 1,150kg) [床面圧 1,597kg/m² — 補強板スプレッダー必須！]',
+    vi: 'Khuôn dập thép siêu đặc (90×80×65 cm · 1.150 kg) [Áp lực đáy 1.597 kg/m² — Bắt buộc Spreader!]',
+    en: 'High-Density Press Die (90×80×65 cm · 1,150 kg) [1,597 kg/m² Bare — Spreader Mandatory!]'
   }
 };
 
@@ -417,6 +568,22 @@ export const ULD_MISSIONS = [
       { id: 'm5_c6', tpl: 'BOX_FRAGILE_10', ideal: { xCm: 0, zCm: 0, rot90: false, palletId: 'NONE' } }
     ],
     idealFinish: { waterproof: true, tiedown: true, netOrDoor: true }
+  },
+  {
+    id: 'ULD_M6',
+    uldId: 'PMC_LD',
+    titleJa: '課題6: 高密度重量物（金型1,150kg）のスプレッダー床面圧計算＆固縛',
+    titleVi: 'Bài 6: Kiện siêu đặc (Khuôn thép 1.150 kg) — Tính Spreader phân tải & Chằng dây',
+    titleEn: 'Mission 6: High-Density 1,150 kg Die — Spreader Shoring & Tie-Down Restraint',
+    briefJa: '① 90×80cm底面の金型1,150kgは直置きだと1,597kg/m²でPMC上限(980kg/m²)を大幅超過！適切なスプレッダー（150×120cm以上）を選んで980kg/m²以下に抑えよう → ② 部品箱2個を左右バランスよく配置 → ③ タイダウンベルト＆ネット掛けで完成！',
+    briefVi: '① Khuôn thép 1.150 kg đáy chỉ 90×80 cm tạo áp lực 1.597 kg/m² > giới hạn 980 kg/m² của PMC! Chọn đúng tấm Spreader (≥ 150×120 cm) để hạ áp lực sàn ≤ 980 kg/m² → ② Xếp cân 2 thùng phụ tùng → ③ Chằng dây đai & phủ lưới hoàn tất!',
+    briefEn: '① The 1,150 kg die (90×80 cm base) exerts 1,597 kg/m², exceeding PMC limit (980 kg/m²)! Pick a proper spreader (≥150×120 cm) to stay ≤980 kg/m² → ② Balance 2 cartons → ③ Rig tie-down straps & cargo net!',
+    manifest: [
+      { id: 'm6_c1', tpl: 'HEAVY_DIE_1150', ideal: { xCm: 0, zCm: 0, rot90: false, palletId: 'NONE', spreaderId: 'BOARD_150x120' } },
+      { id: 'm6_c2', tpl: 'BOX_STD_28', ideal: { xCm: -110, zCm: 0, rot90: false, palletId: 'NONE', spreaderId: 'NONE' } },
+      { id: 'm6_c3', tpl: 'BOX_STD_28', ideal: { xCm: 110, zCm: 0, rot90: false, palletId: 'NONE', spreaderId: 'NONE' } }
+    ],
+    idealFinish: { waterproof: false, tiedown: true, netOrDoor: true }
   }
 ];
 
@@ -428,6 +595,7 @@ export const uldSimState = {
   uldId: 'PMC_LD',
   handlingMode: 'forklift', // 'hand' | 'forklift'
   selectedPalletId: 'SKID_SPREADER',
+  selectedSpreaderId: 'NONE',
   selectedQueueId: 'm1_c1',
   freeTpl: 'HEAVY_CNC_680',
   rot90: false,
@@ -458,6 +626,7 @@ export function initUldMission(missionId = 'ULD_M1') {
   uldSimState.cursorZCm = 0;
   uldSimState.gradeReport = null;
   uldSimState.lastAlert = null;
+  uldSimState.selectedSpreaderId = 'NONE';
 
   if (missionId === 'FREE') {
     const uld = ULD_SIM_SPECS[uldSimState.uldId] || ULD_SIM_SPECS.PMC_LD;
@@ -579,10 +748,13 @@ export function analyzeUldBuild(state = uldSimState) {
   for (const it of items) {
     const tpl = CARGO_TEMPLATES[it.tpl];
     const pal = BASE_PALLET_CATALOG[it.palletId] || BASE_PALLET_CATALOG.NONE;
+    const sp = SPREADER_TYPES[it.spreaderId] || SPREADER_TYPES.NONE;
+    const spWt = it.spreaderWtKg ?? sp.wtKg ?? 0;
+    const itemTotalWt = it.totalWtKg + (it.spreaderIncludedInTotal ? 0 : spWt);
     cargoNetKg += it.wtKg;
-    palletAuxKg += it.palletWtKg;
-    momentX += it.totalWtKg * it.xCm;
-    momentZ += it.totalWtKg * it.zCm;
+    palletAuxKg += it.palletWtKg + spWt;
+    momentX += itemTotalWt * it.xCm;
+    momentZ += itemTotalWt * it.zCm;
     usedVolCm3 += it.cargoLCm * it.cargoWCm * it.cargoHCm;
 
     if (tpl.marks.includes('WET') || tpl.marks.includes('KEEP_DRY')) wetCargoPresent = true;
@@ -592,12 +764,26 @@ export function analyzeUldBuild(state = uldSimState) {
     const cCheck = checkItemContourOverhang(uld, it);
     if (cCheck.overhang) overhangCount++;
 
-    // 2. Floor contact pressure (kg/m²) for bottom-tier items
+    // 2. Floor contact pressure (kg/m²) for bottom-tier items (T07 Part D exact formula)
     if (it.yBottomCm === 0) {
-      const areaM2 = Math.max(0.05, (it.lCm * it.wCm) / 10000);
-      const effPressure = (it.totalWtKg / areaM2) / (pal.factor || 1.0);
+      let effPressure;
+      if (sp.id !== 'NONE') {
+        const spRes = calcSpreaderFloorPressure({
+          cargoKg: it.wtKg + it.palletWtKg,
+          cargoLCm: it.lCm,
+          cargoWCm: it.wCm,
+          spreaderId: sp.id,
+          floorLimitKgM2: uld.floorLimitKgM2,
+          uldUsableLCm: uld.usableL,
+          uldUsableWCm: uld.usableW
+        });
+        effPressure = spRes.pAfterExact;
+      } else {
+        const areaM2 = Math.max(0.05, (it.lCm * it.wCm) / 10000);
+        effPressure = (it.totalWtKg / areaM2) / (pal.factor || 1.0);
+      }
       maxPeakFloorKgM2 = Math.max(maxPeakFloorKgM2, Math.round(effPressure));
-      if (it.wtKg >= 200 && it.palletId === 'NONE') {
+      if (it.wtKg >= 200 && it.palletId === 'NONE' && sp.id === 'NONE') {
         heavyWithoutSpreader++;
       }
       if (it.tpl === 'HEAVY_TUNA_380' && !pal.waterproofPan) {
@@ -703,12 +889,13 @@ export function analyzeUldBuild(state = uldSimState) {
       en: `${overhangCount} item(s) protrude outside the ULD contour gauge (-${overhangCount * 22}pt)`
     });
   }
-  if (heavyWithoutSpreader > 0 || maxPeakFloorKgM2 > uld.floorLimitKgM2) {
-    score -= 20;
+  const floorExceeded = heavyWithoutSpreader > 0 || maxPeakFloorKgM2 > uld.floorLimitKgM2;
+  if (floorExceeded) {
+    score -= 25;
     deductions.push({
-      ja: `床面強度違反: 重量物にパレット/スキッド＋補強板（スプレッダー）が不足しています (-20pt)`,
-      vi: `Vi phạm chịu tải sàn (床面強度): Hàng nặng chưa kê Pallet/Skid + ván 補強板 Spreader (-20đ)`,
-      en: `Floor load limit exceeded: Heavy cargo requires Pallet/Skid + Spreader planks (-20pt)`
+      ja: `床面強度違反 (FAIL): 最大面圧 ${maxPeakFloorKgM2} kg/m² > 上限 ${uld.floorLimitKgM2} kg/m²（適切なサイズのスプレッダーが必要です）(-25pt)`,
+      vi: `Vi phạm tải sàn (FAIL): Áp lực sàn ${maxPeakFloorKgM2} kg/m² > giới hạn ${uld.floorLimitKgM2} kg/m² (Cần chọn Spreader kích thước lớn hơn!) (-25đ)`,
+      en: `Floor load limit exceeded (FAIL): Peak ${maxPeakFloorKgM2} kg/m² > limit ${uld.floorLimitKgM2} kg/m² (Select a larger spreader board!) (-25pt)`
     });
   }
   if (maxEccPct > 18) {
@@ -780,7 +967,8 @@ export function analyzeUldBuild(state = uldSimState) {
     careViolations,
     deductions,
     score,
-    passed: score >= 80 && items.length > 0 && unplacedCount === 0 && overhangCount === 0 && grossKg <= uld.maxGrossKg
+    floorExceeded,
+    passed: score >= 80 && items.length > 0 && unplacedCount === 0 && overhangCount === 0 && grossKg <= uld.maxGrossKg && !floorExceeded
   };
 }
 
@@ -1550,7 +1738,33 @@ function placeSelectedAt(xCm, zCm) {
   }
 
   const palId = uldSimState.handlingMode === 'forklift' ? uldSimState.selectedPalletId : 'NONE';
+  const spId = uldSimState.selectedSpreaderId || 'NONE';
+  const spObj = SPREADER_TYPES[spId] || SPREADER_TYPES.NONE;
   const dims = computeFootprintDims(tplId, palId, uldSimState.rot90, uldSimState.invertTest);
+
+  // Block spreader if it is larger than the active ULD usable deck (T07 Part D)
+  if (spObj.id !== 'NONE') {
+    const spCheck = calcSpreaderFloorPressure({
+      cargoKg: dims.totalWtKg,
+      cargoLCm: dims.lCm,
+      cargoWCm: dims.wCm,
+      spreaderId: spObj.id,
+      floorLimitKgM2: uld.floorLimitKgM2,
+      uldUsableLCm: uld.usableL,
+      uldUsableWCm: uld.usableW
+    });
+    if (!spCheck.fitsUld) {
+      uldSimState.lastAlert = {
+        type: 'danger',
+        msgJa: `🚫 スプレッダー超過: ${spObj.lCm}×${spObj.wCm}cm は ${uld.code} 有効床面 (${uld.usableL}×${uld.usableW}cm) より大きいため設置できません！`,
+        msgVi: `🚫 Không đặt được Spreader: Tấm ${spObj.lCm}×${spObj.wCm} cm quá lớn so với sàn hữu dụng của ${uld.code} (${uld.usableL}×${uld.usableW} cm)!`,
+        msgEn: `🚫 Spreader Oversize: ${spObj.lCm}×${spObj.wCm} cm exceeds ${uld.code} usable deck (${uld.usableL}×${uld.usableW} cm) and cannot be placed!`
+      };
+      renderUldBuildupUI();
+      return;
+    }
+  }
+
   const yBottomCm = computeStackBaseY(xCm, zCm, dims.lCm, dims.wCm, uldSimState.placedItems);
 
   const newItem = {
@@ -1558,6 +1772,8 @@ function placeSelectedAt(xCm, zCm) {
     queueId: uldSimState.missionId === 'FREE' ? null : uldSimState.selectedQueueId,
     tpl: tplId,
     palletId: palId,
+    spreaderId: yBottomCm === 0 ? spObj.id : 'NONE',
+    spreaderWtKg: yBottomCm === 0 ? spObj.wtKg : 0,
     xCm,
     yBottomCm,
     zCm,
@@ -1622,6 +1838,8 @@ function runAutoDemoBuild() {
       queueId: entry.id,
       tpl: entry.tpl,
       palletId: idl.palletId || 'NONE',
+      spreaderId: idl.spreaderId || 'NONE',
+      spreaderWtKg: (SPREADER_TYPES[idl.spreaderId] || SPREADER_TYPES.NONE).wtKg,
       xCm: idl.xCm,
       yBottomCm,
       zCm: idl.zCm,
@@ -1879,8 +2097,8 @@ export function renderUldBuildupUI() {
         </div>
 
         ${uldSimState.handlingMode === 'forklift' ? `
-          <div class="field" style="margin-bottom:10px;">
-            <label class="ja">🪵 ${t('フォークリフト用 敷きパレット / スキッド / 補強板サイズ:', 'Chọn kích thước Pallet / Skid / Ván phân tải 補強板:', 'Base Pallet / Skid / Spreader Size:')}</label>
+          <div class="field" style="margin-bottom:8px;">
+            <label class="ja">🪵 ${t('フォークリフト用 敷きパレット / スキッド:', 'Chọn Pallet / Skid cho Xe nâng:', 'Base Pallet / Skid:')}</label>
             <select id="uld-pallet-sel">
               ${Object.values(BASE_PALLET_CATALOG).map(p => `
                 <option value="${p.id}" ${uldSimState.selectedPalletId === p.id ? 'selected' : ''}>
@@ -1889,6 +2107,68 @@ export function renderUldBuildupUI() {
               `).join('')}
             </select>
           </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label class="ja">📐 ${t('スプレッダー（補強板・荷重分散板）サイズ選択:', 'Chọn tấm phân tải Spreader (nhiều kích thước):', 'Spreader / Shoring Board Size:')}</label>
+            <select id="uld-spreader-sel">
+              ${Object.values(SPREADER_TYPES).map(sp => `
+                <option value="${sp.id}" ${uldSimState.selectedSpreaderId === sp.id ? 'selected' : ''}>
+                  ${t(sp.ja, sp.vi, sp.en)}
+                </option>
+              `).join('')}
+            </select>
+          </div>
+          ${(() => {
+            if (!activeTpl) return '';
+            const pal = BASE_PALLET_CATALOG[uldSimState.selectedPalletId] || BASE_PALLET_CATALOG.NONE;
+            const preview = calcSpreaderFloorPressure({
+              cargoKg: activeTpl.wtKg + pal.wtKg,
+              cargoLCm: Math.max(activeTpl.lCm, pal.lCm),
+              cargoWCm: Math.max(activeTpl.wCm, pal.wCm),
+              spreaderId: uldSimState.selectedSpreaderId,
+              floorLimitKgM2: uld.floorLimitKgM2,
+              uldUsableLCm: uld.usableL,
+              uldUsableWCm: uld.usableW
+            });
+            const badgeCls = !preview.fitsUld || !preview.pass ? 'badge-danger' : 'badge-ok';
+            const statusTxt = !preview.fitsUld
+              ? t('🚫 ULD超過（設置不可）', '🚫 Quá khổ ULD (Không đặt được)', '🚫 Oversize for ULD')
+              : (preview.pass ? t('✓ 許容内 PASS', '✓ Đạt chuẩn PASS', '✓ Within Limit PASS') : t('✗ 上限超過 FAIL', '✗ Quá tải sàn FAIL', '✗ Over Limit FAIL'));
+            return `
+              <div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid ${preview.pass ? 'var(--border)' : 'var(--danger)'};font-size:11.5px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
+                  <strong class="ja">📊 ${t('床面圧計算（スプレッダー前後比較）', 'Bảng tính áp lực sàn (Trước / Sau Spreader)', 'Floor Pressure (Before / After Spreader)')}</strong>
+                  <span class="badge ${badgeCls}">${statusTxt}</span>
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:11px;">
+                  <thead>
+                    <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--text-muted);">
+                      <th style="padding:2px 4px;">${t('条件', 'Trạng thái', 'Case')}</th>
+                      <th style="padding:2px 4px;">${t('総重量', 'Tổng kg', 'Mass')}</th>
+                      <th style="padding:2px 4px;">${t('接地', 'Diện tích', 'Area')}</th>
+                      <th style="padding:2px 4px;">${t('面圧 / 上限', 'Áp lực / Giới hạn', 'Pressure / Limit')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td style="padding:2px 4px;">${t('設置前', 'Trước', 'Before')}</td>
+                      <td style="padding:2px 4px;">${preview.cargoKg} kg</td>
+                      <td style="padding:2px 4px;">${preview.cargoAreaM2} m²</td>
+                      <td style="padding:2px 4px;color:${preview.pBefore > preview.limitKgM2 ? 'var(--danger)' : 'var(--text-primary)'};">${preview.pBefore} / ${preview.limitKgM2} kg/m²</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:2px 4px;font-weight:700;">${t('設置後', 'Sau', 'After')}</td>
+                      <td style="padding:2px 4px;font-weight:700;">${preview.totalKg} kg</td>
+                      <td style="padding:2px 4px;font-weight:700;">${preview.effAreaM2} m²</td>
+                      <td style="padding:2px 4px;font-weight:700;color:${preview.pass ? 'var(--ok)' : 'var(--danger)'};">${preview.pAfter} / ${preview.limitKgM2} kg/m²</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div style="margin-top:4px;font-size:10.5px;color:var(--text-muted);">
+                  ${t('参考上限:', 'Tham chiếu sàn máy bay:', 'Deck refs:')} NB 732 · WB LD 976 · B77F MD 1465–1953 kg/m²
+                </div>
+              </div>
+            `;
+          })()}
         ` : ''}
 
         <div class="card-title" style="margin:10px 0 6px;">
@@ -2033,6 +2313,13 @@ export function renderUldBuildupUI() {
     palSel.onchange = () => {
       uldSimState.selectedPalletId = palSel.value;
       if (uldScene) uldScene.syncGhost();
+      renderUldBuildupUI();
+    };
+  }
+  const spSel = document.getElementById('uld-spreader-sel');
+  if (spSel) {
+    spSel.onchange = () => {
+      uldSimState.selectedSpreaderId = spSel.value;
       renderUldBuildupUI();
     };
   }
