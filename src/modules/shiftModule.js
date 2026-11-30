@@ -392,8 +392,8 @@ function renderShiftSetup(mount) {
       <div class="shift-role-grid">
         ${SHIFT_ROLES.map(r => `
           <button class="shift-role-card ${r.id === shiftUI.selRoleId ? 'active' : ''}" data-srole="${r.id}">
-            <div style="font-size:15px;font-weight:800;">${r.icon} ${t(r.ja, r.vi, r.en)}</div>
-            <div class="ja" style="font-size:12px;color:var(--text-secondary);">${t(r.descJa, r.descVi, r.descEn)}</div>
+            <div class="ja shift-role-title">${r.icon} ${t(r.ja, r.vi, r.en)}</div>
+            <div class="ja shift-role-desc">${t(r.descJa, r.descVi, r.descEn)}</div>
           </button>
         `).join('')}
       </div>

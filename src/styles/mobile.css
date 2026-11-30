@@ -1432,3 +1432,10 @@
     font-size: 12px;
   }
 }
+
+@media (max-width: 520px) {
+  /* S3 (T06 R2): 1-column role cards on narrow phones so long katakana role names never split mid-word */
+  .shift-role-grid {
+    grid-template-columns: 1fr;
+  }
+}
