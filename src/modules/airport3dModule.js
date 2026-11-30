@@ -111,6 +111,12 @@ export const a3d = {
   _lastMinimapMs: 0,
   _lastBkDomMs: 0,
   keys: { up: false, down: false, left: false, right: false, brake: false },
+  freeCam: {
+    mode: 'walk', // 'walk' (1.7m) | 'drone' (2..300m)
+    x: -24, y: 1.7, z: 34, yaw: 0.4, pitch: -0.05, speedMul: 1.0,
+    keys: { fwd: false, back: false, left: false, right: false, up: false, down: false, shift: false },
+    joyX: 0, joyY: 0
+  },
   dragging: false,
   lastMouse: { x: 0, y: 0 },
   lastViolTime: 0,
@@ -372,8 +378,25 @@ function renderFlightPhasePanel() {
 }
 
 export function setA3dViewpoint(vpId, fromManualOrbit = false) {
+  if (vpId === 'free' && a3d.camMode !== 'free') {
+    const sc = scene3d && scene3d.smoothCam;
+    if (sc && sc.pos && sc.target) {
+      const [px, py, pz] = sc.pos;
+      const [tx, ty, tz] = sc.target;
+      const dx = tx - px, dy = ty - py, dz = tz - pz;
+      const len = Math.max(0.01, Math.hypot(dx, dy, dz));
+      a3d.freeCam.x = px;
+      a3d.freeCam.z = pz;
+      a3d.freeCam.mode = py > 4.0 ? 'drone' : 'walk';
+      a3d.freeCam.y = a3d.freeCam.mode === 'walk' ? 1.7 : Math.max(2.0, Math.min(300, py));
+      a3d.freeCam.yaw = Math.atan2(dx, dz);
+      a3d.freeCam.pitch = Math.max(-1.35, Math.min(1.35, Math.asin(Math.max(-1, Math.min(1, dy / len)))));
+    }
+  }
   a3d.camMode = vpId;
   if (!fromManualOrbit) a3d.prevCamMode = null;
+  const fh = document.getElementById('a3d-free-hud');
+  if (fh) fh.style.display = vpId === 'free' ? 'flex' : 'none';
   document.querySelectorAll('[data-vp]').forEach(b => b.classList.toggle('btn-primary', b.dataset.vp === vpId));
   document.querySelectorAll('[data-ocvp]').forEach(b => b.classList.toggle('on', b.dataset.ocvp === vpId));
   const retBtn = document.getElementById('a3d-return-vp');
@@ -549,6 +572,56 @@ function stepPhysics(dt, now) {
         : `<div class="drill-gauges"><span>${t('速度', 'Tốc độ', 'Speed')} <b>${(md.v * 3.6).toFixed(1)}</b> km/h</span><span>${t('停止線まで', 'Còn tới vạch', 'To stop bar')} <b>${toStop.toFixed(1)}</b> m</span><span>${t('横ずれ', 'Lệch ngang', 'Lateral')} <b>${md.x >= 0 ? t('左', 'trái', 'L') : t('右', 'phải', 'R')} ${Math.abs(md.x).toFixed(1)}</b> m</span></div>`;
     }
     return;
+  }
+
+  // T07 Part B: Free-Move Camera kinematics (Walk 1.7m / Drone 2..300m) + AABB collision + ERA reminder
+  if (a3d.camMode === 'free') {
+    const fc = a3d.freeCam;
+    const fk = fc.keys;
+    const baseSpd = fc.mode === 'walk' ? (fk.shift ? 4.0 : 1.4) : (fk.shift ? 30.0 : 8.0);
+    const spd = baseSpd * (fc.speedMul || 1.0);
+    const fwdIn = (fk.fwd ? 1 : 0) - (fk.back ? 1 : 0) - (fc.joyY || 0);
+    const strIn = (fk.right ? 1 : 0) - (fk.left ? 1 : 0) + (fc.joyX || 0);
+    const upIn = fc.mode === 'drone' ? ((fk.up ? 1 : 0) - (fk.down ? 1 : 0)) : 0;
+
+    const fx = Math.sin(fc.yaw), fz = Math.cos(fc.yaw);
+    const rx = -fz, rz = fx; // right horizontal vector
+    const mag = Math.hypot(fwdIn, strIn);
+    const nf = mag > 1 ? fwdIn / mag : fwdIn;
+    const ns = mag > 1 ? strIn / mag : strIn;
+    const candX = Math.max(-2060, Math.min(2130, fc.x + (fx * nf + rx * ns) * spd * dt));
+    const candZ = Math.max(-690, Math.min(330, fc.z + (fz * nf + rz * ns) * spd * dt));
+    const candY = fc.mode === 'walk' ? 1.7 : Math.max(2.0, Math.min(300.0, fc.y + upIn * spd * 0.7 * dt));
+
+    const blocked = (px, pz, py) => {
+      if (py > 24) return false; // flying above buildings & tails
+      const obs = [
+        ...A3D_OBSTACLES,
+        { x1: -72, x2: -64, z1: -8, z2: 28 },
+        { x1: 99, x2: 107, z1: -12, z2: 32 },
+        { x1: NGO_STAND7_X - 5.5, x2: NGO_STAND7_X + 5.5, z1: -6, z2: 26 }
+      ];
+      return obs.some(o => px >= o.x1 - 0.8 && px <= o.x2 + 0.8 && pz >= o.z1 - 0.8 && pz <= o.z2 + 0.8);
+    };
+    if (!blocked(candX, fc.z, candY)) fc.x = candX;
+    if (!blocked(fc.x, candZ, candY)) fc.z = candZ;
+    fc.y = candY;
+
+    // Gentle HUD reminder if walking inside Spot 7 ERA while red anti-collision beacon is ON
+    const hudZone = document.getElementById('a3d-hud-zone');
+    if (hudZone) {
+      const beaconLit = a3d.subtab === 'flight' ? (a3d.flightPhaseIdx <= 1 || a3d.flightPhaseIdx >= 7) : a3d.spot101BeaconOn;
+      const inEra = fc.mode === 'walk' && beaconLit && Math.abs(fc.x - NGO_STAND7_X) < 34 && fc.z > -45 && fc.z < 38;
+      if (inEra) {
+        hudZone.textContent = t('⚠ 徒歩でERA内（赤ビーコン点灯中）— 安全注意', '⚠ Đang đi bộ trong ERA khi đèn beacon sáng!', '⚠ Walking inside ERA while red beacon is ON!');
+        hudZone.className = 'hud-pill warn';
+      } else {
+        hudZone.textContent = fc.mode === 'walk'
+          ? t('🚶 自由移動（徒歩 1.7m）', '🚶 Đi bộ tự do (1.7m)', '🚶 Free Walk (1.7m)')
+          : t(`🚁 ドローン (高度 ${Math.round(fc.y)}m)`, `🚁 Drone (Cao ${Math.round(fc.y)}m)`, `🚁 Drone (Alt ${Math.round(fc.y)}m)`);
+        hudZone.className = 'hud-pill ok';
+      }
+    }
   }
 
   if (a3d.subtab === 'flight') {
@@ -1298,11 +1371,28 @@ export function initAirport3dModule() {
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') a3d.keys.up = true;
-      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') a3d.keys.down = true;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') a3d.keys.left = true;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') a3d.keys.right = true;
-      if (e.key === ' ') a3d.keys.brake = true;
+      if (a3d.camMode === 'free') {
+        const fk = a3d.freeCam.keys;
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') fk.fwd = true;
+        if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') fk.back = true;
+        if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') fk.left = true;
+        if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') fk.right = true;
+        if (e.key === 'q' || e.key === 'Q') fk.down = true;
+        if (e.key === 'e' || e.key === 'E') fk.up = true;
+        if (e.key === 'Shift') fk.shift = true;
+        if (e.key === 'f' || e.key === 'F') {
+          a3d.freeCam.mode = a3d.freeCam.mode === 'walk' ? 'drone' : 'walk';
+          a3d.freeCam.y = a3d.freeCam.mode === 'walk' ? 1.7 : Math.max(8, a3d.freeCam.y);
+          const tb = document.getElementById('a3d-free-mode-btn');
+          if (tb) tb.textContent = a3d.freeCam.mode === 'walk' ? '🚶' : '🚁';
+        }
+      } else {
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') a3d.keys.up = true;
+        if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') a3d.keys.down = true;
+        if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') a3d.keys.left = true;
+        if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') a3d.keys.right = true;
+        if (e.key === ' ') a3d.keys.brake = true;
+      }
       if ((e.key === 'y' || e.key === 'Y') && a3d.subtab === 'drive') {
         triggerYubikoshi((a3d.veh.speed || 0) < -0.1 || a3d.keys.down ? 'rev' : 'fwd');
       }
@@ -1313,10 +1403,14 @@ export function initAirport3dModule() {
       if (vp) setA3dViewpoint(vp.id);
     });
     window.addEventListener('keyup', e => {
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') a3d.keys.up = false;
-      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') a3d.keys.down = false;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') a3d.keys.left = false;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') a3d.keys.right = false;
+      const fk = a3d.freeCam.keys;
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') { a3d.keys.up = false; fk.fwd = false; }
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') { a3d.keys.down = false; fk.back = false; }
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') { a3d.keys.left = false; fk.left = false; }
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') { a3d.keys.right = false; fk.right = false; }
+      if (e.key === 'q' || e.key === 'Q') fk.down = false;
+      if (e.key === 'e' || e.key === 'E') fk.up = false;
+      if (e.key === 'Shift') fk.shift = false;
       if (e.key === ' ') a3d.keys.brake = false;
     });
   }
@@ -1492,7 +1586,7 @@ if (typeof window !== 'undefined' && !window.__a3dImmersiveWired) {
 }
 
 // Views shown to beginners (Pro shows every camera)
-const BASIC_VIEWS = ['flight_follow', 'marshal_rear', 'marshaller', 'pilot', 'orbit', 'top', 'gse_cab'];
+const BASIC_VIEWS = ['flight_follow', 'free', 'marshal_rear', 'marshaller', 'pilot', 'orbit', 'top', 'gse_cab'];
 
 // Collapsible side panel whose open/closed state survives re-renders
 function panel(id, title, body, defaultOpen = true) {
@@ -1723,6 +1817,14 @@ export function renderAirport3dUI() {
               </div>
             ` : ''}
             ${renderOnStageControls(isFlight, isDrive)}
+            <div class="a3d-free-hud" id="a3d-free-hud" style="display:${a3d.camMode === 'free' ? 'flex' : 'none'};">
+              <div class="a3d-free-joy" id="a3d-free-joy" aria-label="${t('移動ジョイスティック', 'Joystick di chuyển', 'Move Joystick')}"><div class="a3d-free-knob" id="a3d-free-knob"></div></div>
+              <div class="a3d-free-btns">
+                <button class="btn btn-sm" id="a3d-free-mode-btn" title="${t('徒歩/ドローン切替 (F)', 'Đổi Đi bộ / Drone (F)', 'Toggle Walk / Drone (F)')}">${a3d.freeCam.mode === 'walk' ? '🚶' : '🚁'}</button>
+                <button class="btn btn-sm" id="a3d-free-up" aria-label="Up">▲</button>
+                <button class="btn btn-sm" id="a3d-free-dn" aria-label="Down">▼</button>
+              </div>
+            </div>
           </div>
 
           ${isFlight ? `<div class="phase-strip" id="a3d-phase-strip"></div><div class="radio-bar pro-only" id="a3d-radio-bar"></div>` : ''}
@@ -2055,19 +2157,28 @@ export function renderAirport3dUI() {
     if (!a3d.dragging) {
       if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 6) return;
       a3d.dragging = true;
-      enterOrbitFromCurrentCamera();
+      if (a3d.camMode !== 'free') enterOrbitFromCurrentCamera();
       a3d.lastMouse = { x: e.clientX, y: e.clientY };
       return;
     }
     const dx = e.clientX - a3d.lastMouse.x, dy = e.clientY - a3d.lastMouse.y;
     a3d.lastMouse = { x: e.clientX, y: e.clientY };
-    a3d.cam.yaw -= dx * 0.008;
-    a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+    if (a3d.camMode === 'free') {
+      a3d.freeCam.yaw -= dx * 0.006;
+      a3d.freeCam.pitch = Math.max(-1.35, Math.min(1.35, a3d.freeCam.pitch - dy * 0.005));
+    } else {
+      a3d.cam.yaw -= dx * 0.008;
+      a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+    }
   };
   canvas.onmouseup = () => { pointerDown = false; a3d.dragging = false; };
   canvas.onmouseleave = () => { pointerDown = false; a3d.dragging = false; };
   canvas.onwheel = e => {
     e.preventDefault();
+    if (a3d.camMode === 'free') {
+      a3d.freeCam.speedMul = Math.max(0.3, Math.min(4.0, (a3d.freeCam.speedMul || 1.0) * (e.deltaY < 0 ? 1.15 : 0.87)));
+      return;
+    }
     if (a3d.subtab === 'drive' && (a3d.camMode === 'chase' || a3d.camMode === 'backing' || a3d.camMode === 'top')) {
       a3d.driveZoom = Math.max(0.55, Math.min(2.6, (a3d.driveZoom || 1.0) + e.deltaY * 0.0012));
       return;
@@ -2077,6 +2188,43 @@ export function renderAirport3dUI() {
     const maxDist = (typeof window !== 'undefined' && window.innerWidth <= 900) ? 1500 : 3800;
     a3d.cam.dist = Math.max(8, Math.min(maxDist, a3d.cam.dist * factor));
   };
+
+  // Wire Free-move touch joystick + Walk/Drone & Up/Down buttons
+  const fJoy = document.getElementById('a3d-free-joy');
+  const fKnob = document.getElementById('a3d-free-knob');
+  if (fJoy && fKnob) {
+    const setJoy = (cx, cy) => {
+      const r = fJoy.getBoundingClientRect();
+      const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      const maxR = r.width * 0.36;
+      const dist = Math.hypot(dx, dy);
+      const nx = dist > maxR ? (dx / dist) * maxR : dx;
+      const ny = dist > maxR ? (dy / dist) * maxR : dy;
+      fKnob.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`;
+      a3d.freeCam.joyX = nx / maxR;
+      a3d.freeCam.joyY = ny / maxR;
+    };
+    const resetJoy = () => { fKnob.style.transform = 'translate(0,0)'; a3d.freeCam.joyX = 0; a3d.freeCam.joyY = 0; };
+    fJoy.ontouchstart = e => { e.stopPropagation(); e.preventDefault(); setJoy(e.touches[0].clientX, e.touches[0].clientY); };
+    fJoy.ontouchmove = e => { e.stopPropagation(); e.preventDefault(); setJoy(e.touches[0].clientX, e.touches[0].clientY); };
+    fJoy.ontouchend = resetJoy;
+    fJoy.ontouchcancel = resetJoy;
+  }
+  const fMode = document.getElementById('a3d-free-mode-btn');
+  if (fMode) fMode.onclick = () => {
+    a3d.freeCam.mode = a3d.freeCam.mode === 'walk' ? 'drone' : 'walk';
+    a3d.freeCam.y = a3d.freeCam.mode === 'walk' ? 1.7 : Math.max(8, a3d.freeCam.y);
+    fMode.textContent = a3d.freeCam.mode === 'walk' ? '🚶' : '🚁';
+  };
+  const bindHold = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const on = e => { e.preventDefault(); a3d.freeCam.keys[key] = true; };
+    const off = () => { a3d.freeCam.keys[key] = false; };
+    el.onmousedown = on; el.onmouseup = off; el.onmouseleave = off; el.ontouchstart = on; el.ontouchend = off;
+  };
+  bindHold('a3d-free-up', 'up');
+  bindHold('a3d-free-dn', 'down');
 
   renderIncidentOverlay();
   // Touch orbit (1-finger >= 6px) + pinch zoom (2-finger) for iPhone / iPad
@@ -2103,15 +2251,20 @@ export function renderAirport3dUI() {
       if (!a3d.dragging) {
         if (Math.hypot(e.touches[0].clientX - touchStart.x, e.touches[0].clientY - touchStart.y) < 6) return;
         a3d.dragging = true;
-        enterOrbitFromCurrentCamera();
+        if (a3d.camMode !== 'free') enterOrbitFromCurrentCamera();
         a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         return;
       }
       const dx = e.touches[0].clientX - a3d.lastMouse.x;
       const dy = e.touches[0].clientY - a3d.lastMouse.y;
       a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      a3d.cam.yaw -= dx * 0.008;
-      a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+      if (a3d.camMode === 'free') {
+        a3d.freeCam.yaw -= dx * 0.006;
+        a3d.freeCam.pitch = Math.max(-1.35, Math.min(1.35, a3d.freeCam.pitch - dy * 0.005));
+      } else {
+        a3d.cam.yaw -= dx * 0.008;
+        a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+      }
     } else if (e.touches.length === 2 && pinchDist > 0) {
       const d = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,

@@ -2807,6 +2807,7 @@ export class AirportScene3D {
         headset: crewPos(this.crewHeadset),
         loadmaster: crewPos(this.crewLoadmaster)
       };
+      camExtra.freeCam = state.freeCam || null;
       targetCam = computeViewpointCamera(state.camMode, isFlight, flightPose, state.veh, state.cam, state.flightPhaseIdx, camExtra);
     }
 

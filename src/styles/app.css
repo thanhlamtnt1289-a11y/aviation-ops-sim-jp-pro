@@ -2416,3 +2416,11 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .shift-event-banner { padding: 12px 14px; border-radius: var(--radius-sm); border: 1.5px solid var(--warn); background: var(--bg-subtle); margin-bottom: 12px; }
 .shift-event-banner.critical { border-color: var(--danger); }
 .shift-score-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+
+/* T07 Part B — Free-Move Camera Overlay (Walk / Drone Joystick + Controls) */
+.a3d-free-hud { position: absolute; left: 10px; right: 10px; bottom: 68px; z-index: 16; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+.a3d-free-hud > * { pointer-events: auto; }
+.a3d-free-joy { width: 104px; height: 104px; border-radius: 50%; background: rgba(10, 20, 36, 0.56); border: 1.5px solid rgba(148, 163, 184, 0.45); backdrop-filter: blur(6px); position: relative; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.a3d-free-knob { width: 44px; height: 44px; border-radius: 50%; background: rgba(56, 189, 248, 0.85); border: 2px solid #fff; pointer-events: none; transform: translate(0, 0); }
+.a3d-free-btns { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.a3d-free-btns .btn { min-width: 44px; min-height: 44px; background: rgba(10, 20, 36, 0.78); color: #F8FAFC; border: 1px solid rgba(148, 163, 184, 0.45); backdrop-filter: blur(6px); }
