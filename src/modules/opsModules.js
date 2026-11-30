@@ -391,7 +391,7 @@ function renderTurnaroundControlsAndChecklist() {
           saveState();
           updateProgressBadges();
         }
-        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('turnaround', finalScore, 0);
+        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('turnaround', null, finalScore, taState.safetyScore < 100 ? 1 : 0, null);
       }
       renderTurnaroundControlsAndChecklist();
     };
@@ -458,6 +458,9 @@ export function renderPaxModule() {
         appState.paxSolved.push(sc.id);
         saveState();
         updateProgressBadges();
+      }
+      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+        window.__reportShiftTaskResult('pax', null, sc.options[ci].ok ? 100 : 40, sc.options[ci].ok ? 0 : 1, null);
       }
       renderPaxModule();
     };
@@ -592,6 +595,9 @@ export function renderCargoModule() {
         saveState();
         updateProgressBadges();
       }
+      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+        window.__reportShiftTaskResult('cargo', 'dgr', c.options[ci].ok ? 100 : 40, c.options[ci].ok ? 0 : 1, null);
+      }
       renderCargoModule();
     };
   });
@@ -645,6 +651,10 @@ export function renderSafetyModule() {
       appState.safetyChecked[cb.dataset.saf] = cb.checked;
       saveState();
       updateProgressBadges();
+      const newDone = Object.values(appState.safetyChecked || {}).filter(Boolean).length;
+      if (cb.checked && newDone >= 4 && typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+        window.__reportShiftTaskResult('safety', null, Math.min(100, Math.round((newDone / Math.max(1, total)) * 100) + 40), 0, null);
+      }
       renderSafetyModule();
     };
   });

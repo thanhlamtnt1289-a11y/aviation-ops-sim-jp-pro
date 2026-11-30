@@ -261,6 +261,10 @@ export function gradeHandsOn3dExam() {
     appState.exam3dBest = score;
     saveState();
   }
+  if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+    const severe = ho.beaconOn ? { ja: '赤ビーコン点灯中にERA内で荷役を実施した', vi: 'Thao tác trong ERA khi đèn beacon đỏ còn sáng', en: 'Operated inside ERA while red anti-collision beacon was ON' } : null;
+    window.__reportShiftTaskResult('airport3d', 'ops3d', score, ho.violations || 0, severe);
+  }
   a3dAudio.playChirp();
   renderHandsOnPanel();
 }
@@ -1110,12 +1114,16 @@ function stepPhysics(dt, now) {
     a3d.score = Math.max(0, a3d.score - ev.penalty);
     a3dAudio.playBeep(400, 0.2);
     logA3d(ev.allowed ? 'warn' : 'danger', `[違反 -${ev.penalty}pt] ${ev.ja}`, `[Vi phạm -${ev.penalty}đ] ${ev.vi}`, `[Violation -${ev.penalty}pt] ${ev.en || ev.vi}`);
+    if (typeof window !== 'undefined' && window.__reportShiftTaskResult && (ev.speeding || ev.zone === 'ERA_DANGER' || ev.zone === 'PBB_DANGER')) {
+      window.__reportShiftTaskResult('airport3d', 'drive', null, 1, { ja: ev.ja, vi: ev.vi, en: ev.en || ev.vi });
+    }
   }
   const m = A3D_MISSIONS.find(x => x.id === a3d.missionId);
   if (m && !a3d.missionDone && m.target) {
     if (Math.hypot(v.x - m.target.x, v.z - m.target.z) <= m.target.r && kmh < 1.2 && (!m.requireBeaconOff || !a3d.spot101BeaconOn)) {
       a3d.missionDone = true;
       if (!appState.airport3dSolved.includes(m.id)) { appState.airport3dSolved.push(m.id); saveState(); }
+      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('airport3d', 'drive', a3d.score, 0, null);
       logA3d('ok', `🎉 ミッション ${m.id} 達成 (${a3d.score}/100)`, `🎉 Hoàn thành ${m.id} (${a3d.score}/100)!`, `🎉 Mission ${m.id} Complete (${a3d.score}/100)!`);
     }
   }
@@ -1450,7 +1458,11 @@ function updateMarshalDrill(dt) {
     logA3d(ok ? 'ok' : 'danger', codeJa, codeVi, codeEn);
     if (ok) { a3dAudio.playChirp(); appState.marshalDrillPassed = true; saveState(); }
     else a3dAudio.playCrash(0.4);
-    if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('airport3d', ok ? 100 : 50, ok ? 0 : 1);
+    if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+      const mScore = ok ? (Math.abs(overshoot) <= 0.5 ? 100 : 85) : 35;
+      const severe = overshoot > 3.0 ? { ja: 'マーシャリング誘導で停止線を3m以上超過（接触危険）', vi: 'Dẫn máy bay vượt vạch dừng hơn 3m (nguy cơ va chạm PBB/GSE)', en: 'Aircraft overran stop bar by >3m during marshalling (collision risk)' } : null;
+      window.__reportShiftTaskResult('airport3d', 'flight', mScore, ok ? 0 : 1, severe);
+    }
     renderAirport3dUI();
   };
   if (overshoot > 3.0) return finish(false, '停止線を3m以上超過！PBB・GSEと接触の危険', 'Vượt vạch dừng hơn 3m! Nguy cơ đâm PBB/GSE', 'Overran the stop bar by >3m — PBB/GSE collision risk');

@@ -20,27 +20,53 @@ const shiftUI = {
   selShiftId: 'early',
   selRoleId: 'marshaller',
   kyAnswers: {},
-  handoverSel: {}
+  handoverSel: {},
+  checkTaskId: null,
+  checkWrong: false
 };
 
-// Lightweight callback bridge so existing practice modules report completion scores without circular deps
-export function reportShiftTaskResult(mod, score = 85, safetyErrors = 0, severeReason = null) {
+// S2: Real completion callback matching BOTH mod & sub; score === null records severe safety fault mid-drill
+export function reportShiftTaskResult(mod, subOrScore, scoreOrErrs, errsOrSevere, maybeSevere) {
   const sh = appState.activeShift;
-  if (!sh || sh.phase !== 'active' || !sh.currentTaskId) return false;
+  if (!sh || sh.phase !== 'active') return false;
+
+  let sub = null, score = 85, safetyErrors = 0, severeReason = null;
+  if (typeof subOrScore === 'number' || subOrScore === null && typeof scoreOrErrs === 'number' && maybeSevere === undefined && errsOrSevere !== undefined && typeof errsOrSevere !== 'number') {
+    // Legacy 4-arg call (mod, score, safetyErrors, severeReason)
+    score = subOrScore;
+    safetyErrors = scoreOrErrs || 0;
+    severeReason = errsOrSevere || null;
+  } else {
+    sub = subOrScore || null;
+    score = scoreOrErrs;
+    safetyErrors = errsOrSevere || 0;
+    severeReason = maybeSevere || null;
+  }
+
+  // Always record severe safety violations immediately during an active shift
+  if (severeReason) {
+    sh.safetyErrors = (sh.safetyErrors || 0) + Math.max(1, safetyErrors || 1);
+    sh.severeErrors = sh.severeErrors || [];
+    const key = severeReason.ja || severeReason.en || String(severeReason);
+    if (!sh.severeErrors.some(e => (e.ja || e.en) === key)) {
+      sh.severeErrors.push(severeReason);
+    }
+    saveState();
+    if (score === null || score === undefined) return true;
+  }
+
+  if (!sh.currentTaskId) return false;
   const task = (sh.tasks || []).find(tk => tk.id === sh.currentTaskId);
   if (!task || task.status === 'done_ontime' || task.status === 'done_late') return false;
   if (mod && task.target && task.target.mod !== mod) return false;
+  if (sub && task.target && task.target.sub && task.target.sub !== sub) return false;
 
   const clk = ensureShiftClock();
   const isLate = clk.clockMin > task.dueMin + 2;
   task.status = isLate ? 'done_late' : 'done_ontime';
   task.score = Math.max(0, Math.min(100, Math.round(score)));
   task.completedAt = Math.round(clk.clockMin);
-  sh.safetyErrors = (sh.safetyErrors || 0) + (safetyErrors || 0);
-  if (severeReason) {
-    sh.severeErrors = sh.severeErrors || [];
-    sh.severeErrors.push(severeReason);
-  }
+  if (!severeReason && safetyErrors) sh.safetyErrors = (sh.safetyErrors || 0) + safetyErrors;
   sh.currentTaskId = null;
   saveState();
   return true;
@@ -527,9 +553,21 @@ function renderShiftActive(mount, sh) {
               ${tk.score !== null ? `<span class="badge badge-neutral mono">${tk.score}pt</span>` : ''}
               ${(tk.status === 'pending' || tk.status === 'active') ? `
                 <button class="btn btn-sm btn-primary" data-run-task="${tk.id}">▶ ${t('実習を開く', 'Mở bài tập', 'Open Drill')}</button>
-                <button class="btn btn-sm" data-done-task="${tk.id}">✓ ${t('完了報告', 'Báo xong', 'Complete')}</button>
+                ${(tk.target && ((tk.target.mod === 'ops' && tk.target.sub === 'ngoguide') || (tk.target.mod === 'airport3d' && tk.target.sub === 'flight' && !tk.target.action)))
+                  ? `<button class="btn btn-sm" data-check-task="${tk.id}">✓ ${t('確認クイズ', 'Kiểm tra nhanh', 'Verify Quiz')}</button>`
+                  : ''}
               ` : ''}
             </div>
+            ${shiftUI.checkTaskId === tk.id ? `
+              <div style="width:100%;margin-top:8px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--bg-subtle);border:1px solid var(--border-strong);">
+                <div class="ja" style="font-weight:700;font-size:13px;margin-bottom:6px;">${t('【完了確認】出発プッシュバック開始前、GSE車両と地上作業員が確認すべき最重要事項は？', '【Xác nhận hoàn thành】Trước khi đẩy lùi (Pushback), yêu cầu bắt buộc với GSE và mặt đất là gì?', '【Completion Check】Before pushback starts, what must be verified for GSE and ramp?')}</div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <button class="quiz-opt" data-chk-ans="${tk.id}" data-ok="1" style="margin-bottom:0;">A. ${t('全GSEのERA外退避・FODなし・輪止め撤去・バイパスピン装着を確認', 'Rút toàn bộ GSE ngoài ERA, sạch FOD, tháo chèn bánh và cắm bypass pin', 'Confirm all GSE outside ERA, FOD clear, chocks removed & bypass pin inserted')}</button>
+                  <button class="quiz-opt" data-chk-ans="${tk.id}" data-ok="0" style="margin-bottom:0;">B. ${t('ベルトローダーのみ機体横に待機させ、エンジン始動後に移動させる', 'Để sẵn belt loader cạnh thân tàu bay rồi di chuyển sau khi nổ động cơ', 'Leave belt loader beside fuselage and move it after engine start')}</button>
+                </div>
+                ${shiftUI.checkWrong ? `<div style="color:var(--danger);font-size:12.5px;margin-top:4px;">✗ ${t('不正解です。安全規程を再確認してください。', 'Chưa đúng. Hãy kiểm tra lại quy định an toàn.', 'Incorrect. Please review the safety procedure.')}</div>` : ''}
+              </div>
+            ` : ''}
           </div>
         `).join('')}
       </div>
@@ -581,12 +619,27 @@ function renderShiftActive(mount, sh) {
     };
   });
 
-  mount.querySelectorAll('[data-done-task]').forEach(b => {
+  mount.querySelectorAll('[data-check-task]').forEach(b => {
     b.onclick = () => {
-      const tk = sh.tasks.find(x => x.id === b.dataset.doneTask);
+      shiftUI.checkTaskId = shiftUI.checkTaskId === b.dataset.checkTask ? null : b.dataset.checkTask;
+      shiftUI.checkWrong = false;
+      renderShiftModule();
+    };
+  });
+  mount.querySelectorAll('[data-chk-ans]').forEach(b => {
+    b.onclick = () => {
+      const tk = sh.tasks.find(x => x.id === b.dataset.chkAns);
       if (!tk) return;
-      sh.currentTaskId = tk.id;
-      reportShiftTaskResult(null, 88, 0, null);
+      if (b.dataset.ok === '1') {
+        sh.currentTaskId = tk.id;
+        shiftUI.checkTaskId = null;
+        shiftUI.checkWrong = false;
+        reportShiftTaskResult(tk.target.mod, tk.target.sub || null, 90, 0, null);
+      } else {
+        shiftUI.checkWrong = true;
+        sh.safetyErrors = (sh.safetyErrors || 0) + 1;
+        saveState();
+      }
       renderShiftModule();
     };
   });
