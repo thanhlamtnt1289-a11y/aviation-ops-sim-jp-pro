@@ -644,9 +644,22 @@ function renderShiftActive(mount, sh) {
     };
   });
 
+  const shownEventId = pendingEvent ? pendingEvent.id : null;
   startScheduleClockLoop(() => {
-    if (appState.activeModule === 'shift' && appState.activeShift && appState.activeShift.phase === 'active') {
+    if (appState.activeModule !== 'shift' || !appState.activeShift || appState.activeShift.phase !== 'active') return;
+    const curSh = appState.activeShift;
+    const curClk = ensureShiftClock();
+    const clkEl = document.getElementById('sched-clock-readout');
+    if (clkEl) clkEl.textContent = formatTimeMin(curClk.clockMin);
+    const prevMissed = curSh.tasks.filter(x => x.status === 'missed').length;
+    updateMissedTasks(curSh, curClk.clockMin);
+    const nowMissed = curSh.tasks.filter(x => x.status === 'missed').length;
+    const nowEv = (curSh.events || []).find(ev => !ev.resolved && curClk.clockMin >= ev.triggerMin);
+    const nowEvId = nowEv ? nowEv.id : null;
+    if (nowMissed !== prevMissed || nowEvId !== shownEventId) {
+      const sy = typeof window !== 'undefined' ? window.scrollY : 0;
       renderShiftModule();
+      if (typeof window !== 'undefined' && sy > 0) window.scrollTo(0, sy);
     }
   });
 }

@@ -34,21 +34,60 @@ export function ensureShiftClock() {
   return c;
 }
 
+function updateScheduleTickDOM() {
+  const clk = ensureShiftClock();
+  const clkEl = document.getElementById('sched-clock-readout');
+  if (clkEl) clkEl.textContent = formatTimeMin(clk.clockMin);
+
+  // Move Gantt vertical red "NOW" line in-place without touching .gantt-scroll.scrollLeft
+  const nowLines = document.querySelectorAll('.gantt-now-line');
+  if (nowLines.length) {
+    const startH = 6, endH = 29, pxPerMin = 1.6;
+    const trackW = Math.round((endH - startH) * 60 * pxPerMin);
+    const nowX = Math.max(0, Math.min(trackW, (clk.clockMin - startH * 60) * pxPerMin));
+    nowLines.forEach(el => { el.style.left = `${Math.round(nowX)}px`; });
+  }
+
+  // Update FIDS status badges in-place
+  const statusCells = document.querySelectorAll('[data-fids-status]');
+  if (statusCells.length) {
+    const day = getScheduleDay(clk.dayId);
+    const rots = getEffectiveRotations(day);
+    const byId = new Map(rots.map(r => [r.id, r]));
+    statusCells.forEach(cell => {
+      const r = byId.get(cell.dataset.fidsStatus);
+      if (!r) return;
+      const st = computeFlightStatus(r, clk.clockMin);
+      if (cell.dataset.curSt !== st) {
+        cell.dataset.curSt = st;
+        cell.innerHTML = statusLabel(st);
+      }
+    });
+  }
+
+  // Update Detail milestones in-place
+  document.querySelectorAll('.sched-ms-row[data-ms-min]').forEach(row => {
+    const done = clk.clockMin >= Number(row.dataset.msMin);
+    row.classList.toggle('done', done);
+    const dot = row.querySelector('.sched-ms-dot');
+    if (dot) dot.textContent = done ? '✓' : '○';
+  });
+}
+
 export function startScheduleClockLoop(onTick) {
   stopScheduleClockLoop();
   const c = ensureShiftClock();
   scheduleUI.timerId = setInterval(() => {
     if (c.paused) return;
+    const prevMin = Math.floor(c.clockMin);
     c.clockMin += c.speed / 60;
     if (c.clockMin >= 30 * 60) c.clockMin = 6 * 60;
-    // Save roughly every ~5 simulated seconds or on minute boundary
-    if (Math.floor(c.clockMin) !== Math.floor(c.clockMin - c.speed / 60)) {
+    if (Math.floor(c.clockMin) !== prevMin) {
       saveState();
       if (typeof onTick === 'function') onTick();
-      else if (appState.activeModule === 'schedule') renderScheduleModule();
+      else if (appState.activeModule === 'schedule') updateScheduleTickDOM();
     } else {
-      const clkEl = document.getElementById('sched-clock-readout');
-      if (clkEl) clkEl.textContent = formatTimeMin(c.clockMin);
+      updateScheduleTickDOM();
     }
   }, 1000);
 }
@@ -101,6 +140,8 @@ export function openScheduleFlight(rotId) {
 export function renderScheduleModule() {
   const mount = document.getElementById('schedule-mount');
   if (!mount) return;
+  const prevGanttScroll = mount.querySelector('.gantt-scroll')?.scrollLeft || 0;
+  const prevWinY = typeof window !== 'undefined' ? window.scrollY : 0;
   const clk = ensureShiftClock();
   const day = getScheduleDay(clk.dayId);
   const allRots = getEffectiveRotations(day);
@@ -170,6 +211,9 @@ export function renderScheduleModule() {
   }
 
   mount.innerHTML = clockBar + subtabs + bodyHtml;
+  const newGantt = mount.querySelector('.gantt-scroll');
+  if (newGantt && prevGanttScroll > 0) newGantt.scrollLeft = prevGanttScroll;
+  if (typeof window !== 'undefined' && prevWinY > 0) window.scrollTo(0, prevWinY);
 
   // Bind controls
   mount.querySelectorAll('[data-stab]').forEach(b => {
@@ -237,7 +281,7 @@ function renderFidsTab(list, clockMin) {
         <td class="mono">${city}</td>
         <td class="mono">${r.acType}</td>
         <td class="mono">S${r.spot}</td>
-        <td>${statusLabel(st)}</td>
+        <td data-fids-status="${r.id}" data-cur-st="${st}">${statusLabel(st)}</td>
       </tr>
     `;
   }).join('');
@@ -384,7 +428,7 @@ function renderDetailTab(rot, clockMin) {
         ${milestones.map(ms => {
           const done = clockMin >= ms.min;
           return `
-            <div class="sched-ms-row ${done ? 'done' : ''}">
+            <div class="sched-ms-row ${done ? 'done' : ''}" data-ms-min="${ms.min}">
               <span class="mono sched-ms-time">${formatTimeMin(ms.min)}</span>
               <span class="sched-ms-dot">${done ? '✓' : '○'}</span>
               <span class="ja">${t(ms.ja, ms.vi, ms.en)}</span>
