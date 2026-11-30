@@ -54,6 +54,8 @@ export const a3d = {
   spot101BeaconOn: true,
   ngoVehMode: 'standard', // 'standard' (TT 30km/h) | 'towing' (TT + 1..6 Dollies 15km/h) | 'high38' (>3.8m) | 'backing' (Semi-Trailer Reverse Bay)
   dollyType: 'ake',       // 'ake' | 'akh' | 'pmc' | 'bulk' | 'semi'
+  dollyCount: 3,          // T07 Part C: user-selected towed count (1 .. maxTow)
+  dollySweep: { active: false, total: 8, deposited: 0, startMs: 0, collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0, pool: { x: -130, z: 42, r: 15 }, done: false, score: 100 },
   dollyCount: 3,          // 1..6 towed units (max 6 per NGO rule)
   dollyLoad: 'loaded',    // 'empty' (light) | 'loaded' (heavy)
   coupledDolly: null,     // { id, type, count } when coupled in 3D world
@@ -457,6 +459,47 @@ export function triggerYubikoshi(dir = 'fwd', reason = null) {
   }
 }
 
+export function getEffectiveMaxTow(dollyType) {
+  const spec = DOLLY_TYPES[dollyType] || DOLLY_TYPES.ake;
+  return spec.maxTow !== null && spec.maxTow !== undefined ? spec.maxTow : (spec.maxTowFallback || 4);
+}
+
+export function startDollySweepMission(dollyType = 'bulk') {
+  const dt = ['ake', 'akh', 'pmc', 'bulk'].includes(dollyType) ? dollyType : 'bulk';
+  a3d.ngoDriveScenario = 'SC6';
+  a3d.ngoVehMode = 'standard';
+  a3d.dollyType = dt;
+  a3d.dollyLoad = 'empty';
+  a3d.coupledDolly = null;
+  a3d.cartPoses = [];
+  a3d.dollyChain = null;
+  a3d.veh = { x: -126, z: 42, heading: 0, speed: 0, steerAngle: 0 };
+  a3d.score = 100;
+  a3d.dollySweep = {
+    active: true, total: 8, deposited: 0, startMs: performance.now(),
+    collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0,
+    pool: { x: -130, z: 42, r: 15 }, done: false, score: 100
+  };
+  // 8 empty dollies parked strictly outside all ERAs in valid apron/ESA positions
+  a3d.worldDollies = [
+    { id: 'SW_1', type: dt, count: 1, x: -42,  z: 32, heading: 0, coupled: false },
+    { id: 'SW_2', type: dt, count: 1, x: -42,  z: 20, heading: 0, coupled: false },
+    { id: 'SW_3', type: dt, count: 1, x: -95,  z: 18, heading: 0, coupled: false },
+    { id: 'SW_4', type: dt, count: 1, x: -108, z: 28, heading: 0, coupled: false },
+    { id: 'SW_5', type: dt, count: 1, x: 34,   z: 24, heading: Math.PI, coupled: false },
+    { id: 'SW_6', type: dt, count: 1, x: 48,   z: 22, heading: Math.PI, coupled: false },
+    { id: 'SW_7', type: dt, count: 1, x: 145,  z: 22, heading: Math.PI, coupled: false },
+    { id: 'SW_8', type: dt, count: 1, x: 160,  z: 16, heading: Math.PI, coupled: false }
+  ];
+  a3d.camMode = 'chase';
+  logA3d('ok',
+    `🧹 ドーリー回収任務開始（全8台・上限 ${getEffectiveMaxTow(dt)}台）！回収して西側ドーリープール (-130, 42) へ返却してください`,
+    `🧹 Bắt đầu nhiệm vụ Dọn Dolly (8 xe rỗng · giới hạn kéo ${getEffectiveMaxTow(dt)} toa)! Gom và đưa về bãi tập kết (-130, 42)`,
+    `🧹 Dolly Sweep started (8 empty units · max tow ${getEffectiveMaxTow(dt)})! Collect & deposit at Dolly Pool (-130, 42)`
+  );
+  renderAirport3dUI();
+}
+
 export function toggleCoupleDolly() {
   if (a3d.subtab !== 'drive') return;
   const kmh = Math.abs(a3d.veh.speed || 0) * 3.6;
@@ -465,6 +508,65 @@ export function toggleCoupleDolly() {
     logA3d('warn', '⚠ 連結・切離し前に車両を完全停止してください！', '⚠ Phải dừng hẳn xe TT trước khi nối hoặc tháo Dolly!', '⚠ Stop the tractor completely before coupling or uncoupling dollies!');
     return;
   }
+
+  // T07 Part C3: Dolly Sweep — deposit at Dolly Pool OR chain-append another empty dolly to rear of train!
+  const sw = a3d.dollySweep;
+  if (sw && sw.active && !sw.done && a3d.coupledDolly) {
+    const inPool = Math.hypot(a3d.veh.x - sw.pool.x, a3d.veh.z - sw.pool.z) <= sw.pool.r;
+    if (inPool) {
+      const cnt = a3d.coupledDolly.count || 1;
+      sw.deposited += cnt;
+      a3d.coupledDolly = null;
+      a3d.cartPoses = [];
+      a3d.dollyChain = null;
+      a3d.ngoVehMode = 'standard';
+      a3dAudio.playChirp();
+      logA3d('ok',
+        `🅿 ドーリープール返却完了 +${cnt}台（計 ${sw.deposited}/${sw.total}台）`,
+        `🅿 Đã trả +${cnt} xe về Bãi Dolly (Tổng ${sw.deposited}/${sw.total})`,
+        `🅿 Deposited +${cnt} unit(s) at Dolly Pool (${sw.deposited}/${sw.total})`
+      );
+      if (sw.deposited >= sw.total) {
+        sw.done = true;
+        const elapsedS = Math.round((performance.now() - sw.startMs) / 1000);
+        sw.score = Math.max(0, 100 - sw.collisions * 15 - sw.overspeeds * 10 - sw.eraViol * 25 - sw.overLimit * 40);
+        logA3d('ok',
+          `🏆 ドーリー回収任務完了！スコア ${sw.score}/100（所要 ${elapsedS}秒）`,
+          `🏆 Hoàn thành Dọn Dolly! Điểm ${sw.score}/100 (Thời gian ${elapsedS}s)`,
+          `🏆 Dolly Sweep Complete! Score ${sw.score}/100 (${elapsedS}s)`
+        );
+      }
+      renderAirport3dUI();
+      return;
+    }
+    // Check if there is an uncoupled sweep dolly near the rear of our current train to append (+1)
+    const tail = (a3d.cartPoses && a3d.cartPoses.length) ? a3d.cartPoses[a3d.cartPoses.length - 1] : a3d.veh;
+    const nearTail = (a3d.worldDollies || []).find(wd => !wd.coupled && Math.hypot((tail.rx ?? tail.x) - wd.x, (tail.rz ?? tail.z) - wd.z) < 7.5);
+    if (nearTail) {
+      const maxT = getEffectiveMaxTow(a3d.coupledDolly.type);
+      if ((a3d.coupledDolly.count || 1) >= maxT) {
+        sw.overLimit += 1;
+        a3dAudio.playBeep(260, 0.35);
+        logA3d('danger',
+          `🚨 牽引台数上限超過（最大 ${maxT}台）！先にドーリープールへ返却してください`,
+          `🚨 Vượt giới hạn kéo tối đa (${maxT} toa)! Phải đưa về Bãi Dolly trước khi gom thêm`,
+          `🚨 Max tow limit (${maxT} units) exceeded! Deposit at Dolly Pool before collecting more`
+        );
+        return;
+      }
+      nearTail.coupled = true;
+      a3d.coupledDolly.count = (a3d.coupledDolly.count || 1) + 1;
+      a3d.dollyChain = null;
+      a3dAudio.playChirp();
+      logA3d('ok',
+        `🔗 追加連結！現在 ${a3d.coupledDolly.count}/${maxT}台 牽引中`,
+        `🔗 Đã móc thêm vào đuôi đoàn! Đang kéo ${a3d.coupledDolly.count}/${maxT} toa`,
+        `🔗 Appended dolly! Now towing ${a3d.coupledDolly.count}/${maxT} units`
+      );
+      return;
+    }
+  }
+
   if (a3d.coupledDolly) {
     // Uncouple at current pose
     const pose0 = (a3d.cartPoses && a3d.cartPoses[0]) ? a3d.cartPoses[0] : {
@@ -1717,6 +1819,9 @@ export function renderAirport3dUI() {
                 <select id="a3d-dolly-type-sel" class="a3d-select" title="${t('ドーリー種別', 'Loại Dolly', 'Dolly Type')}">
                   ${Object.values(DOLLY_TYPES).map(d => `<option value="${d.id}" ${a3d.dollyType === d.id ? 'selected' : ''}>${t(d.nameJa, d.nameVi, d.nameEn)}</option>`).join('')}
                 </select>
+                <select id="a3d-dolly-count-sel" class="a3d-select" title="${t('牽引台数', 'Số lượng toa kéo', 'Towed Units Count')}">
+                  ${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${(a3d.dollyCount || 3) === n ? 'selected' : ''}>${n}${t('台', ' toa', 'u')}</option>`).join('')}
+                </select>
                 <select id="a3d-dolly-load-sel" class="a3d-select" title="${t('積載重量（軽／重）', 'Tải trọng (Nhẹ/Nặng)', 'Load Mass (Light/Heavy)')}">
                   <option value="loaded" ${a3d.dollyLoad === 'loaded' ? 'selected' : ''}>📦 ${t('実車 (重)', 'Đầy tải (Nặng)', 'Loaded (Heavy)')}</option>
                   <option value="empty" ${a3d.dollyLoad === 'empty' ? 'selected' : ''}>🪶 ${t('空車 (軽)', 'Rỗng (Nhẹ)', 'Empty (Light)')}</option>
@@ -1867,6 +1972,7 @@ export function renderAirport3dUI() {
             <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
               ${[
                 ['SC5', t('🅿 SC5: トレーラー牽引バック車庫入れ実習（大型牽引・逆ハンドル練習）', '🅿 SC5: Luyện kéo rơ-moóc lùi vô chuồng BAY 01 (Như lái xe đầu kéo — đánh lái ngược)', '🅿 SC5: Semi-Trailer Reverse Bay Parking Drill (Articulated Counter-Steer)')],
+                ['SC6', t('🧹 SC6: 空ドーリー回収・集積ミッション（8台・上限厳守）', '🧹 SC6: Nhiệm vụ Dọn Dolly rỗng (Gom 8 xe về Bãi Dolly)', '🧹 SC6: Empty Dolly Sweep Mission (Collect 8 to Dolly Pool)')],
                 ['SC1', t('SC1: 航空機プッシュバック・自走アウト待機（地上監視員の停止合図）', 'SC1: Máy bay sắp đẩy lùi / tự chạy ra — Dừng chờ hiệu lệnh Giám sát viên', 'SC1: Aircraft Pushback / Self-Taxi-Out — Hold for Ground Spotter')],
                 ['SC2', t('SC2: サービスレーン横断・通過後100mブラスト待機', 'SC2: Băng qua Service Lane — Đợi tàu bay đi xa ≥100m tránh Jet Blast', 'SC2: Service Lane Crossing — Wait ≥100m Behind Passing Aircraft')],
                 ['SC3', t('SC3: 24時間エンジン試運転（チョーク有＋赤灯）＆ #71ブラスト警戒', 'SC3: Thử nổ động cơ 24h (còn chèn bánh + đèn đỏ) & Cảnh báo #71', 'SC3: 24h Engine Run-Up (Chocks In + Red Beacon) & #71 Blast Caution')],
@@ -2063,6 +2169,8 @@ export function renderAirport3dUI() {
     if (dtSel) {
       dtSel.onchange = e => {
         a3d.dollyType = e.target.value;
+        const maxT = getEffectiveMaxTow(a3d.dollyType);
+        if ((a3d.dollyCount || 3) > maxT) a3d.dollyCount = maxT;
         if (a3d.coupledDolly) a3d.coupledDolly.type = a3d.dollyType;
         if (a3d.dollyType === 'semi') {
           a3d.ngoVehMode = 'backing';
@@ -2074,6 +2182,29 @@ export function renderAirport3dUI() {
         renderAirport3dUI();
       };
     }
+    const dcSel = document.getElementById('a3d-dolly-count-sel');
+    if (dcSel) {
+      dcSel.onchange = e => {
+        const req = Number(e.target.value);
+        const spec = DOLLY_TYPES[a3d.dollyType] || DOLLY_TYPES.ake;
+        const maxT = getEffectiveMaxTow(a3d.dollyType);
+        if (req > maxT) {
+          a3dAudio.playBeep(320, 0.25);
+          logA3d('danger',
+            `🚫 牽引上限超過（${req}台 > 上限${maxT}台）：${spec.maxTowSourceJa}`,
+            `🚫 Quá giới hạn kéo (${req} toa > tối đa ${maxT} toa): ${spec.maxTowSourceVi}`,
+            `🚫 Exceeds max tow limit (${req} > ${maxT}): ${spec.maxTowSourceEn}`
+          );
+          dcSel.value = String(a3d.dollyCount || Math.min(3, maxT));
+          return;
+        }
+        a3d.dollyCount = req;
+        a3d.dollyChain = null;
+        a3d.ngoVehMode = a3d.dollyType === 'semi' ? 'backing' : 'towing';
+      };
+    }
+    const swBtn = document.getElementById('a3d-btn-dolly-sweep');
+    if (swBtn) swBtn.onclick = () => startDollySweepMission(a3d.dollyType === 'semi' ? 'bulk' : a3d.dollyType);
     const cBtn = document.getElementById('a3d-btn-couple');
     if (cBtn) cBtn.onclick = () => toggleCoupleDolly();
     const yBtn = document.getElementById('a3d-btn-yubi');
@@ -2088,6 +2219,10 @@ export function renderAirport3dUI() {
         if (sc === 'SC5') {
           resetBackingScenario();
           renderAirport3dUI();
+          return;
+        }
+        if (sc === 'SC6') {
+          startDollySweepMission(a3d.dollyType === 'semi' ? 'bulk' : a3d.dollyType);
           return;
         }
         a3d.ngoDriveScenario = sc;
