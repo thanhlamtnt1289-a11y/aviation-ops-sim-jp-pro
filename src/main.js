@@ -22,7 +22,7 @@ import {
 import { renderQuizModule, openNgoExamMode, stopQuizTimer, openQuizTopic, openQuizExam } from './modules/quizModule.js';
 import {
   taState, renderTurnaroundModule, stopTurnaround3D, setTurnaroundNavCallback,
-  renderPaxModule, renderCargoModule, openCargoSubtab, stopCargo3D, renderSafetyModule
+  renderPaxModule, renderCargoModule, openCargoSubtab, stopCargo3D, renderSafetyModule, resetSafetyShiftSession
 } from './modules/opsModules.js';
 import {
   initScheduleModule, renderScheduleModule, stopScheduleClockLoop
@@ -596,6 +596,10 @@ function bootstrap() {
       if (tg.mod === 'ops' && tg.sub === 'marshal') {
         resetMarshalShiftSession();
         renderFieldDrillsModule();
+      }
+      if (tg.mod === 'safety') {
+        resetSafetyShiftSession();
+        renderSafetyModule();
       }
       if (tg.mod === 'wb') {
         if (tg.load) loadWbFromShiftFlight(tg);
