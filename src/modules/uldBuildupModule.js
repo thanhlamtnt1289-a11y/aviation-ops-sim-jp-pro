@@ -362,6 +362,137 @@ export function calcSpreaderFloorPressure({
 }
 
 // =====================================================================
+// 2C. LOAD-RATED TIE-DOWN STRAPS & DIRECTIONAL RESTRAINT (T07 Part E)
+// =====================================================================
+// Sources:
+// - Strap rated capacities: NAS 3610 / FAA TSO-C172 / Ancra Cargo Systems aviation tie-down ratings
+//   (2,000 lbf = 907 kgf / 890 daN; 5,000 lbf = 2,268 kgf / 2,224 daN; 10,000 lbf = 4,536 kgf / 4,448 daN;
+//    20,000 lbf = 9,072 kgf / 8,896 daN heavy main-deck chain; TSO-C90d ULD cargo net).
+// - Restraint load factors (training standard per IATA ULDR / Boeing WBM lower-deck & barrier-protected deck):
+//   Forward 1.5g, Aft 1.5g, Lateral 1.5g, Upward 2.0g. (Note: unrestrained main-deck forward emergency
+//   landing factor can be up to 9.0g when no 9G barrier net is installed — flagged for verification.)
+export const RESTRAINT_FACTORS = {
+  fwd: 1.5,
+  aft: 1.5,
+  lat: 1.5,
+  up: 2.0
+};
+
+export const STRAP_TYPES = {
+  WEB_2000: {
+    id: 'WEB_2000',
+    ratedLbf: 2000, ratedKg: 907, ratedDaN: 890,
+    wtKg: 0.8, colorTag: '#38BDF8', colorName: 'Blue',
+    maxSingleCargoKg: 500,
+    source: 'TSO-C172 / Ancra 2,000 lbf light webbing strap (training ref.)',
+    ja: '軽量タイダウンストラップ 2,000 lbf (907 kgf / 890 daN · 青タグ · 0.8kg) — 500kg以下向け',
+    vi: 'Dây đai nhẹ 2.000 lbf (907 kgf / 890 daN · Nhãn xanh · 0,8 kg) — Hàng ≤ 500 kg',
+    en: 'Light Webbing Strap 2,000 lbf (907 kgf / 890 daN · Blue · 0.8 kg) — Cargo ≤ 500 kg'
+  },
+  WEB_5000: {
+    id: 'WEB_5000',
+    ratedLbf: 5000, ratedKg: 2268, ratedDaN: 2224,
+    wtKg: 1.4, colorTag: '#FACC15', colorName: 'Yellow',
+    maxSingleCargoKg: 2500,
+    source: 'NAS 3610 / MS22000 / TSO-C172 standard 5,000 lbf aviation cargo strap',
+    ja: '標準航空貨物ストラップ 5,000 lbf (2,268 kgf / 2,224 daN · 黄タグ · 1.4kg) — 汎用重量物',
+    vi: 'Dây đai hàng không chuẩn 5.000 lbf (2.268 kgf / 2.224 daN · Nhãn vàng · 1,4 kg) — Hàng nặng chuẩn',
+    en: 'Standard Aviation Strap 5,000 lbf (2,268 kgf / 2,224 daN · Yellow · 1.4 kg) — Standard Heavy'
+  },
+  WEB_10000: {
+    id: 'WEB_10000',
+    ratedLbf: 10000, ratedKg: 4536, ratedDaN: 4448,
+    wtKg: 2.4, colorTag: '#EF4444', colorName: 'Red',
+    maxSingleCargoKg: 6000,
+    source: 'TSO-C172 / NAS 3610 heavy-duty 10,000 lbf freighter cargo strap',
+    ja: '重荷重ストラップ 10,000 lbf (4,536 kgf / 4,448 daN · 赤タグ · 2.4kg) — 大型機械/エンジン',
+    vi: 'Dây đai hạng nặng 10.000 lbf (4.536 kgf / 4.448 daN · Nhãn đỏ · 2,4 kg) — Máy CNC/Động cơ',
+    en: 'Heavy-Duty Cargo Strap 10,000 lbf (4,536 kgf / 4,448 daN · Red · 2.4 kg) — Heavy Machinery'
+  },
+  CHAIN_20000: {
+    id: 'CHAIN_20000',
+    ratedLbf: 20000, ratedKg: 9072, ratedDaN: 8896,
+    wtKg: 12.0, colorTag: '#94A3B8', colorName: 'Steel',
+    maxSingleCargoKg: 20000,
+    source: 'Boeing 747F/777F WBM 20,000 lbf steel tie-down chain & turnbuckle (training ref.)',
+    ja: '重量物用スチールチェーン 20,000 lbf (9,072 kgf / 8,896 daN · 12kg) — メインデッキ超重量物',
+    vi: 'Xích thép tăng đơ 20.000 lbf (9.072 kgf / 8.896 daN · 12 kg) — Hàng siêu trường khoang chính',
+    en: 'Heavy Steel Chain 20,000 lbf (9,072 kgf / 8,896 daN · 12 kg) — Main-Deck Ultra-Heavy'
+  },
+  ULD_NET: {
+    id: 'ULD_NET',
+    ratedLbf: 0, ratedKg: 0, ratedDaN: 0,
+    wtKg: 16.0, colorTag: '#F97316', colorName: 'Orange',
+    maxSingleCargoKg: 149,
+    netOnly: true,
+    source: 'TSO-C90d / NAS 3610 ULD cargo net (insufficient alone for heavy ≥150 kg tie-down)',
+    ja: 'ULD標準ネットのみ (TSO-C90d · 16kg) — ※150kg以上の重量物単体固縛は不可',
+    vi: 'Chỉ dùng lưới ULD (TSO-C90d · 16 kg) — ⚠ Không đủ giữ kiện nặng ≥ 150 kg',
+    en: 'ULD Cargo Net Only (TSO-C90d · 16 kg) — ⚠ Insufficient alone for ≥150 kg heavy cargo'
+  }
+};
+
+/**
+ * Calculate directional tie-down restraint capacity considering strap angle (T07 Part E).
+ * Horizontal component (fwd/aft/lat) = ratedKg * cos(angleDeg)
+ * Vertical component (up)            = ratedKg * sin(angleDeg)
+ */
+export function calcStrapRestraint({
+  cargoKg = 0,
+  strapId = 'WEB_5000',
+  counts = { fwd: 2, aft: 2, lat: 2, up: 2 },
+  angleDeg = 45
+} = {}) {
+  const strap = STRAP_TYPES[strapId] || STRAP_TYPES.WEB_5000;
+  const clampedAngle = Math.max(15, Math.min(75, Number(angleDeg) || 45));
+  const rad = (clampedAngle * Math.PI) / 180;
+  const cosA = Math.cos(rad);
+  const sinA = Math.sin(rad);
+
+  const effHorizKg = strap.ratedKg * cosA;
+  const effUpKg = strap.ratedKg * sinA;
+
+  const dirs = {};
+  const missingDirs = [];
+  for (const dir of ['fwd', 'aft', 'lat', 'up']) {
+    const n = Math.max(0, Math.floor(Number(counts?.[dir]) || 0));
+    const factor = RESTRAINT_FACTORS[dir];
+    const requiredKg = cargoKg * factor;
+    const effPerStrap = dir === 'up' ? effUpKg : effHorizKg;
+    const providedKg = n * effPerStrap;
+    const ok = cargoKg <= 0 ? true : providedKg >= requiredKg;
+    if (!ok) missingDirs.push(dir);
+    dirs[dir] = {
+      dir,
+      factor,
+      count: n,
+      requiredKg: Math.round(requiredKg),
+      effPerStrapKg: Math.round(effPerStrap),
+      providedKg: Math.round(providedKg),
+      ok
+    };
+  }
+
+  const underRated = cargoKg > 0 && (strap.netOnly || cargoKg > strap.maxSingleCargoKg);
+  const totalStraps = (dirs.fwd.count + dirs.aft.count + dirs.lat.count + dirs.up.count);
+  const strapTotalWtKg = Number((totalStraps * strap.wtKg).toFixed(1));
+
+  return {
+    strap,
+    cargoKg,
+    angleDeg: clampedAngle,
+    cosA: Number(cosA.toFixed(4)),
+    sinA: Number(sinA.toFixed(4)),
+    dirs,
+    missingDirs,
+    underRated,
+    totalStraps,
+    strapTotalWtKg,
+    pass: cargoKg <= 0 ? true : (!underRated && missingDirs.length === 0)
+  };
+}
+
+// =====================================================================
 // 3. CARGO TEMPLATES (LIGHT HAND-LOAD vs HEAVY FORKLIFT CARGO)
 // =====================================================================
 export const CARGO_TEMPLATES = {
@@ -596,6 +727,10 @@ export const uldSimState = {
   handlingMode: 'forklift', // 'hand' | 'forklift'
   selectedPalletId: 'SKID_SPREADER',
   selectedSpreaderId: 'NONE',
+  selectedStrapId: 'WEB_5000',
+  strapAnchor: 'SEAT_TRACK',
+  strapAngleDeg: 45,
+  strapCounts: { fwd: 2, aft: 2, lat: 2, up: 2 },
   selectedQueueId: 'm1_c1',
   freeTpl: 'HEAVY_CNC_680',
   rot90: false,
@@ -627,6 +762,10 @@ export function initUldMission(missionId = 'ULD_M1') {
   uldSimState.gradeReport = null;
   uldSimState.lastAlert = null;
   uldSimState.selectedSpreaderId = 'NONE';
+  uldSimState.selectedStrapId = 'WEB_5000';
+  uldSimState.strapAnchor = 'SEAT_TRACK';
+  uldSimState.strapAngleDeg = 45;
+  uldSimState.strapCounts = { fwd: 2, aft: 2, lat: 2, up: 2 };
 
   if (missionId === 'FREE') {
     const uld = ULD_SIM_SPECS[uldSimState.uldId] || ULD_SIM_SPECS.PMC_LD;
@@ -744,6 +883,7 @@ export function analyzeUldBuild(state = uldSimState) {
   let heavyWithoutSpreader = 0;
   let wetCargoPresent = false;
   let heavyCargoPresent = false;
+  let heavyTotalKg = 0;
 
   for (const it of items) {
     const tpl = CARGO_TEMPLATES[it.tpl];
@@ -758,7 +898,10 @@ export function analyzeUldBuild(state = uldSimState) {
     usedVolCm3 += it.cargoLCm * it.cargoWCm * it.cargoHCm;
 
     if (tpl.marks.includes('WET') || tpl.marks.includes('KEEP_DRY')) wetCargoPresent = true;
-    if (it.wtKg >= 150) heavyCargoPresent = true;
+    if (it.wtKg >= 150) {
+      heavyCargoPresent = true;
+      heavyTotalKg += it.wtKg;
+    }
 
     // 1. Contour check
     const cCheck = checkItemContourOverhang(uld, it);
@@ -927,13 +1070,41 @@ export function analyzeUldBuild(state = uldSimState) {
       en: 'Missing vinyl waterproof sheeting for Keep-Dry / Wet cargo (-10pt)'
     });
   }
+  const strapReport = calcStrapRestraint({
+    cargoKg: heavyTotalKg,
+    strapId: state.selectedStrapId || 'WEB_5000',
+    counts: state.strapCounts || { fwd: 2, aft: 2, lat: 2, up: 2 },
+    angleDeg: state.strapAngleDeg || 45
+  });
+  let strapFailed = false;
   if (uld.kind === 'pallet' && heavyCargoPresent && !state.tiedown) {
     score -= 12;
+    strapFailed = true;
     deductions.push({
       ja: 'パレット上の重量物に対する「タイダウンベルト固縛」が未実施です (-12pt)',
       vi: 'Hàng nặng trên Pallet chưa chằng dây đai tăng đơ (タイダウンベルト) (-12đ)',
       en: 'Heavy cargo on pallet lacks Tie-Down strap restraint (-12pt)'
     });
+  } else if (uld.kind === 'pallet' && heavyCargoPresent && state.tiedown && !strapReport.pass) {
+    score -= 20;
+    strapFailed = true;
+    if (strapReport.underRated) {
+      deductions.push({
+        ja: `ストラップ定格不足 (FAIL): ${heavyTotalKg}kg の重量物に対して「${strapReport.strap.id}」は強度不足です（5,000 lbf以上を選択）(-20pt)`,
+        vi: `Dây chằng dưới định mức (FAIL): Kiện nặng ${heavyTotalKg} kg không được dùng "${strapReport.strap.id}" (cần dây ≥ 5.000 lbf) (-20đ)`,
+        en: `Under-rated strap (FAIL): "${strapReport.strap.id}" is rated too low for ${heavyTotalKg} kg cargo (use ≥5,000 lbf strap) (-20pt)`
+      });
+    }
+    if (strapReport.missingDirs.length > 0) {
+      const dirMapJa = { fwd: '前方(Fwd)', aft: '後方(Aft)', lat: '左右(Lat)', up: '上方(Up)' };
+      const dirMapVi = { fwd: 'Trước(Fwd)', aft: 'Sau(Aft)', lat: 'Ngang(Lat)', up: 'Lên(Up)' };
+      const dirMapEn = { fwd: 'Fwd', aft: 'Aft', lat: 'Lat', up: 'Up' };
+      deductions.push({
+        ja: `方向別固縛力不足 (FAIL): ${strapReport.missingDirs.map(d => dirMapJa[d]).join('・')} の本数またはストラップ強度が不足しています (-20pt)`,
+        vi: `Thiếu sức chịu theo hướng (FAIL): Hướng ${strapReport.missingDirs.map(d => dirMapVi[d]).join(', ')} chưa đủ lực giữ (-20đ)`,
+        en: `Insufficient directional restraint (FAIL): ${strapReport.missingDirs.map(d => dirMapEn[d]).join(', ')} below required load factor (-20pt)`
+      });
+    }
   }
   if (!state.netOrDoor) {
     score -= 15;
@@ -968,7 +1139,10 @@ export function analyzeUldBuild(state = uldSimState) {
     deductions,
     score,
     floorExceeded,
-    passed: score >= 80 && items.length > 0 && unplacedCount === 0 && overhangCount === 0 && grossKg <= uld.maxGrossKg && !floorExceeded
+    heavyTotalKg,
+    strapReport,
+    strapFailed,
+    passed: score >= 80 && items.length > 0 && unplacedCount === 0 && overhangCount === 0 && grossKg <= uld.maxGrossKg && !floorExceeded && !strapFailed
   };
 }
 
@@ -1855,6 +2029,19 @@ function runAutoDemoBuild() {
   uldSimState.waterproof = !!m.idealFinish.waterproof;
   uldSimState.tiedown = !!m.idealFinish.tiedown;
   uldSimState.netOrDoor = !!m.idealFinish.netOrDoor;
+  const heavyDemoKg = uldSimState.placedItems.reduce((s, it) => s + (it.wtKg >= 150 ? it.wtKg : 0), 0);
+  if (heavyDemoKg > 0) {
+    uldSimState.selectedStrapId = heavyDemoKg > 2500 ? 'WEB_10000' : 'WEB_5000';
+    uldSimState.strapAngleDeg = 45;
+    const st = STRAP_TYPES[uldSimState.selectedStrapId];
+    const eff = st.ratedKg * Math.SQRT1_2;
+    uldSimState.strapCounts = {
+      fwd: Math.max(2, Math.ceil((heavyDemoKg * RESTRAINT_FACTORS.fwd) / eff)),
+      aft: Math.max(2, Math.ceil((heavyDemoKg * RESTRAINT_FACTORS.aft) / eff)),
+      lat: Math.max(2, Math.ceil((heavyDemoKg * RESTRAINT_FACTORS.lat) / eff)),
+      up: Math.max(2, Math.ceil((heavyDemoKg * RESTRAINT_FACTORS.up) / eff))
+    };
+  }
   uldSimState.gradeReport = analyzeUldBuild(uldSimState);
   uldSimState.lastAlert = {
     type: 'ok',
@@ -2249,6 +2436,89 @@ export function renderUldBuildupUI() {
               <input type="checkbox" id="uld-chk-td" ${uldSimState.tiedown ? 'checked' : ''} />
               <span class="ja">⛓ ${t('タイダウンベルト固縛（重量物・長尺スキッド必須）', 'Chằng dây đai tăng đơ Tie-down vào rãnh Pallet', 'Rig Tie-Down Straps to Pallet Seat-Track')}</span>
             </label>
+            ${(() => {
+              const sr = rep.strapReport;
+              const targetKg = rep.heavyTotalKg > 0 ? rep.heavyTotalKg : (activeTpl?.wtKg >= 150 ? activeTpl.wtKg : 0);
+              const liveSr = targetKg === rep.heavyTotalKg ? sr : calcStrapRestraint({
+                cargoKg: targetKg,
+                strapId: uldSimState.selectedStrapId,
+                counts: uldSimState.strapCounts,
+                angleDeg: uldSimState.strapAngleDeg
+              });
+              const dirLabels = {
+                fwd: t('前方 Fwd (1.5g)', 'Trước Fwd (1,5g)', 'Fwd (1.5g)'),
+                aft: t('後方 Aft (1.5g)', 'Sau Aft (1,5g)', 'Aft (1.5g)'),
+                lat: t('左右 Lat (1.5g)', 'Ngang Lat (1,5g)', 'Lat (1.5g)'),
+                up:  t('上方 Up (2.0g)', 'Lên Up (2,0g)', 'Up (2.0g)')
+              };
+              const stBadge = targetKg <= 0
+                ? `<span class="badge badge-neutral">${t('重量物待機', 'Chờ kiện ≥150kg', 'No ≥150kg cargo')}</span>`
+                : (liveSr.pass
+                  ? `<span class="badge badge-ok">✓ PASS</span>`
+                  : `<span class="badge badge-danger">${liveSr.underRated ? t('✗ 定格不足 FAIL', '✗ Dây yếu FAIL', '✗ Under-rated FAIL') : t('✗ 方向不足 FAIL', '✗ Thiếu lực FAIL', '✗ Short FAIL')}</span>`);
+              return `
+                <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid ${(targetKg > 0 && !liveSr.pass) ? 'var(--danger)' : 'var(--border)'};font-size:11.5px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+                    <strong class="ja">🪢 ${t('ストラップ定格＆方向別固縛計算', 'Chọn dây Strap & Tính lực giữ theo hướng', 'Load-Rated Strap & Directional Restraint')}</strong>
+                    ${stBadge}
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:6px;">
+                    <select id="uld-strap-sel" style="font-size:11.5px;">
+                      ${Object.values(STRAP_TYPES).map(st => `
+                        <option value="${st.id}" ${uldSimState.selectedStrapId === st.id ? 'selected' : ''}>
+                          ${t(st.ja, st.vi, st.en)}
+                        </option>
+                      `).join('')}
+                    </select>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <select id="uld-anchor-sel" style="flex:1;min-width:130px;font-size:11px;">
+                        <option value="SEAT_TRACK" ${uldSimState.strapAnchor === 'SEAT_TRACK' ? 'selected' : ''}>${t('固定点: シートトラック (Seat Track)', 'Điểm neo: Ray Seat Track', 'Anchor: Seat Track')}</option>
+                        <option value="PALLET_RING" ${uldSimState.strapAnchor === 'PALLET_RING' ? 'selected' : ''}>${t('固定点: パレット外周リング', 'Điểm neo: Khuyên viền mâm', 'Anchor: Pallet Edge Ring')}</option>
+                        <option value="MAIN_DECK_RING" ${uldSimState.strapAnchor === 'MAIN_DECK_RING' ? 'selected' : ''}>${t('固定点: 機体床タイダウンリング', 'Điểm neo: Khoen sàn Main Deck', 'Anchor: Main-Deck Floor Ring')}</option>
+                      </select>
+                      <select id="uld-angle-sel" style="width:125px;font-size:11px;">
+                        <option value="30" ${uldSimState.strapAngleDeg === 30 ? 'selected' : ''}>∠30° (cos 0.87 / sin 0.50)</option>
+                        <option value="45" ${uldSimState.strapAngleDeg === 45 ? 'selected' : ''}>∠45° (cos 0.71 / sin 0.71)</option>
+                        <option value="60" ${uldSimState.strapAngleDeg === 60 ? 'selected' : ''}>∠60° (cos 0.50 / sin 0.87)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:11px;">
+                    <thead>
+                      <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--text-muted);">
+                        <th style="padding:2px 3px;">${t('方向', 'Hướng', 'Dir')}</th>
+                        <th style="padding:2px 3px;">${t('本数', 'Số dây', 'Qty')}</th>
+                        <th style="padding:2px 3px;">${t('必要 / 合計', 'Cần / Đạt (kgf)', 'Req / Cap')}</th>
+                        <th style="padding:2px 3px;">${t('判定', 'KQ', 'OK')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${['fwd', 'aft', 'lat', 'up'].map(d => {
+                        const row = liveSr.dirs[d];
+                        return `
+                          <tr>
+                            <td style="padding:2px 3px;">${dirLabels[d]}</td>
+                            <td style="padding:2px 3px;">
+                              <div style="display:inline-flex;align-items:center;gap:3px;">
+                                <button type="button" class="btn btn-sm" style="padding:1px 6px;min-height:24px;" data-strap-dir="${d}" data-strap-delta="-1">−</button>
+                                <span style="min-width:16px;text-align:center;font-weight:700;">${row.count}</span>
+                                <button type="button" class="btn btn-sm" style="padding:1px 6px;min-height:24px;" data-strap-dir="${d}" data-strap-delta="1">+</button>
+                              </div>
+                            </td>
+                            <td style="padding:2px 3px;">${row.requiredKg} / <strong style="color:${row.ok ? 'var(--ok)' : 'var(--danger)'};">${row.providedKg}</strong></td>
+                            <td style="padding:2px 3px;color:${row.ok ? 'var(--ok)' : 'var(--danger)'};font-weight:700;">${row.ok ? '✓' : '✗'}</td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                  <div style="margin-top:4px;font-size:10.5px;color:var(--text-muted);">
+                    ${t('対象重量:', 'Tải tính chằng:', 'Heavy mass:')} <strong>${targetKg} kg</strong> ·
+                    ${t('1本有効(水平/垂直):', 'Hiệu dụng/dây (Ngang/Lên):', 'Eff/strap (H/V):')} ${liveSr.dirs.fwd.effPerStrapKg}/${liveSr.dirs.up.effPerStrapKg} kgf
+                  </div>
+                </div>
+              `;
+            })()}
           ` : ''}
           <label class="uld-check-row" style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
             <input type="checkbox" id="uld-chk-net" ${uldSimState.netOrDoor ? 'checked' : ''} />
@@ -2323,6 +2593,35 @@ export function renderUldBuildupUI() {
       renderUldBuildupUI();
     };
   }
+  const strapSel = document.getElementById('uld-strap-sel');
+  if (strapSel) {
+    strapSel.onchange = () => {
+      uldSimState.selectedStrapId = strapSel.value;
+      renderUldBuildupUI();
+    };
+  }
+  const anchorSel = document.getElementById('uld-anchor-sel');
+  if (anchorSel) {
+    anchorSel.onchange = () => {
+      uldSimState.strapAnchor = anchorSel.value;
+    };
+  }
+  const angleSel = document.getElementById('uld-angle-sel');
+  if (angleSel) {
+    angleSel.onchange = () => {
+      uldSimState.strapAngleDeg = Number(angleSel.value) || 45;
+      renderUldBuildupUI();
+    };
+  }
+  host.querySelectorAll('[data-strap-dir]').forEach(btn => {
+    btn.onclick = () => {
+      const dir = btn.dataset.strapDir;
+      const delta = Number(btn.dataset.strapDelta) || 0;
+      const cur = uldSimState.strapCounts[dir] || 0;
+      uldSimState.strapCounts[dir] = Math.max(0, Math.min(12, cur + delta));
+      renderUldBuildupUI();
+    };
+  });
   const freeSel = document.getElementById('uld-free-tpl');
   if (freeSel) {
     freeSel.onchange = () => {

@@ -1218,7 +1218,111 @@ export const QUIZ_BANK = [
       ans: 3,
       expJa: 'スプレッダーがULD有効床面からはみ出すとシートトラック干渉・ネット装着不可・機体ロック不良の原因になるため配置不可です。適合サイズまたは大型ULD（PMC/PGA）へ変更します。',
       expVi: 'Tấm Spreader lớn hơn sàn hữu dụng ULD sẽ vướng rãnh khóa, không móc được lưới và gây kẹt chốt khoang máy bay — phải đổi sang tấm vừa khổ hoặc chuyển sang ULD lớn hơn.',
-      expEn: 'An oversized spreader blocks seat tracks, net attachment, and aircraft floor locks — switch to a properly sized spreader or a larger ULD.' }
+      expEn: 'An oversized spreader blocks seat tracks, net attachment, and aircraft floor locks — switch to a properly sized spreader or a larger ULD.' },
+    { id: 'Q115', topic: 'cargo',
+      qJa: '航空貨物で最も広く使われるNAS 3610 / TSO-C172標準タイダウンストラップ（黄タグ）の定格荷重（Rated Capacity）は？',
+      qVi: 'Tải trọng định mức (Rated Capacity) của dây chằng hàng không tiêu chuẩn NAS 3610 / TSO-C172 (nhãn vàng) phổ biến nhất là bao nhiêu?',
+      qEn: 'What is the rated load capacity of the standard NAS 3610 / TSO-C172 yellow-tag aviation tie-down strap?',
+      optsJa: [
+        '5,000 lbf（約 2,268 kgf / 2,224 daN）',
+        '500 lbf（約 227 kgf / 222 daN）',
+        '25,000 lbf（約 11,340 kgf / 11,120 daN）',
+        '1,000 lbf（約 454 kgf / 445 daN）'
+      ],
+      optsVi: [
+        '5.000 lbf (khoảng 2.268 kgf / 2.224 daN)',
+        '500 lbf (khoảng 227 kgf / 222 daN)',
+        '25.000 lbf (khoảng 11.340 kgf / 11.120 daN)',
+        '1.000 lbf (khoảng 454 kgf / 445 daN)'
+      ],
+      optsEn: [
+        '5,000 lbf (approx. 2,268 kgf / 2,224 daN)',
+        '500 lbf (approx. 227 kgf / 222 daN)',
+        '25,000 lbf (approx. 11,340 kgf / 11,120 daN)',
+        '1,000 lbf (approx. 454 kgf / 445 daN)'
+      ],
+      ans: 0,
+      expJa: '航空貨物用標準タイダウンベルト（MS22000 / NAS 3610）は5,000 lbf（2,268 kgf）が基本規格です。超重量物では10,000 lbf帯や20,000 lbfチェーンを使用します。',
+      expVi: 'Dây đai chằng hàng không tiêu chuẩn (NAS 3610 / MS22000) có định mức 5.000 lbf (2.268 kgf); hàng siêu nặng hơn dùng loại 10.000 lbf hoặc xích thép 20.000 lbf.',
+      expEn: 'Standard NAS 3610 / MS22000 aviation cargo tie-down straps are rated at 5,000 lbf (2,268 kgf); heavier loads use 10,000 lbf straps or 20,000 lbf chains.' },
+    { id: 'Q116', topic: 'cargo',
+      qJa: '床面に対して角度θ（例：45°や60°）をつけて斜めに張ったストラップの水平方向（前後・左右）および垂直方向（上方）の有効固縛力は？',
+      qVi: 'Khi dây chằng nghiêng góc θ so với mặt sàn ULD (ví dụ 45° hoặc 60°), thành phần lực giữ hiệu dụng theo phương ngang và phương đứng được tính thế nào?',
+      qEn: 'For a tie-down strap angled at θ degrees from the pallet deck, how are its horizontal (Fwd/Aft/Lat) and vertical (Up) effective restraint components calculated?',
+      optsJa: [
+        '角度に関係なく水平・垂直ともに定格荷重の100%をそのまま発揮',
+        '水平方向は 定格×cosθ、垂直（上方）方向は 定格×sinθ で算出',
+        '水平方向は 定格×sinθ、垂直（上方）方向は 定格×tanθ で算出',
+        '斜めに張るほど強度が倍増するため 定格×2 で安全率を加算'
+      ],
+      optsVi: [
+        'Bất kể góc nghiêng, cả phương ngang và phương đứng đều đạt 100% định mức',
+        'Phương ngang = Định mức × cosθ; phương đứng (chống nảy lên) = Định mức × sinθ',
+        'Phương ngang = Định mức × sinθ; phương đứng = Định mức × tanθ',
+        'Dây nghiêng càng dốc lực giữ ngang càng tăng gấp đôi nên nhân hệ số 2'
+      ],
+      optsEn: [
+        'Both horizontal and vertical directions retain 100% rated capacity',
+        'Horizontal equals Rated × cosθ; Vertical (Up) equals Rated × sinθ',
+        'Horizontal equals Rated × sinθ; Vertical (Up) equals Rated × tanθ',
+        'Angled straps double their holding force so multiply capacity by 2'
+      ],
+      ans: 1,
+      expJa: '斜め固縛では張力が三角比で分解されます。角度が急（60°など）になるほど上方成分(sin60°=0.87)が増える一方、水平成分(cos60°=0.50)は半減するため注意が必要です。',
+      expVi: 'Lực căng dây phân tách theo lượng giác: góc càng dốc (60°) lực giữ lên (sin60°=0,87) tăng nhưng lực giữ ngang (cos60°=0,50) giảm một nửa.',
+      expEn: 'Tension resolves trigonometrically: steeper angles (60°) boost upward restraint (sin 60° = 0.87) while cutting horizontal restraint in half (cos 60° = 0.50).' },
+    { id: 'Q117', topic: 'cargo',
+      qJa: '質量1,150kgの金型に前方1.5g（必要1,725kgf）の固縛を行う際、5,000 lbf（2,268kgf）ストラップを角度60°（cos60°=0.50）で張る場合、前方に最低何本必要か？',
+      qVi: 'Cần giữ hướng trước 1,5g (yêu cầu 1.725 kgf) cho khuôn 1.150 kg bằng dây 5.000 lbf (2.268 kgf) đặt nghiêng góc 60° (cos60° = 0,50). Tối thiểu cần mấy dây?',
+      qEn: 'To restrain a 1,150 kg die forward at 1.5g (1,725 kgf required) using 5,000 lbf (2,268 kgf) straps at 60° (cos 60° = 0.50), what is the minimum number of straps?',
+      optsJa: [
+        '1本（有効 1,134 kgf — 定格2,268kgfが1,725kgf以上だから十分）',
+        '4本（有効 4,536 kgf — 角度60°では必ず4倍の本数が必要）',
+        '2本（1本あたり有効 1,134 kgf × 2本 = 2,268 kgf ≥ 1,725 kgf）',
+        '0本（パレット標準ネットを掛ければ前方1.5gは常に不要）'
+      ],
+      optsVi: [
+        '1 dây (hiệu dụng 1.134 kgf — vì định mức gốc 2.268 > 1.725 kgf)',
+        '4 dây (hiệu dụng 4.536 kgf — góc 60° luôn bắt buộc nhân 4 số dây)',
+        '2 dây (mỗi dây hiệu dụng 1.134 kgf × 2 = 2.268 kgf ≥ 1.725 kgf)',
+        '0 dây (chỉ cần phủ lưới ULD tiêu chuẩn là đủ chịu 1,5g phía trước)'
+      ],
+      optsEn: [
+        '1 strap (1,134 kgf effective — raw 2,268 kgf exceeds 1,725 kgf)',
+        '4 straps (4,536 kgf effective — 60° always requires quadrupling)',
+        '2 straps (1,134 kgf effective × 2 = 2,268 kgf ≥ 1,725 kgf)',
+        '0 straps (a standard ULD cargo net alone covers 1.5g forward)'
+      ],
+      ans: 2,
+      expJa: '1本あたりの水平有効力 = 2,268 × cos60° = 1,134 kgf。1本では1,725kgfに不足するため、最低2本（合計2,268 kgf）が必要です。',
+      expVi: 'Lực giữ ngang hiệu dụng của 1 dây ở 60° là 2.268 × 0,50 = 1.134 kgf < 1.725 kgf nên 1 dây bị thiếu; cần tối thiểu 2 dây (tổng 2.268 kgf ≥ 1.725 kgf).',
+      expEn: 'Effective horizontal capacity per strap at 60° is 2,268 × 0.50 = 1,134 kgf. One strap is short of 1,725 kgf, so at least 2 straps (2,268 kgf) are required.' },
+    { id: 'Q118', topic: 'cargo',
+      qJa: '1,180kgのタービン部品をPMCパレットに搭載する際、ULDネットのみや軽量2,000 lbfストラップだけで固縛してはいけない理由は？',
+      qVi: 'Khi đóng cụm tua-bin 1.180 kg lên mâm PMC, vì sao KHÔNG được chỉ dùng lưới ULD hoặc dây đai nhẹ 2.000 lbf để chằng giữ?',
+      qEn: 'Why is it prohibited to restrain a 1,180 kg turbine on a PMC using only a ULD cargo net or light 2,000 lbf straps?',
+      optsJa: [
+        'ネットや軽量ストラップは青色で視認性が悪く倉庫規定に反するため',
+        '重量物にはビニールシートだけを巻けば固縛強度が十分確保できるため',
+        'シートトラック金具は500kg以下の貨物専用で重量物には使えないため',
+        '飛行中の加減速・乱気流荷重で破断し荷崩れ・機体損傷の恐れがあるため'
+      ],
+      optsVi: [
+        'Vì lưới và dây nhẹ có màu khó nhìn, vi phạm quy định nhận diện kho bãi',
+        'Vì hàng nặng chỉ cần quấn màng co và bạt nilon là đủ sức giữ khi bay',
+        'Vì rãnh khóa Seat Track chỉ chịu được hàng ≤ 500 kg nên không dùng được',
+        'Vì dưới gia tốc bay/nhiễu động dây yếu và lưới dễ rách gây xô lệch phá sàn tàu bay'
+      ],
+      optsEn: [
+        'Because light straps and nets have poor color visibility in warehouses',
+        'Because stretch film and vinyl sheets alone provide full flight restraint',
+        'Because pallet seat-track studs are limited strictly to cargo under 500 kg',
+        'Because flight G-loads can rupture under-rated straps/nets, causing load shift'
+      ],
+      ans: 3,
+      expJa: '重量物は飛行中の急減速・乱気流で数トン相当の慣性力（前後左右1.5g・上方2.0g等）が発生します。定格5,000 lbf以上のストラップでシートトラックへ直接固縛した上でネットを掛けます。',
+      expVi: 'Hàng nặng sinh lực quán tính hàng tấn khi phanh/gặp nhiễu động (1,5g ngang, 2,0g lên). Phải chằng trực tiếp vào rãnh Seat Track bằng dây ≥ 5.000 lbf trước khi phủ lưới.',
+      expEn: 'Heavy cargo generates multi-ton inertial loads (1.5g horiz, 2.0g up) in flight — it must be tied directly to seat tracks with ≥5,000 lbf straps in addition to the net.' }
   ];
 
   // Vẽ hình minh họa SVG trực quan cho Câu hỏi Hình ảnh (Marshalling, Biển báo sân bay, Nhãn DGR) — dùng chung cho Module F & H!
