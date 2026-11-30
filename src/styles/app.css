@@ -2360,6 +2360,8 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .fids-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fids-table th, .fids-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 .fids-table th { font-size: 12px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+.fids-col-flt { position: sticky; left: 0; z-index: 2; background: var(--bg-surface); box-shadow: 2px 0 6px rgba(0, 0, 0, 0.08); }
+.fids-row:hover .fids-col-flt { background: var(--bg-subtle); }
 .fids-row { cursor: pointer; transition: background 0.12s; }
 .fids-row:hover { background: var(--bg-subtle); }
 .fids-late { color: var(--warn); font-weight: 700; }
