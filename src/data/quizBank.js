@@ -1146,22 +1146,22 @@ export const QUIZ_BANK = [
       qVi: 'Khi tính áp lực mặt sàn có sử dụng tấm phân tải Spreader, tử số (tổng khối lượng) phải bao gồm những thành phần nào?',
       qEn: 'When calculating floor contact pressure with a spreader board, which mass components must be included in the numerator?',
       optsJa: [
-        '貨物の正味質量のみでスプレッダー自重は常に計算から除外',
-        '貨物質量にスプレッダー自重（および敷きパレット自重）を加算',
-        'ULDのタレア（自重）だけを加算しスプレッダー自重は除外',
-        '貨物体積に係数0.5を掛けた容積重量を面積で割って算出'
+        '貨物の正味質量のみでスプレッダー自重は常に計算から除外する',
+        '貨物質量にスプレッダー自重と敷きパレット自重を加算する',
+        'ULD本体のタレア自重だけを加算しスプレッダー自重は除外する',
+        '貨物体積に係数0.5を掛けた容積重量を面積で割って算出する'
       ],
       optsVi: [
         'Chỉ lấy khối lượng tịnh của kiện hàng, luôn bỏ qua tự trọng Spreader',
-        'Cộng khối lượng kiện hàng với tự trọng Spreader (và pallet kê nếu có)',
-        'Chỉ cộng tự trọng vỏ ULD (Tare), không cần cộng tự trọng Spreader',
-        'Lấy thể tích kiện nhân hệ số 0,5 rồi chia cho diện tích tấm phân tải'
+        'Cộng khối lượng kiện với tự trọng Spreader và pallet kê dưới đáy',
+        'Chỉ cộng tự trọng vỏ ULD (Tare), bỏ qua hoàn toàn tự trọng Spreader',
+        'Lấy thể tích kiện hàng nhân hệ số 0,5 rồi chia cho diện tích tấm kê'
       ],
       optsEn: [
-        'Cargo net mass only, always omitting the spreader self-weight',
-        'Cargo mass plus spreader self-weight (and base pallet mass if used)',
-        'Only ULD tare mass added, excluding any timber spreader weight',
-        'Volumetric weight multiplied by 0.5 divided by spreader area'
+        'Cargo net mass only, always omitting the spreader board self-weight',
+        'Cargo mass plus spreader self-weight and any base pallet mass',
+        'Only ULD tare mass added, excluding any timber spreader self-weight',
+        'Volumetric cargo weight multiplied by 0.5 divided by spreader area'
       ],
       ans: 1,
       expJa: '正しい床面圧の式は「(貨物質量 + スプレッダー質量) ÷ 有効接地面積」です。大型補強板は28〜62kgの自重があるため必ず加算します。',
@@ -1172,21 +1172,21 @@ export const QUIZ_BANK = [
       qVi: 'Đặt kiện khuôn 1.150 kg lên tấm Spreader 150×120 cm (diện tích 1,80 m², tự trọng 28 kg) thì áp lực mặt sàn sau phân tải là bao nhiêu?',
       qEn: 'If a 1,150 kg die rests on a 150×120 cm spreader (1.80 m², 28 kg self-weight), what is the resulting floor pressure?',
       optsJa: [
-        '約 639 kg/m²（スプレッダー自重28kgを除外して算出した値）',
-        '約 980 kg/m²（ワイドボディ下部貨物室の標準上限と一致）',
-        '約 654 kg/m²（(1,150 + 28) ÷ 1.80 = 654.4 kg/m²）',
+        '約 639 kg/m²（スプレッダー自重28kgを除外して算出した面圧）',
+        '約 980 kg/m²（ワイドボディ下部貨物室の標準上限と完全一致）',
+        '約 654 kg/m²（総質量 1,178 kg ÷ 1.80 m²）',
         '約 1,178 kg/m²（面積1.80m²で割らず総重量をそのまま表示）'
       ],
       optsVi: [
-        'Khoảng 639 kg/m² (bỏ qua 28 kg tự trọng của tấm Spreader)',
+        'Khoảng 639 kg/m² (bỏ qua 28 kg tự trọng của tấm phân tải)',
         'Khoảng 980 kg/m² (bằng đúng giới hạn sàn khoang dưới thân rộng)',
-        'Khoảng 654 kg/m² ((1.150 + 28) ÷ 1,80 = 654,4 kg/m²)',
+        'Khoảng 654 kg/m² (lấy tổng 1.178 kg chia cho 1,80 m²)',
         'Khoảng 1.178 kg/m² (lấy tổng khối lượng mà không chia diện tích)'
       ],
       optsEn: [
-        'About 639 kg/m² (excluding the 28 kg spreader self-weight)',
-        'About 980 kg/m² (matching the widebody lower-deck limit)',
-        'About 654 kg/m² ((1,150 + 28) ÷ 1.80 = 654.4 kg/m²)',
+        'About 639 kg/m² (excluding the 28 kg spreader board self-weight)',
+        'About 980 kg/m² (matching the widebody lower-deck floor limit)',
+        'About 654 kg/m² (total 1,178 kg divided by 1.80 m² area)',
         'About 1,178 kg/m² (total mass without dividing by contact area)'
       ],
       ans: 2,
@@ -1201,19 +1201,19 @@ export const QUIZ_BANK = [
         'パレット端から10cmはみ出させたままネット掛けして搭載する',
         'スプレッダーを斜めに傾けて無理に押し込みコンター内に収める',
         '床面強度チェックを省略しスプレッダーなしで貨物を直置きする',
-        '使用不可のためULD有効寸法内に収まり面圧基準を満たす板に変更'
+        '設置不可のためULD寸法に合う板または大型ULDへ変更する'
       ],
       optsVi: [
         'Để tấm phân tải nhô ra ngoài mép mâm 10 cm rồi phủ lưới bình thường',
-        'Kê nghiêng tấm Spreader ép vào trong khung để vừa chiều rộng ULD',
+        'Kê nghiêng tấm Spreader ép vào trong khung để vừa bề rộng của ULD',
         'Bỏ qua bước kiểm tra tải sàn và đặt thẳng kiện hàng không cần lót',
-        'Không được đặt — đổi sang tấm vừa kích thước ULD hoặc đổi ULD lớn hơn'
+        'Không được đặt — đổi tấm vừa khổ ULD hoặc chuyển ULD lớn hơn'
       ],
       optsEn: [
-        'Allow a 10 cm overhang beyond the pallet edge and rig the net',
-        'Tilt the spreader board diagonally to wedge it inside the contour',
+        'Allow a 10 cm overhang beyond the pallet edge and rig the cargo net',
+        'Tilt the spreader board diagonally to wedge it inside the ULD contour',
         'Skip the floor-load calculation and place the crate directly on deck',
-        'Cannot be placed — switch to a fitting spreader or larger ULD base'
+        'Cannot be placed — change to a fitting board or a larger ULD'
       ],
       ans: 3,
       expJa: 'スプレッダーがULD有効床面からはみ出すとシートトラック干渉・ネット装着不可・機体ロック不良の原因になるため配置不可です。適合サイズまたは大型ULD（PMC/PGA）へ変更します。',
@@ -1251,21 +1251,21 @@ export const QUIZ_BANK = [
       qEn: 'For a tie-down strap angled at θ degrees from the pallet deck, how are its horizontal (Fwd/Aft/Lat) and vertical (Up) effective restraint components calculated?',
       optsJa: [
         '角度に関係なく水平・垂直ともに定格荷重の100%をそのまま発揮',
-        '水平方向は 定格×cosθ、垂直（上方）方向は 定格×sinθ で算出',
+        '水平は 定格×cosθ、垂直（上方）は 定格×sinθ で算出',
         '水平方向は 定格×sinθ、垂直（上方）方向は 定格×tanθ で算出',
-        '斜めに張るほど強度が倍増するため 定格×2 で安全率を加算'
+        '斜めに張るほど強度が倍増するため定格荷重を2倍して算出'
       ],
       optsVi: [
         'Bất kể góc nghiêng, cả phương ngang và phương đứng đều đạt 100% định mức',
-        'Phương ngang = Định mức × cosθ; phương đứng (chống nảy lên) = Định mức × sinθ',
-        'Phương ngang = Định mức × sinθ; phương đứng = Định mức × tanθ',
+        'Phương ngang = Định mức × cosθ; phương đứng = Định mức × sinθ',
+        'Phương ngang = Định mức × sinθ; phương đứng = Định mức × tanθ (gấp đôi)',
         'Dây nghiêng càng dốc lực giữ ngang càng tăng gấp đôi nên nhân hệ số 2'
       ],
       optsEn: [
-        'Both horizontal and vertical directions retain 100% rated capacity',
-        'Horizontal equals Rated × cosθ; Vertical (Up) equals Rated × sinθ',
-        'Horizontal equals Rated × sinθ; Vertical (Up) equals Rated × tanθ',
-        'Angled straps double their holding force so multiply capacity by 2'
+        'Both horizontal and vertical directions retain 100% of rated capacity',
+        'Horizontal = Rated × cosθ; Vertical (Up) = Rated × sinθ',
+        'Horizontal = Rated × sinθ; Vertical (Up) = Rated × tanθ always',
+        'Angled straps double their holding force so multiply rated load by 2'
       ],
       ans: 1,
       expJa: '斜め固縛では張力が三角比で分解されます。角度が急（60°など）になるほど上方成分(sin60°=0.87)が増える一方、水平成分(cos60°=0.50)は半減するため注意が必要です。',
@@ -1277,20 +1277,20 @@ export const QUIZ_BANK = [
       qEn: 'To restrain a 1,150 kg die forward at 1.5g (1,725 kgf required) using 5,000 lbf (2,268 kgf) straps at 60° (cos 60° = 0.50), what is the minimum number of straps?',
       optsJa: [
         '1本（有効 1,134 kgf — 定格2,268kgfが1,725kgf以上だから十分）',
-        '4本（有効 4,536 kgf — 角度60°では必ず4倍の本数が必要）',
-        '2本（1本あたり有効 1,134 kgf × 2本 = 2,268 kgf ≥ 1,725 kgf）',
-        '0本（パレット標準ネットを掛ければ前方1.5gは常に不要）'
+        '4本（有効 4,536 kgf — 角度60°では必ず4倍の本数が必要になる）',
+        '2本（有効 1,134 kgf × 2本 = 2,268 kgf ≥ 1,725 kgf）',
+        '0本（パレット標準ネットを掛ければ前方1.5gの固縛は常に不要）'
       ],
       optsVi: [
-        '1 dây (hiệu dụng 1.134 kgf — vì định mức gốc 2.268 > 1.725 kgf)',
+        '1 dây (hiệu dụng 1.134 kgf — vì định mức gốc 2.268 vượt 1.725 kgf)',
         '4 dây (hiệu dụng 4.536 kgf — góc 60° luôn bắt buộc nhân 4 số dây)',
-        '2 dây (mỗi dây hiệu dụng 1.134 kgf × 2 = 2.268 kgf ≥ 1.725 kgf)',
+        '2 dây (1.134 kgf × 2 = 2.268 kgf ≥ 1.725 kgf)',
         '0 dây (chỉ cần phủ lưới ULD tiêu chuẩn là đủ chịu 1,5g phía trước)'
       ],
       optsEn: [
         '1 strap (1,134 kgf effective — raw 2,268 kgf exceeds 1,725 kgf)',
         '4 straps (4,536 kgf effective — 60° always requires quadrupling)',
-        '2 straps (1,134 kgf effective × 2 = 2,268 kgf ≥ 1,725 kgf)',
+        '2 straps (1,134 × 2 = 2,268 kgf ≥ 1,725 kgf)',
         '0 straps (a standard ULD cargo net alone covers 1.5g forward)'
       ],
       ans: 2,
@@ -1311,13 +1311,13 @@ export const QUIZ_BANK = [
         'Vì lưới và dây nhẹ có màu khó nhìn, vi phạm quy định nhận diện kho bãi',
         'Vì hàng nặng chỉ cần quấn màng co và bạt nilon là đủ sức giữ khi bay',
         'Vì rãnh khóa Seat Track chỉ chịu được hàng ≤ 500 kg nên không dùng được',
-        'Vì dưới gia tốc bay/nhiễu động dây yếu và lưới dễ rách gây xô lệch phá sàn tàu bay'
+        'Vì lực quán tính bay làm đứt dây yếu/lưới, gây xô lệch phá sàn tàu bay'
       ],
       optsEn: [
         'Because light straps and nets have poor color visibility in warehouses',
         'Because stretch film and vinyl sheets alone provide full flight restraint',
         'Because pallet seat-track studs are limited strictly to cargo under 500 kg',
-        'Because flight G-loads can rupture under-rated straps/nets, causing load shift'
+        'Because flight G-loads can snap weak straps/nets and cause load shift'
       ],
       ans: 3,
       expJa: '重量物は飛行中の急減速・乱気流で数トン相当の慣性力（前後左右1.5g・上方2.0g等）が発生します。定格5,000 lbf以上のストラップでシートトラックへ直接固縛した上でネットを掛けます。',

@@ -383,47 +383,42 @@ export const STRAP_TYPES = {
     id: 'WEB_2000',
     ratedLbf: 2000, ratedKg: 907, ratedDaN: 890,
     wtKg: 0.8, colorTag: '#38BDF8', colorName: 'Blue',
-    maxSingleCargoKg: 500,
     source: 'TSO-C172 / Ancra 2,000 lbf light webbing strap (training ref.)',
-    ja: '軽量タイダウンストラップ 2,000 lbf (907 kgf / 890 daN · 青タグ · 0.8kg) — 500kg以下向け',
-    vi: 'Dây đai nhẹ 2.000 lbf (907 kgf / 890 daN · Nhãn xanh · 0,8 kg) — Hàng ≤ 500 kg',
-    en: 'Light Webbing Strap 2,000 lbf (907 kgf / 890 daN · Blue · 0.8 kg) — Cargo ≤ 500 kg'
+    ja: '軽量タイダウンストラップ 2,000 lbf (907 kgf / 890 daN · 青タグ · 0.8kg)',
+    vi: 'Dây đai nhẹ 2.000 lbf (907 kgf / 890 daN · Nhãn xanh · 0,8 kg)',
+    en: 'Light Webbing Strap 2,000 lbf (907 kgf / 890 daN · Blue · 0.8 kg)'
   },
   WEB_5000: {
     id: 'WEB_5000',
     ratedLbf: 5000, ratedKg: 2268, ratedDaN: 2224,
     wtKg: 1.4, colorTag: '#FACC15', colorName: 'Yellow',
-    maxSingleCargoKg: 2500,
     source: 'NAS 3610 / MS22000 / TSO-C172 standard 5,000 lbf aviation cargo strap',
-    ja: '標準航空貨物ストラップ 5,000 lbf (2,268 kgf / 2,224 daN · 黄タグ · 1.4kg) — 汎用重量物',
-    vi: 'Dây đai hàng không chuẩn 5.000 lbf (2.268 kgf / 2.224 daN · Nhãn vàng · 1,4 kg) — Hàng nặng chuẩn',
-    en: 'Standard Aviation Strap 5,000 lbf (2,268 kgf / 2,224 daN · Yellow · 1.4 kg) — Standard Heavy'
+    ja: '標準航空貨物ストラップ 5,000 lbf (2,268 kgf / 2,224 daN · 黄タグ · 1.4kg)',
+    vi: 'Dây đai hàng không chuẩn 5.000 lbf (2.268 kgf / 2.224 daN · Nhãn vàng · 1,4 kg)',
+    en: 'Standard Aviation Strap 5,000 lbf (2,268 kgf / 2,224 daN · Yellow · 1.4 kg)'
   },
   WEB_10000: {
     id: 'WEB_10000',
     ratedLbf: 10000, ratedKg: 4536, ratedDaN: 4448,
     wtKg: 2.4, colorTag: '#EF4444', colorName: 'Red',
-    maxSingleCargoKg: 6000,
     source: 'TSO-C172 / NAS 3610 heavy-duty 10,000 lbf freighter cargo strap',
-    ja: '重荷重ストラップ 10,000 lbf (4,536 kgf / 4,448 daN · 赤タグ · 2.4kg) — 大型機械/エンジン',
-    vi: 'Dây đai hạng nặng 10.000 lbf (4.536 kgf / 4.448 daN · Nhãn đỏ · 2,4 kg) — Máy CNC/Động cơ',
-    en: 'Heavy-Duty Cargo Strap 10,000 lbf (4,536 kgf / 4,448 daN · Red · 2.4 kg) — Heavy Machinery'
+    ja: '重荷重ストラップ 10,000 lbf (4,536 kgf / 4,448 daN · 赤タグ · 2.4kg)',
+    vi: 'Dây đai hạng nặng 10.000 lbf (4.536 kgf / 4.448 daN · Nhãn đỏ · 2,4 kg)',
+    en: 'Heavy-Duty Cargo Strap 10,000 lbf (4,536 kgf / 4,448 daN · Red · 2.4 kg)'
   },
   CHAIN_20000: {
     id: 'CHAIN_20000',
     ratedLbf: 20000, ratedKg: 9072, ratedDaN: 8896,
     wtKg: 12.0, colorTag: '#94A3B8', colorName: 'Steel',
-    maxSingleCargoKg: 20000,
     source: 'Boeing 747F/777F WBM 20,000 lbf steel tie-down chain & turnbuckle (training ref.)',
-    ja: '重量物用スチールチェーン 20,000 lbf (9,072 kgf / 8,896 daN · 12kg) — メインデッキ超重量物',
-    vi: 'Xích thép tăng đơ 20.000 lbf (9.072 kgf / 8.896 daN · 12 kg) — Hàng siêu trường khoang chính',
-    en: 'Heavy Steel Chain 20,000 lbf (9,072 kgf / 8,896 daN · 12 kg) — Main-Deck Ultra-Heavy'
+    ja: '重量物用スチールチェーン 20,000 lbf (9,072 kgf / 8,896 daN · 12kg)',
+    vi: 'Xích thép tăng đơ 20.000 lbf (9.072 kgf / 8.896 daN · 12 kg)',
+    en: 'Heavy Steel Chain 20,000 lbf (9,072 kgf / 8,896 daN · 12 kg)'
   },
   ULD_NET: {
     id: 'ULD_NET',
     ratedLbf: 0, ratedKg: 0, ratedDaN: 0,
     wtKg: 16.0, colorTag: '#F97316', colorName: 'Orange',
-    maxSingleCargoKg: 149,
     netOnly: true,
     source: 'TSO-C90d / NAS 3610 ULD cargo net (insufficient alone for heavy ≥150 kg tie-down)',
     ja: 'ULD標準ネットのみ (TSO-C90d · 16kg) — ※150kg以上の重量物単体固縛は不可',
@@ -473,7 +468,9 @@ export function calcStrapRestraint({
     };
   }
 
-  const underRated = cargoKg > 0 && (strap.netOnly || cargoKg > strap.maxSingleCargoKg);
+  // T07 V4: Grade straps strictly by total directional restraint capacity (no unsourced per-piece weight cap);
+  // only ULD_NET alone fails for heavy cargo >=150 kg per IATA ULDR supplemental tie-down requirement.
+  const underRated = cargoKg >= 150 && !!strap.netOnly;
   const totalStraps = (dirs.fwd.count + dirs.aft.count + dirs.lat.count + dirs.up.count);
   const strapTotalWtKg = Number((totalStraps * strap.wtKg).toFixed(1));
 
@@ -2321,37 +2318,40 @@ export function renderUldBuildupUI() {
               ? t('🚫 ULD超過（設置不可）', '🚫 Quá khổ ULD (Không đặt được)', '🚫 Oversize for ULD')
               : (preview.pass ? t('✓ 許容内 PASS', '✓ Đạt chuẩn PASS', '✓ Within Limit PASS') : t('✗ 上限超過 FAIL', '✗ Quá tải sàn FAIL', '✗ Over Limit FAIL'));
             return `
-              <div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid ${preview.pass ? 'var(--border)' : 'var(--danger)'};font-size:11.5px;">
+              <div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid ${preview.pass ? 'var(--border)' : 'var(--danger)'};font-size:12px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
                   <strong class="ja">📊 ${t('床面圧計算（スプレッダー前後比較）', 'Bảng tính áp lực sàn (Trước / Sau Spreader)', 'Floor Pressure (Before / After Spreader)')}</strong>
                   <span class="badge ${badgeCls}">${statusTxt}</span>
                 </div>
-                <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:11px;">
+                <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px;">
                   <thead>
                     <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--text-muted);">
-                      <th style="padding:2px 4px;">${t('条件', 'Trạng thái', 'Case')}</th>
-                      <th style="padding:2px 4px;">${t('総重量', 'Tổng kg', 'Mass')}</th>
-                      <th style="padding:2px 4px;">${t('接地', 'Diện tích', 'Area')}</th>
-                      <th style="padding:2px 4px;">${t('面圧 / 上限', 'Áp lực / Giới hạn', 'Pressure / Limit')}</th>
+                      <th style="padding:3px 4px;">${t('条件', 'Trạng thái', 'Case')}</th>
+                      <th style="padding:3px 4px;">${t('総重量', 'Tổng kg', 'Mass')}</th>
+                      <th style="padding:3px 4px;">${t('接地', 'Diện tích', 'Area')}</th>
+                      <th style="padding:3px 4px;">${t('面圧 / 上限', 'Áp lực / Giới hạn', 'Pressure / Limit')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td style="padding:2px 4px;">${t('設置前', 'Trước', 'Before')}</td>
-                      <td style="padding:2px 4px;">${preview.cargoKg} kg</td>
-                      <td style="padding:2px 4px;">${preview.cargoAreaM2} m²</td>
-                      <td style="padding:2px 4px;color:${preview.pBefore > preview.limitKgM2 ? 'var(--danger)' : 'var(--text-primary)'};">${preview.pBefore} / ${preview.limitKgM2} kg/m²</td>
+                      <td style="padding:3px 4px;">${t('設置前', 'Trước', 'Before')}</td>
+                      <td style="padding:3px 4px;">${preview.cargoKg} kg</td>
+                      <td style="padding:3px 4px;">${preview.cargoAreaM2} m²</td>
+                      <td style="padding:3px 4px;color:${preview.pBefore > preview.limitKgM2 ? 'var(--danger)' : 'var(--text-primary)'};">${preview.pBefore} / ${preview.limitKgM2} kg/m²</td>
                     </tr>
                     <tr>
-                      <td style="padding:2px 4px;font-weight:700;">${t('設置後', 'Sau', 'After')}</td>
-                      <td style="padding:2px 4px;font-weight:700;">${preview.totalKg} kg</td>
-                      <td style="padding:2px 4px;font-weight:700;">${preview.effAreaM2} m²</td>
-                      <td style="padding:2px 4px;font-weight:700;color:${preview.pass ? 'var(--ok)' : 'var(--danger)'};">${preview.pAfter} / ${preview.limitKgM2} kg/m²</td>
+                      <td style="padding:3px 4px;font-weight:700;">${t('設置後', 'Sau', 'After')}</td>
+                      <td style="padding:3px 4px;font-weight:700;">${preview.totalKg} kg</td>
+                      <td style="padding:3px 4px;font-weight:700;">${preview.effAreaM2} m²</td>
+                      <td style="padding:3px 4px;font-weight:700;color:${preview.pass ? 'var(--ok)' : 'var(--danger)'};">${preview.pAfter} / ${preview.limitKgM2} kg/m²</td>
                     </tr>
                   </tbody>
                 </table>
-                <div style="margin-top:4px;font-size:10.5px;color:var(--text-muted);">
-                  ${t('参考上限:', 'Tham chiếu sàn máy bay:', 'Deck refs:')} NB 732 · WB LD 976 · B77F MD 1465–1953 kg/m²
+                <div style="margin-top:5px;font-size:12px;color:var(--text-muted);line-height:1.35;">
+                  ${t('参考上限:', 'Tham chiếu sàn:', 'Deck refs:')} NB 732 · WB LD 976 · B77F MD 1465–1953 kg/m²<br/>
+                  ${t('※ 訓練基準：補強板は全面均等分散（剛体仮定）で算出。実務ではWBMの板厚規定に従ってください。',
+                      '※ Giá trị tập huấn: giả định tấm phân tải cứng tuyệt đối; thực tế tuân theo độ dày gỗ quy định trong WBM hãng.',
+                      '※ Training ref.: assumes rigid full-area spreading; verify board thickness in carrier WBM.')}
                 </div>
               </div>
             `;
@@ -2457,13 +2457,13 @@ export function renderUldBuildupUI() {
                   ? `<span class="badge badge-ok">✓ PASS</span>`
                   : `<span class="badge badge-danger">${liveSr.underRated ? t('✗ 定格不足 FAIL', '✗ Dây yếu FAIL', '✗ Under-rated FAIL') : t('✗ 方向不足 FAIL', '✗ Thiếu lực FAIL', '✗ Short FAIL')}</span>`);
               return `
-                <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid ${(targetKg > 0 && !liveSr.pass) ? 'var(--danger)' : 'var(--border)'};font-size:11.5px;">
+                <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid ${(targetKg > 0 && !liveSr.pass) ? 'var(--danger)' : 'var(--border)'};font-size:12px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
                     <strong class="ja">🪢 ${t('ストラップ定格＆方向別固縛計算', 'Chọn dây Strap & Tính lực giữ theo hướng', 'Load-Rated Strap & Directional Restraint')}</strong>
                     ${stBadge}
                   </div>
                   <div style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:6px;">
-                    <select id="uld-strap-sel" style="font-size:11.5px;">
+                    <select id="uld-strap-sel" style="font-size:12px;">
                       ${Object.values(STRAP_TYPES).map(st => `
                         <option value="${st.id}" ${uldSimState.selectedStrapId === st.id ? 'selected' : ''}>
                           ${t(st.ja, st.vi, st.en)}
@@ -2471,25 +2471,25 @@ export function renderUldBuildupUI() {
                       `).join('')}
                     </select>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <select id="uld-anchor-sel" style="flex:1;min-width:130px;font-size:11px;">
+                      <select id="uld-anchor-sel" style="flex:1;min-width:130px;font-size:12px;">
                         <option value="SEAT_TRACK" ${uldSimState.strapAnchor === 'SEAT_TRACK' ? 'selected' : ''}>${t('固定点: シートトラック (Seat Track)', 'Điểm neo: Ray Seat Track', 'Anchor: Seat Track')}</option>
                         <option value="PALLET_RING" ${uldSimState.strapAnchor === 'PALLET_RING' ? 'selected' : ''}>${t('固定点: パレット外周リング', 'Điểm neo: Khuyên viền mâm', 'Anchor: Pallet Edge Ring')}</option>
                         <option value="MAIN_DECK_RING" ${uldSimState.strapAnchor === 'MAIN_DECK_RING' ? 'selected' : ''}>${t('固定点: 機体床タイダウンリング', 'Điểm neo: Khoen sàn Main Deck', 'Anchor: Main-Deck Floor Ring')}</option>
                       </select>
-                      <select id="uld-angle-sel" style="width:125px;font-size:11px;">
+                      <select id="uld-angle-sel" style="min-width:140px;font-size:12px;">
                         <option value="30" ${uldSimState.strapAngleDeg === 30 ? 'selected' : ''}>∠30° (cos 0.87 / sin 0.50)</option>
                         <option value="45" ${uldSimState.strapAngleDeg === 45 ? 'selected' : ''}>∠45° (cos 0.71 / sin 0.71)</option>
                         <option value="60" ${uldSimState.strapAngleDeg === 60 ? 'selected' : ''}>∠60° (cos 0.50 / sin 0.87)</option>
                       </select>
                     </div>
                   </div>
-                  <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:11px;">
+                  <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px;">
                     <thead>
                       <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--text-muted);">
-                        <th style="padding:2px 3px;">${t('方向', 'Hướng', 'Dir')}</th>
-                        <th style="padding:2px 3px;">${t('本数', 'Số dây', 'Qty')}</th>
-                        <th style="padding:2px 3px;">${t('必要 / 合計', 'Cần / Đạt (kgf)', 'Req / Cap')}</th>
-                        <th style="padding:2px 3px;">${t('判定', 'KQ', 'OK')}</th>
+                        <th style="padding:3px;">${t('方向', 'Hướng', 'Dir')}</th>
+                        <th style="padding:3px;">${t('本数', 'Số dây', 'Qty')}</th>
+                        <th style="padding:3px;">${t('必要 / 合計', 'Cần / Đạt', 'Req / Cap')}</th>
+                        <th style="padding:3px;">${t('判定', 'KQ', 'OK')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2497,24 +2497,27 @@ export function renderUldBuildupUI() {
                         const row = liveSr.dirs[d];
                         return `
                           <tr>
-                            <td style="padding:2px 3px;">${dirLabels[d]}</td>
-                            <td style="padding:2px 3px;">
-                              <div style="display:inline-flex;align-items:center;gap:3px;">
-                                <button type="button" class="btn btn-sm" style="padding:1px 6px;min-height:24px;" data-strap-dir="${d}" data-strap-delta="-1">−</button>
-                                <span style="min-width:16px;text-align:center;font-weight:700;">${row.count}</span>
-                                <button type="button" class="btn btn-sm" style="padding:1px 6px;min-height:24px;" data-strap-dir="${d}" data-strap-delta="1">+</button>
+                            <td style="padding:3px;">${dirLabels[d]}</td>
+                            <td style="padding:3px;">
+                              <div style="display:inline-flex;align-items:center;gap:4px;">
+                                <button type="button" class="btn btn-sm" style="min-width:44px;min-height:44px;padding:0;font-size:16px;" data-strap-dir="${d}" data-strap-delta="-1">−</button>
+                                <span style="min-width:18px;text-align:center;font-weight:700;">${row.count}</span>
+                                <button type="button" class="btn btn-sm" style="min-width:44px;min-height:44px;padding:0;font-size:16px;" data-strap-dir="${d}" data-strap-delta="1">+</button>
                               </div>
                             </td>
-                            <td style="padding:2px 3px;">${row.requiredKg} / <strong style="color:${row.ok ? 'var(--ok)' : 'var(--danger)'};">${row.providedKg}</strong></td>
-                            <td style="padding:2px 3px;color:${row.ok ? 'var(--ok)' : 'var(--danger)'};font-weight:700;">${row.ok ? '✓' : '✗'}</td>
+                            <td style="padding:3px;">${row.requiredKg} / <strong style="color:${row.ok ? 'var(--ok)' : 'var(--danger)'};">${row.providedKg}</strong></td>
+                            <td style="padding:3px;color:${row.ok ? 'var(--ok)' : 'var(--danger)'};font-weight:700;">${row.ok ? '✓' : '✗'}</td>
                           </tr>
                         `;
                       }).join('')}
                     </tbody>
                   </table>
-                  <div style="margin-top:4px;font-size:10.5px;color:var(--text-muted);">
+                  <div style="margin-top:5px;font-size:12px;color:var(--text-muted);line-height:1.35;">
                     ${t('対象重量:', 'Tải tính chằng:', 'Heavy mass:')} <strong>${targetKg} kg</strong> ·
-                    ${t('1本有効(水平/垂直):', 'Hiệu dụng/dây (Ngang/Lên):', 'Eff/strap (H/V):')} ${liveSr.dirs.fwd.effPerStrapKg}/${liveSr.dirs.up.effPerStrapKg} kgf
+                    ${t('1本有効(水平/垂直):', 'Hiệu dụng/dây (H/V):', 'Eff/strap (H/V):')} ${liveSr.dirs.fwd.effPerStrapKg}/${liveSr.dirs.up.effPerStrapKg} kgf<br/>
+                    ${t('※ 訓練基準値：前後左右 1.5g・上方 2.0g（機種WBMにより上方3.0g等異なる場合あり）。',
+                        '※ Giá trị tập huấn: Ngang 1,5g · Lên 2,0g (một số WBM tàu bay yêu cầu lên 3,0g).',
+                        '※ Training ref.: 1.5g horiz / 2.0g up (some aircraft WBMs specify 3.0g upward).')}
                   </div>
                 </div>
               `;
