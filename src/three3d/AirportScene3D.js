@@ -898,8 +898,12 @@ export class AirportScene3D {
 
       // Open-Back Straight-Rear Bright Red ERA Polyline — aligned cleanly on z = -32.8
       // (strictly north of Behind-Stand GSE Vehicle Road z = -38 / north edge -33.6!)
+      // On multi-type nose-referenced stands (Spot 7), wing leading edge stays ahead of A320's wing too!
       const rearLocalZ = -32.8 - ecz;
-      const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ);
+      const leadOverride = sp.eraCz !== undefined && sp.eraCz < sp.cz
+        ? { root: (sp.cz + 10.5) - ecz, tip: (sp.cz + 4.5) - ecz }
+        : null;
+      const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ, leadOverride);
       const worldPts = localPts.map(([lx, lz]) => [sp.cx + lx, ecz + lz]);
 
       const eShape = new THREE.Shape();
