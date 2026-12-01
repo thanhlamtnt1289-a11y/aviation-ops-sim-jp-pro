@@ -912,16 +912,20 @@ export class AirportScene3D {
       for (let i = 0; i < worldPts.length - 1; i++) {
         addEraSeg(worldPts[i][0], worldPts[i][1], worldPts[i + 1][0], worldPts[i + 1][1], 0.48, eraRedMat, 0.11);
       }
+      const lastEraIdx = worldPts.length - 1;
       addEraSeg(worldPts[0][0], worldPts[0][1], worldPts[0][0] + 2.0, worldPts[0][1], 0.48, eraRedMat, 0.11);
-      addEraSeg(worldPts[12][0], worldPts[12][1], worldPts[12][0] - 2.0, worldPts[12][1], 0.48, eraRedMat, 0.11);
+      addEraSeg(worldPts[lastEraIdx][0], worldPts[lastEraIdx][1], worldPts[lastEraIdx][0] - 2.0, worldPts[lastEraIdx][1], 0.48, eraRedMat, 0.11);
 
       const bodyW = fuseR + 6.8;
       const wingW = halfSpan + 3.8;
-      // Only forward-of-wing ESA staging bays (no rear ESA inside the taxi-in wing-sweep corridor!)
-      // Starboard (-X) forward ESA: x in [cx-(wingW-0.5), cx-(bodyW+1.8)], z in [ecz+halfL*0.636, ecz+halfL+7.5] (Spot 7: [-45.8,-21.2] x [16.8,38.5])
-      addDashedBox(sp.cx - (wingW - 0.5), ecz + halfL * 0.636, sp.cx - (bodyW + 1.8), ecz + halfL + 7.5);
-      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings (Spot 7: [2.4,25.8] x [29.5,38.5])
-      addDashedBox(sp.cx + (bodyW + 3.0), ecz + halfL - 1.5, sp.cx + (wingW - 0.5), ecz + halfL + 7.5);
+      // Only forward-of-wing ESA staging bays (STRICTLY ahead of wing leading edge for ALL aircraft including A320;
+      // zero rear ESA inside the taxi-in / pushback wing-sweep corridor!).
+      // Starboard (-X) forward ESA: Spot 7 [-45.8, -21.2] x [21.0, 42.5] (clear of z=47.4 spine road & A320 wing z<=15.8)
+      const fwdEsaZMin = Math.max(ecz + halfL * 0.745, sp.cz + 11.0);
+      const fwdEsaZMax = ecz + halfL + 11.5;
+      addDashedBox(sp.cx - (wingW - 0.5), fwdEsaZMin, sp.cx - (bodyW + 1.8), fwdEsaZMax);
+      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings (Spot 7: [2.4, 25.8] x [30.0, 42.5])
+      addDashedBox(sp.cx + (bodyW + 3.0), ecz + halfL - 1.0, sp.cx + (wingW - 0.5), fwdEsaZMax);
     });
 
     // Helper for painted stand badges, lead-in lines & authentic Wing-Hugging Open-Back Red ERA across T1, Pier, T2, Remote & Cargo!
@@ -1795,25 +1799,27 @@ export class AirportScene3D {
       doorL1: { x: X0 + r + 0.25, z: W('doorL1'), h: ap.doorL1.y * s - 1.25 },
       cargoSill: ap.cargoFwd.y * s
     };
-    // Standby positions strictly inside forward-of-wing ESA boxes with >= 1.2m Box3 clearance between every pair of vehicles:
-    // Front -X ESA: x in [-45.8, -21.2], z in [16.8, 38.5]
+    // Standby positions strictly inside forward-of-wing ESA boxes with >= 1.2m Box3 clearance between every pair
+    // AND every rear bumper at z >= 21.5 (strictly ahead of A320 wing leading edge z<=15.8 & B77W wing z<=5.8,
+    // and clear of the z=47.4 GSE spine road):
+    // Front -X ESA: x in [-45.8, -21.2], z in [21.0, 42.5]
     //   Col 1 (inner, yaw=PI/2): gpu, catering, loader, belt, lav
-    //   Col 2 (mid, yaw=0): dollyTrain (len 15.3m)
-    //   Col 3 (outer, yaw=0): beltTractor (len 15.3m)
+    //   Col 2 (mid, yaw=0): dollyTrain (len 15.3m -> z in [21.8, 37.2])
+    //   Col 3 (outer, yaw=0): beltTractor (len 15.3m -> z in [21.8, 37.2])
     //   Top-left (yaw=PI/2): fuel/hydrant above the two dolly trains
-    // Front +X ESA: x in [2.4, 25.8], z in [29.5, 38.5] (tug + water)
-    L.gpuStandby = { x: X0 - 16.0, z: 36.2 };
-    L.catStandby = { x: X0 - 16.0, z: 32.0 };
-    L.loaderStandby = { x: X0 - 16.0, z: 27.2 };
-    L.beltStandby = { x: X0 - 16.5, z: 22.8 };
-    L.lavStandby = { x: X0 - 16.0, z: 18.8 };
-    L.dollyStandby = { x: X0 - 24.0, z: 23.0 };
-    L.beltTractorStandby = { x: X0 - 29.2, z: 23.0 };
-    L.fuelStandby = { x: X0 - 27.0, z: 35.8 };
+    // Front +X ESA: x in [2.4, 25.8], z in [30.0, 42.5] (tug + water)
+    L.gpuStandby = { x: X0 - 16.0, z: 40.0 };
+    L.catStandby = { x: X0 - 16.0, z: 35.8 };
+    L.loaderStandby = { x: X0 - 16.0, z: 31.0 };
+    L.beltStandby = { x: X0 - 16.5, z: 26.6 };
+    L.lavStandby = { x: X0 - 16.0, z: 22.8 };
+    L.dollyStandby = { x: X0 - 24.0, z: 29.5 };
+    L.beltTractorStandby = { x: X0 - 29.5, z: 29.5 };
+    L.fuelStandby = { x: X0 - 27.0, z: 40.2 };
     L.dolly = { x: L.loader.x - 6.8, z: L.loader.z - 0.5 };
     L.beltTractor = { x: L.belt.x - 6.2, z: L.belt.z - 0.6 };
-    L.tugStandby = { x: X0 + 20.5, z: 34.0 };
-    L.waterStandby = { x: X0 + 31.0, z: 34.0 };
+    L.tugStandby = { x: X0 + 20.5, z: 36.2 };
+    L.waterStandby = { x: X0 + 31.0, z: 36.2 };
     this.spot7Layout = L;
 
     // Type-specific nose-wheel stop bar (yellow "T") on the Spot 7 lead-in line — the marshaller drill target
@@ -2226,7 +2232,8 @@ export class AirportScene3D {
     const demoSig = state.marshallerDemoSignal;
     const L = this.spot7Layout;
     const X0 = L.x0 || 0;
-    const tipX = L.halfSpan + 1.5, tipZ = L.mainGearZ - 1.5;
+    // Wingwalkers stand strictly OUTSIDE the red ERA line (halfSpan + 3.8m) & wing-sweep corridor!
+    const tipX = L.halfSpan + 4.8, tipZ = L.mainGearZ - 1.5;
 
     if (!isFlight) {
       this.crewMarshaller.position.set(X0, 0, L.noseZ + 6.0);
