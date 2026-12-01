@@ -173,19 +173,22 @@ function makeSpotNumberTexture(spotLabel) {
 //   - ESA (機材待機区域): White dashed rectangular GSE staging bays OUTSIDE the red ERA!
 //   - PBB稼働区域: Red cross-hatched zone on Port (+X) + White [ ] PBB待機位置 standby box!
 // =====================================================================
-export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fuseR = 2.88) {
+export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fuseR = 2.88, rearZOverride = null) {
   const bodyW = fuseR + 6.8;         // ≥7.5m clearance along fuselage waist
   const noseShoulderW = fuseR + 5.0; // Tapered shoulder beside radome
-  const wingW = halfSpan + 3.8;      // ≥3.75m clearance outside wingtips
+  const wingW = halfSpan + 3.0;      // ≥3.0m clearance outside wingtips (prevents adjacent-stand ERA overlap)
   const noseApexZ = halfL + 7.5;     // Pointed nose chevron apex (︿) per NGO #77 & JEAE diagram!
   const noseShoulderZ = halfL + 2.2;
   const wingRootLeadZ = halfL * 0.36;
   const wingTipLeadZ = -halfSpan * 0.12 + 2.4;
   const wingTipTrailZ = -halfSpan * 0.32 - 4.8;
   // Straight-back full-wingspan ERA corridor: NO inward notch behind the wings!
-  // Extends >= 30m behind wing trailing edge (and past tail) so NO GSE can ever sit in the wing-sweep path
-  // during taxi-in or pushback, keeping the entire approach corridor 100% obstacle-free.
-  const rearClearZ = Math.min(-(halfL + 4.5), wingTipTrailZ - 30.0);
+  // In standalone Turnaround mode (rearZOverride === null), extends >= 30m behind wing trailing edge;
+  // in full AirportScene3D mode, callers pass rearZOverride so every stand terminates cleanly on the
+  // stand rear line (z = -32.8) without ever crossing onto the Behind-Stand GSE Vehicle Road (z = -38).
+  const rearClearZ = rearZOverride !== null
+    ? rearZOverride
+    : Math.min(-(halfL + 4.5), wingTipTrailZ - 30.0);
 
   return [
     [ wingW,          rearClearZ],     // 0: Port (+X) rear open corridor end (full wing-sweep width)
@@ -206,7 +209,8 @@ export function getSpotEraPolygon(spot) {
   const halfL = spot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
   const ecz = spot.eraCz ?? spot.cz;
   const fuseR = halfSpan > 20 ? 2.6 : 1.9;
-  const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR);
+  const rearLocalZ = -32.8 - ecz; // Aligns cleanly north of Behind-Stand GSE Road (z = -38, north edge -33.6)
+  const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ);
   return localPts.map(([lx, lz]) => [spot.cx + lx, ecz + lz]);
 }
 
