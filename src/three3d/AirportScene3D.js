@@ -875,7 +875,8 @@ export class AirportScene3D {
       const sTex = makeStandBadgeTexture(sp.ngoNo);
       const sPlate = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.4), new THREE.MeshStandardMaterial({ map: sTex, roughness: 0.7 }));
       sPlate.rotation.x = -Math.PI / 2;
-      sPlate.position.set(sp.cx, 0.09, ecz + halfL + 9.2);
+      // Keep stand number plate strictly south of the Head-of-Stand GSE Spine Road (south edge z = +43.5)
+      sPlate.position.set(sp.cx, 0.09, Math.min(ecz + halfL + 7.2, 40.5));
       this.staticGroup.add(sPlate);
 
       // 4 Color-Coded Apron Utility Pits (White Hydrant, Red Bonding, Blue GPU, Yellow PC-Air)
@@ -895,8 +896,10 @@ export class AirportScene3D {
       }
       addDashedBox(px + 4.5, pz - 2.2, px + 8.2, pz + 2.2);
 
-      // Open-Back Wing-Hugging Bright Red ERA Polyline
-      const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR);
+      // Open-Back Straight-Rear Bright Red ERA Polyline — aligned cleanly on z = -32.8
+      // (strictly north of Behind-Stand GSE Vehicle Road z = -38 / north edge -33.6!)
+      const rearLocalZ = -32.8 - ecz;
+      const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ);
       const worldPts = localPts.map(([lx, lz]) => [sp.cx + lx, ecz + lz]);
 
       const eShape = new THREE.Shape();
@@ -917,23 +920,22 @@ export class AirportScene3D {
       addEraSeg(worldPts[lastEraIdx][0], worldPts[lastEraIdx][1], worldPts[lastEraIdx][0] - 2.0, worldPts[lastEraIdx][1], 0.48, eraRedMat, 0.11);
 
       const bodyW = fuseR + 6.8;
-      const wingW = halfSpan + 3.8;
-      // Only forward-of-wing ESA staging bays (STRICTLY ahead of wing leading edge for ALL aircraft including A320;
-      // zero rear ESA inside the taxi-in / pushback wing-sweep corridor!).
-      // Starboard (-X) forward ESA: Spot 7 [-45.8, -21.2] x [21.0, 42.5] (clear of z=47.4 spine road & A320 wing z<=15.8)
+      const wingW = halfSpan + 3.0;
+      // Only forward-of-wing ESA staging bays (STRICTLY ahead of wing leading edge for ALL aircraft including A320,
+      // strictly south of the Head-of-Stand GSE Spine Road south edge z = 43.5, and zero rear ESA!).
       const fwdEsaZMin = Math.max(ecz + halfL * 0.745, sp.cz + 11.0);
-      const fwdEsaZMax = ecz + halfL + 11.5;
+      const fwdEsaZMax = Math.min(ecz + halfL + 11.5, 42.5);
       addDashedBox(sp.cx - (wingW - 0.5), fwdEsaZMin, sp.cx - (bodyW + 1.8), fwdEsaZMax);
-      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings (Spot 7: [2.4, 25.8] x [30.0, 42.5])
-      addDashedBox(sp.cx + (bodyW + 3.0), ecz + halfL - 1.0, sp.cx + (wingW - 0.5), fwdEsaZMax);
+      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings
+      addDashedBox(sp.cx + (bodyW + 3.0), Math.min(ecz + halfL - 1.0, 30.0), sp.cx + (wingW - 0.5), fwdEsaZMax);
     });
 
-    // Helper for painted stand badges, lead-in lines & authentic Wing-Hugging Open-Back Red ERA across T1, Pier, T2, Remote & Cargo!
-    const drawStandEra = (cx, cz, rotY = 0, halfL = 19, halfSpan = 18, fuseR = 2.0, hasPbb = false) => {
+    // Helper for painted stand badges, lead-in lines & aligned Open-Back Red ERA across T1, Pier, T2, Remote & Cargo!
+    const drawStandEra = (cx, cz, rotY = 0, halfL = 19, halfSpan = 18, fuseR = 2.0, hasPbb = false, rearLocalZ = null) => {
       const grp = new THREE.Group();
       grp.position.set(cx, 0, cz);
       grp.rotation.y = rotY;
-      const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR);
+      const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ);
       for (let i = 0; i < localPts.length - 1; i++) {
         const ax = localPts[i][0], az = localPts[i][1];
         const bx = localPts[i + 1][0], bz = localPts[i + 1][1];
@@ -967,32 +969,36 @@ export class AirportScene3D {
       const eraDist = opts.eraDist ?? 18;
       const ecx = sx + (rotY !== 0 ? (rotY > 0 ? -eraDist : eraDist) : 0);
       const ecz = sz + (rotY === 0 ? -eraDist : 0);
-      drawStandEra(ecx, ecz, rotY, opts.halfL || 19, opts.halfSpan || 18, opts.fuseR || 2.0, Boolean(opts.hasPbb));
+      const rearLocalZ = opts.rearWorldZ !== undefined
+        ? (opts.rearWorldZ - ecz)
+        : (opts.rearLocalZ ?? -((opts.halfL || 19) + 4.5));
+      drawStandEra(ecx, ecz, rotY, opts.halfL || 19, opts.halfSpan || 18, opts.fuseR || 2.0, Boolean(opts.hasPbb), rearLocalZ);
       return ln;
     };
 
     // Center Pier Stands (#8, #9, #10 on North +X side; #12, #13 on South -X side)
-    [[92, -35, '8', -Math.PI / 2], [92, -95, '9', -Math.PI / 2], [92, -152, '10', -Math.PI / 2],
-     [0, -95, '12', Math.PI / 2], [0, -152, '13', Math.PI / 2]].forEach(([sx, sz, no, ry]) => {
-      addStandMark(sx, sz, no, ry, 28, { halfL: 21, halfSpan: 20, fuseR: 2.3, hasPbb: true, eraDist: -4 });
+    // Kept strictly clear of Behind-Stand GSE Road (z = -38) AND Center Pier Loop Roads (x = 20.5 & x = 71.5)!
+    [[107, -68, '8', -Math.PI / 2], [107, -118, '9', -Math.PI / 2], [107, -168, '10', -Math.PI / 2],
+     [-15, -95, '12', Math.PI / 2], [-15, -152, '13', Math.PI / 2]].forEach(([sx, sz, no, ry]) => {
+      addStandMark(sx, sz, no, ry, 28, { halfL: 19, halfSpan: 18, fuseR: 2.1, hasPbb: true, eraDist: -4, rearLocalZ: -23.5 });
     });
 
-    // T1 North Domestic (#2-#5) & T1 South International (#16-#24)
+    // T1 North Domestic (#2-#5) & T1 South International (#16-#24) — all rear ERAs aligned cleanly at z = -32.8!
     [[210, 28, '5'], [285, 28, '4'], [360, 28, '3'], [420, 28, '2'],
      [-185, 28, '16'], [-265, 28, '19'], [-345, 28, '22'], [-415, 28, '24']].forEach(([sx, sz, no]) => {
-      addStandMark(sx, sz, no, 0, 42, { halfL: 21, halfSpan: 21, fuseR: 2.3, hasPbb: true, eraDist: 18 });
+      addStandMark(sx, sz, no, 0, 42, { halfL: 21, halfSpan: 21, fuseR: 2.3, hasPbb: true, eraDist: 18, rearWorldZ: -32.8 });
     });
 
     // Remote Stands (#201-#206 North, #301-#601 South)
     [[230, -110, '201'], [315, -110, '203'], [405, -110, '206'],
      [-260, -110, '301'], [-380, -110, '303'], [-560, -110, '401'], [-740, -110, '501'], [-910, -110, '601']].forEach(([rx, rz, no]) => {
-      addStandMark(rx, rz, no, 0, 46, { halfL: 20, halfSpan: 18.5, fuseR: 2.0, hasPbb: false, eraDist: 22 });
+      addStandMark(rx, rz, no, 0, 46, { halfL: 20, halfSpan: 18.5, fuseR: 2.0, hasPbb: false, eraDist: 22, rearLocalZ: -25.0 });
     });
 
-    // North Cargo Freighter Stands (#101-#119 — Widebody B77F scale!)
+    // North Cargo Freighter Stands (#101-#119 — Widebody B77F scale!) — rear ERAs aligned cleanly at z = -32.8!
     [[575, 22, '101'], [665, 22, '103'], [765, 22, '105'], [875, 22, '107'],
      [990, 22, '109'], [1110, 22, '112'], [1235, 22, '115'], [1365, 22, '119']].forEach(([cx, cz, no]) => {
-      addStandMark(cx, cz, no, 0, 54, { halfL: 26, halfSpan: 25, fuseR: 2.7, hasPbb: false, eraDist: 20 });
+      addStandMark(cx, cz, no, 0, 54, { halfL: 26, halfSpan: 25, fuseR: 2.7, hasPbb: false, eraDist: 20, rearWorldZ: -32.8 });
     });
 
     // 9. ALL 1:1 ARCHITECTURE & DISTRICTS (100% ALIGNED WITH A3D_OBSTACLES!)
