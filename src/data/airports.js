@@ -1776,6 +1776,10 @@ export const A3D_VIEWPOINTS = [
       descJa: '3,500m滑走路の着陸からスポット7駐機・離陸まで機体を自動追従する3Dシネマティック視点',
       descVi: 'Camera 3D tự động bám theo tàu bay từ hạ cánh trên đường băng 3.500m tới Spot 7 và cất cánh',
       descEn: 'Cinematic 3D chase camera tracking the aircraft across the 3,500m runway, taxiways, Spot 7, and climb-out' },
+    { id: 'free', key: 'V', ja: '🕹 自由移動', vi: '🕹 Di chuyển tự do', en: '🕹 Free Move',
+      descJa: 'WASD／ジョイスティックで空港内を自由に移動（Fで徒歩1.7m／ドローン切替）',
+      descVi: 'Đi bộ (1,7m) hoặc bay Drone tự do quanh sân bay bằng WASD / Joystick (phím F chuyển chế độ)',
+      descEn: 'Roam the airport freely in Walk (1.7m) or Drone mode with WASD / Joystick (press F to toggle)' },
     { id: 'pilot', key: '2', ja: '🧑‍✈️ コックピット', vi: '🧑‍✈️ Buồng lái', en: '🧑‍✈️ Cockpit HUD',
       descJa: '機長席からの実視野：3,500m滑走路PAPI灯・誘導路・マーシャラー・左前方バイパスピン提示を体験',
       descVi: 'Góc nhìn Cơ trưởng trong buồng lái: nhìn đèn PAPI đường băng 3.500m, Marshaller & cờ đỏ Bypass Pin',
@@ -1921,6 +1925,17 @@ export function computeViewpointCamera(camMode, isFlightMode, flightPose, veh, o
       }
       // Full 1:1 Chubu Centrair 4.37km Island Aerial Panorama!
       return { pos: [40, Math.min(3600, 1850 * zMul), 520], target: [40, 0, -210], fov: 52, povKind: 'top' };
+    }
+    if (camMode === 'free' && extra && extra.freeCam) {
+      const fc = extra.freeCam;
+      const ccp = Math.cos(fc.pitch), ssp = Math.sin(fc.pitch);
+      const dx = Math.sin(fc.yaw) * ccp, dy = ssp, dz = Math.cos(fc.yaw) * ccp;
+      return {
+        pos: [fc.x, fc.y, fc.z],
+        target: [fc.x + dx * 20, fc.y + dy * 20, fc.z + dz * 20],
+        fov: 54,
+        povKind: 'free'
+      };
     }
     if (camMode === 'orbit') {
       const c = orbitCam;

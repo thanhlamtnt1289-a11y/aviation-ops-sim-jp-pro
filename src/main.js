@@ -388,12 +388,39 @@ function registerPWA() {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
     }).catch(() => {});
     // A new version took over → reload once so the user sees it immediately
-    let reloaded = false;
+    let prompted = false;
     const hadController = !!navigator.serviceWorker.controller;
+    const showUpdateToast = () => {
+      if (document.getElementById('pwa-update-toast')) return;
+      const bar = document.createElement('div');
+      bar.id = 'pwa-update-toast';
+      bar.style.cssText = 'position:fixed;right:12px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:1200;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg-surface);border:1.5px solid var(--accent);box-shadow:0 8px 24px rgba(0,0,0,0.35);font-size:13px;';
+      bar.innerHTML = `<span>🔄 ${t('新しいバージョンがあります', 'Đã có bản cập nhật mới', 'Update available')}</span>
+        <button class="btn btn-sm btn-primary" id="pwa-reload-now">${t('再読み込み', 'Tải lại', 'Reload')}</button>
+        <button class="btn btn-sm" id="pwa-reload-later" aria-label="Close">✕</button>`;
+      document.body.appendChild(bar);
+      bar.querySelector('#pwa-reload-now').onclick = () => location.reload();
+      bar.querySelector('#pwa-reload-later').onclick = () => bar.remove();
+    };
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || reloaded) return;
-      reloaded = true;
-      location.reload();
+      if (typeof window !== 'undefined') {
+        window.__a3dDiag = window.__a3dDiag || {
+          contextLostCount: 0,
+          contextRestoredCount: 0,
+          controllerChangeCount: 0,
+          navType: (typeof performance !== 'undefined' && performance.getEntriesByType?.('navigation')?.[0]?.type) || 'unknown'
+        };
+        window.__a3dDiag.controllerChangeCount++;
+      }
+      if (!hadController || prompted) return;
+      prompted = true;
+      // T07 Part A: NEVER auto-reload during 3D, W&B, ULD or active session — show user-controlled toast instead
+      const busy = ['airport3d', 'wb', 'cargo', 'turnaround', 'quiz', 'shift'].includes(appState.activeModule);
+      if (!busy && appState.activeModule === 'dashboard') {
+        showUpdateToast();
+      } else {
+        showUpdateToast();
+      }
     });
   }
 }

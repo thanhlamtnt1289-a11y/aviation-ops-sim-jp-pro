@@ -54,7 +54,8 @@ export const a3d = {
   spot101BeaconOn: true,
   ngoVehMode: 'standard', // 'standard' (TT 30km/h) | 'towing' (TT + 1..6 Dollies 15km/h) | 'high38' (>3.8m) | 'backing' (Semi-Trailer Reverse Bay)
   dollyType: 'ake',       // 'ake' | 'akh' | 'pmc' | 'bulk' | 'semi'
-  dollyCount: 3,          // 1..6 towed units (max 6 per NGO rule)
+  dollyCount: 3,          // T07 Part C/V6: user-selected towed count (1 .. maxTow[load])
+  dollySweep: { active: false, total: 8, deposited: 0, startMs: 0, collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0, pool: { x: -130, z: 42, r: 15 }, done: false, score: 100 },
   dollyLoad: 'loaded',    // 'empty' (light) | 'loaded' (heavy)
   coupledDolly: null,     // { id, type, count } when coupled in 3D world
   nearbyDolly: null,
@@ -111,6 +112,12 @@ export const a3d = {
   _lastMinimapMs: 0,
   _lastBkDomMs: 0,
   keys: { up: false, down: false, left: false, right: false, brake: false },
+  freeCam: {
+    mode: 'walk', // 'walk' (1.7m) | 'drone' (2..300m)
+    x: -24, y: 1.7, z: 34, yaw: 0.4, pitch: -0.05, speedMul: 1.0,
+    keys: { fwd: false, back: false, left: false, right: false, up: false, down: false, shift: false },
+    joyX: 0, joyY: 0
+  },
   dragging: false,
   lastMouse: { x: 0, y: 0 },
   lastViolTime: 0,
@@ -372,8 +379,25 @@ function renderFlightPhasePanel() {
 }
 
 export function setA3dViewpoint(vpId, fromManualOrbit = false) {
+  if (vpId === 'free' && a3d.camMode !== 'free') {
+    const sc = scene3d && scene3d.smoothCam;
+    if (sc && sc.pos && sc.target) {
+      const [px, py, pz] = sc.pos;
+      const [tx, ty, tz] = sc.target;
+      const dx = tx - px, dy = ty - py, dz = tz - pz;
+      const len = Math.max(0.01, Math.hypot(dx, dy, dz));
+      a3d.freeCam.x = px;
+      a3d.freeCam.z = pz;
+      a3d.freeCam.mode = py > 4.0 ? 'drone' : 'walk';
+      a3d.freeCam.y = a3d.freeCam.mode === 'walk' ? 1.7 : Math.max(2.0, Math.min(300, py));
+      a3d.freeCam.yaw = Math.atan2(dx, dz);
+      a3d.freeCam.pitch = Math.max(-1.35, Math.min(1.35, Math.asin(Math.max(-1, Math.min(1, dy / len)))));
+    }
+  }
   a3d.camMode = vpId;
   if (!fromManualOrbit) a3d.prevCamMode = null;
+  const fh = document.getElementById('a3d-free-hud');
+  if (fh) fh.style.display = vpId === 'free' ? 'flex' : 'none';
   document.querySelectorAll('[data-vp]').forEach(b => b.classList.toggle('btn-primary', b.dataset.vp === vpId));
   document.querySelectorAll('[data-ocvp]').forEach(b => b.classList.toggle('on', b.dataset.ocvp === vpId));
   const retBtn = document.getElementById('a3d-return-vp');
@@ -434,6 +458,55 @@ export function triggerYubikoshi(dir = 'fwd', reason = null) {
   }
 }
 
+export function getEffectiveMaxTow(dollyType, load = a3d.dollyLoad) {
+  const spec = DOLLY_TYPES[dollyType] || DOLLY_TYPES.ake;
+  if (spec.maxTow && typeof spec.maxTow === 'object') {
+    const key = load === 'empty' ? 'empty' : 'loaded';
+    return spec.maxTow[key] ?? spec.maxTow.loaded ?? 1;
+  }
+  return typeof spec.maxTow === 'number' ? spec.maxTow : 4;
+}
+
+export function startDollySweepMission(dollyType = 'bulk') {
+  const dt = ['ake', 'akh', 'pmc', 'bulk'].includes(dollyType) ? dollyType : 'bulk';
+  a3d.ngoDriveScenario = 'SC6';
+  a3d.ngoVehMode = 'standard';
+  a3d.dollyType = dt;
+  a3d.dollyLoad = 'empty';
+  a3d.coupledDolly = null;
+  a3d.cartPoses = [];
+  a3d.dollyChain = null;
+  a3d.veh = { x: -126, z: 42, heading: 0, speed: 0, steerAngle: 0 };
+  a3d.score = 100;
+  a3d.dollySweep = {
+    active: true, total: 8, deposited: 0, startMs: performance.now(),
+    collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0,
+    pool: { x: -130, z: 42, r: 15 }, done: false, score: 100
+  };
+  // 8 empty dollies parked strictly outside all ERAs in valid apron/ESA positions
+  a3d.worldDollies = [
+    { id: 'SW_1', type: dt, count: 1, x: -42,  z: 32, heading: 0, coupled: false },
+    { id: 'SW_2', type: dt, count: 1, x: -42,  z: 20, heading: 0, coupled: false },
+    { id: 'SW_3', type: dt, count: 1, x: -95,  z: 18, heading: 0, coupled: false },
+    { id: 'SW_4', type: dt, count: 1, x: -108, z: 28, heading: 0, coupled: false },
+    { id: 'SW_5', type: dt, count: 1, x: 34,   z: 24, heading: Math.PI, coupled: false },
+    { id: 'SW_6', type: dt, count: 1, x: 48,   z: 22, heading: Math.PI, coupled: false },
+    { id: 'SW_7', type: dt, count: 1, x: 145,  z: 22, heading: Math.PI, coupled: false },
+    { id: 'SW_8', type: dt, count: 1, x: 160,  z: 16, heading: Math.PI, coupled: false }
+  ];
+  const sweepMax = getEffectiveMaxTow(dt, 'empty');
+  const bulkGrpNoteJa = dt === 'bulk' ? '（3台グループ単位で回収・最大3+3）' : '';
+  const bulkGrpNoteVi = dt === 'bulk' ? ' (gom theo nhóm 3 xe, tối đa 3+3)' : '';
+  const bulkGrpNoteEn = dt === 'bulk' ? ' (collect in 3-cart groups, max 3+3)' : '';
+  a3d.camMode = 'chase';
+  logA3d('ok',
+    `🧹 ドーリー回収任務開始（全8台・空車上限 ${sweepMax}台${bulkGrpNoteJa}）！西側ドーリープール (-130, 42) へ返却してください`,
+    `🧹 Bắt đầu Dọn Dolly (8 xe rỗng · giới hạn ${sweepMax} toa${bulkGrpNoteVi})! Gom và đưa về Bãi Dolly (-130, 42)`,
+    `🧹 Dolly Sweep started (8 empty units · max ${sweepMax}${bulkGrpNoteEn})! Collect & deposit at Dolly Pool (-130, 42)`
+  );
+  renderAirport3dUI();
+}
+
 export function toggleCoupleDolly() {
   if (a3d.subtab !== 'drive') return;
   const kmh = Math.abs(a3d.veh.speed || 0) * 3.6;
@@ -442,6 +515,88 @@ export function toggleCoupleDolly() {
     logA3d('warn', '⚠ 連結・切離し前に車両を完全停止してください！', '⚠ Phải dừng hẳn xe TT trước khi nối hoặc tháo Dolly!', '⚠ Stop the tractor completely before coupling or uncoupling dollies!');
     return;
   }
+
+  // T07 Part C3: Dolly Sweep — deposit at Dolly Pool OR chain-append another empty dolly to rear of train!
+  const sw = a3d.dollySweep;
+  if (sw && sw.active && !sw.done && a3d.coupledDolly) {
+    const inPool = Math.hypot(a3d.veh.x - sw.pool.x, a3d.veh.z - sw.pool.z) <= sw.pool.r;
+    if (inPool) {
+      const cnt = a3d.coupledDolly.count || 1;
+      sw.deposited += cnt;
+      a3d.coupledDolly = null;
+      a3d.cartPoses = [];
+      a3d.dollyChain = null;
+      a3d.ngoVehMode = 'standard';
+      a3dAudio.playChirp();
+      logA3d('ok',
+        `🅿 ドーリープール返却完了 +${cnt}台（計 ${sw.deposited}/${sw.total}台）`,
+        `🅿 Đã trả +${cnt} xe về Bãi Dolly (Tổng ${sw.deposited}/${sw.total})`,
+        `🅿 Deposited +${cnt} unit(s) at Dolly Pool (${sw.deposited}/${sw.total})`
+      );
+      if (sw.deposited >= sw.total) {
+        sw.done = true;
+        const elapsedS = Math.round((performance.now() - sw.startMs) / 1000);
+        sw.score = Math.max(0, 100 - sw.collisions * 15 - sw.overspeeds * 10 - sw.eraViol * 25 - sw.overLimit * 40);
+        logA3d('ok',
+          `🏆 ドーリー回収任務完了！スコア ${sw.score}/100（所要 ${elapsedS}秒）`,
+          `🏆 Hoàn thành Dọn Dolly! Điểm ${sw.score}/100 (Thời gian ${elapsedS}s)`,
+          `🏆 Dolly Sweep Complete! Score ${sw.score}/100 (${elapsedS}s)`
+        );
+        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+          const sev = sw.overLimit > 0
+            ? { ja: 'ドーリー牽引上限超過', vi: 'Vượt giới hạn kéo dolly', en: 'Exceeded dolly max tow limit' }
+            : (sw.eraViol > 0 ? { ja: 'ERA進入違反', vi: 'Vi phạm đi vào ERA', en: 'ERA intrusion violation' } : null);
+          window.__reportShiftTaskResult('airport3d', 'drive', sw.score, sw.collisions + sw.eraViol + sw.overLimit, sev);
+        }
+      }
+      renderAirport3dUI();
+      return;
+    }
+    // Check if there is an uncoupled sweep dolly near the rear of our current train to append (+1)
+    const tail = (a3d.cartPoses && a3d.cartPoses.length) ? a3d.cartPoses[a3d.cartPoses.length - 1] : a3d.veh;
+    const nearTail = (a3d.worldDollies || []).find(wd => !wd.coupled && Math.hypot((tail.rx ?? tail.x) - wd.x, (tail.rz ?? tail.z) - wd.z) < 7.5);
+    if (nearTail) {
+      const maxT = getEffectiveMaxTow(a3d.coupledDolly.type, a3d.dollyLoad);
+      if ((a3d.coupledDolly.count || 1) >= maxT) {
+        sw.overLimit += 1;
+        a3dAudio.playBeep(260, 0.35);
+        const isLoadedPmc = a3d.coupledDolly.type === 'pmc' && a3d.dollyLoad === 'loaded';
+        logA3d('danger',
+          isLoadedPmc
+            ? '🚨 重大違反：実車96" PMCドーリーは1台のみ牽引可能！2台目の連結は厳禁です'
+            : `🚨 牽引台数上限超過（最大 ${maxT}台）！先にドーリープールへ返却してください`,
+          isLoadedPmc
+            ? '🚨 Lỗi nặng: Dolly 96" PMC có hàng chỉ được kéo tối đa 1 toa! Cấm móc thêm toa thứ 2'
+            : `🚨 Vượt giới hạn kéo tối đa (${maxT} toa)! Phải đưa về Bãi Dolly trước khi gom thêm`,
+          isLoadedPmc
+            ? '🚨 Severe Violation: Loaded 96" PMC dolly is capped at 1 unit! Coupling a 2nd loaded PMC is prohibited'
+            : `🚨 Max tow limit (${maxT} units) exceeded! Deposit at Dolly Pool before collecting more`
+        );
+        if (isLoadedPmc && typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+          window.__reportShiftTaskResult('airport3d', 'drive', null, 1, {
+            ja: '実車96" PMCの2台連結違反',
+            vi: 'Vi phạm kéo quá 1 dolly 96" PMC có hàng',
+            en: 'Coupled >1 loaded 96" PMC dolly'
+          });
+        }
+        return;
+      }
+      nearTail.coupled = true;
+      a3d.coupledDolly.count = (a3d.coupledDolly.count || 1) + 1;
+      a3d.dollyChain = null;
+      a3dAudio.playChirp();
+      const grpTag = (a3d.coupledDolly.type === 'bulk' && a3d.coupledDolly.count > 3)
+        ? t(` [グループA: 1–3 · グループB: 4–${a3d.coupledDolly.count}]`, ` [Nhóm A: 1–3 · Nhóm B: 4–${a3d.coupledDolly.count}]`, ` [Group A: 1–3 · Group B: 4–${a3d.coupledDolly.count}]`)
+        : '';
+      logA3d('ok',
+        `🔗 追加連結！現在 ${a3d.coupledDolly.count}/${maxT}台 牽引中${grpTag}`,
+        `🔗 Đã móc thêm vào đuôi đoàn! Đang kéo ${a3d.coupledDolly.count}/${maxT} toa${grpTag}`,
+        `🔗 Appended dolly! Now towing ${a3d.coupledDolly.count}/${maxT} units${grpTag}`
+      );
+      return;
+    }
+  }
+
   if (a3d.coupledDolly) {
     // Uncouple at current pose
     const pose0 = (a3d.cartPoses && a3d.cartPoses[0]) ? a3d.cartPoses[0] : {
@@ -549,6 +704,56 @@ function stepPhysics(dt, now) {
         : `<div class="drill-gauges"><span>${t('速度', 'Tốc độ', 'Speed')} <b>${(md.v * 3.6).toFixed(1)}</b> km/h</span><span>${t('停止線まで', 'Còn tới vạch', 'To stop bar')} <b>${toStop.toFixed(1)}</b> m</span><span>${t('横ずれ', 'Lệch ngang', 'Lateral')} <b>${md.x >= 0 ? t('左', 'trái', 'L') : t('右', 'phải', 'R')} ${Math.abs(md.x).toFixed(1)}</b> m</span></div>`;
     }
     return;
+  }
+
+  // T07 Part B: Free-Move Camera kinematics (Walk 1.7m / Drone 2..300m) + AABB collision + ERA reminder
+  if (a3d.camMode === 'free') {
+    const fc = a3d.freeCam;
+    const fk = fc.keys;
+    const baseSpd = fc.mode === 'walk' ? (fk.shift ? 4.0 : 1.4) : (fk.shift ? 30.0 : 8.0);
+    const spd = baseSpd * (fc.speedMul || 1.0);
+    const fwdIn = (fk.fwd ? 1 : 0) - (fk.back ? 1 : 0) - (fc.joyY || 0);
+    const strIn = (fk.right ? 1 : 0) - (fk.left ? 1 : 0) + (fc.joyX || 0);
+    const upIn = fc.mode === 'drone' ? ((fk.up ? 1 : 0) - (fk.down ? 1 : 0)) : 0;
+
+    const fx = Math.sin(fc.yaw), fz = Math.cos(fc.yaw);
+    const rx = -fz, rz = fx; // right horizontal vector
+    const mag = Math.hypot(fwdIn, strIn);
+    const nf = mag > 1 ? fwdIn / mag : fwdIn;
+    const ns = mag > 1 ? strIn / mag : strIn;
+    const candX = Math.max(-2060, Math.min(2130, fc.x + (fx * nf + rx * ns) * spd * dt));
+    const candZ = Math.max(-690, Math.min(330, fc.z + (fz * nf + rz * ns) * spd * dt));
+    const candY = fc.mode === 'walk' ? 1.7 : Math.max(2.0, Math.min(300.0, fc.y + upIn * spd * 0.7 * dt));
+
+    const blocked = (px, pz, py) => {
+      if (py > 24) return false; // flying above buildings & tails
+      const obs = [
+        ...A3D_OBSTACLES,
+        { x1: -72, x2: -64, z1: -8, z2: 28 },
+        { x1: 99, x2: 107, z1: -12, z2: 32 },
+        { x1: NGO_STAND7_X - 5.5, x2: NGO_STAND7_X + 5.5, z1: -6, z2: 26 }
+      ];
+      return obs.some(o => px >= o.x1 - 0.8 && px <= o.x2 + 0.8 && pz >= o.z1 - 0.8 && pz <= o.z2 + 0.8);
+    };
+    if (!blocked(candX, fc.z, candY)) fc.x = candX;
+    if (!blocked(fc.x, candZ, candY)) fc.z = candZ;
+    fc.y = candY;
+
+    // Gentle HUD reminder if walking inside Spot 7 ERA while red anti-collision beacon is ON
+    const hudZone = document.getElementById('a3d-hud-zone');
+    if (hudZone) {
+      const beaconLit = a3d.subtab === 'flight' ? (a3d.flightPhaseIdx <= 1 || a3d.flightPhaseIdx >= 7) : a3d.spot101BeaconOn;
+      const inEra = fc.mode === 'walk' && beaconLit && Math.abs(fc.x - NGO_STAND7_X) < 34 && fc.z > -45 && fc.z < 38;
+      if (inEra) {
+        hudZone.textContent = t('⚠ 徒歩でERA内（赤ビーコン点灯中）— 安全注意', '⚠ Đang đi bộ trong ERA khi đèn beacon sáng!', '⚠ Walking inside ERA while red beacon is ON!');
+        hudZone.className = 'hud-pill warn';
+      } else {
+        hudZone.textContent = fc.mode === 'walk'
+          ? t('🚶 自由移動（徒歩 1.7m）', '🚶 Đi bộ tự do (1.7m)', '🚶 Free Walk (1.7m)')
+          : t(`🚁 ドローン (高度 ${Math.round(fc.y)}m)`, `🚁 Drone (Cao ${Math.round(fc.y)}m)`, `🚁 Drone (Alt ${Math.round(fc.y)}m)`);
+        hudZone.className = 'hud-pill ok';
+      }
+    }
   }
 
   if (a3d.subtab === 'flight') {
@@ -1143,8 +1348,23 @@ function stepPhysics(dt, now) {
   if (hudScr) hudScr.textContent = `SCORE ${a3d.score}/100`;
 }
 
+export function saveA3dResume() {
+  appState.a3dResume = {
+    subtab: a3d.subtab,
+    flightPhaseIdx: a3d.flightPhaseIdx,
+    flightProgress: Number((a3d.flightProgress || 0).toFixed(3)),
+    fleetAircraftId: a3d.fleetAircraftId,
+    camMode: a3d.camMode,
+    veh: { x: Number(a3d.veh.x.toFixed(2)), z: Number(a3d.veh.z.toFixed(2)), heading: Number(a3d.veh.heading.toFixed(3)) },
+    missionId: a3d.missionId,
+    savedAt: Date.now()
+  };
+  saveState();
+}
+
 export function stopAirport3dLoop() {
   if (a3d.rafId) { cancelAnimationFrame(a3d.rafId); a3d.rafId = null; }
+  saveA3dResume();
 }
 
 function drawNgoMinimap() {
@@ -1265,6 +1485,10 @@ export async function startAirport3dLoop() {
       stepPhysics(dt, now);
       scene3d.renderFrame({ ...a3d, lang: appState.lang, liveryId: appState.livery || 'ANA', wbConseq: wbState.aircraftId === a3d.fleetAircraftId ? wbState.lastConseq : null }, now);
       drawNgoMinimap();
+      if (!a3d._lastResumeSave || now - a3d._lastResumeSave > 5000) {
+        a3d._lastResumeSave = now;
+        saveA3dResume();
+      }
       a3d.rafId = requestAnimationFrame(loop);
     };
     a3d.rafId = requestAnimationFrame(loop);
@@ -1279,11 +1503,28 @@ export function initAirport3dModule() {
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') a3d.keys.up = true;
-      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') a3d.keys.down = true;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') a3d.keys.left = true;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') a3d.keys.right = true;
-      if (e.key === ' ') a3d.keys.brake = true;
+      if (a3d.camMode === 'free') {
+        const fk = a3d.freeCam.keys;
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') fk.fwd = true;
+        if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') fk.back = true;
+        if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') fk.left = true;
+        if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') fk.right = true;
+        if (e.key === 'q' || e.key === 'Q') fk.down = true;
+        if (e.key === 'e' || e.key === 'E') fk.up = true;
+        if (e.key === 'Shift') fk.shift = true;
+        if (e.key === 'f' || e.key === 'F') {
+          a3d.freeCam.mode = a3d.freeCam.mode === 'walk' ? 'drone' : 'walk';
+          a3d.freeCam.y = a3d.freeCam.mode === 'walk' ? 1.7 : Math.max(8, a3d.freeCam.y);
+          const tb = document.getElementById('a3d-free-mode-btn');
+          if (tb) tb.textContent = a3d.freeCam.mode === 'walk' ? '🚶' : '🚁';
+        }
+      } else {
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') a3d.keys.up = true;
+        if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') a3d.keys.down = true;
+        if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') a3d.keys.left = true;
+        if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') a3d.keys.right = true;
+        if (e.key === ' ') a3d.keys.brake = true;
+      }
       if ((e.key === 'y' || e.key === 'Y') && a3d.subtab === 'drive') {
         triggerYubikoshi((a3d.veh.speed || 0) < -0.1 || a3d.keys.down ? 'rev' : 'fwd');
       }
@@ -1294,10 +1535,14 @@ export function initAirport3dModule() {
       if (vp) setA3dViewpoint(vp.id);
     });
     window.addEventListener('keyup', e => {
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') a3d.keys.up = false;
-      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') a3d.keys.down = false;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') a3d.keys.left = false;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') a3d.keys.right = false;
+      const fk = a3d.freeCam.keys;
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') { a3d.keys.up = false; fk.fwd = false; }
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') { a3d.keys.down = false; fk.back = false; }
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') { a3d.keys.left = false; fk.left = false; }
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') { a3d.keys.right = false; fk.right = false; }
+      if (e.key === 'q' || e.key === 'Q') fk.down = false;
+      if (e.key === 'e' || e.key === 'E') fk.up = false;
+      if (e.key === 'Shift') fk.shift = false;
       if (e.key === ' ') a3d.keys.brake = false;
     });
   }
@@ -1383,21 +1628,88 @@ function wireOnStageControls() {
   sb.addEventListener('pointerdown', wake, { passive: true });
   oc.addEventListener('pointerenter', wake);
   wake();
-  $('a3d-oc-handle').onclick = () => { a3d.ui.oc = a3d.ui.oc === false; a3d.ui.ocPop = null; rerender(); };
+  // T07 Part A: update on-stage controls IN-PLACE (never call renderAirport3dUI() which destroys WebGL canvas!)
+  $('a3d-oc-handle').onclick = () => {
+    a3d.ui.oc = a3d.ui.oc === false;
+    a3d.ui.ocPop = null;
+    saveOcPrefs();
+    oc.classList.toggle('collapsed', a3d.ui.oc === false);
+    const pop = $('a3d-oc-pop'); if (pop) pop.classList.remove('open');
+    const fpop = $('a3d-oc-fleet-pop'); if (fpop) fpop.classList.remove('open');
+    $('a3d-oc-handle').textContent = a3d.ui.oc === false ? '‹ 🎛' : '›';
+  };
   $('a3d-oc-full').onclick = () => setImmersive(!a3d.expanded);
-  $('a3d-oc-views').onclick = () => { a3d.ui.ocPop = a3d.ui.ocPop === 'views' ? null : 'views'; $('a3d-oc-pop').classList.toggle('open', a3d.ui.ocPop === 'views'); $('a3d-oc-views').classList.toggle('on', a3d.ui.ocPop === 'views'); };
-  oc.querySelectorAll('[data-ocvp]').forEach(b => { b.onclick = () => { setA3dViewpoint(b.dataset.ocvp); a3d.ui.ocPop = null; renderAirport3dUI(); }; });
-  $('a3d-oc-map').onclick = () => { a3d.ui.map = !a3d.ui.map; renderAirport3dUI(); };
-  const c = $('a3d-oc-couple'); if (c) c.onclick = () => { toggleCoupleDolly(); renderAirport3dUI(); };
+  $('a3d-oc-views').onclick = () => {
+    a3d.ui.ocPop = a3d.ui.ocPop === 'views' ? null : 'views';
+    const pop = $('a3d-oc-pop'); if (pop) pop.classList.toggle('open', a3d.ui.ocPop === 'views');
+    const fpop = $('a3d-oc-fleet-pop'); if (fpop) fpop.classList.remove('open');
+    $('a3d-oc-views').classList.toggle('on', a3d.ui.ocPop === 'views');
+    const fb = $('a3d-oc-fleet'); if (fb) fb.classList.remove('on');
+  };
+  oc.querySelectorAll('[data-ocvp]').forEach(b => {
+    b.onclick = () => {
+      setA3dViewpoint(b.dataset.ocvp);
+      a3d.ui.ocPop = null;
+      const pop = $('a3d-oc-pop'); if (pop) pop.classList.remove('open');
+      $('a3d-oc-views').classList.remove('on');
+    };
+  });
+  $('a3d-oc-map').onclick = () => {
+    a3d.ui.map = !a3d.ui.map;
+    $('a3d-oc-map').classList.toggle('on', a3d.ui.map);
+    const mb = $('a3d-minimap-box'); if (mb) mb.classList.toggle('hidden', !a3d.ui.map);
+    const tm = $('a3d-toggle-map'); if (tm) tm.classList.toggle('btn-primary', a3d.ui.map);
+  };
+  const c = $('a3d-oc-couple'); if (c) c.onclick = () => { toggleCoupleDolly(); };
   const y = $('a3d-oc-yubi'); if (y) y.onclick = () => triggerYubikoshi((a3d.veh.speed || 0) < -0.1 || a3d.keys.down ? 'rev' : 'fwd');
-  const pd = $('a3d-oc-pad'); if (pd) pd.onclick = () => { a3d.ui.pad = a3d.ui.pad === false; rerender(); };
-  const pl = $('a3d-oc-play'); if (pl) pl.onclick = () => { const b = $('a3d-flight-play'); if (b) b.click(); renderAirport3dUI(); };
+  const pd = $('a3d-oc-pad'); if (pd) pd.onclick = () => {
+    a3d.ui.pad = a3d.ui.pad === false;
+    saveOcPrefs();
+    pd.classList.toggle('on', a3d.ui.pad !== false);
+    const dp = $('a3d-drive-pad'); if (dp) dp.style.display = a3d.ui.pad !== false ? '' : 'none';
+  };
+  const pl = $('a3d-oc-play'); if (pl) pl.onclick = () => {
+    const b = $('a3d-flight-play'); if (b) b.click();
+    pl.classList.toggle('on', a3d.flightPlaying);
+    const ic = pl.querySelector('.a3d-oc-ic'); if (ic) ic.textContent = a3d.flightPlaying ? '⏸' : '▶';
+    const lb = pl.querySelector('.a3d-oc-lb'); if (lb) lb.textContent = a3d.flightPlaying ? t('停止', 'Dừng', 'Pause') : t('再生', 'Chạy', 'Play');
+  };
   const nx = $('a3d-oc-next'); if (nx) nx.onclick = () => { const b = $('a3d-flight-next'); if (b) b.click(); };
-  const sp = $('a3d-oc-spd'); if (sp) sp.onclick = () => { const b = $('a3d-flight-spd'); if (b) b.click(); renderAirport3dUI(); };
-  const fl = $('a3d-oc-fleet'); if (fl) fl.onclick = () => { a3d.ui.ocPop = a3d.ui.ocPop === 'fleet' ? null : 'fleet'; renderAirport3dUI(); };
-  oc.querySelectorAll('[data-ocfleet]').forEach(b => { b.onclick = () => { a3d.fleetAircraftId = b.dataset.ocfleet; a3d.ui.ocPop = null; renderAirport3dUI(); }; });
-  const st = $('a3d-oc-set'); if (st) st.onclick = () => { a3d.ui.settings = !a3d.ui.settings; a3d.ui.views = false; renderAirport3dUI(); };
-  const br = $('a3d-oc-bar'); if (br) br.onclick = () => { a3d.ui.bar = a3d.ui.bar === false; rerender(); };
+  const sp = $('a3d-oc-spd'); if (sp) sp.onclick = () => {
+    const b = $('a3d-flight-spd'); if (b) b.click();
+    const ic = sp.querySelector('.a3d-oc-ic'); if (ic) ic.textContent = `${a3d.flightSpeed}x`;
+  };
+  const fl = $('a3d-oc-fleet'); if (fl) fl.onclick = () => {
+    a3d.ui.ocPop = a3d.ui.ocPop === 'fleet' ? null : 'fleet';
+    const fpop = $('a3d-oc-fleet-pop'); if (fpop) fpop.classList.toggle('open', a3d.ui.ocPop === 'fleet');
+    const pop = $('a3d-oc-pop'); if (pop) pop.classList.remove('open');
+    fl.classList.toggle('on', a3d.ui.ocPop === 'fleet');
+    $('a3d-oc-views').classList.remove('on');
+  };
+  oc.querySelectorAll('[data-ocfleet]').forEach(b => {
+    b.onclick = () => {
+      a3d.fleetAircraftId = b.dataset.ocfleet;
+      a3d.ui.ocPop = null;
+      const fpop = $('a3d-oc-fleet-pop'); if (fpop) fpop.classList.remove('open');
+      if (fl) { fl.classList.remove('on'); const lb = fl.querySelector('.a3d-oc-lb'); if (lb) lb.textContent = a3d.fleetAircraftId; }
+      const sel = $('a3d-fleet-sel'); if (sel) sel.value = a3d.fleetAircraftId;
+      oc.querySelectorAll('[data-ocfleet]').forEach(x => x.classList.toggle('on', x.dataset.ocfleet === a3d.fleetAircraftId));
+    };
+  });
+  const st = $('a3d-oc-set'); if (st) st.onclick = () => {
+    a3d.ui.settings = !a3d.ui.settings;
+    a3d.ui.views = false;
+    st.classList.toggle('on', a3d.ui.settings);
+    const ds = $('a3d-drawer-settings'); if (ds) ds.classList.toggle('open', a3d.ui.settings);
+    const dv = $('a3d-drawer-views'); if (dv) dv.classList.remove('open');
+  };
+  const br = $('a3d-oc-bar'); if (br) br.onclick = () => {
+    a3d.ui.bar = a3d.ui.bar === false;
+    saveOcPrefs();
+    br.classList.toggle('on', a3d.ui.bar !== false);
+    const mc = document.querySelector('#screen-airport3d .a3d-main-card');
+    if (mc) mc.classList.toggle('bar-hidden', a3d.expanded && a3d.ui.bar === false);
+  };
 }
 if (typeof window !== 'undefined' && !window.__a3dImmersiveWired) {
   window.__a3dImmersiveWired = true;
@@ -1406,7 +1718,7 @@ if (typeof window !== 'undefined' && !window.__a3dImmersiveWired) {
 }
 
 // Views shown to beginners (Pro shows every camera)
-const BASIC_VIEWS = ['flight_follow', 'marshal_rear', 'marshaller', 'pilot', 'orbit', 'top', 'gse_cab'];
+const BASIC_VIEWS = ['flight_follow', 'free', 'marshal_rear', 'marshaller', 'pilot', 'orbit', 'top', 'gse_cab'];
 
 // Collapsible side panel whose open/closed state survives re-renders
 function panel(id, title, body, defaultOpen = true) {
@@ -1496,7 +1808,17 @@ export function renderAirport3dUI() {
   const fac = A3D_FACILITIES.find(f => f.id === a3d.selectedFacility) || A3D_FACILITIES[0];
   const curVp = A3D_VIEWPOINTS.find(v => v.id === a3d.camMode) || A3D_VIEWPOINTS[0];
 
-  mount.innerHTML = `
+  const resumeBanner = (appState.a3dResume && !a3d._resumeHandled) ? `
+    <div id="a3d-resume-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1.5px solid var(--accent);font-size:13px;">
+      <span>🔄 ${t('前回の3Dシミュレーションの続きから再開しますか？', 'Tiếp tục mô phỏng 3D từ vị trí lần trước?', 'Resume 3D simulation where you left off?')} (${appState.a3dResume.fleetAircraftId} · ${appState.a3dResume.subtab})</span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm btn-primary" id="a3d-resume-yes">▶ ${t('再開する', 'Tiếp tục', 'Resume')}</button>
+        <button class="btn btn-sm" id="a3d-resume-no">✕ ${t('最初から', 'Từ đầu', 'Fresh start')}</button>
+      </div>
+    </div>
+  ` : '';
+
+  mount.innerHTML = `${resumeBanner}
     <div class="subtabs">
       <button class="subtab ${isFlight ? 'active' : ''}" data-st="flight">${t('1. 離着陸・地上スタッフ連携 (Three.js PBR)', '1. Cất/Hạ cánh & Nhân viên (Three.js PBR)', '1. Flight Cycle & Ground Crew (Three.js PBR)')}</button>
       <button class="subtab ${isDrive ? 'active' : ''}" data-st="drive">${t(`2. NGOセントレア構内運転実習 (${appState.airport3dSolved.length}/3)`, `2. Thực hành Lái xe NGO Centrair (${appState.airport3dSolved.length}/3)`, `2. NGO Centrair Airside Driving (${appState.airport3dSolved.length}/3)`)}</button>
@@ -1527,10 +1849,29 @@ export function renderAirport3dUI() {
                 <select id="a3d-dolly-type-sel" class="a3d-select" title="${t('ドーリー種別', 'Loại Dolly', 'Dolly Type')}">
                   ${Object.values(DOLLY_TYPES).map(d => `<option value="${d.id}" ${a3d.dollyType === d.id ? 'selected' : ''}>${t(d.nameJa, d.nameVi, d.nameEn)}</option>`).join('')}
                 </select>
+                <select id="a3d-dolly-count-sel" class="a3d-select" title="${t('牽引台数', 'Số lượng toa kéo', 'Towed Units Count')}">
+                  ${(() => {
+                    const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
+                    if ((a3d.dollyCount || 1) > maxT) a3d.dollyCount = maxT;
+                    return Array.from({ length: maxT }, (_, i) => i + 1).map(n =>
+                      `<option value="${n}" ${(a3d.dollyCount || 1) === n ? 'selected' : ''}>${n}${t('台', ' toa', 'u')}</option>`
+                    ).join('');
+                  })()}
+                </select>
                 <select id="a3d-dolly-load-sel" class="a3d-select" title="${t('積載重量（軽／重）', 'Tải trọng (Nhẹ/Nặng)', 'Load Mass (Light/Heavy)')}">
                   <option value="loaded" ${a3d.dollyLoad === 'loaded' ? 'selected' : ''}>📦 ${t('実車 (重)', 'Đầy tải (Nặng)', 'Loaded (Heavy)')}</option>
                   <option value="empty" ${a3d.dollyLoad === 'empty' ? 'selected' : ''}>🪶 ${t('空車 (軽)', 'Rỗng (Nhẹ)', 'Empty (Light)')}</option>
                 </select>
+                <span id="a3d-dolly-max-note" style="font-size:12px;color:var(--text-secondary);white-space:nowrap;">
+                  ${(() => {
+                    const sp = DOLLY_TYPES[a3d.dollyType] || DOLLY_TYPES.ake;
+                    const cnt = a3d.coupledDolly ? a3d.coupledDolly.count : (a3d.dollyCount || 1);
+                    const grp = (a3d.dollyType === 'bulk' && cnt > 3)
+                      ? ` · <strong>${t(`グループA: 1–3 / グループB: 4–${cnt}`, `Nhóm A: 1–3 · Nhóm B: 4–${cnt}`, `Group A: 1–3 · Group B: 4–${cnt}`)}</strong>`
+                      : '';
+                    return `${t(sp.maxTowSourceJa, sp.maxTowSourceVi, sp.maxTowSourceEn)}${grp}`;
+                  })()}
+                </span>
                 <button class="btn btn-sm ${a3d.coupledDolly ? 'btn-danger-outline' : 'btn-primary'}" id="a3d-btn-couple" title="Key: C">${a3d.coupledDolly ? `⛓‍💥 ${t('切離(C)', 'Tháo(C)', 'Uncouple(C)')}` : `🔗 ${t('連結(C)', 'Nối(C)', 'Couple(C)')}`}</button>
                 <button class="btn btn-sm" id="a3d-btn-yubi" title="Key: Y">👉 ${t('指差呼称(Y)', 'Chỉ tay hô(Y)', 'Yoshi!(Y)')}</button>
                 <span class="pro-only" style="display:contents;">
@@ -1627,6 +1968,14 @@ export function renderAirport3dUI() {
               </div>
             ` : ''}
             ${renderOnStageControls(isFlight, isDrive)}
+            <div class="a3d-free-hud" id="a3d-free-hud" style="display:${a3d.camMode === 'free' ? 'flex' : 'none'};">
+              <div class="a3d-free-joy" id="a3d-free-joy" aria-label="${t('移動ジョイスティック', 'Joystick di chuyển', 'Move Joystick')}"><div class="a3d-free-knob" id="a3d-free-knob"></div></div>
+              <div class="a3d-free-btns">
+                <button class="btn btn-sm" id="a3d-free-mode-btn" title="${t('徒歩/ドローン切替 (F)', 'Đổi Đi bộ / Drone (F)', 'Toggle Walk / Drone (F)')}">${a3d.freeCam.mode === 'walk' ? '🚶' : '🚁'}</button>
+                <button class="btn btn-sm" id="a3d-free-up" aria-label="Up">▲</button>
+                <button class="btn btn-sm" id="a3d-free-dn" aria-label="Down">▼</button>
+              </div>
+            </div>
           </div>
 
           ${isFlight ? `<div class="phase-strip" id="a3d-phase-strip"></div><div class="radio-bar pro-only" id="a3d-radio-bar"></div>` : ''}
@@ -1669,6 +2018,7 @@ export function renderAirport3dUI() {
             <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
               ${[
                 ['SC5', t('🅿 SC5: トレーラー牽引バック車庫入れ実習（大型牽引・逆ハンドル練習）', '🅿 SC5: Luyện kéo rơ-moóc lùi vô chuồng BAY 01 (Như lái xe đầu kéo — đánh lái ngược)', '🅿 SC5: Semi-Trailer Reverse Bay Parking Drill (Articulated Counter-Steer)')],
+                ['SC6', t('🧹 SC6: 空ドーリー回収・集積ミッション（8台・上限厳守）', '🧹 SC6: Nhiệm vụ Dọn Dolly rỗng (Gom 8 xe về Bãi Dolly)', '🧹 SC6: Empty Dolly Sweep Mission (Collect 8 to Dolly Pool)')],
                 ['SC1', t('SC1: 航空機プッシュバック・自走アウト待機（地上監視員の停止合図）', 'SC1: Máy bay sắp đẩy lùi / tự chạy ra — Dừng chờ hiệu lệnh Giám sát viên', 'SC1: Aircraft Pushback / Self-Taxi-Out — Hold for Ground Spotter')],
                 ['SC2', t('SC2: サービスレーン横断・通過後100mブラスト待機', 'SC2: Băng qua Service Lane — Đợi tàu bay đi xa ≥100m tránh Jet Blast', 'SC2: Service Lane Crossing — Wait ≥100m Behind Passing Aircraft')],
                 ['SC3', t('SC3: 24時間エンジン試運転（チョーク有＋赤灯）＆ #71ブラスト警戒', 'SC3: Thử nổ động cơ 24h (còn chèn bánh + đèn đỏ) & Cảnh báo #71', 'SC3: 24h Engine Run-Up (Chocks In + Red Beacon) & #71 Blast Caution')],
@@ -1716,6 +2066,30 @@ export function renderAirport3dUI() {
       </div>
     </div>
   `;
+
+  const resYes = document.getElementById('a3d-resume-yes');
+  if (resYes) resYes.onclick = () => {
+    const r = appState.a3dResume;
+    a3d._resumeHandled = true;
+    if (r) {
+      a3d.subtab = r.subtab || 'flight';
+      a3d.flightPhaseIdx = r.flightPhaseIdx ?? 0;
+      a3d.flightProgress = r.flightProgress ?? 0;
+      a3d.fleetAircraftId = r.fleetAircraftId || 'A320';
+      a3d.camMode = r.camMode || 'flight_follow';
+      if (r.veh) { a3d.veh.x = r.veh.x; a3d.veh.z = r.veh.z; a3d.veh.heading = r.veh.heading; }
+      if (r.missionId) a3d.missionId = r.missionId;
+    }
+    renderAirport3dUI();
+  };
+  const resNo = document.getElementById('a3d-resume-no');
+  if (resNo) resNo.onclick = () => {
+    a3d._resumeHandled = true;
+    appState.a3dResume = null;
+    saveState();
+    const bar = document.getElementById('a3d-resume-bar');
+    if (bar) bar.remove();
+  };
 
   mount.querySelectorAll('[data-st]').forEach(b => { b.onclick = () => openA3dSubtab(b.dataset.st); });
   {
@@ -1829,18 +2203,38 @@ export function renderAirport3dUI() {
     if (dlSel) {
       dlSel.onchange = e => {
         a3d.dollyLoad = e.target.value;
+        const spec = DOLLY_TYPES[a3d.dollyType] || DOLLY_TYPES.ake;
+        const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
+        if ((a3d.dollyCount || 1) > maxT) {
+          const prev = a3d.dollyCount;
+          a3d.dollyCount = maxT;
+          a3d.dollyChain = null;
+          if (a3d.coupledDolly && a3d.coupledDolly.count > maxT) a3d.coupledDolly.count = maxT;
+          a3dAudio.playBeep(360, 0.22);
+          logA3d(
+            'warn',
+            `⚠ 実車切替により牽引台数を ${prev}台 → ${maxT}台 へ自動調整しました（${spec.maxTowSourceJa}）`,
+            `⚠ Đã tự hạ số toa từ ${prev} → ${maxT} do chuyển sang Đầy tải (${spec.maxTowSourceVi})`,
+            `⚠ Auto-clamped towed count ${prev} → ${maxT} for Loaded mode (${spec.maxTowSourceEn})`
+          );
+          renderAirport3dUI();
+          return;
+        }
         logA3d(
           'info',
           a3d.dollyLoad === 'loaded' ? '📦 積載モード: 実車（重）— 制動距離延長＆遠心力増大' : '🪶 積載モード: 空車（軽）— 後部ドーリーが振られやすい状態',
           a3d.dollyLoad === 'loaded' ? '📦 Chế độ Đầy tải (Nặng) — Gia tốc chậm, quãng phanh dài hơn' : '🪶 Chế độ Rỗng (Nhẹ) — Đuôi Dolly dễ nảy & quăng hơn khi cua nhanh',
           a3d.dollyLoad === 'loaded' ? '📦 Load Mode: Loaded (Heavy) — Longer braking distance & high inertia' : '🪶 Load Mode: Empty (Light) — Rear dollies whip/fishtail easily in sharp turns'
         );
+        renderAirport3dUI();
       };
     }
     const dtSel = document.getElementById('a3d-dolly-type-sel');
     if (dtSel) {
       dtSel.onchange = e => {
         a3d.dollyType = e.target.value;
+        const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
+        if ((a3d.dollyCount || 1) > maxT) a3d.dollyCount = maxT;
         if (a3d.coupledDolly) a3d.coupledDolly.type = a3d.dollyType;
         if (a3d.dollyType === 'semi') {
           a3d.ngoVehMode = 'backing';
@@ -1852,6 +2246,30 @@ export function renderAirport3dUI() {
         renderAirport3dUI();
       };
     }
+    const dcSel = document.getElementById('a3d-dolly-count-sel');
+    if (dcSel) {
+      dcSel.onchange = e => {
+        const req = Number(e.target.value);
+        const spec = DOLLY_TYPES[a3d.dollyType] || DOLLY_TYPES.ake;
+        const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
+        if (req > maxT) {
+          a3dAudio.playBeep(320, 0.25);
+          logA3d('danger',
+            `🚫 牽引上限超過（${req}台 > 上限${maxT}台）：${spec.maxTowSourceJa}`,
+            `🚫 Quá giới hạn kéo (${req} toa > tối đa ${maxT} toa): ${spec.maxTowSourceVi}`,
+            `🚫 Exceeds max tow limit (${req} > ${maxT}): ${spec.maxTowSourceEn}`
+          );
+          dcSel.value = String(a3d.dollyCount || Math.min(3, maxT));
+          return;
+        }
+        a3d.dollyCount = req;
+        a3d.dollyChain = null;
+        a3d.ngoVehMode = a3d.dollyType === 'semi' ? 'backing' : 'towing';
+        renderAirport3dUI();
+      };
+    }
+    const swBtn = document.getElementById('a3d-btn-dolly-sweep');
+    if (swBtn) swBtn.onclick = () => startDollySweepMission(a3d.dollyType === 'semi' ? 'bulk' : a3d.dollyType);
     const cBtn = document.getElementById('a3d-btn-couple');
     if (cBtn) cBtn.onclick = () => toggleCoupleDolly();
     const yBtn = document.getElementById('a3d-btn-yubi');
@@ -1866,6 +2284,10 @@ export function renderAirport3dUI() {
         if (sc === 'SC5') {
           resetBackingScenario();
           renderAirport3dUI();
+          return;
+        }
+        if (sc === 'SC6') {
+          startDollySweepMission(a3d.dollyType === 'semi' ? 'bulk' : a3d.dollyType);
           return;
         }
         a3d.ngoDriveScenario = sc;
@@ -1935,27 +2357,74 @@ export function renderAirport3dUI() {
     if (!a3d.dragging) {
       if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 6) return;
       a3d.dragging = true;
-      enterOrbitFromCurrentCamera();
+      if (a3d.camMode !== 'free') enterOrbitFromCurrentCamera();
       a3d.lastMouse = { x: e.clientX, y: e.clientY };
       return;
     }
     const dx = e.clientX - a3d.lastMouse.x, dy = e.clientY - a3d.lastMouse.y;
     a3d.lastMouse = { x: e.clientX, y: e.clientY };
-    a3d.cam.yaw -= dx * 0.008;
-    a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+    if (a3d.camMode === 'free') {
+      a3d.freeCam.yaw -= dx * 0.006;
+      a3d.freeCam.pitch = Math.max(-1.35, Math.min(1.35, a3d.freeCam.pitch - dy * 0.005));
+    } else {
+      a3d.cam.yaw -= dx * 0.008;
+      a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+    }
   };
   canvas.onmouseup = () => { pointerDown = false; a3d.dragging = false; };
   canvas.onmouseleave = () => { pointerDown = false; a3d.dragging = false; };
   canvas.onwheel = e => {
     e.preventDefault();
+    if (a3d.camMode === 'free') {
+      a3d.freeCam.speedMul = Math.max(0.3, Math.min(4.0, (a3d.freeCam.speedMul || 1.0) * (e.deltaY < 0 ? 1.15 : 0.87)));
+      return;
+    }
     if (a3d.subtab === 'drive' && (a3d.camMode === 'chase' || a3d.camMode === 'backing' || a3d.camMode === 'top')) {
       a3d.driveZoom = Math.max(0.55, Math.min(2.6, (a3d.driveZoom || 1.0) + e.deltaY * 0.0012));
       return;
     }
     enterOrbitFromCurrentCamera();
     const factor = e.deltaY > 0 ? 1.12 : 0.89;
-    a3d.cam.dist = Math.max(8, Math.min(3800, a3d.cam.dist * factor));
+    const maxDist = (typeof window !== 'undefined' && window.innerWidth <= 900) ? 1500 : 3800;
+    a3d.cam.dist = Math.max(8, Math.min(maxDist, a3d.cam.dist * factor));
   };
+
+  // Wire Free-move touch joystick + Walk/Drone & Up/Down buttons
+  const fJoy = document.getElementById('a3d-free-joy');
+  const fKnob = document.getElementById('a3d-free-knob');
+  if (fJoy && fKnob) {
+    const setJoy = (cx, cy) => {
+      const r = fJoy.getBoundingClientRect();
+      const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      const maxR = r.width * 0.36;
+      const dist = Math.hypot(dx, dy);
+      const nx = dist > maxR ? (dx / dist) * maxR : dx;
+      const ny = dist > maxR ? (dy / dist) * maxR : dy;
+      fKnob.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`;
+      a3d.freeCam.joyX = nx / maxR;
+      a3d.freeCam.joyY = ny / maxR;
+    };
+    const resetJoy = () => { fKnob.style.transform = 'translate(0,0)'; a3d.freeCam.joyX = 0; a3d.freeCam.joyY = 0; };
+    fJoy.ontouchstart = e => { e.stopPropagation(); e.preventDefault(); setJoy(e.touches[0].clientX, e.touches[0].clientY); };
+    fJoy.ontouchmove = e => { e.stopPropagation(); e.preventDefault(); setJoy(e.touches[0].clientX, e.touches[0].clientY); };
+    fJoy.ontouchend = resetJoy;
+    fJoy.ontouchcancel = resetJoy;
+  }
+  const fMode = document.getElementById('a3d-free-mode-btn');
+  if (fMode) fMode.onclick = () => {
+    a3d.freeCam.mode = a3d.freeCam.mode === 'walk' ? 'drone' : 'walk';
+    a3d.freeCam.y = a3d.freeCam.mode === 'walk' ? 1.7 : Math.max(8, a3d.freeCam.y);
+    fMode.textContent = a3d.freeCam.mode === 'walk' ? '🚶' : '🚁';
+  };
+  const bindHold = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const on = e => { e.preventDefault(); a3d.freeCam.keys[key] = true; };
+    const off = () => { a3d.freeCam.keys[key] = false; };
+    el.onmousedown = on; el.onmouseup = off; el.onmouseleave = off; el.ontouchstart = on; el.ontouchend = off;
+  };
+  bindHold('a3d-free-up', 'up');
+  bindHold('a3d-free-dn', 'down');
 
   renderIncidentOverlay();
   // Touch orbit (1-finger >= 6px) + pinch zoom (2-finger) for iPhone / iPad
@@ -1982,15 +2451,20 @@ export function renderAirport3dUI() {
       if (!a3d.dragging) {
         if (Math.hypot(e.touches[0].clientX - touchStart.x, e.touches[0].clientY - touchStart.y) < 6) return;
         a3d.dragging = true;
-        enterOrbitFromCurrentCamera();
+        if (a3d.camMode !== 'free') enterOrbitFromCurrentCamera();
         a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         return;
       }
       const dx = e.touches[0].clientX - a3d.lastMouse.x;
       const dy = e.touches[0].clientY - a3d.lastMouse.y;
       a3d.lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      a3d.cam.yaw -= dx * 0.008;
-      a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+      if (a3d.camMode === 'free') {
+        a3d.freeCam.yaw -= dx * 0.006;
+        a3d.freeCam.pitch = Math.max(-1.35, Math.min(1.35, a3d.freeCam.pitch - dy * 0.005));
+      } else {
+        a3d.cam.yaw -= dx * 0.008;
+        a3d.cam.pitch = Math.max(-1.2, Math.min(1.48, a3d.cam.pitch + dy * 0.006));
+      }
     } else if (e.touches.length === 2 && pinchDist > 0) {
       const d = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
@@ -1999,7 +2473,8 @@ export function renderAirport3dUI() {
       const ratio = pinchDist / Math.max(10, d);
       pinchDist = d;
       enterOrbitFromCurrentCamera();
-      a3d.cam.dist = Math.max(8, Math.min(3800, a3d.cam.dist * ratio));
+      const maxDist = (typeof window !== 'undefined' && window.innerWidth <= 900) ? 1500 : 3800;
+      a3d.cam.dist = Math.max(8, Math.min(maxDist, a3d.cam.dist * ratio));
     }
   };
   canvas.ontouchend = () => { touchDown = false; a3d.dragging = false; pinchDist = 0; };
