@@ -182,23 +182,21 @@ export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fus
   const wingRootLeadZ = halfL * 0.36;
   const wingTipLeadZ = -halfSpan * 0.12 + 2.4;
   const wingTipTrailZ = -halfSpan * 0.32 - 4.8;
-  const wingRootTrailZ = -halfL * 0.24 - 2.2;
-  const tailEndZ = -(halfL + 4.5);   // Open rear toward taxilane / ABL!
+  // Straight-back full-wingspan ERA corridor: NO inward notch behind the wings!
+  // Extends >= 30m behind wing trailing edge (and past tail) so NO GSE can ever sit in the wing-sweep path
+  // during taxi-in or pushback, keeping the entire approach corridor 100% obstacle-free.
+  const rearClearZ = Math.min(-(halfL + 4.5), wingTipTrailZ - 30.0);
 
   return [
-    [ bodyW,          tailEndZ],       // 0: Port (+X) rear tail end (OPEN BACK)
-    [ bodyW,          wingRootTrailZ], // 1: Port aft fuselage waist
-    [ wingW,          wingTipTrailZ],  // 2: Port wingtip trailing corner
-    [ wingW,          wingTipLeadZ],   // 3: Port wingtip leading corner
-    [ bodyW,          wingRootLeadZ],  // 4: Port forward fuselage shoulder (swept leading edge!)
-    [ noseShoulderW,  noseShoulderZ],  // 5: Port nose shoulder
-    [ 0,              noseApexZ],      // 6: Nose Diamond Chevron Apex (︿)
-    [-noseShoulderW,  noseShoulderZ],  // 7: Starboard (-X) nose shoulder
-    [-bodyW,          wingRootLeadZ],  // 8: Starboard forward fuselage shoulder
-    [-wingW,          wingTipLeadZ],   // 9: Starboard wingtip leading corner
-    [-wingW,          wingTipTrailZ],  // 10: Starboard wingtip trailing corner
-    [-bodyW,          wingRootTrailZ], // 11: Starboard aft fuselage waist
-    [-bodyW,          tailEndZ]        // 12: Starboard rear tail end (OPEN BACK)
+    [ wingW,          rearClearZ],     // 0: Port (+X) rear open corridor end (full wing-sweep width)
+    [ wingW,          wingTipLeadZ],   // 1: Port wingtip leading corner
+    [ bodyW,          wingRootLeadZ],  // 2: Port forward fuselage shoulder (swept leading edge)
+    [ noseShoulderW,  noseShoulderZ],  // 3: Port nose shoulder
+    [ 0,              noseApexZ],      // 4: Nose Diamond Chevron Apex (︿)
+    [-noseShoulderW,  noseShoulderZ],  // 5: Starboard (-X) nose shoulder
+    [-bodyW,          wingRootLeadZ],  // 6: Starboard forward fuselage shoulder
+    [-wingW,          wingTipLeadZ],   // 7: Starboard wingtip leading corner
+    [-wingW,          rearClearZ]      // 8: Starboard (-X) rear open corridor end (OPEN BACK)
   ];
 }
 
@@ -321,19 +319,19 @@ function populateTextbookSpotMarkings(group, opts = {}) {
     addSeg(a[0], a[1], b[0], b[1], 0.46, redEraMat, 0.014);
   }
   // Small outward terminal flare ticks at open rear ends (per textbook diagram!)
+  const lastIdx = eraPts.length - 1;
   addSeg(eraPts[0][0], eraPts[0][1], eraPts[0][0] + 2.4, eraPts[0][1], 0.46, redEraMat, 0.014);
-  addSeg(eraPts[12][0], eraPts[12][1], eraPts[12][0] - 2.4, eraPts[12][1], 0.46, redEraMat, 0.014);
+  addSeg(eraPts[lastIdx][0], eraPts[lastIdx][1], eraPts[lastIdx][0] - 2.4, eraPts[lastIdx][1], 0.46, redEraMat, 0.014);
 
-  // 3. White-Dashed ESA (機材待機区域 — Equipment Staging Areas) OUTSIDE the Red ERA Line!
+  // 3. White-Dashed ESA (機材待機区域 — Equipment Staging Areas) STRICTLY FORWARD OF WINGS & OUTSIDE RED ERA!
+  // NEVER place rear ESA bays inside the wing-sweep / taxi-in corridor behind the wings.
   const bodyW = fuseR + 6.8;
   const wingW = halfSpan + 3.8;
-  // Starboard-Forward ESA (GPU, Catering, Fwd Cargo Loader + Dollies)
-  addDashedRect(-(wingW - 1.0), halfL * 0.44, -(bodyW + 2.5), halfL + 7.5, whiteLineMat);
-  // Starboard-Aft ESA (Aft Cargo Loader, Bulk Belt, Hydrant Servicer, Lavatory)
-  addDashedRect(-(wingW - 1.0), -(halfL + 3.5), -(bodyW + 2.5), -halfSpan * 0.34 - 6.2, whiteLineMat);
-  // Port-Forward ESA (Pushback Tug / Stairs) & Port-Aft ESA (Cabin Cleaning / Potable Water)
-  addDashedRect(bodyW + 2.5, halfL + 1.5, bodyW + 14.5, halfL + 9.5, whiteLineMat);
-  addDashedRect(bodyW + 2.5, -(halfL + 3.5), wingW - 2.0, -halfSpan * 0.34 - 6.2, whiteLineMat);
+  const fwdEsaZMin = Math.max(halfL * 0.48, halfL * 0.36 + 3.5);
+  // Starboard-Forward ESA (ahead of right wing leading edge, outside red ERA)
+  addDashedRect(-(wingW + 10.0), fwdEsaZMin, -(bodyW + 2.5), halfL + 10.5, whiteLineMat);
+  // Port-Forward ESA (ahead of left wing & PBB zone, outside red ERA)
+  addDashedRect(bodyW + 2.5, halfL + 1.5, wingW + 6.0, halfL + 10.5, whiteLineMat);
 
   // 4. Port (+X) PBB Red Cross-Hatched Movement Zone (PBB稼働区域) + White [ ] Standby Box (PBB待機位置)
   if (hasPbb) {
@@ -1159,107 +1157,117 @@ export class TurnaroundScene3D {
       };
     };
 
-    const stbdFwdEsaX = -(bodyW + 6.5);
-    const stbdOuterEsaX = -(wingW - 4.8);
-    const portFwdEsaX = bodyW + 8.5;
-    const portAftEsaX = bodyW + 7.5;
+    // All GSE staged strictly in Forward-of-Wing ESA bays (z >= wingRootLeadZ + 3.5, outside red ERA).
+    // Aft-docking vehicles route wide around the wingtips (clearX = ±(halfSpan + 5.8)) ONLY after chocks & beacon OFF.
+    const stbdInnerX = -(bodyW + 6.0);
+    const stbdMidX = -(bodyW + 13.5);
+    const stbdOuterX = -(wingW + 4.5);
+    const portInnerX = bodyW + 6.5;
+    const portOuterX = bodyW + 15.0;
+    const clearStbdX = -(halfSpan + 5.8);
+    const clearPortX = halfSpan + 5.8;
+    const fwdZTop = halfL + 8.0;
+    const fwdZMid = Math.max(halfL * 0.62, halfL * 0.36 + 5.5);
+    const fwdZLow = Math.max(halfL * 0.48, halfL * 0.36 + 3.8);
 
     // Only spawn Passenger Stairs on remote/LCC non-PBB stands!
     if (!hasPbb) {
       registerGse('stairsL1', 'stairs', ap.doorL1.y, [
-        { x: portFwdEsaX, z: halfL + 5.2 },
-        { x: ap.doorL1.x + 9.2, z: ap.doorL1.z }, // 5m brake-check point
+        { x: portInnerX, z: halfL + 4.8 },
+        { x: ap.doorL1.x + 9.2, z: ap.doorL1.z },
         { x: ap.doorL1.x + 3.55, z: ap.doorL1.z }
       ], -Math.PI / 2, { stageYaw: -Math.PI / 2 });
     }
 
     // GPU Cart -> Starboard Nose (gpuPort)
     registerGse('gpu', 'gpu', ap.gpuPort.y, [
-      { x: stbdFwdEsaX, z: halfL + 5.8 },
+      { x: stbdInnerX, z: fwdZTop },
       { x: -(fuseR + 6.8), z: ap.gpuPort.z + 2.8 },
       { x: -(fuseR + 3.2), z: ap.gpuPort.z + 1.2 }
     ], Math.PI * 0.36, { stageYaw: Math.PI * 0.5 });
 
-    // Catering Food Loader (フード・ローダー) -> Starboard Forward Galley Door R1 (perpendicular rotY = +PI/2!)
+    // Catering Food Loader -> Starboard Forward Galley Door R1
     registerGse('cateringR1', 'catering', ap.doorR1.y, [
-      { x: stbdOuterEsaX, z: halfL + 4.8 },
-      { x: ap.doorR1.x - 9.2, z: ap.doorR1.z }, // 5m brake-check point!
+      { x: stbdInnerX, z: fwdZTop - 4.2 },
+      { x: ap.doorR1.x - 9.2, z: ap.doorR1.z },
       { x: ap.doorR1.x - 3.72, z: ap.doorR1.z }
-    ], Math.PI / 2, { stageYaw: 0 });
+    ], Math.PI / 2, { stageYaw: Math.PI / 2 });
 
-    // Cabin Cleaning Lift Truck (キャビン・サービス・カー) -> Port Aft Door L4 (perpendicular rotY = -PI/2!)
+    // Cabin Cleaning Lift Truck -> Port Aft Door L4 (staged in Port-Forward ESA, routes around Port wingtip!)
     registerGse('cabinCleanL4', 'cabinClean', ap.doorL4.y, [
-      { x: portAftEsaX, z: -(halfL - 2.0) },
-      { x: ap.doorL4.x + 9.2, z: ap.doorL4.z },
+      { x: portOuterX, z: halfL + 5.2 },
+      { x: clearPortX, z: halfL + 5.2 },
+      { x: clearPortX, z: ap.doorL4.z },
       { x: ap.doorL4.x + 3.72, z: ap.doorL4.z }
-    ], -Math.PI / 2, { stageYaw: 0 });
+    ], -Math.PI / 2, { stageYaw: -Math.PI / 2 });
 
-    // Forward Cargo Loader (High-Lift ULD Loader for B789/B77W/A321, Belt Loader for B738) -> cargoFwd
+    // Forward Cargo Loader -> cargoFwd
     const cargoKind = ap.cargoFwd.gseKind || 'belt';
     const fwdDockDist = cargoKind === 'highloader' ? 4.15 : 3.35;
     registerGse('cargoFwd', cargoKind, ap.cargoFwd.y, [
-      { x: stbdFwdEsaX - 4.0, z: halfL * 0.58 },
-      { x: ap.cargoFwd.x - 9.5, z: ap.cargoFwd.z }, // 5m brake-check point!
+      { x: stbdInnerX, z: fwdZMid },
+      { x: ap.cargoFwd.x - 9.5, z: ap.cargoFwd.z },
       { x: ap.cargoFwd.x - fwdDockDist, z: ap.cargoFwd.z }
     ], Math.PI / 2, { stageYaw: Math.PI / 2, uldCode: spec.uldCode });
 
-    // TT Tractor + 2 Container Dollies driving U-Loop to transfer ULDs behind Fwd Loader (never reversing at aircraft!)
+    // TT Tractor + 2 Container Dollies behind Fwd Loader
     if (cargoKind === 'highloader') {
       registerGse('dollyFwd', 'dolly_train', 1.0, [
-        { x: stbdOuterEsaX, z: halfL * 0.72 },
+        { x: stbdMidX, z: fwdZTop - 1.0 },
         { x: ap.cargoFwd.x - 11.5, z: ap.cargoFwd.z + 6.0 },
         { x: ap.cargoFwd.x - 9.8, z: ap.cargoFwd.z - 0.5 }
       ], 0, { stageYaw: 0 });
     }
 
-    // Aft Cargo Loader -> cargoAft (behind right wing)
+    // Aft Cargo Loader -> cargoAft (staged in Starboard-Forward ESA, routes around Starboard wingtip!)
     registerGse('cargoAft', cargoKind, ap.cargoAft.y, [
-      { x: stbdOuterEsaX, z: -(halfSpan * 0.36 + 8.0) },
-      { x: ap.cargoAft.x - 9.5, z: ap.cargoAft.z },
+      { x: stbdMidX, z: fwdZLow + 1.0 },
+      { x: clearStbdX, z: fwdZLow + 1.0 },
+      { x: clearStbdX, z: ap.cargoAft.z },
       { x: ap.cargoAft.x - fwdDockDist, z: ap.cargoAft.z }
     ], Math.PI / 2, { stageYaw: Math.PI / 2, uldCode: spec.uldCode });
 
-    // Aft Bulk Belt Loader (バルク室ベルト・ローダー) + TT Baggage Cart Train -> bulkDoor!
+    // Aft Bulk Belt Loader + TT Baggage Cart Train -> bulkDoor (staged forward of wing, routes around wingtip!)
     registerGse('bulkBelt', 'belt', ap.bulkDoor.y, [
-      { x: stbdFwdEsaX - 2.0, z: -(halfL - 2.0) },
-      { x: ap.bulkDoor.x - 8.5, z: ap.bulkDoor.z - 1.5 },
+      { x: stbdOuterX, z: fwdZTop - 3.5 },
+      { x: clearStbdX, z: ap.bulkDoor.z - 1.5 },
       { x: ap.bulkDoor.x - 3.35, z: ap.bulkDoor.z - 0.6 }
     ], Math.PI * 0.44, { stageYaw: Math.PI / 2 });
 
     registerGse('dollyBulk', 'dolly_train', 1.0, [
-      { x: stbdOuterEsaX, z: -(halfL + 0.5) },
-      { x: ap.bulkDoor.x - 9.2, z: ap.bulkDoor.z - 5.5 },
+      { x: stbdOuterX - 4.5, z: fwdZTop - 1.0 },
+      { x: clearStbdX, z: ap.bulkDoor.z - 5.5 },
       { x: ap.bulkDoor.x - 8.6, z: ap.bulkDoor.z - 1.2 }
     ], 0, { stageYaw: 0 });
 
-    // Hydrant Fuel Servicer -> Under Starboard Wing facing FORWARD (+Z = rotY 0 for clear forward escape path!)
+    // Hydrant Fuel Servicer -> Under Starboard Wing (staged forward of wing, routes around wingtip!)
     registerGse('fuel', 'fuel', ap.fuelPort.y, [
-      { x: -(bodyW + 4.5), z: -(halfSpan * 0.36 + 9.5) },
-      { x: ap.fuelPort.x, z: ap.fuelPort.z - 8.5 }, // 5m brake-check point!
+      { x: stbdOuterX, z: fwdZMid },
+      { x: clearStbdX, z: ap.fuelPort.z - 8.5 },
       { x: ap.fuelPort.x, z: ap.fuelPort.z + 1.85 }
     ], 0, { stageYaw: 0 });
 
-    // Lavatory Truck (Starboard Tailcone) & Potable Water Truck (Port Aft — strict hygiene separation!)
+    // Lavatory Truck (Starboard Tailcone) & Potable Water Truck (Port Aft) — staged forward of wings!
     registerGse('lav', 'lav', ap.lavPort.y, [
-      { x: -(bodyW + 3.8), z: -(halfL + 1.5) },
-      { x: ap.lavPort.x - 8.2, z: ap.lavPort.z },
+      { x: stbdOuterX, z: fwdZLow },
+      { x: clearStbdX, z: ap.lavPort.z },
       { x: ap.lavPort.x - 3.35, z: ap.lavPort.z }
     ], Math.PI / 2, { stageYaw: Math.PI / 2 });
 
     registerGse('water', 'water', ap.waterPort.y, [
-      { x: portAftEsaX + 4.2, z: -(halfL + 1.0) },
-      { x: ap.waterPort.x + 8.2, z: ap.waterPort.z },
+      { x: portOuterX + 5.5, z: halfL + 5.2 },
+      { x: clearPortX, z: ap.waterPort.z },
       { x: ap.waterPort.x + 3.35, z: ap.waterPort.z }
     ], -Math.PI / 2, { stageYaw: -Math.PI / 2 });
 
     // Pushback Tractor + Towbar -> Staged in Port-Forward ESA until pushback!
     registerGse('tug', 'tug', 0.6, [
-      { x: bodyW + 6.5, z: halfL + 7.2 },
+      { x: portInnerX, z: halfL + 8.5 },
       { x: 0, z: halfL + 9.5 },
       { x: 0, z: ap.noseGear.z + 7.15 }
     ], Math.PI, { stageYaw: -Math.PI / 2 });
 
-    // 6. Articulated 3D Ground Crew Team (Marshaller, Watchmen L/R, Headset/Mechanic, Loadmaster, Guidemen, Fueler!)
+    // 6. Articulated 3D Ground Crew Team (strictly outside ERA & wing-sweep corridor during aircraft movement!)
     const addCrew = (id, role, x, z, yaw) => {
       const c = createArticulatedCrew3D(role);
       c.position.set(x, 0, z);
@@ -1268,9 +1276,9 @@ export class TurnaroundScene3D {
       this.crewActors[id] = c;
     };
     addCrew('marshaller', 'marshaller', 0, halfL + 8.8, Math.PI);
-    addCrew('watchmanL',  'watchman',   halfSpan + 3.8, -2.5, Math.PI);
-    addCrew('watchmanR',  'watchman',  -(halfSpan + 3.8), -2.5, Math.PI);
-    addCrew('headset',    'headset',   -(bodyW + 2.2), halfL + 2.5, Math.PI * 0.65);
+    addCrew('watchmanL',  'watchman',   halfSpan + 4.8, -2.5, Math.PI);
+    addCrew('watchmanR',  'watchman',  -(halfSpan + 4.8), -2.5, Math.PI);
+    addCrew('headset',    'headset',   -(bodyW + 2.8), halfL + 2.8, Math.PI * 0.65);
     addCrew('guidemanFwd','guideman',   ap.cargoFwd.x - 6.2, ap.cargoFwd.z + 3.2, -Math.PI / 2);
     addCrew('guidemanCat','guideman',   ap.doorR1.x - 5.8, ap.doorR1.z + 2.8, -Math.PI / 2);
     addCrew('loadmaster', 'loadmaster', ap.cargoFwd.x - 8.2, (ap.cargoFwd.z + ap.cargoAft.z) * 0.5, Math.PI / 2);
@@ -1601,12 +1609,12 @@ export class TurnaroundScene3D {
         c.headset.rotation.y = acYaw + Math.PI;
         animateCrewSignal(c.headset, pb > 0.02 ? 'walk_escort' : 'point_and_call', timeSec);
 
-        const [wlx, wlz] = acToSpot(halfSpan + 3.8, -2.0);
+        const [wlx, wlz] = acToSpot(halfSpan + 4.8, -2.0);
         c.watchmanL.position.set(wlx, 0, wlz);
         c.watchmanL.rotation.y = acYaw + Math.PI;
         animateCrewSignal(c.watchmanL, pb > 0.02 ? 'walk_escort' : 'watchman_clear', timeSec);
 
-        const [wrx, wrz] = acToSpot(-(halfSpan + 3.8), -2.0);
+        const [wrx, wrz] = acToSpot(-(halfSpan + 4.8), -2.0);
         c.watchmanR.position.set(wrx, 0, wrz);
         c.watchmanR.rotation.y = acYaw + Math.PI;
         animateCrewSignal(c.watchmanR, pb > 0.02 ? 'walk_escort' : 'watchman_clear', timeSec);
@@ -1617,18 +1625,18 @@ export class TurnaroundScene3D {
         c.headset.rotation.y = Math.atan2(acX - pinX, acZ - pinZ);
         animateCrewSignal(c.headset, 'bypass_pin_salute', timeSec);
 
-        // Ramp Team lines up safely along Apron edge bowing & waving off (お見送り)!
-        c.watchmanL.position.set(11.5, 0, -(halfL * 0.55));
-        c.watchmanL.rotation.y = Math.atan2(acX - 11.5, acZ + halfL * 0.55);
+        // Ramp Team lines up safely in Port-Forward ESA (strictly outside ERA & never in rear taxiway!)
+        c.watchmanL.position.set(bodyW + 5.5, 0, halfL + 4.5);
+        c.watchmanL.rotation.y = Math.atan2(acX - (bodyW + 5.5), acZ - (halfL + 4.5));
         animateCrewSignal(c.watchmanL, 'wave_off', timeSec);
 
-        c.watchmanR.position.set(8.5, 0, -(halfL * 0.55));
-        c.watchmanR.rotation.y = Math.atan2(acX - 8.5, acZ + halfL * 0.55);
+        c.watchmanR.position.set(bodyW + 8.0, 0, halfL + 4.5);
+        c.watchmanR.rotation.y = Math.atan2(acX - (bodyW + 8.0), acZ - (halfL + 4.5));
         animateCrewSignal(c.watchmanR, 'wave_off', timeSec);
       }
 
-      c.loadmaster.position.set(5.5, 0, -(halfL * 0.55));
-      c.loadmaster.rotation.y = Math.atan2(acX - 5.5, acZ + halfL * 0.55);
+      c.loadmaster.position.set(bodyW + 10.5, 0, halfL + 4.5);
+      c.loadmaster.rotation.y = Math.atan2(acX - (bodyW + 10.5), acZ - (halfL + 4.5));
       animateCrewSignal(c.loadmaster, pb > 0.78 ? 'wave_off' : 'point_and_call', timeSec);
       c.guidemanFwd.visible = false;
       c.guidemanCat.visible = false;
@@ -1643,11 +1651,11 @@ export class TurnaroundScene3D {
       c.marshaller.rotation.y = Math.PI;
       animateCrewSignal(c.marshaller, has('marshal') ? 'm_stop' : 'm_straight', timeSec);
 
-      c.watchmanL.position.set(halfSpan + 3.8, 0, -2.5);
+      c.watchmanL.position.set(halfSpan + 4.8, 0, -2.5);
       c.watchmanL.rotation.y = Math.PI;
       animateCrewSignal(c.watchmanL, 'watchman_clear', timeSec);
 
-      c.watchmanR.position.set(-(halfSpan + 3.8), 0, -2.5);
+      c.watchmanR.position.set(-(halfSpan + 4.8), 0, -2.5);
       c.watchmanR.rotation.y = Math.PI;
       animateCrewSignal(c.watchmanR, 'watchman_clear', timeSec);
 

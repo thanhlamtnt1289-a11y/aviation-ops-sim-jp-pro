@@ -483,16 +483,16 @@ export function startDollySweepMission(dollyType = 'bulk') {
     collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0,
     pool: { x: -130, z: 42, r: 15 }, done: false, score: 100
   };
-  // 8 empty dollies parked strictly outside all ERAs in valid apron/ESA positions
+  // 8 empty dollies parked strictly outside ALL ERAs and ALL aircraft taxi-in / wing-sweep corridors!
   a3d.worldDollies = [
-    { id: 'SW_1', type: dt, count: 1, x: -42,  z: 32, heading: 0, coupled: false },
-    { id: 'SW_2', type: dt, count: 1, x: -42,  z: 20, heading: 0, coupled: false },
-    { id: 'SW_3', type: dt, count: 1, x: -95,  z: 18, heading: 0, coupled: false },
-    { id: 'SW_4', type: dt, count: 1, x: -108, z: 28, heading: 0, coupled: false },
-    { id: 'SW_5', type: dt, count: 1, x: 34,   z: 24, heading: Math.PI, coupled: false },
-    { id: 'SW_6', type: dt, count: 1, x: 48,   z: 22, heading: Math.PI, coupled: false },
-    { id: 'SW_7', type: dt, count: 1, x: 145,  z: 22, heading: Math.PI, coupled: false },
-    { id: 'SW_8', type: dt, count: 1, x: 160,  z: 16, heading: Math.PI, coupled: false }
+    { id: 'SW_1', type: dt, count: 1, x: -96,  z: 34, heading: 0, coupled: false },
+    { id: 'SW_2', type: dt, count: 1, x: -108, z: 34, heading: 0, coupled: false },
+    { id: 'SW_3', type: dt, count: 1, x: -96,  z: 22, heading: 0, coupled: false },
+    { id: 'SW_4', type: dt, count: 1, x: -108, z: 22, heading: 0, coupled: false },
+    { id: 'SW_5', type: dt, count: 1, x: 34,   z: 36, heading: Math.PI, coupled: false },
+    { id: 'SW_6', type: dt, count: 1, x: 48,   z: 36, heading: Math.PI, coupled: false },
+    { id: 'SW_7', type: dt, count: 1, x: 145,  z: 34, heading: Math.PI, coupled: false },
+    { id: 'SW_8', type: dt, count: 1, x: 160,  z: 34, heading: Math.PI, coupled: false }
   ];
   const sweepMax = getEffectiveMaxTow(dt, 'empty');
   const bulkGrpNoteJa = dt === 'bulk' ? '（3台グループ単位で回収・最大3+3）' : '';
