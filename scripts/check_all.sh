@@ -19,7 +19,7 @@ fi
 
 echo "=== check_all.sh (runtime: $RUNTIME) ==="
 
-echo "[1/4] Syntax check: src/**/*.js + sw.js"
+echo "[1/5] Syntax check: src/**/*.js + sw.js"
 JS_COUNT=0
 while IFS= read -r -d '' f; do
   JS_COUNT=$((JS_COUNT + 1))
@@ -31,25 +31,59 @@ while IFS= read -r -d '' f; do
 done < <(find src -name '*.js' -print0; printf 'sw.js\0')
 echo "  [OK] $JS_COUNT JS files passed syntax check."
 
-echo "[2/4] ERA / ESA / Spot 7 standby check"
+echo "[2/5] ERA / ESA / 3-spot standby check"
 if [ "$RUNTIME" = "node" ]; then
   node scripts/check_era_standby.mjs
 else
   "$JSC" -m scripts/check_era_standby.mjs
 fi
 
-echo "[3/4] Schedule & shift role integrity check"
+echo "[3/5] Schedule & shift role integrity check"
 if [ "$RUNTIME" = "node" ]; then
   node scripts/check_schedule.mjs
 else
   "$JSC" -m scripts/check_schedule.mjs
 fi
 
-echo "[4/4] W&B shift flight-load check"
+echo "[4/5] W&B shift flight-load check"
 if [ "$RUNTIME" = "node" ]; then
   node scripts/check_wb_shift.mjs
 else
   "$JSC" -m scripts/check_wb_shift.mjs
+fi
+
+echo "[5/5] NGO real apron layout check (full mode: data + 3D scene)"
+if [ "$RUNTIME" = "node" ]; then
+  node scripts/check_ngo_layout.mjs
+else
+  "$JSC" -m -e "
+    import * as L from './src/data/ngoLayout.js';
+    import { A3D_SPOTS, A3D_OBSTACLES } from './src/data/airports.js';
+    import { getSpotEraPolygon } from './src/three3d/spotLayout.js';
+    const { NGO_FRAME: FR, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStandEraBox, ngoSegBox } = L;
+    const errs = [], ov = (a, b) => Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)) * Math.max(0, Math.min(a.z2, b.z2) - Math.max(a.z1, b.z1)), EPS = 0.5;
+    const mars = (a, b) => (a.mars || []).includes(b.no) || (b.mars || []).includes(a.no);
+    const era = Object.fromEntries(NGO_STANDS.map(s => [s.no, ngoStandEraBox(s)]));
+    const ofz = f => ngoSegBox(f, (f.ofz ?? f.width / 2) - f.width / 2);
+    for (const [id, no] of Object.entries(L.NGO_INTERACTIVE_STANDS)) {
+      const sp = A3D_SPOTS.find(s => s.id === id), st = NGO_STANDS.find(s => s.no === no);
+      if (!sp) { errs.push('missing ' + id); continue; }
+      if (Math.hypot(sp.cx - st.x, sp.cz - st.z) > 0.5) errs.push(id + ' pos mismatch');
+      if ((sp.heading ?? '+z') !== st.heading) errs.push(id + ' heading mismatch');
+      const poly = getSpotEraPolygon(sp), bb = { x1: Math.min(...poly.map(p => p[0])), x2: Math.max(...poly.map(p => p[0])), z1: Math.min(...poly.map(p => p[1])), z2: Math.max(...poly.map(p => p[1])) };
+      for (const t of NGO_TAXIWAYS) if (ov(bb, ofz(t)) > EPS) errs.push('Spot ' + no + ' ERA in ' + t.id);
+      for (const rd of NGO_ROADS) if (!(rd.throughStands || []).includes(no) && ov(bb, ngoSegBox(rd)) > EPS) errs.push('Spot ' + no + ' ERA on ' + rd.id);
+      for (const b of NGO_BUILDINGS) if (ov(bb, b) > EPS) errs.push('Spot ' + no + ' ERA in ' + b.id);
+      for (const o of NGO_STANDS) if (o.no !== no && !mars(o, st) && ov(bb, era[o.no]) > EPS) errs.push('Spot ' + no + ' ERA overlaps ' + o.no);
+    }
+    const scene = readFile('src/three3d/AirportScene3D.js');
+    if (!/from ['\"]\.\.\/data\/ngoLayout\.js['\"]/.test(scene)) errs.push('missing ngoLayout import');
+    if ((scene.match(/\[\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*,\s*'\d{1,3}[A-Z]?'/g) || []).length) errs.push('hardcoded stand marks');
+    if (/-580\b/.test(scene)) errs.push('legacy -580 runway');
+    for (const o of A3D_OBSTACLES) for (const t of NGO_TAXIWAYS) if (ov(o, ofz(t)) > EPS) errs.push('obstacle ' + o.id + ' in ' + t.id);
+    if (errs.length) { print('FAIL: ' + errs.join('; ')); throw new Error('check_ngo_layout FAILED'); }
+    print('✓ NGO layout OK — data + 3D scene');
+  "
 fi
 
 echo "=== ALL CHECKS PASSED ==="
