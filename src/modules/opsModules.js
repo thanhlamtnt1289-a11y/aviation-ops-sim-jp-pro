@@ -614,8 +614,14 @@ export function resetSafetyShiftSession() {
 export function renderSafetyModule() {
   const mount = document.getElementById('safety-mount');
   if (!mount) return;
+  const sh = appState.activeShift;
+  const activeSafetyTask = (sh && sh.phase === 'active')
+    ? (sh.tasks || []).find(tk => tk.id === sh.currentTaskId && tk.mod === 'safety' && tk.status !== 'done_ontime' && tk.status !== 'done_late')
+    : null;
+  const isShiftSafety = !!activeSafetyTask;
   const total = SAFETY_CHECKLIST_GROUPS.reduce((s, g) => s + g.items.length, 0);
   const done = Object.values(appState.safetyChecked || {}).filter(Boolean).length;
+  const sessionDone = safetySessionTicks.size;
 
   mount.innerHTML = `
     <div class="card" style="margin-bottom:14px;">
@@ -623,15 +629,20 @@ export function renderSafetyModule() {
         <div>
           <strong class="ja">${t('ランプ安全・FOD・航空法コンプライアンス チェックリスト (JCAB / SMS)', 'Checklist An toàn Sân đỗ, FOD & Luật Hàng không Nhật Bản (JCAB / SMS)', 'Ramp Safety, FOD & Japan Civil Aeronautics Act Checklist (JCAB / SMS)')}</strong>
           <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
-            ${t('指差呼称（指さし確認）を行いながら各項目をチェックしてください。', 'Thực hiện chỉ tay hô xác nhận cho từng hạng mục an toàn.', 'Verify each safety item using point-and-call confirmation.')}
+            ${isShiftSafety
+              ? t('今回のシフト点検用チェックリストです（前回のチェック状態は引き継ぎません）。4項目を指差呼称で確認してください。',
+                  'Danh sách kiểm tra riêng cho lượt ca này (không dùng lại trạng thái tick cũ). Hãy chỉ tay xác nhận 4 hạng mục.',
+                  'Fresh per-task checklist for this shift inspection (previous ticks are not reused). Verify 4 items to complete.')
+              : t('指差呼称（指さし確認）を行いながら各項目をチェックしてください。', 'Thực hiện chỉ tay hô xác nhận cho từng hạng mục an toàn.', 'Verify each safety item using point-and-call confirmation.')}
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <span class="badge ${done >= total ? 'badge-ok' : 'badge-accent'}">${done} / ${total} CHECKED</span>
-          ${appState.activeShift && appState.activeShift.phase === 'active' ? `<span class="badge badge-info">${t('今回シフト点検', 'Kiểm tra lượt này', 'Session Check')}: ${Math.min(4, safetySessionTicks.size)}/4</span>` : ''}
+          ${isShiftSafety
+            ? `<span class="badge ${sessionDone >= 4 ? 'badge-ok' : 'badge-warn'}">${t('今回シフト点検', 'Lượt kiểm tra ca này', 'This Shift Check')}: ${Math.min(4, sessionDone)} / 4</span>`
+            : `<span class="badge ${done >= total ? 'badge-ok' : 'badge-accent'}">${done} / ${total} CHECKED</span>`}
         </div>
       </div>
-      <div class="progress-bar-wrap" style="margin-top:10px;"><div class="progress-bar-fill" style="width:${Math.round((done / Math.max(1, total)) * 100)}%"></div></div>
+      <div class="progress-bar-wrap" style="margin-top:10px;"><div class="progress-bar-fill" style="width:${isShiftSafety ? Math.min(100, Math.round((sessionDone / 4) * 100)) : Math.round((done / Math.max(1, total)) * 100)}%"></div></div>
     </div>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;">
@@ -640,7 +651,7 @@ export function renderSafetyModule() {
           <div class="card-title"><span class="ja">${bi(g.groupJa, g.groupVi, g.groupEn)}</span></div>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${g.items.map(it => {
-              const checked = !!appState.safetyChecked[it.id];
+              const checked = isShiftSafety ? safetySessionTicks.has(it.id) : !!appState.safetyChecked[it.id];
               return `
                 <label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;border:1px solid ${checked ? 'var(--ok)' : 'var(--border)'};background:${checked ? 'var(--ok-soft)' : 'var(--surface-2)'};cursor:pointer;">
                   <input type="checkbox" data-saf="${it.id}" ${checked ? 'checked' : ''} style="margin-top:3px;accent-color:var(--ok);" />
@@ -656,12 +667,21 @@ export function renderSafetyModule() {
 
   mount.querySelectorAll('[data-saf]').forEach(cb => {
     cb.onchange = () => {
-      appState.safetyChecked[cb.dataset.saf] = cb.checked;
-      if (cb.checked) safetySessionTicks.add(cb.dataset.saf);
-      else safetySessionTicks.delete(cb.dataset.saf);
+      if (isShiftSafety) {
+        if (cb.checked) {
+          safetySessionTicks.add(cb.dataset.saf);
+          appState.safetyChecked[cb.dataset.saf] = true;
+        } else {
+          safetySessionTicks.delete(cb.dataset.saf);
+        }
+      } else {
+        appState.safetyChecked[cb.dataset.saf] = cb.checked;
+        if (cb.checked) safetySessionTicks.add(cb.dataset.saf);
+        else safetySessionTicks.delete(cb.dataset.saf);
+      }
       saveState();
       updateProgressBadges();
-      // T06c #5: Count ONLY items ticked during this shift task session (require >= 4 fresh ticks)
+      // T08 L4: Complete shift safety task once 4 fresh items are confirmed in this task session
       if (cb.checked && safetySessionTicks.size >= 4 && typeof window !== 'undefined' && window.__reportShiftTaskResult) {
         window.__reportShiftTaskResult('safety', null, 100, 0, null);
         safetySessionTicks.clear();
