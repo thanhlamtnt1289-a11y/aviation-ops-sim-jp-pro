@@ -350,3 +350,49 @@ Lâm đã gửi ảnh vệ tinh. Claude khớp ảnh vào tọa độ bằng 2 n
 ## 5. Câu hỏi cho Claude
 
 Ghi trong mô tả PR nếu có.
+
+---
+
+## Vòng 2: kết quả review của Claude (2026-12-02)
+
+**Đã đạt (Claude tự đo lại trên bản PR #25):**
+
+- `ngoLayout.js` và `check_ngo_layout.mjs` giống hệt bản gốc. `check_all.sh` PASS 5/5, trong đó có `✓ NGO layout OK — data + 3D scene`.
+- Ảnh top-down khớp bản vẽ mục tiêu:
+  - đủ 99 stand đúng vị trí;
+  - pier rộng khoảng 50 m;
+  - khối remote đỗ mũi đối mũi;
+  - TWY có chỗ lệch ở x = 400;
+  - khu cargo và T2 đúng.
+- Spot 14 trên pier: mũi quay vào pier, có ống lồng (PBB). Spot 7 giữ nguyên.
+- Đường taxi-in / pushback / taxi-out không đi qua ERA của stand nào.
+- `evaluateAirportZone` cho kết quả đúng: taxilane, TWY, đường băng đều CẤM; đường GSE, crossing và vành đai đều được đi; E3/E4 bị chặn khi stand trước hoặc sau đang có tàu.
+- Draw call ở góc nhìn mặc định: **6.161, so với 7.579 trên main (giảm 19 %)**, tam giác giảm 2 %.
+- Quét 156 màn (ja + en, 6 khổ màn hình): 0 tràn ngang, 0 lỗi console, 0 chữ < 12 px.
+
+**Phải sửa:**
+
+- **R1: taxilane và stand route đang vẽ thành dải nhựa tối giống TWY.**
+  - Sân đỗ Centrair là bê tông. Taxilane chỉ là **vạch tim vàng trên nền bê tông**, kèm **vạch đỏ liền 2 bên**: スポット誘導経路境界線 giữa stand route và stand / đường sau đuôi, đúng như J03-5 §01 và J03-7 §03–04.
+  - Đây là nội dung đào tạo cốt lõi: "không vượt vạch đỏ".
+  - Cách sửa:
+    - taxilane dùng vật liệu sân đỗ (không phải `twyPavQuads`), giữ vạch tim vàng;
+    - thêm vạch đỏ hai mép cho mọi `kind: 'taxilane'`, cắt khoảng trống tại các `crossing`;
+    - vạch ABL (AirportScene3D.js khoảng dòng 916–917, đang ghi cứng z −364 và −310) phải tính từ mép `Apron taxiway` trong `NGO_TAXIWAYS`, không ghi số.
+- **R2: tốc độ service lane.**
+  - `evaluateAirportZone` đang trả 15 km/h. Giáo trình J03-6 §04 ghi **30 km/h, khi kéo xe đẩy 15 km/h**. Lỗi này do đặc tả mục B7 của Claude ghi sai, mục D6 mới đúng.
+  - Cách sửa: lấy từ `NGO_TRAFFIC_RULES.serviceLane.speedKmh` / `.towingKmh`, có xét `opts.towingCarts`.
+- **R3: đội tàu đỗ tĩnh.**
+  - **B77F đang đỗ ở stand 103**, mà stand này có `maxCode` D (sải cánh tối đa 52 m) → máy bay đè sang ERA stand bên cạnh. Chuyển sang stand có `maxCode` từ E trở lên (ví dụ 110, 111, 117, 118).
+  - Danh sách tàu đỗ đang **lặp lại ở 2 nơi**: AirportScene3D.js khoảng dòng 1306 và `occupiedStands` mặc định ở airports.js khoảng dòng 919. Tách thành 1 hằng `NGO_DEMO_PARKED` dùng chung.
+  - Thêm kiểm tra trong `check_era_standby.mjs`: sải cánh và chiều dài của mỗi tàu đỗ ≤ envelope của `maxCode` stand đó.
+- **R4: chữ còn số chưa kiểm chứng.**
+  - Nút "300mピア先端 / Mũi Pier 300m / 300m Pier Tip" (airport3dModule.js khoảng dòng 2087): bỏ "300m".
+  - Câu "cách đường băng 400m" thì giữ, vì có nguồn J08-1 (約400m). Thêm ghi chú nguồn.
+
+**Ghi chú, không bắt buộc:**
+
+- 12 crossover giữa TWY A, TWY B và đường lăn sân đỗ (AirportScene3D.js khoảng dòng 856) là vị trí tự đặt, không có trong dữ liệu. Giữ được, nhưng ghi chú "approx — chưa đối chiếu AD chart".
+- Ảnh chụp và FPS: Claude đã tự đo draw call. FPS thật cần Lâm mở trên iPhone và gửi `__a3dDiag` (fps, contextLostCount).
+
+Sửa xong, chạy `check_all.sh`, push lên cùng nhánh để cập nhật PR #25. **Không tự merge.**

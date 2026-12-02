@@ -2084,7 +2084,7 @@ export function renderAirport3dUI() {
               <span style="font-size:11px;font-weight:700;color:var(--text-secondary);width:100%;">${t('🗺 4.37kmセントレア島 クイック移動 (実寸地区ジャンプ):', '🗺 Nhảy nhanh tới các phân khu Sân bay NGO 4,37km:', '🗺 Quick Jump Across 1:1 4.37km NGO Island:')}</span>
               <button class="btn btn-sm" data-ngojump="dolly">🚜 ${t('ドーリー待機所', 'Bãi Dolly GSE', 'Dolly Staging')}</button>
               <button class="btn btn-sm" data-ngojump="t1">✈ T1 Spot 7</button>
-              <button class="btn btn-sm" data-ngojump="pier">🌉 ${t('300mピア先端', 'Mũi Pier 300m', '300m Pier Tip')}</button>
+              <button class="btn btn-sm" data-ngojump="pier">🌉 ${t('ピア先端', 'Mũi Pier', 'Pier Tip')}</button>
               <button class="btn btn-sm" data-ngojump="t2">🛫 T2 (#71–80)</button>
               <button class="btn btn-sm" data-ngojump="cargo">📦 Cargo (#101+)</button>
               <button class="btn btn-sm" data-ngojump="ils">🚨 ${t('場周ILS赤灯', 'Vành đai ILS', 'Perimeter ILS')}</button>

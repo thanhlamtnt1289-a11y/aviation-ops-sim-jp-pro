@@ -1,7 +1,7 @@
 // Full 1:1 Chubu Centrair (NGO / RJGG) 4,370m × 1,920m Island + 3,500m × 60m Runway + Multi-Lane Airside/Flight/Skyway Traffic
 import * as THREE from 'three';
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
-import { A3D_AIRPORTS, A3D_SPOTS, A3D_CLOUDS, A3D_FLIGHT_PHASES, NGO_CARGO_DISTRICT, NGO_STAND7_X, computeFlightCyclePose, computeViewpointCamera } from '../data/airports.js';
+import { A3D_AIRPORTS, A3D_SPOTS, A3D_CLOUDS, A3D_FLIGHT_PHASES, NGO_CARGO_DISTRICT, NGO_DEMO_PARKED, NGO_STAND7_X, computeFlightCyclePose, computeViewpointCamera } from '../data/airports.js';
 import {
   NGO_FRAME,
   NGO_STANDS,
@@ -802,11 +802,53 @@ export class AirportScene3D {
       }
     };
 
-    // Draw all TWY A/B/C, Apron Taxiway & Taxilanes directly from NGO_TAXIWAYS (T09 A2 & A5)
+    // Helper: push axis-aligned red boundary line with automatic gaps wherever a service-lane crossing intersects (T09 R1)
+    const crossingBoxes = NGO_ROADS.filter(r => r.kind === 'crossing').map(r => ngoSegBox(r, 0.5));
+    const pushRedLineGapped = (ax, az, bx, bz, thick, y) => {
+      const horiz = Math.abs(az - bz) < 0.01;
+      const lo = horiz ? Math.min(ax, bx) : Math.min(az, bz);
+      const hi = horiz ? Math.max(ax, bx) : Math.max(az, bz);
+      const gaps = [];
+      for (const cb of crossingBoxes) {
+        if (horiz) {
+          if (az >= cb.z1 && az <= cb.z2 && cb.x2 > lo && cb.x1 < hi) gaps.push([Math.max(lo, cb.x1), Math.min(hi, cb.x2)]);
+        } else {
+          if (ax >= cb.x1 && ax <= cb.x2 && cb.z2 > lo && cb.z1 < hi) gaps.push([Math.max(lo, cb.z1), Math.min(hi, cb.z2)]);
+        }
+      }
+      gaps.sort((a, b) => a[0] - b[0]);
+      let cur = lo;
+      for (const [g0, g1] of gaps) {
+        if (g0 > cur + 0.5) {
+          if (horiz) pushSeg(redLineQuads, cur, az, g0, az, thick, y, 0);
+          else pushSeg(redLineQuads, ax, cur, ax, g0, thick, y, 0);
+        }
+        cur = Math.max(cur, g1);
+      }
+      if (hi > cur + 0.5) {
+        if (horiz) pushSeg(redLineQuads, cur, az, hi, az, thick, y, 0);
+        else pushSeg(redLineQuads, ax, cur, ax, hi, thick, y, 0);
+      }
+    };
+
+    // Draw all TWY A/B/C, Apron Taxiway & Concrete-Surface Taxilanes directly from NGO_TAXIWAYS (T09 A2/A5/R1)
     NGO_TAXIWAYS.forEach(tw => {
       if (tw.kind === 'runway') return;
       const [[ax, az], [bx, bz]] = tw.cl;
-      pushTwyStrip(ax, az, bx, bz, tw.width, tw.kind === 'taxilane');
+      if (tw.kind === 'taxilane') {
+        // R1: Centrair apron taxilanes sit on CONCRETE (no dark asphalt): yellow centerline + solid red boundary lines both sides (J03-5 §01 / J03-7 §03–04)
+        pushSeg(yellowLineQuads, ax, az, bx, bz, 0.62, 0.095, 0);
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len > 0.1) {
+          const hw = tw.width * 0.5;
+          const nx = -(bz - az) / len * hw;
+          const nz = (bx - ax) / len * hw;
+          pushRedLineGapped(ax + nx, az + nz, bx + nx, bz + nz, 0.45, 0.104);
+          pushRedLineGapped(ax - nx, az - nz, bx - nx, bz - nz, 0.45, 0.104);
+        }
+      } else {
+        pushTwyStrip(ax, az, bx, bz, tw.width, false);
+      }
     });
 
     // Smooth ~60 m radius curved jog fillets at x = 400 (TWY A, TWY B, Apron Taxiway — T09 A2)
@@ -852,7 +894,7 @@ export class AirportScene3D {
       yellowLineQuads.push({ cx: hx, cz: holdZ + 1.4, w, d: 0.55, rotY: 0, y: 0.115 });
     });
 
-    // Crossovers connecting TWY A ↔ TWY B ↔ Apron Taxiway / TWY C (34 m wide — T09 A3)
+    // Crossovers connecting TWY A ↔ TWY B ↔ Apron Taxiway / TWY C (34 m wide — T09 A3; approx — chưa đối chiếu AD chart)
     [-1480, -1091, -791, -492, -405, -46, 42, 352, 560, 960, 1380, 1590].forEach(cx => {
       const zA = cx >= 400 ? -525 : -560;
       const zC = cx >= 400 ? -352 : -408;
@@ -912,9 +954,12 @@ export class AirportScene3D {
       whiteLineQuads.push({ cx: px, cz: pz, w: 0.45, d: 6.8, rotY: 0, y: 0.112 });
     });
 
-    // Red ABL Boundary along Apron Taxiway edge & Pier-tip lane (教材2 J03-7)
-    pushSeg(redLineQuads, -1520, -364, 400, -364, 0.85, 0.104, 0);
-    pushSeg(redLineQuads, 400, -310, 1720, -310, 0.85, 0.104, 0);
+    // Red ABL Boundary derived directly from Apron taxiway OFZ edge in NGO_TAXIWAYS (教材2 J03-7, T09 R1)
+    NGO_TAXIWAYS.filter(t => /Apron taxiway/.test(t.id) && !/jog/.test(t.id)).forEach(t => {
+      const [[ax, az], [bx, bz]] = t.cl;
+      const ablZ = az + (t.ofz ?? t.width * 0.5);
+      pushRedLineGapped(Math.min(ax, bx), ablZ, Math.max(ax, bx), ablZ, 0.85, 0.104);
+    });
 
     // Green Pedestrian & Bicycle Walkway along T1 facade (z = 57.2) + 2 Crosswalks near Spot 8 & Spot 9 (教材1 J03-2 §09)
     addBox(1340, 0.04, 2.2, 0x16a34a, -260, 0.095, 57.0);
@@ -1300,21 +1345,10 @@ export class AirportScene3D {
     this.dynamicGroup.add(b14a, b14b);
     this.spot14Gse = [b14a, b14b];
 
-    // 1B. Scale-Authentic Parked Fleet Positioned Directly on AIP Stands from NGO_STANDS!
+    // 1B. Scale-Authentic Parked Fleet Positioned Directly on AIP Stands via shared NGO_DEMO_PARKED (T09 R3)
     this.parkedFleetGroup = new THREE.Group();
     if (!this.compact) {
-      [
-        { prof: 'B738', liveryId: 'ANA', no: '3' },
-        { prof: 'B788', liveryId: 'ANA', no: '10' },
-        { prof: 'B788', liveryId: 'JAL', no: '19' },
-        { prof: 'A320', liveryId: 'ANA', no: '22' },
-        { prof: 'A320', liveryId: 'ANA', no: '72' },
-        { prof: 'B738', liveryId: 'JAL', no: '75' },
-        { prof: 'B738', liveryId: 'ANA', no: '203' },
-        { prof: 'A320', liveryId: 'JAL', no: '303' },
-        { prof: 'B77F', liveryId: 'ANA', no: '103' },
-        { prof: 'B77F', liveryId: 'ANA', no: '109' }
-      ].forEach(cfg => {
+      NGO_DEMO_PARKED.forEach(cfg => {
         const st = ngoStand(cfg.no);
         if (!st) return;
         const p = AIRCRAFT_PROFILES[cfg.prof] || AIRCRAFT_PROFILES.A320;

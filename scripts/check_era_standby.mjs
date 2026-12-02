@@ -12,8 +12,8 @@
  * Usage: node scripts/check_era_standby.mjs
  * Exit code 0 = PASS (0 violations), 1 = FAIL.
  */
-import { A3D_SPOTS, NGO_STAND7_X } from '../src/data/airports.js';
-import { NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
+import { A3D_SPOTS, NGO_STAND7_X, NGO_DEMO_PARKED } from '../src/data/airports.js';
+import { NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_AC_CODES, ngoStand, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
 import {
   isInsideEra,
   isPointInPoly,
@@ -146,6 +146,23 @@ for (const wd of INITIAL_WORLD_DOLLIES) {
     violations++;
   }
 }
-log(`Checked ${A3D_SPOTS.length} interactive spots & ${INITIAL_WORLD_DOLLIES.length} static worldDollies against ${allStands.length} AIP stands. Total violations: ${violations}`);
+
+// T09 R3: Verify every aircraft in NGO_DEMO_PARKED fits its stand's maxCode span & length envelope
+for (const cfg of NGO_DEMO_PARKED) {
+  const st = ngoStand(cfg.no);
+  const spec = AIRCRAFT_3D_SPECS[cfg.prof];
+  if (!st || !spec) {
+    log(`  [FAIL] NGO_DEMO_PARKED invalid stand ${cfg.no} or aircraft ${cfg.prof}`);
+    violations++;
+    continue;
+  }
+  const env = NGO_AC_CODES[st.maxCode];
+  if (!env || spec.wingspanM > env.span + 0.01 || spec.lengthM > env.len + 0.01) {
+    log(`  [FAIL] NGO_DEMO_PARKED ${cfg.prof} (${spec.wingspanM}x${spec.lengthM}m) exceeds Stand ${st.no} maxCode ${st.maxCode} (${env ? env.span + 'x' + env.len : '?'}m)`);
+    violations++;
+  }
+}
+
+log(`Checked ${A3D_SPOTS.length} interactive spots, ${INITIAL_WORLD_DOLLIES.length} static worldDollies & ${NGO_DEMO_PARKED.length} parked aircraft against ${allStands.length} AIP stands. Total violations: ${violations}`);
 if (violations > 0) exitFail();
 if (typeof process !== 'undefined' && process.exit) process.exit(0);

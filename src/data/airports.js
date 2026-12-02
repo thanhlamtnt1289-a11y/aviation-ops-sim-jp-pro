@@ -21,9 +21,9 @@ export const JP_AIRPORTS = {
       nameEn: 'Chubu Centrair International Airport (NGO)',
       targetMin: 40,
       windRisk: 0.45,
-      ruleJa: '海上人工島（伊勢湾）：3,500m×60m単一滑走路（36/18）、センターピア先端〜滑走路約387m。強風時の高所作業・コンテナ扉開閉に厳重注意。',
-      ruleVi: 'Đảo nhân tạo Vịnh Ise: đường băng đơn 3.500m×60m (36/18), mũi Center Pier cách đường băng ~387m. Chú ý gió ngang mạnh khi mở cửa hầm/làm việc trên cao.',
-      ruleEn: 'Ise Bay artificial island: single 3,500m×60m RWY (36/18), Center Pier tip ~387m from runway. Strict high-wind precautions for elevated work & cargo doors.'
+      ruleJa: '海上人工島（伊勢湾）：3,500m×60m単一滑走路（36/18）、センターピア先端〜滑走路約400m（出典：J08-1）。強風時の高所作業・コンテナ扉開閉に厳重注意。',
+      ruleVi: 'Đảo nhân tạo Vịnh Ise: đường băng đơn 3.500m×60m (36/18), mũi Center Pier cách đường băng ~400m (nguồn: J08-1). Chú ý gió ngang mạnh khi mở cửa hầm/làm việc trên cao.',
+      ruleEn: 'Ise Bay artificial island: single 3,500m×60m RWY (36/18), Center Pier tip ~400m from runway (source: J08-1). Strict high-wind precautions for elevated work & cargo doors.'
     },
     NRT: {
       code: 'NRT',
@@ -707,6 +707,20 @@ export const A3D_SPOTS = [
     { id: '103', ngoNo: '14', name: 'NGO Spot 14 (B787-8 / Centre Pier)', acType: 'B788', cx: _st14.x, cz: _st14.z, heading: _st14.heading, wingHalf: 29.0, eraHalfL: 28.0, eraLocalZ: -26.5, rearLocalZ: -68.0, fuseLen: 56, bodyColor: [244, 246, 250], tailColor: [30, 64, 128], era: ngoStandEraBox(_st14), loadPt: { x: _st14.x + 8, z: _st14.z + 10 } }
   ];
 
+  // Single source of truth for static parked demo fleet (T09 R3: every aircraft fits stand maxCode envelope)
+  export const NGO_DEMO_PARKED = [
+    { prof: 'B738', liveryId: 'ANA', no: '3' },   // maxCode D
+    { prof: 'B788', liveryId: 'ANA', no: '10' },  // maxCode E
+    { prof: 'B788', liveryId: 'JAL', no: '19' },  // maxCode E
+    { prof: 'A320', liveryId: 'ANA', no: '22' },  // maxCode E
+    { prof: 'A320', liveryId: 'ANA', no: '72' },  // maxCode C
+    { prof: 'B738', liveryId: 'JAL', no: '75' },  // maxCode C
+    { prof: 'B738', liveryId: 'ANA', no: '203' }, // maxCode D
+    { prof: 'A320', liveryId: 'JAL', no: '303' }, // maxCode D
+    { prof: 'B77F', liveryId: 'ANA', no: '117' }, // maxCode F (moved from 103/D — T09 R3)
+    { prof: 'B77F', liveryId: 'ANA', no: '109' }  // maxCode E
+  ];
+
   // Solid 1:1 Meter Building & Infrastructure Colliders on Chubu Centrair (RJGG) Island
   // ===================================================================================
   // NGO NORTH CARGO DISTRICT (貨物地区) — single source of truth for 3D scene, obstacles & minimap
@@ -764,9 +778,9 @@ export const A3D_SPOTS = [
   export const A3D_FACILITIES = [
     {
       id: 'runway', cam: { tx: NGO_FRAME.RWY_X, ty: 0, tz: NGO_FRAME.RWY_Z, dist: 920, yaw: 0.35, pitch: 0.48 }, badge: 'FORBIDDEN', badgeCls: 'badge-danger',
-      ja: '滑走路 RWY 36/18（実寸 3,500m × 60m・ピア先端から約387m）',
-      vi: 'Đường băng RWY 36/18 (Tỷ lệ thật 3.500m × 60m · Cách mũi Pier ~387m)',
-      en: 'Runway 36/18 (True 1:1 Scale 3,500m × 60m · ~387m West of Pier Tip)',
+      ja: '滑走路 RWY 36/18（実寸 3,500m × 60m・ピア先端から約400m · J08-1）',
+      vi: 'Đường băng RWY 36/18 (Tỷ lệ thật 3.500m × 60m · Cách mũi Pier ~400m · J08-1)',
+      en: 'Runway 36/18 (True 1:1 Scale 3,500m × 60m · ~400m West of Pier Tip · J08-1)',
       ruleJa: '【絶対進入禁止】中部国際空港（RJGG）実寸の3,500m×60m滑走路。地上車両の無許可進入は滑走路誤進入（Runway Incursion）となります。',
       ruleVi: '[CẤM TUYỆT ĐỐI] Đường băng chuẩn 3.500m × 60m của Centrair NGO. Xe mặt đất đi vào khi chưa có phép ATC là vi phạm xâm nhập đường băng.',
       ruleEn: '[STRICTLY FORBIDDEN] Full-scale 3,500m × 60m Centrair runway. Entering without ATC Tower clearance constitutes a Runway Incursion.'
@@ -916,7 +930,9 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
     const over38m = Boolean(opts.over38m);
     const ilsRedOn = Boolean(opts.ilsRedOn);
     const blastActive = Boolean(opts.blastActive);
-    const occupiedStands = opts.occupiedStands instanceof Set ? opts.occupiedStands : new Set(['3', '10', '19', '22', '72', '75', '203', '303', '103', '109', '6', '7', '14']);
+    const occupiedStands = opts.occupiedStands instanceof Set
+      ? opts.occupiedStands
+      : new Set([...NGO_DEMO_PARKED.map(p => p.no), ...A3D_SPOTS.map(s => String(s.ngoNo))]);
     const spRules = NGO_TRAFFIC_RULES.speedKmh;
     const perimZ = NGO_FRAME.RWY_Z - 105;
 
@@ -1013,7 +1029,8 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
             en: `Service Lane Closed (${cr.id} — Stand occupied! Also watch high-speed exit A4 traffic)`
           };
         }
-        const lim = towingCarts ? spRules.towingCarts : 15;
+        const srvRules = NGO_TRAFFIC_RULES.serviceLane || { speedKmh: 30, towingKmh: 15 };
+        const lim = towingCarts ? srvRules.towingKmh : srvRules.speedKmh;
         const speeding = speedKmh > lim + 1.5;
         return {
           zone: 'SERVICE_LANE_CROSS',
