@@ -422,7 +422,23 @@ export function buildShiftWbInput(flightInfo) {
   return { acId, profile: p, input: chosen, initialRes: res, solution: sol, expectedBagKg: totalBagKg, expectedCargoKg: totalCargoKg };
 }
 
-// T06c #3 + T08 H1: Build a flight-specific unbalanced LIR/LMC load from shift rotation's real rot.load
+// Pure trilingual briefing message builder for shift W&B flights (T08 R1 — tested by check_wb_shift.mjs)
+export function buildShiftWbMessage(built, flightInfo = {}) {
+  const acId = (built && built.acId) || (flightInfo && flightInfo.acType) || '';
+  const paxObj = (built && built.input && built.input.pax) || {};
+  const totalPax = Object.values(paxObj).reduce((s, v) => s + (Number(v) || 0), 0);
+  const ld = (flightInfo && flightInfo.load) || {};
+  const bagPcs = Number(ld.bagPcs) || 0;
+  const cargoKg = Number(ld.cargoKg) || 0;
+  const fltNo = (flightInfo && (flightInfo.flightNo || flightInfo.fltNo)) || '';
+  return {
+    ja: `📋 <strong>シフト任務 ${fltNo} (${acId})</strong>：旅客 ${totalPax}名・手荷物 ${bagPcs}個・貨物 ${cargoKg}kg。初期搭載は重心（CG）が不均衡です。貨物室・客室配分を調整してPASSさせてください。`,
+    vi: `📋 <strong>Nhiệm vụ ca ${fltNo} (${acId})</strong>: ${totalPax} khách · ${bagPcs} kiện hành lý · ${cargoKg} kg hàng. Tải ban đầu đang lệch CG — hãy tự phân bổ lại LIR/LMC rồi bấm Kiểm tra để đạt PASS!`,
+    en: `📋 <strong>Shift Flight ${fltNo} (${acId})</strong>: ${totalPax} pax · ${bagPcs} bags · ${cargoKg} kg cargo. Initial load is out of CG trim — rebalance holds/cabin and Verify to PASS.`
+  };
+}
+
+// T06c #3 + T08 H1/R1: Build a flight-specific unbalanced LIR/LMC load from shift rotation's real rot.load
 // so learner MUST actively redistribute pax/cargo to pass CG envelope (never auto-PASS on click).
 export function loadWbFromShiftFlight(flightInfo) {
   const built = buildShiftWbInput(flightInfo);
@@ -443,13 +459,10 @@ export function loadWbFromShiftFlight(flightInfo) {
 
   const solBox = document.getElementById('wb-solution-box');
   if (solBox) {
+    const msg = buildShiftWbMessage(built, flightInfo);
     solBox.style.display = 'block';
     solBox.className = 'alert alert-warn';
-    solBox.innerHTML = t(
-      `📋 <strong>シフト任務 ${flightInfo.flightNo || ''} (${acId})</strong>：旅客 ${totalPax}名・手荷物 ${ld.bagPcs || 0}個・貨物 ${ld.cargoKg || 0}kg。初期搭載は重心（CG）が不均衡です。貨物室・客室配分を調整してPASSさせてください。`,
-      `📋 <strong>Nhiệm vụ ca ${flightInfo.flightNo || ''} (${acId})</strong>: ${totalPax} khách · ${ld.bagPcs || 0} kiện hành lý · ${ld.cargoKg || 0} kg hàng. Tải ban đầu đang lệch CG — hãy tự phân bổ lại LIR/LMC rồi bấm Kiểm tra để đạt PASS!`,
-      `📋 <strong>Shift Flight ${flightInfo.flightNo || ''} (${acId})</strong>: ${totalPax} pax · ${ld.bagPcs || 0} bags · ${ld.cargoKg || 0} kg cargo. Initial load is out of CG trim — rebalance holds/cabin and Verify to PASS.`
-    );
+    solBox.innerHTML = t(msg.ja, msg.vi, msg.en);
   }
 }
 

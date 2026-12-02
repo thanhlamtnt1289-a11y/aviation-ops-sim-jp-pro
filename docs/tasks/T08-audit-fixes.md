@@ -138,3 +138,29 @@ Tăng `CACHE_NAME`, chạy `python3 scripts/build_singlefile.py`.
 - [ ] Không cuộn ngang ở 375 / 390 / 844×390 / 820 / 1.180×820 / 1.440 trên mọi màn (đặc biệt ULD), JA/VI/EN.
 - [ ] Không chữ < 12 px, không nút < 44 px trên điện thoại ở các màn đã sửa; không cắt đôi từ.
 - [ ] Không lỗi console; bản offline khớp.
+
+---
+
+## Vòng 2: kết quả review của Claude (2026-12-02)
+
+**Đã đạt (Claude tự đo lại):**
+
+- `check_all.sh` PASS, và **bắt được lỗi khi Claude cố tình làm sai** (đặt xe hydrant chồng lên dolly, hoặc dời D_SEMI vào ERA stand 5 → exit 1).
+- H1, phần dữ liệu: 62/62 chuyến không NaN. Tổng hàng ở hầm bằng đúng `bagPcs × 14 + cargoKg` của chuyến (không chuyến nào bị cắt bớt), số khách đúng, lời giải giữ nguyên khối lượng.
+- H2: ở phase 6, reload 2 lần mà không bấm gì, rồi bấm Resume → vẫn phase 6. Bấm "Từ đầu" → phase 1.
+- M1, M5, L1: quét 78 màn × 3 ngôn ngữ: **0 tràn ngang** (trước có 5), 0 chữ < 12 px, 0 lỗi console.
+- L2: tay kéo cao 44 px trên mobile.
+- M2, M3, L5, L6, L7, cùng bản offline build lại giống hệt và SW v44: đạt.
+
+**Phải sửa:**
+
+- **R1 (nặng): H1 đi đúng đường người dùng thì bị crash.**
+  - Lỗi: `loadWbFromShiftFlight()` vẫn dùng biến `totalPax` và `ld` đã bị xóa → `ReferenceError: totalPax is not defined` mỗi lần mở W&B từ ca làm việc (`main.js:632`). Khung hướng dẫn nhiệm vụ không hiện, console báo lỗi.
+  - `check_wb_shift.mjs` không bắt được vì chỉ gọi `buildShiftWbInput`.
+  - Cách sửa: tách hàm thuần `buildShiftWbMessage(built, flightInfo)`. Lấy `totalPax` = tổng `built.input.pax`, và `ld = flightInfo.load`. Cho `check_wb_shift.mjs` gọi hàm này với cả 62 chuyến và kiểm: không ném lỗi, không chứa `NaN` / `undefined`.
+  - Claude đã thử sửa đúng như vậy: 6 chuyến đầu ngày 1 hiện FAIL ban đầu, không NaN, 0 lỗi.
+- **R2: L3 chưa xong.** `src/core/commandPalette.js` dòng 24 và 31 vẫn ghi cứng "(50問)" và "(342問)" (thực tế là 52 và 352). Hãy đếm động giống `quizModule.js`.
+- **R3: `check_all.sh` dòng 31 đang loại trừ `src/data/ngoLayout.js`.** Bỏ phần loại trừ này, vì T09 cần kiểm cả file đó.
+- **R4 (nhẹ, nên sửa):** 2 câu sự kiện ca làm (shiftModule.js khoảng dòng 249 và 264) có đáp án đúng dài hơn các phương án sai 7–12 ký tự, gây gợi ý theo độ dài. Viết lại cho các phương án dài ngang nhau, chênh không quá 3 ký tự.
+
+Sửa xong, chạy `check_all.sh`, push lên cùng nhánh để cập nhật PR. **Không tự merge.**

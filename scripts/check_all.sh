@@ -28,7 +28,7 @@ while IFS= read -r -d '' f; do
   else
     "$JSC" -m -e "checkModuleSyntax(readFile('$f'))" >/dev/null
   fi
-done < <(find src -name '*.js' ! -path 'src/data/ngoLayout.js' -print0; printf 'sw.js\0')
+done < <(find src -name '*.js' -print0; printf 'sw.js\0')
 echo "  [OK] $JS_COUNT JS files passed syntax check."
 
 echo "[2/4] ERA / ESA / Spot 7 standby check"

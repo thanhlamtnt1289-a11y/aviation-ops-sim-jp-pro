@@ -247,9 +247,9 @@ const SHIFT_EVENTS_POOL = [
     descVi: 'Trong lúc phân loại hàng phát hiện kiện pin Lithium-ion (UN3480) không có khai báo DGR.',
     descEn: 'Unmarked boxes of Lithium-ion batteries (UN3480) discovered during cargo build-up.',
     opts: [
-      { ok: true,  ja: '搭載を即時停止し、隔離保管のうえDGR責任者・ロードコントロールへ報告（NOTOC確認）', vi: 'Dừng xếp lên tàu ngay, cách ly kiện hàng và báo ngay bộ phận DGR / Load Control (kiểm tra NOTOC)', en: 'Stop loading immediately, segregate shipment & report to DGR officer / Load Control' },
-      { ok: false, ja: '少量なので定時優先でそのままバルク貨物室へ搭載し到着地へ引き継ぐ', vi: 'Số lượng ít nên ưu tiên đúng giờ, cứ xếp tạm vào hầm hàng rời (bulk) giao sân bay đến', en: 'Load into bulk hold anyway since quantity is small and notify destination', severe: { ja: '未申告危険物（UN3480）を確認せずそのまま搭載した', vi: 'Cho xếp hàng nguy hiểm chưa khai báo (UN3480) lên máy bay', en: 'Loaded undeclared DGR (UN3480) onto aircraft without clearance' } },
-      { ok: false, ja: '現場の判断でDGRラベルだけを貼り直し、NOTOC記載なしでコンテナへ積む', vi: 'Tự dán nhãn DGR tại chỗ rồi xếp vào container mà không khai báo vào NOTOC', en: 'Affix a DGR label on site and load into a container without NOTOC entry', severe: { ja: 'NOTOC未記載・未承認のまま危険物を搭載した', vi: 'Xếp hàng nguy hiểm lên tàu không qua kiểm duyệt và không có NOTOC', en: 'Loaded DGR without formal acceptance or NOTOC documentation' } }
+      { ok: true,  ja: '直ちに搭載を停止して隔離保管し、DGR責任者とLCへ報告する', vi: 'Dừng xếp ngay, cách ly kiện hàng và báo ngay DGR / Load Control kiểm tra NOTOC', en: 'Stop loading immediately, segregate box & report to DGR team / Load Control' },
+      { ok: false, ja: '少量なので定時出発を優先し、そのままバルク貨物室へ搭載する', vi: 'Số lượng ít nên ưu tiên đúng giờ, cứ xếp tạm vào hầm hàng rời giao sân bay đến', en: 'Load into bulk hold anyway as quantity is small and inform destination crew', severe: { ja: '未申告危険物（UN3480）を確認せずそのまま搭載した', vi: 'Cho xếp hàng nguy hiểm chưa khai báo (UN3480) lên máy bay', en: 'Loaded undeclared DGR (UN3480) onto aircraft without clearance' } },
+      { ok: false, ja: '現場の判断でDGRラベルを貼り直し、NOTOCなしで搭載する', vi: 'Tự dán nhãn DGR tại chỗ rồi xếp vào container mà không lập khai báo trên NOTOC', en: 'Affix a spare DGR label on site and load into container without NOTOC entry', severe: { ja: 'NOTOC未記載・未承認のまま危険物を搭載した', vi: 'Xếp hàng nguy hiểm lên tàu không qua kiểm duyệt và không có NOTOC', en: 'Loaded DGR without formal acceptance or NOTOC documentation' } }
     ]
   },
   {
@@ -262,9 +262,9 @@ const SHIFT_EVENTS_POOL = [
     descVi: 'Đã đến giờ đóng cửa nhưng 1 hành khách có hành lý ký gửi chưa lên tàu. Xử lý theo quy định an ninh.',
     descEn: 'At boarding close, 1 passenger with checked baggage has not boarded. Act per security rules.',
     opts: [
-      { ok: true,  ja: '保安規程（PPBM）に基づき当該手荷物を必ず取り降ろし、LMCをロードコントロールへ報告', vi: 'Bắt buộc tìm và dỡ (offload) hành lý theo quy định an ninh PPBM, đồng thời báo LMC cho Load Control', en: 'Offload the bag per PPBM security rule and report LMC weight change to Load Control' },
-      { ok: false, ja: '定時出発を優先し、手荷物を積んだままドアを閉めて到着地で保管対応する', vi: 'Ưu tiên đúng giờ, cứ đóng cửa bay luôn cùng hành lý rồi giao lại ở sân bay đến', en: 'Close doors and depart with unaccompanied baggage to hold at destination', severe: { ja: 'ノーショー旅客の受託手荷物を降ろさず出発させた（航空保安違反）', vi: 'Không offload hành lý khách vắng mặt (vi phạm an ninh hàng không PPBM)', en: 'Departed with unaccompanied no-show baggage (PPBM security violation)' } },
-      { ok: false, ja: '手荷物を取り降ろさず別便の旅客名簿へ一時付け替えてそのまま出発させる', vi: 'Không dỡ hành lý mà tạm gán sang tên hành khách khác trên chuyến để kịp giờ bay', en: 'Keep the bag loaded and temporarily reassign its tag to another boarded passenger', severe: { ja: 'PPBM（旅客・手荷物照合）を改ざんし未搭乗者の手荷物を搭載した', vi: 'Gian lận đối chiếu PPBM để giữ lại hành lý không người đi kèm trên tàu', en: 'Falsified PPBM reconciliation to carry unaccompanied baggage' } }
+      { ok: true,  ja: '保安規程PPBMに基づき当該手荷物を降ろし、LMCをLCへ報告する', vi: 'Bắt buộc tìm và dỡ hành lý theo quy định PPBM, đồng thời báo LMC cho Load Control', en: 'Offload the bag per PPBM security rule and report LMC weight to Load Control' },
+      { ok: false, ja: '定時出発を優先し、手荷物を積んだままドアを閉めて到着地で対応する', vi: 'Ưu tiên đúng giờ bay, cứ đóng cửa mang theo hành lý rồi trả lại ở sân bay hạ cánh', en: 'Close doors and depart with unaccompanied bag to hold safely at destination', severe: { ja: 'ノーショー旅客の受託手荷物を降ろさず出発させた（航空保安違反）', vi: 'Không offload hành lý khách vắng mặt (vi phạm an ninh hàng không PPBM)', en: 'Departed with unaccompanied no-show baggage (PPBM security violation)' } },
+      { ok: false, ja: '手荷物を降ろさず別旅客の名簿へ一時付け替えてそのまま出発させる', vi: 'Không dỡ hành lý mà tạm gán sang tên hành khách khác trên chuyến cho kịp giờ bay', en: 'Keep the bag loaded and temporarily reassign its tag to a boarded passenger', severe: { ja: 'PPBM（旅客・手荷物照合）を改ざんし未搭乗者の手荷物を搭載した', vi: 'Gian lận đối chiếu PPBM để giữ lại hành lý không người đi kèm trên tàu', en: 'Falsified PPBM reconciliation to carry unaccompanied baggage' } }
     ]
   }
 ];
