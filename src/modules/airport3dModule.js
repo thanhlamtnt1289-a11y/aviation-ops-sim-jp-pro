@@ -1,6 +1,7 @@
 // Module G: Three.js PBR 5-Airport Simulator + Direct 3D Raycasting + 10 POVs + GSE Drive + 100pt 3D Exam
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
 import { INITIAL_WORLD_DOLLIES } from '../three3d/spotLayout.js';
+import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoSegBox, ngoStand } from '../data/ngoLayout.js';
 import {
   NGO_CARGO_DISTRICT,
   A3D_AIRPORTS,
@@ -1390,10 +1391,11 @@ function drawNgoMinimap() {
   const px = isFlight ? pose.x : a3d.veh.x;
   const pz = isFlight ? pose.z : a3d.veh.z;
   const local = (a3d.ui.mapZoom || (isFlight ? 'island' : 'local')) === 'local';
-  // View window (scene metres): local = follows the player (~520 m wide), island = whole Centrair island
-  const spanX = local ? 520 : 4580;
+  // View window (scene metres): local = follows the player (~560 m wide), island = whole Centrair island (T09 A9)
+  const spanX = local ? 560 : 4200;
   const spanZ = spanX * (H / W);
-  const cx = local ? px : -35, cz = local ? pz : 80;
+  const cx = local ? px : NGO_FRAME.RWY_X + 80;
+  const cz = local ? pz : -160;
   const mx = wx => ((wx - (cx - spanX / 2)) / spanX) * W;
   const mz = wz => ((wz - (cz - spanZ / 2)) / spanZ) * H;
   const k = W / spanX; // px per metre
@@ -1402,25 +1404,44 @@ function drawNgoMinimap() {
   ctx.fillStyle = '#0a2540'; ctx.fillRect(0, 0, W, H); // Ise Bay
   ctx.fillStyle = '#25303f';                           // island
   ctx.beginPath();
-  [[-2140, -735], [2180, -735], [2180, 320], [1560, 820], [-1480, 820], [-2140, 520]].forEach(([ix, iz], n) => (n ? ctx.lineTo(mx(ix), mz(iz)) : ctx.moveTo(mx(ix), mz(iz))));
+  const rwyZ = NGO_FRAME.RWY_Z;
+  [[-2100, rwyZ - 140], [2050, rwyZ - 140], [2050, 320], [1500, 760], [-1520, 760], [-2100, 480]].forEach(([ix, iz], n) => (n ? ctx.lineTo(mx(ix), mz(iz)) : ctx.moveTo(mx(ix), mz(iz))));
   ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#3a4656'; rect(-1280, -210, 1860, 110);           // apron concrete
-  ctx.fillStyle = '#505c6b'; rect(-1750, -610, 1750, -550);          // runway 36/18
-  ctx.fillStyle = '#2f3a48';
-  [[-415, -1750, 1750], [-335, -1560, 1660], [-235, -1350, 1620]].forEach(([z, a, b]) => rect(a, z - 11, b, z + 11)); // TWY A/B/C
-  ctx.fillStyle = '#8a6d1f'; rect(-1280, -64, 1860, -60);            // inner taxilane line
-  ctx.fillStyle = '#7f1d1d'; rect(-1280, -40, 1860, -36);            // behind-stand service road
-  ctx.fillStyle = '#9fb3c8';
-  rect(-172, 68, 192, 175);                                          // T1
-  rect(29, -180, 63, 75);                                            // centre pier
-  rect(-960, 90, -565, 140);                                         // T2
-  ctx.fillStyle = '#c8d1dc';
-  NGO_CARGO_DISTRICT.filter(b => b.h > 0).forEach(b => rect(b.x1, b.z1, b.x2, b.z2));
-  ctx.fillStyle = '#f87171'; ctx.beginPath(); ctx.arc(mx(330), mz(175), Math.max(2.5, 6 * k), 0, Math.PI * 2); ctx.fill(); // tower
 
-  // Spot 7 stand + aircraft
+  // Apron concrete slab
+  ctx.fillStyle = '#3a4656';
+  rect(-1520, -370, 1900, 160);
+
+  // Runway, TWY A/B/C & Apron Taxilanes from NGO_TAXIWAYS
+  NGO_TAXIWAYS.forEach(tw => {
+    const b = ngoSegBox(tw);
+    ctx.fillStyle = tw.kind === 'runway' ? '#505c6b' : (tw.kind === 'twy' ? '#2f3a48' : '#475569');
+    rect(b.x1, b.z1, b.x2, b.z2);
+  });
+
+  // GSE Roads & Crossings from NGO_ROADS
+  NGO_ROADS.forEach(rd => {
+    const b = ngoSegBox(rd);
+    ctx.fillStyle = rd.kind === 'crossing' ? '#facc15' : '#64748b';
+    rect(b.x1, b.z1, b.x2, b.z2);
+  });
+
+  // 99 AIP Stands from NGO_STANDS
+  ctx.fillStyle = '#f87171';
+  NGO_STANDS.forEach(st => {
+    ctx.fillRect(mx(st.x) - 1, mz(st.z) - 1, Math.max(2, 3 * k), Math.max(2, 3 * k));
+  });
+
+  // Buildings from NGO_BUILDINGS
+  NGO_BUILDINGS.forEach(b => {
+    ctx.fillStyle = /Tower/.test(b.id) ? '#f87171' : (/Cargo|Shed/.test(b.id) ? '#c8d1dc' : '#9fb3c8');
+    rect(b.x1, b.z1, b.x2, b.z2);
+  });
+
+  // Spot 7 stand lead-in + aircraft
+  const st7 = ngoStand('7') || { x: NGO_STAND7_X, z: 10 };
   ctx.strokeStyle = '#facc15'; ctx.lineWidth = Math.max(1, 1.2 * dpr);
-  ctx.beginPath(); ctx.moveTo(mx(NGO_STAND7_X), mz(-235)); ctx.lineTo(mx(NGO_STAND7_X), mz(10)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mx(st7.x), mz(-111)); ctx.lineTo(mx(st7.x), mz(st7.z)); ctx.stroke();
   const drawPlane = (x, z, hdg, col, size) => {
     ctx.save(); ctx.translate(mx(x), mz(z)); ctx.rotate(hdg + Math.PI / 2); ctx.fillStyle = col;
     const L = Math.max(7 * dpr, size * k), S = L * 0.9;
@@ -1430,7 +1451,7 @@ function drawNgoMinimap() {
     ctx.restore();
   };
   if (isFlight) drawPlane(px, pz, pose.heading ?? Math.PI / 2, '#22d3ee', 40);
-  else drawPlane(NGO_STAND7_X, 10, Math.PI / 2, '#e2e8f0', 40);
+  else drawPlane(st7.x, st7.z, Math.PI / 2, '#e2e8f0', 40);
 
   // World dolly trains (blue = free, green = in coupling range)
   (a3d.worldDollies || []).filter(d => !d.coupled).forEach(d => {
@@ -1450,12 +1471,17 @@ function drawNgoMinimap() {
     ctx.restore();
   }
 
-  // Labels (only those inside the view)
+  // Labels derived from NGO_FRAME & NGO_BUILDINGS
   ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center';
   ctx.font = `700 ${Math.round(9 * dpr)}px system-ui, sans-serif`;
   const lab = (txt, x, z) => { const X = mx(x), Y = mz(z); if (X > 10 && X < W - 10 && Y > 10 && Y < H - 4) ctx.fillText(txt, X, Y); };
-  lab('RWY 36/18', 0, -620); lab('T1', 10, 125); lab('PIER', 46, -100); lab('T2', -760, 118); lab('CARGO', 700, -10);
-  if (local) { lab('Spot 7', NGO_STAND7_X, -6); lab('TWY C', px, -250); }
+  const bMid = rx => { const b = NGO_BUILDINGS.find(it => rx.test(it.id)); return b ? [(b.x1 + b.x2) / 2, (b.z1 + b.z2) / 2] : null; };
+  lab('RWY 36/18', NGO_FRAME.RWY_X, NGO_FRAME.RWY_Z - 35);
+  const t1m = bMid(/T1 main/); if (t1m) lab('T1', t1m[0], t1m[1]);
+  const pm = bMid(/Centre Pier/); if (pm) lab('PIER', pm[0], pm[1]);
+  const t2m = bMid(/^T2 \(/); if (t2m) lab('T2', t2m[0], t2m[1]);
+  const cm = bMid(/Int'l Cargo Terminal 1/); if (cm) lab('CARGO', cm[0], cm[1]);
+  if (local) { lab('Spot 7', st7.x, st7.z - 16); lab('D-TAXILANE', st7.x, -111); }
   // Scale bar + mode badge
   const barM = local ? 100 : 1000;
   ctx.fillStyle = '#e2e8f0'; ctx.fillRect(8 * dpr, H - 10 * dpr, barM * k, 2 * dpr);
@@ -2058,7 +2084,7 @@ export function renderAirport3dUI() {
               <span style="font-size:11px;font-weight:700;color:var(--text-secondary);width:100%;">${t('🗺 4.37kmセントレア島 クイック移動 (実寸地区ジャンプ):', '🗺 Nhảy nhanh tới các phân khu Sân bay NGO 4,37km:', '🗺 Quick Jump Across 1:1 4.37km NGO Island:')}</span>
               <button class="btn btn-sm" data-ngojump="dolly">🚜 ${t('ドーリー待機所', 'Bãi Dolly GSE', 'Dolly Staging')}</button>
               <button class="btn btn-sm" data-ngojump="t1">✈ T1 Spot 7</button>
-              <button class="btn btn-sm" data-ngojump="pier">🌉 ${t('300mピア先端', 'Mũi Pier 300m', '300m Pier Tip')}</button>
+              <button class="btn btn-sm" data-ngojump="pier">🌉 ${t('ピア先端', 'Mũi Pier', 'Pier Tip')}</button>
               <button class="btn btn-sm" data-ngojump="t2">🛫 T2 (#71–80)</button>
               <button class="btn btn-sm" data-ngojump="cargo">📦 Cargo (#101+)</button>
               <button class="btn btn-sm" data-ngojump="ils">🚨 ${t('場周ILS赤灯', 'Vành đai ILS', 'Perimeter ILS')}</button>

@@ -1,5 +1,21 @@
-// Pure shared ERA / ESA / Spot 7 Standby layout geometry (zero Three.js / DOM dependencies)
-// Imported by AirportScene3D.js, TurnaroundScene3D.js, and scripts/check_era_standby.mjs (T08 H3 / M4).
+// Pure shared ERA / ESA / Standby GSE layout geometry (zero Three.js / DOM dependencies)
+// Imported by AirportScene3D.js, TurnaroundScene3D.js, and scripts/check_era_standby.mjs (T08 H3 / M4 + T09 B2–B4).
+import { NGO_STANDS, NGO_FRAME, NGO_AC_CODES, ngoStandEraBox } from '../data/ngoLayout.js';
+
+export function spotHeadingYaw(heading = '+z') {
+  if (heading === '+x') return Math.PI / 2;
+  if (heading === '-x') return -Math.PI / 2;
+  if (heading === '-z') return Math.PI;
+  return 0; // '+z'
+}
+
+// Single transform from stand-local frame (nose = +z, port = +x, starboard = -x) to world (x, z) (T09 B2)
+export function spotLocalToWorld(sp, lx, lz) {
+  const rotY = spotHeadingYaw(sp && sp.heading);
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  return [sp.cx + lx * c + lz * s, sp.cz - lx * s + lz * c];
+}
 
 export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fuseR = 2.88, rearZOverride = null, leadZOverride = null) {
   const bodyW = fuseR + 6.8;         // >= 7.5m clearance along fuselage waist
@@ -27,17 +43,23 @@ export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fus
   ];
 }
 
+// World-space ERA polygon for any interactive spot (supports '+z', '+x', '-x', '-z' via spotLocalToWorld)
+// Heading '+z' on Spot 7 produces the EXACT same coordinates as before T09 (diff = 0).
 export function getSpotEraPolygon(spot) {
   const halfSpan = spot.wingHalf || 18;
   const halfL = spot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
-  const ecz = spot.eraCz ?? spot.cz;
   const fuseR = halfSpan > 20 ? 2.6 : 1.9;
-  const rearLocalZ = -32.8 - ecz;
-  const leadOverride = spot.eraCz !== undefined && spot.eraCz < spot.cz
-    ? { root: (spot.cz + 10.5) - ecz, tip: (spot.cz + 4.5) - ecz }
+  const localEcz = spot.eraLocalZ !== undefined
+    ? spot.eraLocalZ
+    : ((spot.eraCz ?? spot.cz) - spot.cz);
+  const rearLocalZ = spot.rearLocalZ !== undefined
+    ? (spot.rearLocalZ - localEcz)
+    : (-32.8 - (spot.eraCz ?? spot.cz));
+  const leadOverride = localEcz < 0 && spot.heading !== '+x'
+    ? { root: 10.5 - localEcz, tip: 4.5 - localEcz }
     : null;
   const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ, leadOverride);
-  return localPts.map(([lx, lz]) => [spot.cx + lx, ecz + lz]);
+  return localPts.map(([lx, lz]) => spotLocalToWorld(spot, lx, localEcz + lz));
 }
 
 export function isPointInPoly(x, z, poly) {
@@ -55,8 +77,15 @@ export function isInsideEra(x, z, spot) {
   return isPointInPoly(x, z, getSpotEraPolygon(spot));
 }
 
-// Forward-of-wing ESA boxes for interactive spots (Spot 6, 7, 14)
+// ESA staging bays for interactive spots (Spot 6, 7 forward-of-wing; Spot 14 pier side-of-stand — T09 B2–B4)
 export function computeSpotEsaBoxes(spot) {
+  if (spot.heading === '+x') {
+    // Pier South (Spot 14): GSE stage beside the stand between ERA nose (x=-277.2) and R2S (x=-259.4)
+    return [
+      { minX: spot.cx + 10.2, maxX: spot.cx + 25.4, minZ: spot.cz + 2.0,  maxZ: spot.cz + 33.0 }, // Starboard (+Z)
+      { minX: spot.cx + 10.2, maxX: spot.cx + 25.4, minZ: spot.cz - 39.5, maxZ: spot.cz - 16.0 }  // Port/Pier-tip (-Z)
+    ];
+  }
   const halfSpan = spot.wingHalf || 18;
   const halfL = spot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
   const ecz = spot.eraCz ?? spot.cz;
@@ -64,7 +93,7 @@ export function computeSpotEsaBoxes(spot) {
   const bodyW = fuseR + 6.8;
   const wingW = halfSpan + 3.0;
   const fwdEsaZMin = Math.max(ecz + halfL * 0.745, spot.cz + 11.0);
-  const fwdEsaZMax = Math.min(ecz + halfL + 11.5, 42.5);
+  const fwdEsaZMax = 42.5;
   const stbd = {
     minX: spot.cx - (wingW - 0.5),
     maxX: spot.cx - (bodyW + 1.8),
@@ -80,7 +109,7 @@ export function computeSpotEsaBoxes(spot) {
   return [stbd, port];
 }
 
-// Spot 7 standby GSE positions & yaws (T08 H3: >= 1.2m pairwise Box3 gap, strictly inside ESA, >= 1.2m from GSE Spine Road z=43.5)
+// Spot 7 standby GSE positions & yaws (T08 H3 — preserved 100% unchanged, diff = 0!)
 export function computeSpot7StandbyPositions(X0 = -10) {
   const PI = Math.PI;
   return {
@@ -97,49 +126,59 @@ export function computeSpot7StandbyPositions(X0 = -10) {
   };
 }
 
-// Static worldDollies initial staging positions (T08 M4: ALL outside all 32 painted stand ERAs)
+// Unified standby GSE positions for ALL 3 interactive spots (Spot 7, Spot 6, Spot 14 — T09 B3 & B4)
+export function computeSpotStandbyPositions(spot) {
+  const PI = Math.PI;
+  if (String(spot.ngoNo) === '7') return computeSpot7StandbyPositions(spot.cx);
+  if (String(spot.ngoNo) === '6') {
+    // Spot 6 (B737-800 at x=54.9, z=4.2, +z): stbd ESA [34.4, 44.4]x[18.0, 42.5], port ESA [66.6, 75.4]x[21.7, 42.5]
+    return {
+      gpu:      { x: spot.cx - 16.2, z: 39.8, yaw: PI * 0.5 },
+      catering: { x: spot.cx - 16.0, z: 34.5, yaw: PI * 0.5 },
+      belt:     { x: spot.cx - 16.2, z: 28.8, yaw: PI * 0.5 },
+      lav:      { x: spot.cx - 16.0, z: 23.2, yaw: PI * 0.5 },
+      tug:      { x: spot.cx + 16.2, z: 34.0, yaw: 0 },
+      water:    { x: spot.cx + 16.2, z: 26.2, yaw: -PI * 0.5 }
+    };
+  }
+  if (String(spot.ngoNo) === '14') {
+    // Spot 14 (B787-8 at x=-286.2, z=-310.2, +x on Pier South): side ESA x ∈ [-276.0, -260.8], clear of R2S (x=-259.4) & Stand 15 (z=-272.5)
+    return {
+      loader:   { x: spot.cx + 17.5, z: spot.cz + 26.5, yaw: PI * 0.5 },
+      belt:     { x: spot.cx + 17.5, z: spot.cz + 20.5, yaw: PI * 0.5 },
+      catering: { x: spot.cx + 17.5, z: spot.cz + 14.5, yaw: PI * 0.5 },
+      gpu:      { x: spot.cx + 17.5, z: spot.cz + 8.5,  yaw: PI * 0.5 },
+      tug:      { x: spot.cx + 17.5, z: spot.cz - 22.0, yaw: -PI * 0.5 },
+      water:    { x: spot.cx + 17.5, z: spot.cz - 29.0, yaw: -PI * 0.5 }
+    };
+  }
+  return {};
+}
+
+// Static worldDollies initial staging positions (T09: outside ALL 99 AIP stand ERAs, roads, buildings & OFZs)
 export const INITIAL_WORLD_DOLLIES = [
-  { id: 'D_BULK', type: 'bulk', count: 3, x: -108, z: 12, heading: 0, coupled: false },
-  { id: 'D_AKE',  type: 'ake',  count: 3, x: -120, z: 22, heading: 0, coupled: false },
-  { id: 'D_AKH',  type: 'akh',  count: 2, x: -132, z: 32, heading: 0, coupled: false },
-  { id: 'D_PMC',  type: 'pmc',  count: 2, x: 175,  z: 24, heading: 0, coupled: false },
-  { id: 'D_SEMI', type: 'semi', count: 1, x: 162,  z: 30, heading: Math.PI, coupled: false }
+  { id: 'D_BULK', type: 'bulk', count: 3, x: -58,  z: 24, heading: 0, coupled: false },
+  { id: 'D_AKE',  type: 'ake',  count: 3, x: -68,  z: 24, heading: 0, coupled: false },
+  { id: 'D_AKH',  type: 'akh',  count: 2, x: -78,  z: 24, heading: 0, coupled: false },
+  { id: 'D_PMC',  type: 'pmc',  count: 2, x: -378, z: 26, heading: 0, coupled: false },
+  { id: 'D_SEMI', type: 'semi', count: 1, x: -392, z: 26, heading: Math.PI, coupled: false }
 ];
 
-// All 29 painted NGO stands (3 interactive + 5 Center Pier + 8 T1 + 8 Remote + 8 Cargo = 32; exact list from AirportScene3D.js)
+// All 99 NGO AIP stand ERA polygons derived directly from NGO_STANDS (T09 A8 / M4)
 export function getAllPaintedStandPolygons(interactiveSpots = []) {
   const out = [];
+  const interactiveNos = new Set();
   for (const sp of interactiveSpots) {
+    interactiveNos.add(String(sp.ngoNo));
     out.push({ id: `S${sp.ngoNo}`, poly: getSpotEraPolygon(sp) });
   }
-  const addRot = (sx, sz, no, rotY, halfL, halfSpan, fuseR, eraDist, rearWorldZ, rearLocalZ) => {
-    const ecx = sx + (rotY !== 0 ? (rotY > 0 ? -eraDist : eraDist) : 0);
-    const ecz = sz + (rotY === 0 ? -eraDist : 0);
-    const rlz = rearWorldZ !== null ? (rearWorldZ - ecz) : (rearLocalZ ?? -(halfL + 4.5));
-    const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rlz);
-    const c = Math.cos(rotY), s = Math.sin(rotY);
-    const poly = localPts.map(([lx, lz]) => [ecx + lx * c + lz * s, ecz - lx * s + lz * c]);
-    out.push({ id: `Stand_${no}`, poly });
-  };
-  // Center Pier #8, #9, #10, #12, #13
-  [[107, -68, '8', -Math.PI / 2], [107, -118, '9', -Math.PI / 2], [107, -168, '10', -Math.PI / 2],
-   [-15, -95, '12', Math.PI / 2], [-15, -152, '13', Math.PI / 2]].forEach(([sx, sz, no, ry]) => {
-    addRot(sx, sz, no, ry, 19, 18, 2.1, -4, null, -23.5);
-  });
-  // T1 North Domestic (#2-#5) & South Int'l (#16-#24)
-  [[210, 28, '5'], [285, 28, '4'], [360, 28, '3'], [420, 28, '2'],
-   [-185, 28, '16'], [-265, 28, '19'], [-345, 28, '22'], [-415, 28, '24']].forEach(([sx, sz, no]) => {
-    addRot(sx, sz, no, 0, 21, 21, 2.3, 18, -32.8, null);
-  });
-  // Remote Stands (#201-#601)
-  [[230, -110, '201'], [315, -110, '203'], [405, -110, '206'],
-   [-260, -110, '301'], [-380, -110, '303'], [-560, -110, '401'], [-740, -110, '501'], [-910, -110, '601']].forEach(([rx, rz, no]) => {
-    addRot(rx, rz, no, 0, 20, 18.5, 2.0, 22, null, -25.0);
-  });
-  // North Cargo Stands (#101-#119)
-  [[575, 22, '101'], [665, 22, '103'], [765, 22, '105'], [875, 22, '107'],
-   [990, 22, '109'], [1110, 22, '112'], [1235, 22, '115'], [1365, 22, '119']].forEach(([cx, cz, no]) => {
-    addRot(cx, cz, no, 0, 26, 25, 2.7, 20, -32.8, null);
-  });
+  for (const st of NGO_STANDS) {
+    if (interactiveNos.has(st.no)) continue;
+    const b = ngoStandEraBox(st);
+    out.push({
+      id: `Stand_${st.no}`,
+      poly: [[b.x1, b.z1], [b.x2, b.z1], [b.x2, b.z2], [b.x1, b.z2]]
+    });
+  }
   return out;
 }

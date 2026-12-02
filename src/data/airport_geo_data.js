@@ -2,6 +2,7 @@
 // Coordinates in WGS84 (Lat/Lon degrees, Elevation meters AMSL) + Exact Meter Cartesian Converter
 // Every airport's islands, runways, parallel taxiways, aprons, terminals & spots are transformed
 // through its true compass Runway Axis Frame so zero runways ever skew across taxiways/terminals.
+import { NGO_FRAME, NGO_STANDS, ngoStand } from './ngoLayout.js';
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -127,13 +128,13 @@ export const AIRPORT_GEO_DATA = {
   NGO: {
     code: 'NGO',
     icao: 'RJGG',
-    axisHeadingDeg: 357,
+    axisHeadingDeg: NGO_FRAME.trueBearing,
     nameJa: '中部国際空港（セントレア）',
     nameVi: 'Sân bay Quốc tế Chubu Centrair (NGO / RJGG)',
     nameEn: 'Chubu Centrair International Airport (NGO / RJGG)',
-    regionJa: '愛知県常滑市・伊勢湾人工島（滑走路3,500m・ピア先端400m）',
-    regionVi: 'Đảo nhân tạo Vịnh Ise, Aichi (RWY 3.500m×60m · Mũi Pier cách RWY 400m)',
-    regionEn: 'Ise Bay Artificial Island, Aichi (3,500m×60m RWY · Pier Tip 400m)',
+    regionJa: '愛知県常滑市・伊勢湾人工島（滑走路3,500m・ピア先端約400m · J08-1）',
+    regionVi: 'Đảo nhân tạo Vịnh Ise, Aichi (RWY 3.500m×60m · Mũi Pier cách RWY ~400m · J08-1)',
+    regionEn: 'Ise Bay Artificial Island, Aichi (3,500m×60m RWY · Pier Tip ~400m · J08-1)',
     terrainType: 'bay_island',
     waterColor: 0x0c4a6e,
     landColor: 0x4d6b53,
@@ -149,19 +150,19 @@ export const AIRPORT_GEO_DATA = {
       fNGO.runway('RWY-36-18', ['36', '18'], 0, 0, 3500, 60, 0, 4.6)
     ],
     taxiways: [
-      { id: 'TWY-A', widthM: 25, points: fNGO.poly([[190, -1730], [190, 1730]]) },
-      { id: 'TWY-B', widthM: 25, points: fNGO.poly([[266, -1580], [266, 1600]]) },
-      { id: 'TWY-C', widthM: 25, points: fNGO.poly([[350, -1380], [350, 1520]]) },
-      { id: 'TWY-A1', widthM: 23, points: fNGO.poly([[0, -1720], [266, -1720]]) },
-      { id: 'TWY-A2', widthM: 23, points: fNGO.poly([[0, -1360], [190, -1260]]) },
-      { id: 'TWY-A3', widthM: 23, points: fNGO.poly([[0, -960], [266, -860]]) },
-      { id: 'TWY-A4', widthM: 23, points: fNGO.poly([[0, -560], [350, -430]]) },
-      { id: 'TWY-A5', widthM: 23, points: fNGO.poly([[0, -160], [350, -160]]) },
-      { id: 'TWY-A6', widthM: 23, points: fNGO.poly([[0, 220], [350, 320]]) },
-      { id: 'TWY-A7', widthM: 23, points: fNGO.poly([[0, 580], [350, 680]]) },
-      { id: 'TWY-A8', widthM: 23, points: fNGO.poly([[0, 980], [350, 1060]]) },
-      { id: 'TWY-A9', widthM: 23, points: fNGO.poly([[0, 1380], [266, 1380]]) },
-      { id: 'TWY-A10', widthM: 23, points: fNGO.poly([[0, 1720], [190, 1720]]) }
+      { id: 'TWY-A', widthM: 30, points: fNGO.poly([[175, -1730], [175, 1730]]) },
+      { id: 'TWY-B', widthM: 30, points: fNGO.poly([[251, -1580], [251, 1600]]) },
+      { id: 'TWY-C', widthM: 30, points: fNGO.poly([[327, -1380], [327, 1520]]) },
+      { id: 'TWY-A1', widthM: 32, points: fNGO.poly([[0, -1720], [251, -1720]]) },
+      { id: 'TWY-A2', widthM: 34, points: fNGO.poly([[0, -1360], [175, -1260]]) },
+      { id: 'TWY-A3', widthM: 34, points: fNGO.poly([[0, -960], [251, -860]]) },
+      { id: 'TWY-A4', widthM: 34, points: fNGO.poly([[0, -560], [327, -430]]) },
+      { id: 'TWY-A5', widthM: 34, points: fNGO.poly([[0, -160], [327, -160]]) },
+      { id: 'TWY-A6', widthM: 34, points: fNGO.poly([[0, 220], [327, 320]]) },
+      { id: 'TWY-A7', widthM: 34, points: fNGO.poly([[0, 580], [327, 680]]) },
+      { id: 'TWY-A8', widthM: 34, points: fNGO.poly([[0, 980], [327, 1060]]) },
+      { id: 'TWY-A9', widthM: 34, points: fNGO.poly([[0, 1380], [251, 1380]]) },
+      { id: 'TWY-A10', widthM: 32, points: fNGO.poly([[0, 1720], [175, 1720]]) }
     ],
     aprons: [
       { id: 'APRON-MAIN', points: fNGO.poly([[290, -960], [920, -960], [920, 480], [290, 480]]) },
@@ -195,20 +196,19 @@ export const AIRPORT_GEO_DATA = {
     gseServiceRoad: fNGO.poly([
       [665, -1380], [665, -62], [388, -62], [388, 62], [665, 62], [665, 1680]
     ]),
-    spots: [
-      fNGO.spot('S05', 'Spot 5 (T1 Domestic)', 625, 290, 90, { terminal: 'T1', entryDR: 40, entryDA: 85 }),
-      fNGO.spot('S06', 'Spot 6 (T1 Domestic)', 635, 195, 90, { terminal: 'T1', entryDR: 35, entryDA: 85 }),
-      fNGO.spot('S07', 'Spot 7 (Center Pier N)', 585, 74, 180, { terminal: 'T1', entryDR: 80, entryDA: -12 }),
-      fNGO.spot('S08', 'Spot 8 (Center Pier Tip N)', 475, 74, 180, { terminal: 'T1', entryDR: 85, entryDA: -12 }),
-      fNGO.spot('S14', 'Spot 14 (T1 North Widebody)', 625, 395, 90, { terminal: 'T1', entryDR: 40, entryDA: -85 }),
-      fNGO.spot('S15', 'Spot 15 (Center Pier Tip S)', 475, -74, 0, { terminal: 'T1', entryDR: 85, entryDA: 12 }),
-      fNGO.spot('S18', 'Spot 18 (T1 Intl South)', 635, -210, 90, { terminal: 'T1', entryDR: 35, entryDA: -85 }),
-      fNGO.spot('S71', 'Spot 71 (T2 LCC)', 745, -1140, 90, { terminal: 'T2', hasPbb: false, widebodyCapable: false, entryDR: 30, entryDA: 90 }),
-      fNGO.spot('S74', 'Spot 74 (T2 LCC)', 745, -1300, 90, { terminal: 'T2', hasPbb: false, widebodyCapable: false, entryDR: 30, entryDA: -90 }),
-      fNGO.spot('S203', 'Spot 203 (North Remote)', 465, 680, 90, { terminal: 'REMOTE', hasPbb: false, entryDR: 45, entryDA: -85 }),
-      fNGO.spot('S302', 'Spot 302 (South Remote)', 465, -680, 90, { terminal: 'REMOTE', hasPbb: false, entryDR: 45, entryDA: 85 }),
-      fNGO.spot('S101', 'Spot 105 (North Cargo #101-#119)', 600, 719, 90, { terminal: 'CARGO', hasPbb: false, entryDR: 55, entryDA: -80 })
-    ]
+    spots: ['5', '6', '7', '8', '14', '15', '18', '71', '74', '203', '302', '105'].map(no => {
+      const st = ngoStand(no) || NGO_STANDS[0];
+      const rightM = st.z + NGO_FRAME.OZ;
+      const alongM = st.x + NGO_FRAME.OX;
+      const hdg = st.heading === '+z' ? 90 : (st.heading === '-z' ? 270 : (st.heading === '+x' ? 0 : 180));
+      const term = st.group.startsWith('T2') ? 'T2' : (st.group === 'CARGO' ? 'CARGO' : (st.group.startsWith('REMOTE') ? 'REMOTE' : 'T1'));
+      return fNGO.spot(`S${String(no).padStart(2, '0')}`, `Spot ${no} (${st.group})`, rightM, alongM, hdg, {
+        terminal: term,
+        hasPbb: term === 'T1',
+        entryDR: 40,
+        entryDA: 0
+      });
+    })
   },
 
   // -------------------------------------------------------------------

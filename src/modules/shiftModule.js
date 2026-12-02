@@ -266,6 +266,36 @@ const SHIFT_EVENTS_POOL = [
       { ok: false, ja: '定時出発を優先し、手荷物を積んだままドアを閉めて到着地で対応する', vi: 'Ưu tiên đúng giờ bay, cứ đóng cửa mang theo hành lý rồi trả lại ở sân bay hạ cánh', en: 'Close doors and depart with unaccompanied bag to hold safely at destination', severe: { ja: 'ノーショー旅客の受託手荷物を降ろさず出発させた（航空保安違反）', vi: 'Không offload hành lý khách vắng mặt (vi phạm an ninh hàng không PPBM)', en: 'Departed with unaccompanied no-show baggage (PPBM security violation)' } },
       { ok: false, ja: '手荷物を降ろさず別旅客の名簿へ一時付け替えてそのまま出発させる', vi: 'Không dỡ hành lý mà tạm gán sang tên hành khách khác trên chuyến cho kịp giờ bay', en: 'Keep the bag loaded and temporarily reassign its tag to a boarded passenger', severe: { ja: 'PPBM（旅客・手荷物照合）を改ざんし未搭乗者の手荷物を搭載した', vi: 'Gian lận đối chiếu PPBM để giữ lại hành lý không người đi kèm trên tàu', en: 'Falsified PPBM reconciliation to carry unaccompanied baggage' } }
     ]
+  },
+  {
+    id: 'ev_runup',
+    kind: 'runup',
+    titleJa: '🔥 スポット内エンジン試運転（24時間全スポット実施可・J03-5 §08）',
+    titleVi: '🔥 Thử động cơ tại chỗ ở Stand (Cho phép 24h mọi stand · J03-5 §08)',
+    titleEn: '🔥 On-Stand Engine Run-Up Active (24h All Stands · J03-5 §08)',
+    descJa: 'スポット後方車両通行帯を走行中、前方スポットの航空機が衝突防止灯を点灯しエンジン試運転中です。正しい行動は？',
+    descVi: 'Đang lái xe trên đường sau đuôi stand thì thấy tàu bay bật đèn chống va chạm và đang chạy thử động cơ tại chỗ. Cách xử lý đúng?',
+    descEn: 'While driving on the spot-rear lane, an aircraft ahead has its anti-collision beacon ON for an on-stand engine run-up. Correct action?',
+    opts: [
+      { ok: true,  ja: '後方通過を直ちに中止し、試運転終了・ビーコン消灯まで待機する', vi: 'Dừng ngay, tuyệt đối không đi sau đuôi và chờ tắt đèn chống va chạm', en: 'Stop immediately, never pass behind the tail & wait until beacon OFF' },
+      { ok: false, ja: '試運転は夜間禁止なので誤点灯と判断し、そのまま後方を通過する', vi: 'Cho rằng cấm thử máy giờ này nên cứ giữ tốc độ chạy nhanh qua đuôi', en: 'Assume run-ups are off-hours only and drive quickly behind the tail', severe: { ja: 'エンジン試運転中の航空機後方を通過した（J03-5 §08違反）', vi: 'Chạy xe cắt sau đuôi tàu bay đang chạy thử động cơ (Vi phạm J03-5 §08)', en: 'Drove behind an aircraft performing an engine run-up (J03-5 §08 violation)' } },
+      { ok: false, ja: 'ハザード灯を点灯して時速30kmで一気に尾翼の後ろを駆け抜ける', vi: 'Bật đèn cảnh báo rồi tăng tốc 30 km/h vọt nhanh qua luồng phản lực', en: 'Turn on hazard flashers and speed at 30 km/h through the jet blast', severe: { ja: '試運転ブラスト域へ強行進入した（J03-5 §08違反）', vi: 'Cố vượt qua vùng luồng phản lực khi tàu đang thử máy (Vi phạm J03-5 §08)', en: 'Entered active engine run-up jet blast zone (J03-5 §08 violation)' } }
+    ]
+  },
+  {
+    id: 'ev_powerout',
+    kind: 'powerout',
+    titleJa: '⚠ 自走アウト（Power-Out）兆候確認（トーイングカーなし・J03-5 §03–05）',
+    titleVi: '⚠ Dấu hiệu tàu tự lăn ra Power-Out (Không có xe kéo · J03-5 §03–05)',
+    titleEn: '⚠ Self-Manoeuvring Power-Out Cues (No Tug Attached · J03-5 §03–05)',
+    descJa: '#71スポットでトーイングカーは未接続ですが、GSE撤去・チョック撤去・衝突防止灯点灯を確認しました。どう判断しますか？',
+    descVi: 'Tại Stand #71 không thấy xe kéo tug, nhưng GSE và chèn bánh đã rút, đèn chống va chạm bật sáng. Bạn xử lý thế nào?',
+    descEn: 'At Stand #71 no tug is attached, yet GSE and chocks are cleared and the anti-collision light is ON. How do you respond?',
+    opts: [
+      { ok: true,  ja: '自走アウトの兆候と判断し、後方ブラスト注意区域への進入を止める', vi: 'Nhận diện tàu sắp tự lăn ra (Power-Out) và dừng hẳn ngoài vùng blast', en: 'Recognize imminent power-out and stay clear of the aft blast zone' },
+      { ok: false, ja: 'トーイングカーがいないため出発前と判断し、後方通路をそのまま進む', vi: 'Thấy không có xe kéo nên nghĩ tàu chưa đi và lái thẳng qua sau đuôi', en: 'Assume no departure without a tug and drive straight behind the tail', severe: { ja: '自走アウト（Power-Out）兆候を見落としブラスト域へ進入した（J03-5 §05）', vi: 'Bỏ qua dấu hiệu Power-Out và đi vào vùng luồng phản lực (J03-5 §05)', en: 'Missed power-out departure cues and entered jet blast zone (J03-5 §05)' } },
+      { ok: false, ja: '地上監視員1名が見えていれば安全とみなし、低速15km/hで通過する', vi: 'Thấy 1 người đứng gần đó nên nghĩ an toàn và chạy chậm 15 km/h qua', en: 'Assume one nearby marshal makes it safe and creep past at 15 km/h', severe: { ja: 'ブラスト注意区域へ自走アウト中に進入した（J03-5 §06–07）', vi: 'Đi vào vùng chú ý luồng phản lực khi tàu đang Power-Out (J03-5 §06–07)', en: 'Entered blast caution zone during power-out (J03-5 §06–07)' } }
+    ]
   }
 ];
 

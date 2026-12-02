@@ -1,4 +1,17 @@
 // All Japanese Airports, Turnaround, Pax, Cargo/DGR, Safety & 3D Ops Metadata
+import {
+  NGO_FRAME,
+  NGO_STANDS,
+  NGO_TAXIWAYS,
+  NGO_ROADS,
+  NGO_BUILDINGS,
+  NGO_AC_CODES,
+  NGO_TRAFFIC_RULES,
+  ngoStand,
+  ngoStandEraBox,
+  ngoSegBox
+} from './ngoLayout.js';
+import { isInsideEra, spotLocalToWorld } from '../three3d/spotLayout.js';
 
 export const JP_AIRPORTS = {
     NGO: {
@@ -8,9 +21,9 @@ export const JP_AIRPORTS = {
       nameEn: 'Chubu Centrair International Airport (NGO)',
       targetMin: 40,
       windRisk: 0.45,
-      ruleJa: '海上人工島（伊勢湾）：3,500m×60m単一滑走路（36/18）、センターピア先端〜滑走路約400m。強風時の高所作業・コンテナ扉開閉に厳重注意。',
-      ruleVi: 'Đảo nhân tạo Vịnh Ise: đường băng đơn 3.500m×60m (36/18), mũi Center Pier cách đường băng ~400m. Chú ý gió ngang mạnh khi mở cửa hầm/làm việc trên cao.',
-      ruleEn: 'Ise Bay artificial island: single 3,500m×60m RWY (36/18), Center Pier tip ~400m from runway. Strict high-wind precautions for elevated work & cargo doors.'
+      ruleJa: '海上人工島（伊勢湾）：3,500m×60m単一滑走路（36/18）、センターピア先端〜滑走路約400m（出典：J08-1）。強風時の高所作業・コンテナ扉開閉に厳重注意。',
+      ruleVi: 'Đảo nhân tạo Vịnh Ise: đường băng đơn 3.500m×60m (36/18), mũi Center Pier cách đường băng ~400m (nguồn: J08-1). Chú ý gió ngang mạnh khi mở cửa hầm/làm việc trên cao.',
+      ruleEn: 'Ise Bay artificial island: single 3,500m×60m RWY (36/18), Center Pier tip ~400m from runway (source: J08-1). Strict high-wind precautions for elevated work & cargo doors.'
     },
     NRT: {
       code: 'NRT',
@@ -682,12 +695,30 @@ export const SAFETY_CHECKLIST_GROUPS = [
 // Spot 7 stand centreline (scene x). Placed midway between Spot 6's wingtip and the Centre Pier wall
 // (x = 28.75) so every type in the fleet — incl. B777-300ER / A350 / B777F (span ≈ 65 m) — parks at 1:1
 // scale with ≥ 6 m wingtip clearance to the pier and ≥ 7 m to an aircraft on Spot 6.
-export const NGO_STAND7_X = -10;
+const _st6 = ngoStand('6');
+const _st7 = ngoStand('7');
+const _st14 = ngoStand('14');
+export const NGO_STAND7_X = _st7.x;
 
+// 3 Interactive Turnaround Spots derived 100% from AIP NGO_STANDS (T09 B1)
 export const A3D_SPOTS = [
-    { id: '101', ngoNo: '6', name: 'NGO Spot 6 (B737-800 / Bulk)', acType: 'B738', cx: -68, cz: 10, wingHalf: 18, fuseLen: 39, bodyColor: [242, 245, 250], tailColor: [27, 79, 156], era: { x1: -90, x2: -45, z1: -14, z2: 34 }, loadPt: { x: -78, z: 20 } },
-    { id: '102', ngoNo: '7', name: 'NGO Spot 7 (A320 – B777 / Code E)', acType: 'A320', cx: NGO_STAND7_X, cz: 10, wingHalf: 32.5, eraHalfL: 39, eraCz: -8, fuseLen: 74, bodyColor: [245, 247, 250], tailColor: [20, 92, 168], era: { x1: NGO_STAND7_X - 34, x2: NGO_STAND7_X + 34, z1: -28, z2: 48 }, loadPt: { x: NGO_STAND7_X - 10, z: 20 } },
-    { id: '103', ngoNo: '14', name: 'NGO Spot 14 (B787-8 / Dual PBB)', acType: 'B788', cx: 98, cz: 10, wingHalf: 24, fuseLen: 56, bodyColor: [244, 246, 250], tailColor: [30, 64, 128], era: { x1: 70, x2: 126, z1: -18, z2: 38 }, loadPt: { x: 84, z: 21 } }
+    { id: '101', ngoNo: '6', name: 'NGO Spot 6 (B737-800 / Bulk)', acType: 'B738', cx: _st6.x, cz: _st6.z, heading: _st6.heading, wingHalf: 18, eraHalfL: 18.5, eraCz: _st6.z, fuseLen: 39, bodyColor: [242, 245, 250], tailColor: [27, 79, 156], era: ngoStandEraBox(_st6), loadPt: { x: _st6.x - 10, z: _st6.z + 10 } },
+    { id: '102', ngoNo: '7', name: 'NGO Spot 7 (A320 – B777 / Code E)', acType: 'A320', cx: _st7.x, cz: _st7.z, heading: _st7.heading, wingHalf: 32.5, eraHalfL: 39, eraCz: -8, fuseLen: 74, bodyColor: [245, 247, 250], tailColor: [20, 92, 168], era: ngoStandEraBox(_st7), loadPt: { x: _st7.x - 10, z: _st7.z + 10 } },
+    { id: '103', ngoNo: '14', name: 'NGO Spot 14 (B787-8 / Centre Pier)', acType: 'B788', cx: _st14.x, cz: _st14.z, heading: _st14.heading, wingHalf: 29.0, eraHalfL: 28.0, eraLocalZ: -26.5, rearLocalZ: -68.0, fuseLen: 56, bodyColor: [244, 246, 250], tailColor: [30, 64, 128], era: ngoStandEraBox(_st14), loadPt: { x: _st14.x + 8, z: _st14.z + 10 } }
+  ];
+
+  // Single source of truth for static parked demo fleet (T09 R3: every aircraft fits stand maxCode envelope)
+  export const NGO_DEMO_PARKED = [
+    { prof: 'B738', liveryId: 'ANA', no: '3' },   // maxCode D
+    { prof: 'B788', liveryId: 'ANA', no: '10' },  // maxCode E
+    { prof: 'B788', liveryId: 'JAL', no: '19' },  // maxCode E
+    { prof: 'A320', liveryId: 'ANA', no: '22' },  // maxCode E
+    { prof: 'A320', liveryId: 'ANA', no: '72' },  // maxCode C
+    { prof: 'B738', liveryId: 'JAL', no: '75' },  // maxCode C
+    { prof: 'B738', liveryId: 'ANA', no: '203' }, // maxCode D
+    { prof: 'A320', liveryId: 'JAL', no: '303' }, // maxCode D
+    { prof: 'B77F', liveryId: 'ANA', no: '117' }, // maxCode F (moved from 103/D — T09 R3)
+    { prof: 'B77F', liveryId: 'ANA', no: '109' }  // maxCode E
   ];
 
   // Solid 1:1 Meter Building & Infrastructure Colliders on Chubu Centrair (RJGG) Island
@@ -700,25 +731,25 @@ export const A3D_SPOTS = [
   // Footprints = floor area ÷ 2 floors. Building order along the apron is approximate.
   // Coordinates: +X North, +Z East (airside face = low Z, landside/truck face = high Z).
   // ===================================================================================
+  // NGO NORTH CARGO DISTRICT (貨物地区) — coordinates derived 100% from NGO_BUILDINGS in ngoLayout.js (T09 A7)
+  const _ngoBld = (rx) => NGO_BUILDINGS.find(b => rx.test(b.id)) || { x1: 0, x2: 0, z1: 0, z2: 0 };
+  const _cargoEntry = (id, rx, meta) => {
+    const b = _ngoBld(rx);
+    return { id, x1: b.x1, x2: b.x2, z1: b.z1, z2: b.z2, ...meta };
+  };
   export const NGO_CARGO_DISTRICT = [
-    { id: 'ict1', kind: 'intl', x1: 560, x2: 830, z1: 78, z2: 156, h: 15.5, floorM2: 41757, canopy: true,
-      ja: '第1国際貨物上屋', vi: 'Kho hàng Quốc tế số 1', en: "Int'l Cargo Terminal 1", sign: 'INTERNATIONAL CARGO TERMINAL 1' },
-    { id: 'ict2', kind: 'intl', x1: 850, x2: 965, z1: 78, z2: 138, h: 13.5, floorM2: 13772, canopy: true,
-      ja: '第2国際貨物上屋', vi: 'Kho hàng Quốc tế số 2', en: "Int'l Cargo Terminal 2", sign: 'INTERNATIONAL CARGO TERMINAL 2' },
-    { id: 'ict3', kind: 'intl', x1: 985, x2: 1115, z1: 78, z2: 141, h: 13.5, floorM2: 16351, canopy: true,
-      ja: '第3国際貨物上屋', vi: 'Kho hàng Quốc tế số 3', en: "Int'l Cargo Terminal 3", sign: 'INTERNATIONAL CARGO TERMINAL 3' },
-    { id: 'dom_air', kind: 'dom', x1: 1135, x2: 1180, z1: 78, z2: 100, h: 9.5, floorM2: 2020, canopy: false,
-      ja: '国内エアライン上屋', vi: 'Kho hàng Nội địa (Hãng bay)', en: 'Domestic Airline Cargo Shed', sign: 'DOMESTIC AIRLINE CARGO' },
-    { id: 'dom_fwd', kind: 'dom', x1: 1135, x2: 1175, z1: 114, z2: 134, h: 9.5, floorM2: 1590, canopy: false,
-      ja: '国内フォワーダー上屋', vi: 'Kho Đại lý Nội địa (Forwarder)', en: 'Domestic Forwarder Shed', sign: 'DOMESTIC FORWARDER' },
-    { id: 'fumig', kind: 'fumig', x1: 1200, x2: 1232, z1: 80, z2: 102, h: 7.5, floorM2: 0, canopy: false,
-      ja: '燻蒸施設', vi: 'Khu xông khử trùng', en: 'Fumigation Facility', sign: 'FUMIGATION' },
-    { id: 'cargo_office', kind: 'office', x1: 598, x2: 662, z1: 196, z2: 224, h: 19, floorM2: 0, canopy: false,
-      ja: '貨物事務棟（1F ローソン）', vi: 'Tòa văn phòng Cargo (Lawson tầng 1)', en: 'Cargo Office Building (Lawson 1F)', sign: 'CARGO OFFICE' },
-    { id: 'truck_yard', kind: 'truckyard', x1: 690, x2: 1010, z1: 186, z2: 242, h: 0, floorM2: 0, canopy: false,
-      ja: 'トラック待機場', vi: 'Bãi chờ xe tải', en: 'Truck Waiting Area', sign: 'TRUCK WAITING AREA' },
-    { id: 'north_gate', kind: 'gate', x1: 548, x2: 572, z1: 238, z2: 262, h: 4.5, floorM2: 0, canopy: false,
-      ja: '北ゲート（有人ゲート・貨物地区入口）', vi: 'Cổng Bắc (có bảo vệ · lối vào khu Cargo)', en: 'North Gate (manned · Cargo District entry)', sign: 'NORTH GATE' }
+    _cargoEntry('ict1', /^Int'l Cargo Terminal 1/, { kind: 'intl', h: 15.5, floorM2: 41757, canopy: true,
+      ja: '第1国際貨物上屋', vi: 'Kho hàng Quốc tế số 1', en: "Int'l Cargo Terminal 1", sign: 'INTERNATIONAL CARGO TERMINAL 1' }),
+    _cargoEntry('ict2', /^Int'l Cargo Terminal 2/, { kind: 'intl', h: 13.5, floorM2: 13772, canopy: true,
+      ja: '第2国際貨物上屋', vi: 'Kho hàng Quốc tế số 2', en: "Int'l Cargo Terminal 2", sign: 'INTERNATIONAL CARGO TERMINAL 2' }),
+    _cargoEntry('ict3', /^Int'l Cargo Terminal 3/, { kind: 'intl', h: 13.5, floorM2: 16351, canopy: true,
+      ja: '第3国際貨物上屋', vi: 'Kho hàng Quốc tế số 3', en: "Int'l Cargo Terminal 3", sign: 'INTERNATIONAL CARGO TERMINAL 3' }),
+    _cargoEntry('dom_air', /^Domestic Airline Cargo Shed/, { kind: 'dom', h: 9.5, floorM2: 2020, canopy: false,
+      ja: '国内エアライン上屋', vi: 'Kho hàng Nội địa (Hãng bay)', en: 'Domestic Airline Cargo Shed', sign: 'DOMESTIC AIRLINE CARGO' }),
+    _cargoEntry('dom_fwd', /^Domestic Forwarder Shed/, { kind: 'dom', h: 9.5, floorM2: 1590, canopy: false,
+      ja: '国内フォワーダー上屋', vi: 'Kho Đại lý Nội địa (Forwarder)', en: 'Domestic Forwarder Shed', sign: 'DOMESTIC FORWARDER' }),
+    _cargoEntry('cargo_office', /^Cargo office/, { kind: 'office', h: 19, floorM2: 0, canopy: false,
+      ja: '貨物事務棟（1F ローソン）', vi: 'Tòa văn phòng Cargo (Lawson tầng 1)', en: 'Cargo Office Building (Lawson 1F)', sign: 'CARGO OFFICE' })
   ];
   // Cargo handling companies named by Centrair for the cargo district (assignment per building is not published here)
   export const NGO_CARGO_HANDLERS = [
@@ -727,42 +758,44 @@ export const A3D_SPOTS = [
     { ja: 'スカイポートサービス', vi: 'Skyport Service', en: 'Skyport Service' }
   ];
 
-  export const A3D_OBSTACLES = [
-    { id: 't1_main', x1: -165, x2: 185, z1: 68, z2: 175, name: 'Terminal 1 Main' },
-    { id: 't1_nwing', x1: 185, x2: 430, z1: 66, z2: 112, name: 'T1 North Wing' },
-    { id: 't1_swing', x1: -435, x2: -165, z1: 66, z2: 112, name: 'T1 South Wing' },
-    { id: 'center_pier', x1: 28, x2: 64, z1: -180, z2: 40, name: 'T1 Center Pier (300m)' },
-    { id: 'tower', x1: 318, x2: 342, z1: 163, z2: 187, name: 'Centrair ATC Tower (86.75m, NE of T1)' },
-    { id: 'fod_hall', x1: -535, x2: -455, z1: 145, z2: 225, name: 'Flight of Dreams' },
-    { id: 't2_main', x1: -960, x2: -565, z1: 95, z2: 168, name: 'Terminal 2 LCC' },
-    { id: 'fire', x1: 465, x2: 515, z1: 62, z2: 102, name: 'Airport Fire Station' },
-    ...NGO_CARGO_DISTRICT.filter(b => b.h > 0).map(b => ({ id: b.id, x1: b.x1, x2: b.x2, z1: b.z1, z2: b.z2, name: b.en })),
-    { id: 'fuel_farm', x1: 1330, x2: 1510, z1: 150, z2: 290, name: 'Jet A-1 Fuel Farm' },
-    { id: 'coast_guard', x1: 1620, x2: 1820, z1: 68, z2: 135, name: 'Japan Coast Guard Base' }
-  ];
+  // Solid 1:1 Meter Building Colliders derived 100% from NGO_BUILDINGS (T09 A9)
+  // Centre Pier is split around the R1 tunnel (z ∈ [43.5, 56.5]) so GSE ≤ 3.8 m can drive underneath!
+  export const A3D_OBSTACLES = NGO_BUILDINGS.flatMap((b, i) => {
+    const slug = b.id.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `bld_${i}`;
+    if (/Centre Pier/.test(b.id)) {
+      return [
+        { id: `${slug}_finger`, x1: b.x1, x2: b.x2, z1: b.z1, z2: 43.0, name: b.id },
+        { id: `${slug}_root`, x1: b.x1, x2: b.x2, z1: 57.0, z2: b.z2, name: b.id }
+      ];
+    }
+    return [{ id: slug, x1: b.x1, x2: b.x2, z1: b.z1, z2: b.z2, name: b.id }];
+  });
 
-  // Official Chubu Centrair (NGO / RJGG) 1:1 Scale Facility Guide (JA / VI / EN)
+  // Official Chubu Centrair (NGO / RJGG) 1:1 Scale Facility Guide (JA / VI / EN — T09 B5 & B9)
+  const _twrBld = _ngoBld(/^ATC Tower/);
+  const _pierBld = _ngoBld(/^T1 Centre Pier/);
+  const _ict1Bld = _ngoBld(/^Int'l Cargo Terminal 1/);
   export const A3D_FACILITIES = [
     {
-      id: 'runway', cam: { tx: 0, ty: 0, tz: -580, dist: 920, yaw: 0.35, pitch: 0.48 }, badge: 'FORBIDDEN', badgeCls: 'badge-danger',
-      ja: '滑走路 RWY 36/18（実寸 3,500m × 60m・ピア先端から400m）',
-      vi: 'Đường băng RWY 36/18 (Tỷ lệ thật 3.500m × 60m · Cách mũi Pier 400m)',
-      en: 'Runway 36/18 (True 1:1 Scale 3,500m × 60m · 400m West of Pier Tip)',
+      id: 'runway', cam: { tx: NGO_FRAME.RWY_X, ty: 0, tz: NGO_FRAME.RWY_Z, dist: 920, yaw: 0.35, pitch: 0.48 }, badge: 'FORBIDDEN', badgeCls: 'badge-danger',
+      ja: '滑走路 RWY 36/18（実寸 3,500m × 60m・ピア先端から約400m · J08-1）',
+      vi: 'Đường băng RWY 36/18 (Tỷ lệ thật 3.500m × 60m · Cách mũi Pier ~400m · J08-1)',
+      en: 'Runway 36/18 (True 1:1 Scale 3,500m × 60m · ~400m West of Pier Tip · J08-1)',
       ruleJa: '【絶対進入禁止】中部国際空港（RJGG）実寸の3,500m×60m滑走路。地上車両の無許可進入は滑走路誤進入（Runway Incursion）となります。',
       ruleVi: '[CẤM TUYỆT ĐỐI] Đường băng chuẩn 3.500m × 60m của Centrair NGO. Xe mặt đất đi vào khi chưa có phép ATC là vi phạm xâm nhập đường băng.',
       ruleEn: '[STRICTLY FORBIDDEN] Full-scale 3,500m × 60m Centrair runway. Entering without ATC Tower clearance constitutes a Runway Incursion.'
     },
     {
-      id: 'taxiway', cam: { tx: 0, ty: 0, tz: -335, dist: 520, yaw: 0.42, pitch: 0.50 }, badge: 'FORBIDDEN', badgeCls: 'badge-danger',
-      ja: '平行誘導路 A・B・C ＆ 高速離脱誘導路 (A1〜A10)',
-      vi: 'Hệ thống Đường lăn A · B · C & Thoát nhanh (A1–A10)',
-      en: 'Parallel Taxiways A, B, C & Rapid Exits (A1–A10)',
+      id: 'taxiway', cam: { tx: NGO_FRAME.RWY_X, ty: 0, tz: -484, dist: 520, yaw: 0.42, pitch: 0.50 }, badge: 'FORBIDDEN', badgeCls: 'badge-danger',
+      ja: '平行誘導路 A・B・C・エプロン誘導路 ＆ 高速離脱誘導路 (A1〜A10)',
+      vi: 'Hệ thống Đường lăn A · B · C · エプロン誘導路 & Thoát nhanh (A1–A10)',
+      en: 'Parallel Taxiways A, B, C, Apron Taxiway & Rapid Exits (A1–A10)',
       ruleJa: '【進入禁止】航空機専用。地上車両は赤実線（ABL）を越えて誘導路へ出てはなりません（横断はサービスレーンのみ）。',
       ruleVi: '[CẤM LÁI VÀO] Đường lăn chỉ dành cho tàu bay. Xe GSE cấm vượt vạch đỏ ABL (chỉ được băng qua tại đúng vạch trắng Service Lane).',
       ruleEn: '[NO GSE ENTRY] Taxiways are aircraft-only. GSE must never cross the solid red ABL boundary except via marked Service Lanes.'
     },
     {
-      id: 'engine', cam: { tx: -68, ty: 2, tz: 8, dist: 64, yaw: 0.65, pitch: 0.55 }, badge: 'DANGER', badgeCls: 'badge-danger',
+      id: 'engine', cam: { tx: _st6.x, ty: 2, tz: _st6.z, dist: 64, yaw: 0.65, pitch: 0.55 }, badge: 'DANGER', badgeCls: 'badge-danger',
       ja: 'エンジン吸込・ブラスト危険区域 & 翼下走行禁止',
       vi: 'Vùng hút động cơ, Luồng phản lực Jet Blast & Cấm chui cánh',
       en: 'Engine Suction, Jet Blast Hazard Zone & No Under-Wing Driving',
@@ -771,7 +804,7 @@ export const A3D_SPOTS = [
       ruleEn: '[DANGER ZONE] Never approach forward intake or aft jet blast while the red beacon is ON; driving beneath wings or fuselage is always prohibited.'
     },
     {
-      id: 'gse_holds', cam: { tx: -8, ty: 2.5, tz: 12, dist: 56, yaw: -0.95, pitch: 0.45 }, badge: 'GSE MATCH', badgeCls: 'badge-accent',
+      id: 'gse_holds', cam: { tx: _st7.x + 2, ty: 2.5, tz: _st7.z + 2, dist: 56, yaw: -0.95, pitch: 0.45 }, badge: 'GSE MATCH', badgeCls: 'badge-accent',
       ja: '右舷貨物室 GSE配置（Low-Deck High-Loader vs Belt Loader）',
       vi: 'Vị trí GSE Hầm hàng Phải: Low-Deck High-Loader & Belt Loader',
       en: 'Starboard Cargo GSE Layout (High-Lift Loader vs Belt Loader)',
@@ -780,25 +813,25 @@ export const A3D_SPOTS = [
       ruleEn: '[FLEET GSE MATCH] A320 (Spot 7) and B787 (Spot 14) container holds use Low-Deck High-Lift Loaders; Bulk holds and B737 (Spot 6) use Belt Loaders on Starboard.'
     },
     {
-      id: 'pbb_ngo', cam: { tx: 16, ty: 5, tz: 24, dist: 58, yaw: 0.72, pitch: 0.42 }, badge: 'PORT SIDE', badgeCls: 'badge-warn',
-      ja: 'NGO準拠 PBB（左舷側ロータンダから直角装着）＆ 300mセンターピア',
-      vi: 'Ống lồng PBB tiến ngang từ mạn Trái (L1/L2) & Center Pier 300m',
-      en: 'Port-Side PBB Docking (L1/L2) & 300m Center Pier Sky Deck',
+      id: 'pbb_ngo', cam: { tx: (_pierBld.x1 + _pierBld.x2) * 0.5, ty: 8, tz: _st14.z, dist: 140, yaw: 0.72, pitch: 0.42 }, badge: 'PORT SIDE', badgeCls: 'badge-warn',
+      ja: 'NGO準拠 PBB（左舷側ロータンダから直角装着）＆ センターピア',
+      vi: 'Ống lồng PBB tiến ngang từ mạn Trái (L1/L2) & Center Pier (~410m)',
+      en: 'Port-Side PBB Docking (L1/L2) & Center Pier Sky Deck (~410m)',
       ruleJa: '【PBB標準動線】PBB（搭乗橋）は左舷（Port側）の固定橋ロータンダからL1/L2ドアへ真横に接続。赤斜線のPBB危険区域は車両進入厳禁。',
       ruleVi: '[CHUẨN PBB] Ống lồng PBB tiến VUÔNG GÓC từ tháp xoay Rotunda mạn TRÁI vào cửa L1/L2; vùng gạch chéo đỏ dưới gầm PBB cấm tuyệt đối mọi loại xe.',
       ruleEn: '[PBB CLEARANCE] PBBs dock perpendicular to Port doors L1/L2; the red cross-hatched PBB operating zone is strictly off-limits to all vehicles.'
     },
     {
-      id: 'serviceroad', cam: { tx: 0, ty: 0, tz: 48, dist: 160, yaw: 0.15, pitch: 0.56 }, badge: 'MAX 30km/h', badgeCls: 'badge-ok',
-      ja: '構内車両通路（全長2.8km T2〜T1〜貨物地区幹線道路）',
-      vi: 'Đường giao thông GSE nội bộ (Trục chính 2,8km nối T2 – T1 – Kho Cargo)',
-      en: 'Airside GSE Spine Road (2.8km T2 – T1 – Cargo Multi-Lane Arterial)',
+      id: 'serviceroad', cam: { tx: _st7.x, ty: 0, tz: 50, dist: 160, yaw: 0.15, pitch: 0.56 }, badge: 'MAX 30km/h', badgeCls: 'badge-ok',
+      ja: '構内車両通路（R1幹線道路・固定橋下高さ制限3.8m）',
+      vi: 'Đường giao thông GSE nội bộ (Trục chính R1 · Gầm cầu 3,8m)',
+      en: 'Airside GSE Spine Road (R1 Arterial · 3.8m Under-Bridge Limit)',
       ruleJa: '【走行可能】左側通行・制限速度30km/h以下（牽引時15km/h）・固定橋下は高さ制限3.8m・航空機最優先。',
       ruleVi: '[ĐƯỢC PHÉP LÁI] Đi bên trái, tối đa 30 km/h (kéo moóc 15 km/h), gầm cầu cố định giới hạn cao 3,8m, luôn nhường tàu bay.',
       ruleEn: '[AUTHORIZED ROAD] Keep left, max 30 km/h (15 km/h towing), 3.8m height clearance under fixed bridges, and always yield to aircraft.'
     },
     {
-      id: 'gse', cam: { tx: -116, ty: 2, tz: 18, dist: 78, yaw: 0.72, pitch: 0.55 }, badge: 'MAX 15km/h', badgeCls: 'badge-ok',
+      id: 'gse', cam: { tx: _st7.x - 58, ty: 2, tz: 24, dist: 78, yaw: 0.72, pitch: 0.55 }, badge: 'MAX 15km/h', badgeCls: 'badge-ok',
       ja: 'GSE待機エリア・機材待機区域 (ESA)',
       vi: 'Khu đỗ & Tập kết xe GSE (ESA / GSE待機エリア)',
       en: 'Equipment Staging Area (ESA)',
@@ -807,7 +840,7 @@ export const A3D_SPOTS = [
       ruleEn: '[GSE STAGING] Park neatly inside white-dashed ESA bays outside red ERA; set parking brake, shut off engine, and chock wheels.'
     },
     {
-      id: 'tower', cam: { tx: 330, ty: 42, tz: 175, dist: 185, yaw: 0.65, pitch: 0.36 }, badge: 'ATC 86.75m', badgeCls: 'badge-accent',
+      id: 'tower', cam: { tx: (_twrBld.x1 + _twrBld.x2) * 0.5, ty: 42, tz: (_twrBld.z1 + _twrBld.z2) * 0.5, dist: 185, yaw: 0.65, pitch: 0.36 }, badge: 'ATC 86.75m', badgeCls: 'badge-accent',
       ja: '中部管制塔 (Centrair Tower · 高さ86.75m)',
       vi: 'Đài kiểm soát không lưu Chubu (Cao 86,75m)',
       en: 'Chubu ATC Control Tower (Height 86.75m)',
@@ -816,22 +849,22 @@ export const A3D_SPOTS = [
       ruleEn: 'Standing 86.75m tall, Centrair Tower oversees RWY 36/18, Taxiways A/B/C, T1, T2, Remote, and Cargo aprons.'
     },
     {
-      id: 'cargo_fire', cam: { tx: 680, ty: 12, tz: 55, dist: 420, yaw: -0.55, pitch: 0.48 }, badge: 'CARGO #101-119', badgeCls: 'badge-accent',
-      ja: '北貨物地区 (#101〜#119)・空港消防所・燃料タンク群・海保N地区',
-      vi: 'Khu Hàng hóa Bắc (#101–#119), Trạm Cứu hỏa, Kho xăng & Căn cứ Hải cảnh N',
-      en: 'North Cargo Apron (#101–#119), ARFF Fire Station, Fuel Farm & Coast Guard N-Area',
-      ruleJa: 'B777F大型貨物機スポット#101〜#119、赤回転灯付きの空港消防所、燃料タンク群、北端の海上保安庁航空基地を再現。',
-      ruleVi: 'Dãy bãi tàu hàng #101–#119, Trạm cứu hỏa đèn xoay đỏ, kho bồn Jet A-1 và căn cứ tuần duyên N1–N6.',
-      ruleEn: 'Freighter stands #101–#119, ARFF Fire Station, Jet A-1 tank farm and Coast Guard N-Area.'
+      id: 'cargo_fire', cam: { tx: (_ict1Bld.x1 + _ict1Bld.x2) * 0.5, ty: 12, tz: -185, dist: 460, yaw: -0.55, pitch: 0.48 }, badge: 'CARGO #101-119', badgeCls: 'badge-accent',
+      ja: '北貨物地区 (#101〜#119)・空港消防所・海保N地区',
+      vi: 'Khu Hàng hóa Bắc (#101–#119), Trạm Cứu hỏa & Căn cứ Hải cảnh N',
+      en: 'North Cargo Apron (#101–#119), ARFF Fire Station & Coast Guard N-Area',
+      ruleJa: 'B777F大型貨物機スポット#101〜#119、空港消防所、北端の海上保安庁航空基地（N1〜N6）を再現。',
+      ruleVi: 'Dãy bãi tàu hàng #101–#119, Trạm cứu hỏa và căn cứ tuần duyên N1–N6 ở mũi Bắc đảo.',
+      ruleEn: 'Freighter stands #101–#119, ARFF Fire Station, and Coast Guard N-Area (N1–N6) on the north tip.'
     },
     {
-      id: 'cargo_wh', cam: { tx: 840, ty: 8, tz: 120, dist: 380, yaw: -0.35, pitch: 0.55 }, badge: '貨物地区 26ha', badgeCls: 'badge-accent',
-      ja: '貨物地区：第1〜第3国際貨物上屋・国内上屋・トラック待機場・北ゲート',
-      vi: 'Khu Cargo: Kho Quốc tế số 1–3, Kho Nội địa, Bãi chờ xe tải & Cổng Bắc',
-      en: 'Cargo District: Int\'l Cargo Terminals 1–3, Domestic Sheds, Truck Waiting Area & North Gate',
-      ruleJa: '空港島北側の貨物地区（約26ha）。第1国際貨物上屋（41,757㎡）・第2（13,772㎡）・第3（16,351㎡）・国内エアライン上屋・国内フォワーダー上屋（各2階建）、10トン車が入る20mの庇、トラック待機場、燻蒸施設、貨物事務棟（1Fローソン）、有人の北ゲート。上屋とフォワーダー上屋間は無ナンバー車両通行帯でTT・ドーリーによるインタクト輸送。主なハンドリング会社：ANA中部空港／ドリームスカイ名古屋・中部スカイサポート／スカイポートサービス。',
-      ruleVi: 'Khu Cargo phía Bắc đảo (~26ha). Kho Quốc tế số 1 (41.757㎡), số 2 (13.772㎡), số 3 (16.351㎡), Kho Nội địa hãng bay & Kho Forwarder nội địa (đều 2 tầng); mái che 20m đủ cho xe 10 tấn; bãi chờ xe tải; khu xông khử trùng; tòa văn phòng Cargo (Lawson tầng 1); Cổng Bắc có bảo vệ. Giữa kho và kho forwarder có làn xe không biển số cho TT kéo dolly chở nguyên ULD (インタクト輸送). Các công ty handling chính: ANA Chubu Airport / Dream Sky Nagoya – Chubu Sky Support / Skyport Service.',
-      ruleEn: 'North Cargo District (~26ha): Int\'l Cargo Terminal 1 (41,757㎡), 2 (13,772㎡), 3 (16,351㎡), Domestic Airline Shed and Domestic Forwarder Shed (all 2-storey); 20m truck canopy for 10t trucks; truck waiting area; fumigation facility; Cargo Office Building (Lawson 1F); manned North Gate. An unregistered-vehicle lane lets TTs tow ULD dollies intact to forwarder sheds. Main handlers: ANA Chubu Airport / Dream Sky Nagoya – Chubu Sky Support / Skyport Service.'
+      id: 'cargo_wh', cam: { tx: (_ict1Bld.x1 + _ict1Bld.x2) * 0.5, ty: 8, tz: (_ict1Bld.z1 + _ict1Bld.z2) * 0.5, dist: 420, yaw: -0.35, pitch: 0.55 }, badge: '貨物地区 26ha', badgeCls: 'badge-accent',
+      ja: '貨物地区：第1〜第3国際貨物上屋・国内上屋・貨物事務棟',
+      vi: 'Khu Cargo: Kho Quốc tế số 1–3, Kho Nội địa & Tòa văn phòng Cargo',
+      en: 'Cargo District: Int\'l Cargo Terminals 1–3, Domestic Sheds & Cargo Office',
+      ruleJa: '空港島北側の貨物地区（約26ha）。第1国際貨物上屋（全長約535m・41,757㎡）・第2（13,772㎡）・第3（16,351㎡）・国内エアライン上屋・国内フォワーダー上屋、貨物事務棟（1Fローソン）。主なハンドリング会社：ANA中部空港／ドリームスカイ名古屋・中部スカイサポート／スカイポートサービス。',
+      ruleVi: 'Khu Cargo phía Bắc đảo (~26ha): Kho Quốc tế số 1 (dài ~535m · 41.757㎡), số 2 (13.772㎡), số 3 (16.351㎡), Kho Nội địa & Tòa văn phòng Cargo (Lawson tầng 1). Các công ty handling chính: ANA Chubu Airport / Dream Sky Nagoya – Chubu Sky Support / Skyport Service.',
+      ruleEn: 'North Cargo District (~26ha): Int\'l Cargo Terminal 1 (~535m · 41,757㎡), 2 (13,772㎡), 3 (16,351㎡), Domestic Sheds and Cargo Office (Lawson 1F). Main handlers: ANA Chubu Airport / Dream Sky Nagoya – Chubu Sky Support / Skyport Service.'
     }
   ];
 
@@ -869,11 +902,11 @@ export const A3D_SPOTS = [
     {
       id: 'M3',
       titleJa: '任務3: センターピア先端迂回・サービスロード安全巡回（誘導路越境禁止）',
-      titleVi: 'Nhiệm vụ 3: Tuần tra vòng mũi Center Pier 300m & Đường sau bãi đỗ (Cấm lấn đường lăn)',
-      titleEn: 'Mission 3: 300m Center Pier Tip Loop & Behind-Stand Patrol (Zero Taxiway Incursion)',
-      descJa: 'GSE待機所からターミナル脇通路→センターピア先端周回道路（z=-194m）→後方車両通行帯を制限速度内で巡回してください。',
-      descVi: 'Lái theo đường GSE sát nhà ga → vòng qua mũi Center Pier 300m (z=-194m) → về đường xe sau bãi đỗ đúng tốc độ, không lấn vạch đỏ ABL.',
-      descEn: 'Patrol along the Terminal GSE Road, loop around the 300m Center Pier West Tip (z=-194m), and return via the Behind-Stand Road without crossing red ABL.',
+      titleVi: 'Nhiệm vụ 3: Tuần tra vòng mũi Center Pier (~410m) & Đường sau bãi đỗ (Cấm lấn đường lăn)',
+      titleEn: 'Mission 3: Center Pier (~410m) Tip Loop & Behind-Stand Patrol (Zero Taxiway Incursion)',
+      descJa: 'GSE待機所からターミナル脇通路→センターピア先端周回道路（z=-355.5m）→後方車両通行帯を制限速度内で巡回してください。',
+      descVi: 'Lái theo đường GSE sát nhà ga → vòng qua mũi Center Pier (~410m, z=-355,5m) → về đường xe sau bãi đỗ đúng tốc độ, không lấn vạch đỏ ABL.',
+      descEn: 'Patrol along the Terminal GSE Road, loop around the Center Pier West Tip (~410m, z=-355.5m), and return via the Behind-Stand Road without crossing red ABL.',
       start: { x: -112, z: 28, heading: Math.PI / 2 },
       beacon101: true,
       checkpoints: [{ x: 0, z: 50, r: 9 }, { x: 46, z: -194, r: 12 }, { x: -98, z: -38, r: 9 }],
@@ -882,18 +915,46 @@ export const A3D_SPOTS = [
     }
   ];
 
-  // PURE FUNCTION: EVALUATE 1:1 SCALE NGO CENTRAIR AIRSIDE ZONES & SPEED RULES (JA / VI / EN)
+  // PURE FUNCTION: EVALUATE 1:1 SCALE NGO CENTRAIR AIRSIDE ZONES & SPEED RULES FROM ngoLayout.js (T09 B7 + D2/D4/D5/D6)
+  const _inBox = (x, z, b) => x >= b.x1 && x <= b.x2 && z >= b.z1 && z <= b.z2;
+  const _twyOfzList = NGO_TAXIWAYS.filter(t => t.kind === 'twy').map(t => ({ id: t.id, box: ngoSegBox(t, (t.ofz ?? t.width / 2) - t.width / 2) }));
+  const _taxilaneList = NGO_TAXIWAYS.filter(t => t.kind === 'taxilane').map(t => ({ id: t.id, box: ngoSegBox(t, 0) }));
+  const _crossingList = NGO_ROADS.filter(r => r.kind === 'crossing').map(r => ({ ...r, box: ngoSegBox(r, 0) }));
+  const _roadList = NGO_ROADS.filter(r => r.kind === 'road').map(r => ({ ...r, box: ngoSegBox(r, 0) }));
+  const _standEraList = NGO_STANDS.map(st => ({ st, box: ngoStandEraBox(st) }));
+  const _interactiveNoSet = new Set(A3D_SPOTS.map(s => String(s.ngoNo)));
+
 export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) {
     const towingCarts = Boolean(opts.towingCarts);
+    const towedCount = Number(opts.towedCount || 0);
     const over38m = Boolean(opts.over38m);
     const ilsRedOn = Boolean(opts.ilsRedOn);
     const blastActive = Boolean(opts.blastActive);
+    const occupiedStands = opts.occupiedStands instanceof Set
+      ? opts.occupiedStands
+      : new Set([...NGO_DEMO_PARKED.map(p => p.no), ...A3D_SPOTS.map(s => String(s.ngoNo))]);
+    const spRules = NGO_TRAFFIC_RULES.speedKmh;
+    const perimZ = NGO_FRAME.RWY_Z - 105;
 
-    // 0. Full 8.5km Airport Perimeter Road (場周道路: West Seawall z=-696..-674, South x=-2072..-2048, North x=2118..2142; Max 40 km/h) + Dual ILS Zones
-    const onWestPerim = z <= -672 && z >= -702 && x >= -2074 && x <= 2144;
-    const onSidePerim = ((x <= -2046 && x >= -2074) || (x >= 2116 && x <= 2144)) && z >= -702 && z <= 620;
+    // 0. Max 6 towed carts check (教材1 J03-2 §03: 6 carts + tractor = 7 units max)
+    if (towedCount > NGO_TRAFFIC_RULES.maxTowedCarts) {
+      return {
+        zone: 'MAX_TOW_EXCEEDED',
+        allowed: false,
+        severity: 'critical',
+        speedLimit: spRules.towingCarts,
+        penalty: 15,
+        ja: `牽引台数超過（${towedCount}台 > 上限${NGO_TRAFFIC_RULES.maxTowedCarts}台！J03-2 §03）`,
+        vi: `Vượt số moóc kéo tối đa (${towedCount} > ${NGO_TRAFFIC_RULES.maxTowedCarts} moóc! J03-2 §03)`,
+        en: `Max Towed Carts Exceeded (${towedCount} > max ${NGO_TRAFFIC_RULES.maxTowedCarts} carts! J03-2 §03)`
+      };
+    }
+
+    // 0b. Airport Perimeter Road (場周道路: West z = RWY_Z - 105, South x = -2060, North x = 2000; Max 40 km/h)
+    const onWestPerim = z <= perimZ + 12 && z >= perimZ - 12 && x >= -2074 && x <= 2014;
+    const onSidePerim = ((x <= -2046 && x >= -2074) || (x >= 1986 && x <= 2014)) && z >= perimZ - 12 && z <= 470;
     if (onWestPerim || onSidePerim) {
-      const inIls = onWestPerim && ((x >= -1460 && x <= -1140) || (x >= 1140 && x <= 1460) || (x >= -260 && x <= -140));
+      const inIls = onWestPerim && ((x >= -1550 && x <= -1290) || (x >= 1050 && x <= 1310) || (x >= -375 && x <= -265));
       if (inIls && ilsRedOn) {
         return {
           zone: 'ILS_RESTRICTED',
@@ -906,7 +967,7 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
           en: 'ILS Restricted Area (Red Lamp ON — NO ENTRY! Detour via opposite perimeter)'
         };
       }
-      const lim = towingCarts ? 15 : 40;
+      const lim = towingCarts ? spRules.towingCarts : spRules.perimeterRoad;
       const speeding = speedKmh > lim + 1.5;
       return {
         zone: 'PERIMETER_ROAD',
@@ -916,13 +977,13 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
         speeding,
         penalty: speeding ? 5 : 0,
         ja: speeding ? `場周道路 速度超過（制限${lim}km/h！）` : `場周道路（制限${lim}km/h${inIls ? '・ILS駐停車禁止区間' : ''}）`,
-        vi: speeding ? `Quá tốc độ Đường vành đai (Tối đa ${lim} km/h!)` : `Đường vành đai sân bay 8,5km (Tối đa ${lim} km/h${inIls ? ' · Đoạn ILS cấm dừng đỗ' : ''})`,
-        en: speeding ? `Perimeter Road Speeding (Max ${lim} km/h!)` : `8.5km Airport Perimeter Road (Max ${lim} km/h${inIls ? ' · ILS No-Stopping Zone' : ''})`
+        vi: speeding ? `Quá tốc độ Đường vành đai (Tối đa ${lim} km/h!)` : `Đường vành đai sân bay (Tối đa ${lim} km/h${inIls ? ' · Đoạn ILS cấm dừng đỗ' : ''})`,
+        en: speeding ? `Perimeter Road Speeding (Max ${lim} km/h!)` : `Airport Perimeter Road (Max ${lim} km/h${inIls ? ' · ILS No-Stopping Zone' : ''})`
       };
     }
 
-    // 1. 1:1 Scale Runway 36/18 & Landing Strip (滑走路 3,500m × 60m at z=-580; Strip z <= -455)
-    if (z <= -455) {
+    // 1. Runway Strip: |z - RWY_Z| <= 150 (T09 B7 #1)
+    if (Math.abs(z - NGO_FRAME.RWY_Z) <= 150) {
       return {
         zone: 'RUNWAY',
         allowed: false,
@@ -935,91 +996,97 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
       };
     }
 
-    // 1b. Center Pier 300m Tip Perimeter Loop Road (x ∈ [14, 78], z ∈ [-202, -42])
-    const onPierTipRoad = (z >= -202 && z < -42) && (
-      (z <= -180 && x >= 14 && x <= 78) ||
-      ((x >= 14 && x <= 27) && z >= -202 && z < -42) ||
-      ((x >= 65 && x <= 78) && z >= -202 && z < -42)
-    );
-    if (onPierTipRoad) {
-      const lim = towingCarts ? 15 : 30;
-      const speeding = speedKmh > lim + 1.5;
-      return {
-        zone: 'BEHIND_STAND_ROAD',
-        allowed: true,
-        severity: speeding ? 'warn' : 'ok',
-        speedLimit: lim,
-        speeding,
-        penalty: speeding ? 5 : 0,
-        ja: speeding ? `センターピア先端周回道路 速度超過（制限${lim}km/h！）` : `センターピア先端周回道路（制限${lim}km/h・3.8m超車両迂回路）`,
-        vi: speeding ? `Quá tốc độ Đường vòng mũi Center Pier (${lim} km/h!)` : `Đường vòng mũi Center Pier 300m (Tối đa ${lim} km/h · Lối vòng cho xe >3.8m)`,
-        en: speeding ? `Center Pier Tip Road Speeding (Max ${lim} km/h!)` : `300m Center Pier Tip Road (Max ${lim} km/h · High-Vehicle >3.8m Detour)`
-      };
+    // 2. TWY A/B/C & Apron Taxiway OFZ: FORBIDDEN (T09 B7 #2)
+    for (let i = 0; i < _twyOfzList.length; i++) {
+      if (_inBox(x, z, _twyOfzList[i].box)) {
+        return {
+          zone: 'TAXIWAY',
+          allowed: false,
+          severity: 'critical',
+          speedLimit: 0,
+          penalty: 25,
+          ja: `誘導路OFZ越境（${_twyOfzList[i].id} — 無許可進入禁止！）`,
+          vi: `Xâm phạm vùng cấm đường lăn (${_twyOfzList[i].id} — CẤM vào!)`,
+          en: `Taxiway OFZ Incursion (${_twyOfzList[i].id} — Strictly Prohibited!)`
+        };
+      }
     }
 
-    // 1c. Official Service Lanes Crossing Taxilanes & C-TWY (サービスレーン)
-    const inInnerSrvLane = (z > -76 && z < -42) && (
-      (x >= -38 && x <= -24) || (x >= -162 && x <= -148) || (x >= 141 && x <= 155) ||
-      (x >= -528 && x <= -512) || (x >= 512 && x <= 528)
-    );
-    const inOuterSrvLane = (z >= -256 && z <= -208) && (
-      (x >= -116 && x <= -100) || (x >= 141 && x <= 155) ||
-      (x >= -528 && x <= -512) || (x >= 512 && x <= 528)
-    );
-    if (inInnerSrvLane || inOuterSrvLane) {
-      const lim = towingCarts ? 15 : 30;
-      const speeding = speedKmh > lim + 1.5;
-      return {
-        zone: 'SERVICE_LANE_CROSS',
-        allowed: true,
-        severity: speeding ? 'warn' : 'ok',
-        speedLimit: lim,
-        speeding,
-        penalty: speeding ? 5 : 0,
-        ja: speeding ? `サービスレーン 速度超過（制限${lim}km/h・追越禁止！）` : `サービスレーン横断中（制限${lim}km/h・航空機後方100m確認・出口赤線停止禁止）`,
-        vi: speeding ? `Quá tốc độ trong Service Lane (Tối đa ${lim} km/h, cấm vượt!)` : `Đang qua Service Lane (Tối đa ${lim} km/h · Đợi máy bay ≥100m · Không dừng vạch đỏ ra)`,
-        en: speeding ? `Service Lane Speeding (Max ${lim} km/h · No Overtaking!)` : `Service Lane Crossing (Max ${lim} km/h · ≥100m behind aircraft · Do not stop on exit red line)`
-      };
+    // 3. Service Lane Crossings over taxilanes (T09 B7 #3 + D5/D6)
+    for (let i = 0; i < _crossingList.length; i++) {
+      const cr = _crossingList[i];
+      if (_inBox(x, z, cr.box)) {
+        // D5: E3/E4 service lanes usable ONLY when all throughStands are empty!
+        if (cr.throughStands && cr.throughStands.some(no => occupiedStands.has(no))) {
+          return {
+            zone: 'SERVICE_LANE_BLOCKED',
+            allowed: false,
+            severity: 'critical',
+            speedLimit: 0,
+            penalty: 20,
+            ja: `サービスレーン通行不可（${cr.id} — 前後スポットに航空機あり！A4高速離脱機にも注意）`,
+            vi: `CẤM đi Service Lane (${cr.id} — Stand trước/sau đang có tàu bay! Chú ý tàu rời A4 tốc độ cao)`,
+            en: `Service Lane Closed (${cr.id} — Stand occupied! Also watch high-speed exit A4 traffic)`
+          };
+        }
+        const srvRules = NGO_TRAFFIC_RULES.serviceLane || { speedKmh: 30, towingKmh: 15 };
+        const lim = towingCarts ? srvRules.towingKmh : srvRules.speedKmh;
+        const speeding = speedKmh > lim + 1.5;
+        return {
+          zone: 'SERVICE_LANE_CROSS',
+          allowed: true,
+          severity: speeding ? 'warn' : 'ok',
+          speedLimit: lim,
+          speeding,
+          penalty: speeding ? 5 : 0,
+          ja: speeding ? `サービスレーン横断 速度超過（一時停止・制限${lim}km/h！）` : `サービスレーン横断（一時停止確認・航空機後方100m待機・出口赤線停止禁止・${lim}km/h）`,
+          vi: speeding ? `Quá tốc độ qua Service Lane (Dừng quan sát · ≤${lim} km/h!)` : `Qua Service Lane (Dừng quan sát · Đợi sau tàu bay ≥100m · Không dừng vạch đỏ ra · ≤${lim} km/h)`,
+          en: speeding ? `Service Lane Crossing Speeding (Stop & Check · Max ${lim} km/h!)` : `Service Lane Crossing (Stop & watch · ≥100m behind aircraft · Do not stop on exit red line · ${lim} km/h)`
+        };
+      }
     }
 
-    // 1d. Remote Apron Island (#200 / #300-#600) & Cargo Apron (#101-#119) Pads (between C-TWY z=-210 and Taxilane z=-76)
-    const inRemoteOrCargoPad = (z >= -208 && z <= -76) && (
-      (x >= 185 && x <= 1560) || (x >= -1180 && x <= -195)
-    );
-    if (inRemoteOrCargoPad) {
-      const lim = 15;
-      const speeding = speedKmh > lim + 1.5;
-      return {
-        zone: 'APRON',
-        allowed: true,
-        severity: speeding ? 'warn' : 'ok',
-        speedLimit: lim,
-        speeding,
-        penalty: speeding ? 5 : 0,
-        ja: speeding ? '沖留・貨物エプロン内 速度超過（制限15km/h！）' : '沖留（#200〜#600）・北貨物（#101〜#119）エプロン（制限15km/h）',
-        vi: speeding ? 'Quá tốc độ Sân đỗ từ xa / Cargo (≤15 km/h!)' : 'Sân đỗ từ xa (#200–#600) / Sân đỗ Hàng hóa (#101–#119) (Tối đa 15 km/h)',
-        en: speeding ? 'Remote / Cargo Apron Speeding (Max 15 km/h!)' : 'Remote (#200–#600) & Cargo (#101–#119) Apron (Max 15 km/h)'
-      };
+    // 4. Taxilane surface (outside crossings): FORBIDDEN (T09 B7 #3)
+    for (let i = 0; i < _taxilaneList.length; i++) {
+      if (_inBox(x, z, _taxilaneList[i].box)) {
+        return {
+          zone: 'TAXIWAY',
+          allowed: false,
+          severity: 'critical',
+          speedLimit: 0,
+          penalty: 25,
+          ja: `スポット誘導経路進入禁止（${_taxilaneList[i].id} — 横断はサービスレーンのみ！）`,
+          vi: `CẤM đi vào Taxilane (${_taxilaneList[i].id} — Chỉ băng qua tại Service Lane!)`,
+          en: `Taxilane Entry Prohibited (${_taxilaneList[i].id} — Cross via Service Lanes Only!)`
+        };
+      }
     }
 
-    // 2. Parallel Taxiways A/B/C & Taxilanes (誘導路・赤実線ABL越境: z < -42)
-    if (z < -42) {
-      return {
-        zone: 'TAXIWAY',
-        allowed: false,
-        severity: 'critical',
-        speedLimit: 0,
-        penalty: 25,
-        ja: '誘導路（A/B/C-TWY）・赤実線（ABL）越境（無許可進入禁止！サービスレーンを使用せよ）',
-        vi: 'Đường lăn tàu bay (A/B/C-TWY) / Vượt vạch đỏ ABL (Cấm vào! Hãy đi đúng Service Lane)',
-        en: 'Active Taxiway (A/B/C-TWY) / Crossed Red ABL Line (Unauthorized Entry — Use Service Lane!)'
-      };
+    // 4b. 前方航空機優先標識 (4 Aircraft-Ahead Priority Signs — T09 D4)
+    const prioSigns = NGO_TRAFFIC_RULES.aircraftAheadPrioritySigns || [];
+    for (let i = 0; i < prioSigns.length; i++) {
+      const [px, pz] = prioSigns[i].at;
+      if (Math.hypot(x - px, z - pz) <= 7.0) {
+        const mustStop = speedKmh > 5.0;
+        return {
+          zone: 'PRIORITY_STOP_SIGN',
+          allowed: true,
+          severity: mustStop ? 'warn' : 'ok',
+          speedLimit: 10,
+          speeding: mustStop,
+          penalty: mustStop ? 5 : 0,
+          ja: mustStop ? '前方航空機優先標識 — 一旦停止して航空機を確認してください！（J03-5 §02）' : '前方航空機優先標識 — 停止確認OK・航空機優先で進行（J03-5 §02）',
+          vi: mustStop ? 'Biển ưu tiên tàu bay phía trước — BẮT BUỘC dừng hẳn quan sát! (J03-5 §02)' : 'Biển ưu tiên tàu bay — Đã dừng quan sát OK, nhường tàu bay (J03-5 §02)',
+          en: mustStop ? 'Aircraft-Ahead Priority Sign — FULL STOP & check aircraft required! (J03-5 §02)' : 'Aircraft-Ahead Priority Sign — Stopped & checked OK (J03-5 §02)'
+        };
+      }
     }
 
-    // 2b. T2 Jet Blast Caution Zones (#71 & #77 Yellow Boxes)
-    const inBlast71 = (x >= -130 && x <= -104 && z >= -26 && z <= -8) || (x >= -590 && x <= -550 && z >= 22 && z <= 46);
-    const inBlast77 = x >= -995 && x <= -955 && z >= 62 && z <= 96;
-    if (inBlast71 || inBlast77) {
+    // 4c. T2 Jet Blast Caution Zones (#71 & #77) & Power-Out Stand Blast Warning (T09 D2)
+    const st71 = ngoStand('71'), st77 = ngoStand('77');
+    const inBlastZone = (st71 && Math.abs(x - st71.x) <= 20 && Math.abs(z - (st71.z - 42)) <= 12)
+      || (st77 && Math.abs(x - st77.x) <= 20 && Math.abs(z - (st77.z + 36)) <= 12);
+    if (inBlastZone) {
       if (blastActive) {
         return {
           zone: 'BLAST_CAUTION_ACTIVE',
@@ -1027,9 +1094,9 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
           severity: 'critical',
           speedLimit: 0,
           penalty: 20,
-          ja: 'ブラスト注意区域（#71/#77 自走アウト中 — 進入・停車禁止！）',
-          vi: 'Vùng cảnh báo Jet Blast (#71/#77 tàu bay đang tự chạy ra — CẤM vào/dừng!)',
-          en: 'Blast Caution Zone (#71/#77 Self-Taxi-Out Active — NO ENTRY / NO STOPPING!)'
+          ja: 'ブラスト注意区域（#71/#77 自走アウト中 — 進入・停車禁止！J03-5 §06–07）',
+          vi: 'Vùng chú ý luồng phản lực (#71/#77 đang tự lăn ra — CẤM vào/dừng! J03-5 §06–07)',
+          en: 'Blast Caution Zone (#71/#77 Power-Out Active — NO ENTRY / NO STOPPING! J03-5 §06–07)'
         };
       }
       const lim = 15;
@@ -1041,22 +1108,18 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
         speedLimit: lim,
         speeding,
         penalty: speeding ? 5 : 0,
-        ja: 'ブラスト注意区域（#71/#77 黄色枠 — 減速・航空機動向確認）',
-        vi: 'Vùng cảnh báo Jet Blast (#71/#77 khung vàng — Giảm tốc quan sát tàu bay)',
-        en: 'Blast Caution Zone (#71/#77 Yellow Box — Slow down & verify aircraft status)'
+        ja: 'ブラスト注意区域（#71/#77 — 自走アウト・衝突防止灯を確認）',
+        vi: 'Vùng chú ý luồng phản lực (#71/#77 — Quan sát đèn chống va chạm tàu tự lăn ra)',
+        en: 'Blast Caution Zone (#71/#77 — Check anti-collision light for power-out)'
       };
     }
 
-    // 3. Primary Stand Safety Envelopes (PBB Danger Zone, Engine Hazard, Under-Wing, Textbook Wing-Hugging ERA)
+    // 5. Interactive Spots (PBB Danger Zone & ERA via isInsideEra — T09 B7 #4)
     for (let i = 0; i < A3D_SPOTS.length; i++) {
       const sp = A3D_SPOTS[i];
       const beaconOn = sp.id === '101' && Boolean(spot101BeaconOn);
-      const dx = x - sp.cx;
-      const dz = z - sp.cz;
-
-      const pbbX1 = sp.cx + 3.2, pbbX2 = sp.cx + 22.5;
-      const pbbZ1 = sp.cz + 6.5, pbbZ2 = sp.cz + 16.5;
-      if (x >= pbbX1 && x <= pbbX2 && z >= pbbZ1 && z <= pbbZ2) {
+      const [pbbCx, pbbCz] = spotLocalToWorld(sp, 12.2, 11.5);
+      if (Math.hypot(x - pbbCx, z - pbbCz) <= 8.5) {
         return {
           zone: 'PBB_DANGER',
           allowed: false,
@@ -1068,61 +1131,7 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
           en: `${sp.name} PBB Danger Zone (Red Hatched — Strictly No Vehicles & Never Drive Under PBB!)`
         };
       }
-
-      if (beaconOn) {
-        const inIntakeL = dx >= -9.5 && dx <= -2.5 && dz >= 2 && dz <= 12;
-        const inIntakeR = dx >= 2.5 && dx <= 9.5 && dz >= 2 && dz <= 12;
-        const inBlastL = dx >= -11 && dx <= -1.5 && dz >= -26 && dz <= -1;
-        const inBlastR = dx >= 1.5 && dx <= 11 && dz >= -26 && dz <= -1;
-        if (inIntakeL || inIntakeR || inBlastL || inBlastR) {
-          return {
-            zone: 'ENGINE_DANGER',
-            allowed: false,
-            severity: 'critical',
-            speedLimit: 0,
-            penalty: 25,
-            ja: `${sp.name} エンジン吸込・ジェットブラスト危険区域（ビーコン点灯中！）`,
-            vi: `Vùng hút động cơ / Luồng phản lực ${sp.name} (Đèn Beacon đang sáng!)`,
-            en: `${sp.name} Engine Suction / Jet Blast Danger Zone (Beacon ON!)`
-          };
-        }
-      }
-
-      const underFuselage = Math.abs(dx) <= 3.6 && dz >= -18 && dz <= 19;
-      const underWings = Math.abs(dx) <= sp.wingHalf && dz >= -7 && dz <= 3;
-      if (underFuselage || underWings) {
-        return {
-          zone: 'UNDER_WING',
-          allowed: false,
-          severity: 'critical',
-          speedLimit: 0,
-          penalty: 20,
-          ja: `${sp.name} 航空機前方・後方・翼下走行禁止区域（機体接触危険！）`,
-          vi: `Cấm thao tác xe trước/sau/dưới cánh tàu bay ${sp.name} (Nguy cơ va chạm!)`,
-          en: `${sp.name} Prohibited Zone Under Wings / Fuselage (Collision Risk!)`
-        };
-      }
-
-      const halfSpan = sp.wingHalf || 18;
-      const halfL = halfSpan > 20 ? 23.0 : 18.5;
-      const bodyW = halfSpan > 20 ? 9.6 : 8.4;
-      const wingW = halfSpan + 3.8;
-      const absX = Math.abs(dx);
-      let inEraContour = false;
-      if (dz >= -(halfL + 4.0) && dz <= halfL + 6.5 && absX <= wingW) {
-        if (dz > halfL + 1.5) {
-          const tVal = (dz - (halfL + 1.5)) / 5.0;
-          inEraContour = absX <= bodyW * (1 - tVal * 0.95);
-        } else if (dz > 4.5) {
-          inEraContour = absX <= bodyW;
-        } else if (dz >= -9.5) {
-          inEraContour = absX <= wingW;
-        } else {
-          inEraContour = absX <= bodyW;
-        }
-      }
-
-      if (inEraContour) {
+      if (isInsideEra(x, z, sp)) {
         if (beaconOn) {
           return {
             zone: 'ERA_BEACON_ON',
@@ -1135,8 +1144,8 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
             en: `${sp.name} Inside ERA Red Line (Entry Strictly Prohibited While Beacon ON!)`
           };
         }
-        const near5m = Math.hypot(dx, dz) <= 18;
-        const lim = near5m ? 10 : 15;
+        const near5m = Math.hypot(x - sp.cx, z - sp.cz) <= 18;
+        const lim = near5m ? spRules.approachingAircraftWithin5m : spRules.within30mOfAircraft;
         const speeding = speedKmh > lim + 1.2;
         return {
           zone: 'ERA_SAFE',
@@ -1153,81 +1162,86 @@ export function evaluateAirportZone(x, z, speedKmh, spot101BeaconOn, opts = {}) 
       }
     }
 
-    // 4. 2.8km Continuous Head-of-Stand GSE Spine Road (z=44..56, 3.8m Bridge Clearance) & Behind-Stand Road (z=-42..-34)
-    const onHeadRoad = z >= 44 && z <= 58 && x >= -1280 && x <= 1860;
-    const onOuterRoad = z >= -42 && z <= -33 && x >= -1280 && x <= 1860;
-    if (onHeadRoad) {
-      const underFixedBridge = over38m && (Math.abs(x + 48) < 6 || Math.abs(x - 21) < 6 || Math.abs(x - 46) < 18 || Math.abs(x - 122) < 6);
-      if (underFixedBridge) {
+    // 5b. Standard 96 AIP Stands (ngoStandEraBox) + Power-Out Jet Blast behind tail (T09 B7 #4 + D2)
+    for (let i = 0; i < _standEraList.length; i++) {
+      const { st, box } = _standEraList[i];
+      if (_interactiveNoSet.has(st.no)) continue;
+      if (_inBox(x, z, box)) {
+        const isPowerOutBlast = st.powerOut && blastActive && occupiedStands.has(st.no);
+        if (isPowerOutBlast) {
+          return {
+            zone: 'POWER_OUT_BLAST',
+            allowed: false,
+            severity: 'critical',
+            speedLimit: 0,
+            penalty: 20,
+            ja: `Stand #${st.no} 自走アウト（Power-Out）後方ブラスト危険！（衝突防止灯点灯中・J03-5 §04）`,
+            vi: `Stand #${st.no} đang tự lăn ra (Power-Out) — Nguy hiểm luồng phản lực sau đuôi! (J03-5 §04)`,
+            en: `Stand #${st.no} Power-Out Jet Blast Hazard! (Anti-collision beacon ON — J03-5 §04)`
+          };
+        }
+        const lim = spRules.within30mOfAircraft;
+        const speeding = speedKmh > lim + 1.5;
         return {
-          zone: 'HEIGHT_LIMIT_38M',
-          allowed: false,
-          severity: 'critical',
-          speedLimit: 0,
-          penalty: 25,
-          ja: '全高3.8m超過 — 固定橋・センターピア下通行不可！（ピア先端周回道路へ迂回せよ）',
-          vi: 'Vi phạm chiều cao >3.8m — Cấm chui gầm cầu cố định / Center Pier! (Phải vòng qua mũi Pier)',
-          en: 'Over 3.8m Height Violation — Fixed Bridge / Center Pier Clearance Exceeded! (Detour via Pier Tip)'
+          zone: 'ERA_SAFE',
+          allowed: true,
+          severity: speeding ? 'warn' : 'ok',
+          speedLimit: lim,
+          speeding,
+          penalty: speeding ? 5 : 0,
+          ja: `Stand #${st.no} ERA内（航空機周辺 制限${lim}km/h${st.powerOut ? '・自走アウト対応スポット' : ''}）`,
+          vi: `Trong ERA Stand #${st.no} (Tối đa ${lim} km/h${st.powerOut ? ' · Stand tự lăn ra Power-Out' : ''})`,
+          en: `Inside Stand #${st.no} ERA (Max ${lim} km/h${st.powerOut ? ' · Power-Out Stand' : ''})`
         };
       }
-      const lim = towingCarts ? 15 : 30;
-      const speeding = speedKmh > lim + 1.5;
-      return {
-        zone: 'SERVICE_ROAD',
-        allowed: true,
-        severity: speeding ? 'warn' : 'ok',
-        speedLimit: lim,
-        speeding,
-        penalty: speeding ? 5 : 0,
-        ja: speeding ? `幹線GSE車両通路 速度超過（制限${lim}km/h！）` : `幹線GSE車両通路（左側通行・制限${lim}km/h・固定橋下3.8m）`,
-        vi: speeding ? `Quá tốc độ Trục đường GSE (Tối đa ${lim} km/h!)` : `Trục đường GSE 2,8km (Đi bên trái · Tối đa ${lim} km/h · Gầm cầu 3.8m)`,
-        en: speeding ? `GSE Spine Road Speeding (Max ${lim} km/h!)` : `2.8km GSE Spine Road (Keep Left · Max ${lim} km/h · 3.8m Bridge Limit)`
-      };
-    }
-    if (onOuterRoad) {
-      const lim = towingCarts ? 15 : 30;
-      const speeding = speedKmh > lim + 1.5;
-      return {
-        zone: 'BEHIND_STAND_ROAD',
-        allowed: true,
-        severity: speeding ? 'warn' : 'ok',
-        speedLimit: lim,
-        speeding,
-        penalty: speeding ? 5 : 0,
-        ja: speeding ? `スポット後方車両通行帯 速度超過（制限${lim}km/h！）` : `スポット後方車両通行帯（車両専用・制限${lim}km/h・3.8m超可）`,
-        vi: speeding ? `Quá tốc độ Đường sau bãi đỗ (Tối đa ${lim} km/h!)` : `Đường xe sau bãi đỗ (Chỉ xe cơ giới · Tối đa ${lim} km/h · Xe >3.8m đi được)`,
-        en: speeding ? `Behind-Stand Road Speeding (Max ${lim} km/h!)` : `Behind-Stand Vehicle Road (Vehicles Only · Max ${lim} km/h · >3.8m OK)`
-      };
     }
 
-    // 5. GSE Staging Area (Max 15 km/h)
-    if (x >= -145 && x <= -98 && z >= -8 && z <= 44) {
-      const speeding = speedKmh > 16.5;
-      return {
-        zone: 'GSE_STAGING',
-        allowed: true,
-        severity: speeding ? 'warn' : 'ok',
-        speedLimit: 15,
-        speeding,
-        penalty: speeding ? 5 : 0,
-        ja: speeding ? 'GSE待機エリア 速度超過（制限15km/h）' : 'GSE待機エリア（白線内整頓駐機・制限15km/h）',
-        vi: speeding ? 'Quá tốc độ trong khu GSE (Tối đa 15 km/h)' : 'Khu tập kết GSE (Đỗ đúng vạch trắng · Tối đa 15 km/h)',
-        en: speeding ? 'GSE Staging Area Speeding (Max 15 km/h)' : 'GSE Staging Bay (White-Line Parking · Max 15 km/h)'
-      };
+    // 6. GSE Roads from NGO_ROADS (T09 B7 #5)
+    for (let i = 0; i < _roadList.length; i++) {
+      const rd = _roadList[i];
+      if (_inBox(x, z, rd.box)) {
+        if (over38m && /^(R1 |R2N |R2S )/.test(rd.id)) {
+          return {
+            zone: 'HEIGHT_LIMIT_38M',
+            allowed: false,
+            severity: 'critical',
+            speedLimit: 0,
+            penalty: 25,
+            ja: `全高${NGO_TRAFFIC_RULES.heightLimitM}m超過 — ${rd.id} 通行不可！（スポット後方車両通行帯R3またはピア先端へ迂回）`,
+            vi: `Vượt chiều cao ${NGO_TRAFFIC_RULES.heightLimitM}m — CẤM đi ${rd.id}! (Đi đường sau đuôi R3 hoặc mũi Pier)`,
+            en: `Over ${NGO_TRAFFIC_RULES.heightLimitM}m Height Violation — ${rd.id} Prohibited! (Use spot-rear lane R3 / Pier Tip)`
+          };
+        }
+        const lim = towingCarts ? spRules.towingCarts : spRules.gseLanes;
+        const speeding = speedKmh > lim + 1.5;
+        const isRear = /spot-rear|Pier-tip|R5/.test(rd.id);
+        return {
+          zone: isRear ? 'BEHIND_STAND_ROAD' : 'SERVICE_ROAD',
+          allowed: true,
+          severity: speeding ? 'warn' : 'ok',
+          speedLimit: lim,
+          speeding,
+          penalty: speeding ? 5 : 0,
+          ja: speeding ? `構内車両通路 速度超過（制限${lim}km/h！）` : `${isRear ? 'スポット後方車両通行帯' : '構内GSE車両通路'}（左側通行・制限${lim}km/h）`,
+          vi: speeding ? `Quá tốc độ Đường GSE (Tối đa ${lim} km/h!)` : `${isRear ? 'Đường sau đuôi tàu bay (Xe >3,8m đi được)' : 'Đường giao thông GSE nội bộ'} (Đi bên trái · ≤${lim} km/h)`,
+          en: speeding ? `GSE Road Speeding (Max ${lim} km/h!)` : `${isRear ? 'Spot-Rear Vehicle Lane (>3.8m OK)' : 'Airside GSE Road'} (Keep Left · Max ${lim} km/h)`
+        };
+      }
     }
 
-    // 6. General Apron / Within 30m of Aircraft (Max 15 km/h)
-    const speeding = speedKmh > 16.5;
+    // 7. Remaining Apron (T09 B7 #6: Max 15 km/h)
+    const lim = spRules.within30mOfAircraft;
+    const speeding = speedKmh > lim + 1.5;
     return {
       zone: 'APRON',
       allowed: true,
       severity: speeding ? 'warn' : 'ok',
-      speedLimit: 15,
+      speedLimit: lim,
       speeding,
       penalty: speeding ? 5 : 0,
-      ja: speeding ? 'エプロン・航空機周辺30m以内 速度超過（制限15km/h！）' : 'エプロン・航空機周辺30m以内（制限15km/h以下）',
-      vi: speeding ? 'Quá tốc độ trên Apron / bán kính 30m quanh tàu bay (≤15 km/h!)' : 'Sân đỗ Apron / Trong bán kính 30m quanh tàu bay (Tối đa 15 km/h)',
-      en: speeding ? 'Apron / Within 30m of Aircraft Speeding (Max 15 km/h!)' : 'Apron / Within 30m of Aircraft (Max 15 km/h)'
+      ja: speeding ? `エプロン内 速度超過（制限${lim}km/h！）` : `エプロン・航空機周辺30m以内（制限${lim}km/h以下）`,
+      vi: speeding ? `Quá tốc độ trên Apron (≤${lim} km/h!)` : `Sân đỗ Apron / Trong bán kính 30m quanh tàu bay (Tối đa ${lim} km/h)`,
+      en: speeding ? `Apron Speeding (Max ${lim} km/h!)` : `Apron / Within 30m of Aircraft (Max ${lim} km/h)`
     };
   }
 
@@ -1266,7 +1280,7 @@ export const A3D_FLIGHT_PHASES = [
       titleEn: '2. Vacate via A6 → Taxiways A & C → Spot 7 Marshalling',
       safetyJa: '赤色ビーコン点灯・エンジン稼働中！センターピア先端（滑走路から400m）を通過し、マーシャラーと両翼監視員（エンジン外側5m以上）が誘導。',
       safetyVi: 'Đèn beacon đỏ đang nháy! Tàu bay lăn qua mũi Center Pier (cách đường băng 400m) vào Spot 7 theo gậy Marshaller & 2 Watchman (cách vỏ động cơ ≥5m).',
-      safetyEn: 'Red anti-collision beacon ON! Aircraft taxis past the 300m Center Pier tip into Spot 7 guided by the Marshaller and Watchmen (≥5m outside engines).',
+      safetyEn: 'Red anti-collision beacon ON! Aircraft taxis past the Center Pier (~410m) tip into Spot 7 guided by the Marshaller and Watchmen (≥5m outside engines).',
       roles: [
         { roleJa: 'マーシャラー（誘導員）', roleVi: 'Nhân viên dẫn tàu bay (Marshaller)', roleEn: 'Aircraft Marshaller', badge: 'PADDLE',
           tasksJa: ['停止線前方に立ち、パドルで直進・減速・停止（頭上クロス）を明確に指示', '前輪が停止バーに一致した瞬間に「Normal Stop」合図'],
@@ -1550,32 +1564,58 @@ export const A3D_FLIGHT_PHASES = [
     return { T, L, sampleAt };
   }
 
-  // Taxi-in: RWY 36 exit A6 (high-speed) → crossover x=255 → C-TWY southbound → apron link x=0 → Spot 7 lead-in
+  // Taxi-in / Pushback / Taxi-out waypoints derived 100% from NGO_FRAME & NGO_TAXIWAYS (T09 B6)
+  const _twyZ = (rx, fallback) => { const f = NGO_TAXIWAYS.find(t => rx.test(t.id)); return f ? f.cl[0][1] : fallback; };
+  const _twyX = (rx, fallback) => { const f = NGO_TAXIWAYS.find(t => rx.test(t.id)); return f ? f.cl[0][0] : fallback; };
+  const _rwyZ = NGO_FRAME.RWY_Z;
+  const _rwyX = NGO_FRAME.RWY_X;
+  const _thr36X = _rwyX - 1750;
+  const _twyAZ = _twyZ(/^TWY A \(south/, -560);
+  const _apronTwyZ = _twyZ(/Apron taxiway.*T1\/remote/, -408);
+  const _dTaxilaneZ = _twyZ(/^D-TAXILANE/, -111);
+  const _d5X = _twyX(/^Stand route D5/, -46);
+
   export const NGO_MOTION = {
-    taxiIn: buildMotion([[180, -580], [255, -415], [255, -235], [NGO_STAND7_X, -235], [NGO_STAND7_X, 10]], {
-      radius: 40, vMax: 9.0, vTurn: 5.0, accel: 0.5, decel: 0.7, vStart: 14, vEnd: 0.0, 
-      zones: [{ from: 0, to: 120, v: 14 }],                       // still decelerating on the exit
-      leadIn: 70, vLeadIn: 2.6, vLeadEnd: 0.5                     // marshaller lead-in: walking pace, creep to the stop line
+    // Exit A6 → TWY A (-560) → crossover D5 (-46) → Apron Taxiway (-408) → D5 → D-TAXILANE (-111) → Spot 7 (-10, 10)
+    taxiIn: buildMotion([
+      [_rwyX + 180, _rwyZ],
+      [_rwyX + 255, _twyAZ],
+      [_d5X, _twyAZ],
+      [_d5X, _apronTwyZ],
+      [_d5X, _dTaxilaneZ],
+      [NGO_STAND7_X, _dTaxilaneZ],
+      [NGO_STAND7_X, _st7.z]
+    ], {
+      radius: 36, vMax: 9.0, vTurn: 5.0, accel: 0.5, decel: 0.7, vStart: 14, vEnd: 0.0,
+      zones: [{ from: 0, to: 140, v: 14 }],
+      leadIn: 70, vLeadIn: 2.6, vLeadEnd: 0.5
     }),
-    // Pushback (tail first) from Spot 7 onto the inner taxilane, nose ends pointing south (-X)
-    // Pushback: straight back down the Spot 7 lead-in corridor to the outer taxilane (z = -235, clear of the
-    // Centre Pier tip at z = -179), THEN swing the tail north so the nose faces south for taxi-out.
-    // (Swinging on the inner lane z = -62 put the tail of every type inside the 300 m Centre Pier.)
-    push: buildMotion([[NGO_STAND7_X, 10], [NGO_STAND7_X, -235], [NGO_STAND7_X + 30, -235]], { radius: 26, vMax: 1.6, vTurn: 1.0, accel: 0.15, decel: 0.2, vStart: 0, vEnd: 0 }),
-    // Taxi-out: wave-off hold → taxilane → crossover x=-108 → A-TWY southbound → RWY 36 threshold (A1 area)
-    taxiOut: buildMotion([[NGO_STAND7_X + 30, -235], [-108, -235], [-108, -415], [-1680, -415], [-1680, -580], [-1650, -580]], {
-      radius: 40, vMax: 9.5, vTurn: 5.0, accel: 0.45, decel: 0.7, vStart: 0, vEnd: 0, holdStart: 14,
-      zones: [{ from: 0, to: 150, v: 5.0 }]                       // apron taxilane ≤ 10kt
+    // Pushback straight back onto D-TAXILANE (-111), swing tail north so nose faces -X for D5 taxi-out
+    push: buildMotion([[NGO_STAND7_X, _st7.z], [NGO_STAND7_X, _dTaxilaneZ], [NGO_STAND7_X + 30, _dTaxilaneZ]], {
+      radius: 26, vMax: 1.6, vTurn: 1.0, accel: 0.15, decel: 0.2, vStart: 0, vEnd: 0
+    }),
+    // Taxi-out: D-TAXILANE → D5 (-46) → Apron Taxiway (-408) → TWY A (-560) → RWY 36 threshold
+    taxiOut: buildMotion([
+      [NGO_STAND7_X + 30, _dTaxilaneZ],
+      [_d5X, _dTaxilaneZ],
+      [_d5X, _apronTwyZ],
+      [_d5X, _twyAZ],
+      [_thr36X + 30, _twyAZ],
+      [_thr36X + 30, _rwyZ],
+      [_thr36X + 60, _rwyZ]
+    ], {
+      radius: 36, vMax: 9.5, vTurn: 5.0, accel: 0.45, decel: 0.7, vStart: 0, vEnd: 0, holdStart: 14,
+      zones: [{ from: 0, to: 150, v: 5.0 }]
     })
   };
-  // Landing: 3° approach at Vref ≈ 140kt (70 m/s), touchdown x=-1450, decel 1.43 m/s² to 15 m/s at exit A6 (x=180)
-  const LANDING = { vRef: 70, xStart: -2350, xTd: -1450, yStart: 112, xExit: 180, vExit: 15 };
+  // Landing: 3° approach at Vref ≈ 140kt (70 m/s), touchdown x = RWY_X - 1450, decel to 15 m/s at exit A6
+  const LANDING = { vRef: 70, xStart: _rwyX - 2350, xTd: _rwyX - 1450, yStart: 112, xExit: _rwyX + 180, vExit: 15 };
   LANDING.tApp = (LANDING.xTd - LANDING.xStart) / LANDING.vRef;
   LANDING.decel = (LANDING.vRef ** 2 - LANDING.vExit ** 2) / (2 * (LANDING.xExit - LANDING.xTd));
   LANDING.tRoll = (LANDING.vRef - LANDING.vExit) / LANDING.decel;
   LANDING.T = LANDING.tApp + LANDING.tRoll;
-  // Takeoff: line-up at x=-1650, accel 2.0 m/s² to Vr 75 m/s (~1,400m roll), rotate, climb 80 m/s / 8 m/s
-  const TAKEOFF = { x0: -1650, a: 2.0, vr: 75, climbT: 26 };
+  // Takeoff: line-up at RWY 36 threshold (x = _thr36X + 60), accel 2.0 m/s² to Vr 75 m/s (~1,400m roll)
+  const TAKEOFF = { x0: _thr36X + 60, a: 2.0, vr: 75, climbT: 26 };
   TAKEOFF.tRoll = TAKEOFF.vr / TAKEOFF.a;
   TAKEOFF.T = TAKEOFF.tRoll + TAKEOFF.climbT;
 
@@ -1594,7 +1634,7 @@ export const A3D_FLIGHT_PHASES = [
       // 1. Final approach (Vref 70 m/s, 3° path) & rollout on RWY 36 — real-time kinematics
       ac.beaconOn = true;
       ac.heading = 0;
-      ac.z = -580;
+      ac.z = _rwyZ;
       const tm = p * LANDING.T;
       if (tm < LANDING.tApp) {
         const u = tm / LANDING.tApp;
@@ -1687,7 +1727,7 @@ export const A3D_FLIGHT_PHASES = [
     } else {
       // 10. Takeoff roll (2.0 m/s² to Vr 75 m/s ≈ 1,400m) & initial climb on RWY 36
       ac.beaconOn = true;
-      ac.z = -580;
+      ac.z = _rwyZ;
       ac.heading = 0;
       const tm = p * TAKEOFF.T;
       if (tm < TAKEOFF.tRoll) {
@@ -1800,10 +1840,10 @@ export const A3D_VIEWPOINTS = [
       descJa: '右舷貨物室横からの視点：ハイリフト・ベルト・ハイドラント給油車・フードローダーを至近確認',
       descVi: 'Đứng bên mạn phải Spot 7 quan sát cận cảnh High-Loader, Belt Loader, xe tra dầu Hydrant & xe suất ăn',
       descEn: 'Close-up starboard ramp view of High-Lift Loader, Belt Loader, Hydrant Servicer, and Catering operations' },
-    { id: 'terminal', key: '7', ja: '🪟 スカイデッキ', vi: '🪟 Sky Deck 300m', en: '🪟 300m Sky Deck',
-      descJa: 'セントレア名物「300mセンターピア・スカイデッキ」先端付近から駐機機材と滑走路・伊勢湾を望む視点',
-      descVi: 'Đứng trên đài quan sát ngoài trời Centrair Sky Deck (Center Pier 300m) ngắm dàn tàu bay, đường băng & Vịnh Ise',
-      descEn: 'Observation view from Centrair\'s famous 300m Center Pier Sky Deck overlooking the apron, runway, and Ise Bay' },
+    { id: 'terminal', key: '7', ja: '🪟 スカイデッキ', vi: '🪟 Sky Deck', en: '🪟 Sky Deck',
+      descJa: 'セントレア名物「センターピア・スカイデッキ」先端付近から駐機機材と滑走路・伊勢湾を望む視点',
+      descVi: 'Đứng trên đài quan sát ngoài trời Centrair Sky Deck (Center Pier ~410m) ngắm dàn tàu bay, đường băng & Vịnh Ise',
+      descEn: 'Observation view from Centrair\'s Center Pier Sky Deck (~410m) overlooking the apron, runway, and Ise Bay' },
     { id: 'gse_cab', key: '8', ja: '🚜 GSE運転席', vi: '🚜 Cabin xe TT', en: '🚜 TT Driver Cab',
       descJa: 'オープンキャブTT牽引車の運転席一人称視点：白線通路・ERA赤線・監視員合図をドライバー目線で確認',
       descVi: 'Góc nhìn thứ nhất trên ghế lái xe kéo TT mui trần — quan sát vạch đường, ERA đỏ & giám sát viên cực thật',
@@ -1852,7 +1892,9 @@ export function computeViewpointCamera(camMode, isFlightMode, flightPose, veh, o
     }
     if (camMode === 'tower') {
       const lookAt = isFlightMode ? [ac.x, Math.max(1.5, ac.y + 2), ac.z] : [veh.x, 1.5, veh.z];
-      return { pos: [330, 82.5, 172], target: lookAt, fov: 46, povKind: 'tower' };
+      const twrX = (_twrBld.x1 + _twrBld.x2) * 0.5;
+      const twrZ = (_twrBld.z1 + _twrBld.z2) * 0.5;
+      return { pos: [twrX, 82.5, twrZ - 3], target: lookAt, fov: 46, povKind: 'tower' };
     }
     // Ground-crew POVs: eye = the actual 3D crew member's head (1.68m), always looking at the aircraft
     const crew = (extra && extra.crew) || {};
@@ -1880,12 +1922,13 @@ export function computeViewpointCamera(camMode, isFlightMode, flightPose, veh, o
       return { pos: eye, target: cargo, fov: 58, povKind: 'loadmaster' };
     }
     if (camMode === 'terminal') {
-      // Centrair Sky Deck (roof of the 300m Center Pier, deck floor y ≈ 15.6m)
-      const look = isFlightMode ? [ac.x, Math.max(2, ac.y + 3), ac.z] : [0, 3.5, 10];
-      const nearStands = look[2] > -120 && look[0] < 300 && look[0] > -300;
+      // Centrair Sky Deck (roof of T1 Centre Pier, derived from NGO_BUILDINGS)
+      const pierCx = (_pierBld.x1 + _pierBld.x2) * 0.5;
+      const look = isFlightMode ? [ac.x, Math.max(2, ac.y + 3), ac.z] : [NGO_STAND7_X, 3.5, _st7.z];
+      const nearStands = look[2] > -260 && look[0] < 300 && look[0] > -420;
       const pos = nearStands
-        ? [30.2, 17.4, Math.max(-168, Math.min(-12, look[2] - 28))]   // at the pier-roof edge rail, facing Spot 7
-        : [46, 18.2, -176.4];                                           // at the deck-tip rail, facing the runway
+        ? [_pierBld.x2 - 2.0, 19.6, Math.max(_pierBld.z1 + 12, Math.min(-24, look[2] - 28))]
+        : [pierCx, 19.8, _pierBld.z1 + 6.0];
       return { pos, target: look, fov: 52, povKind: 'terminal' };
     }
     if ((camMode === 'gse_cab' || camMode === 'backing') && isFlightMode && extra && extra.beltCab) {
