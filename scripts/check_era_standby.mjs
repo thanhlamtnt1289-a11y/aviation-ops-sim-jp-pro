@@ -20,7 +20,8 @@ import {
   isPointInPoly,
   computeSpotEsaBoxes,
   computeSpot7StandbyPositions,
-  getAllPaintedStandPolygons
+  getAllPaintedStandPolygons,
+  INITIAL_WORLD_DOLLIES
 } from '../src/three3d/spotLayout.js';
 
 const log = (...a) => (typeof console !== 'undefined' ? console.log(...a) : print(a.join(' ')));
@@ -142,17 +143,27 @@ for (const [acId, spec] of Object.entries(AIRCRAFT_3D_SPECS)) {
 const maxGseZ = Math.max(...boxes.map(b => b.maxZ));
 log(`Spot 7 summary: minPairGap=${minPairGap.toFixed(2)}m (>= 1.0m), maxZ=${maxGseZ.toFixed(2)}m (<= ${GSE_ROAD_MAX_Z}m), paintedStands=${getAllPaintedStandPolygons(A3D_SPOTS).length}`);
 
-// Interactive stands worldDollies check (upgraded to all painted stands in M4)
-const worldDollies = [
-  { id: 'D_BULK', x: -108, z: 12 }, { id: 'D_AKE', x: -120, z: 22 },
-  { id: 'D_AKH', x: -132, z: 32 }, { id: 'D_PMC', x: 175, z: 24 }, { id: 'D_SEMI', x: 196, z: 14 }
-];
-for (const wd of worldDollies) {
-  if (A3D_SPOTS.some(sp => isInsideEra(wd.x, wd.z, sp))) {
-    log(`  [FAIL] worldDolly ${wd.id} (${wd.x},${wd.z}) inside interactive spot ERA`);
-    violations++;
+// T08 M4: Check ALL static worldDollies (center + 4 corners) against ALL painted NGO stand ERAs
+const allStands = getAllPaintedStandPolygons(A3D_SPOTS);
+for (const wd of INITIAL_WORLD_DOLLIES) {
+  const halfLen = wd.type === 'semi' ? 5.5 : 3.5;
+  const halfW = 1.6;
+  const c = Math.cos(wd.heading || 0), s = Math.sin(wd.heading || 0);
+  const pts = [
+    [wd.x, wd.z],
+    [wd.x + halfW * c + halfLen * s, wd.z - halfW * s + halfLen * c],
+    [wd.x - halfW * c + halfLen * s, wd.z + halfW * s + halfLen * c],
+    [wd.x + halfW * c - halfLen * s, wd.z - halfW * s - halfLen * c],
+    [wd.x - halfW * c - halfLen * s, wd.z + halfW * s - halfLen * c]
+  ];
+  for (const st of allStands) {
+    if (pts.some(([px, pz]) => isPointInPoly(px, pz, st.poly))) {
+      log(`  [FAIL] worldDolly ${wd.id} (${wd.x},${wd.z}) overlaps ERA of ${st.id}`);
+      violations++;
+    }
   }
 }
+log(`Checked ${INITIAL_WORLD_DOLLIES.length} static worldDollies against ${allStands.length} painted stand ERAs.`);
 
 log(`Total violations: ${violations}`);
 if (violations > 0) exitFail();

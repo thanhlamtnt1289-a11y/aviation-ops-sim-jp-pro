@@ -1,5 +1,6 @@
 // Module G: Three.js PBR 5-Airport Simulator + Direct 3D Raycasting + 10 POVs + GSE Drive + 100pt 3D Exam
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
+import { INITIAL_WORLD_DOLLIES } from '../three3d/spotLayout.js';
 import {
   NGO_CARGO_DISTRICT,
   A3D_AIRPORTS,
@@ -59,13 +60,7 @@ export const a3d = {
   dollyLoad: 'loaded',    // 'empty' (light) | 'loaded' (heavy)
   coupledDolly: null,     // { id, type, count } when coupled in 3D world
   nearbyDolly: null,
-  worldDollies: [
-    { id: 'D_BULK', type: 'bulk', count: 3, x: -108, z: 12, heading: 0, coupled: false },
-    { id: 'D_AKE',  type: 'ake',  count: 3, x: -120, z: 22, heading: 0, coupled: false },
-    { id: 'D_AKH',  type: 'akh',  count: 2, x: -132, z: 32, heading: 0, coupled: false },
-    { id: 'D_PMC',  type: 'pmc',  count: 2, x: 175,  z: 24, heading: 0, coupled: false },
-    { id: 'D_SEMI', type: 'semi', count: 1, x: 196,  z: 14, heading: Math.PI, coupled: false }
-  ],
+  worldDollies: INITIAL_WORLD_DOLLIES.map(d => ({ ...d })),
   yubikoshi: { timer: 0, dir: 'fwd', labelJa: '', labelVi: '', labelEn: '', lastStopKey: '', lastRevAt: 0 },
   ngoDriveScenario: 'SC1', // 'SC1' | 'SC2' | 'SC3' | 'SC4' | 'SC5' (Reverse Trailer Bay Parking)
   ngoScenarioTime: 0,

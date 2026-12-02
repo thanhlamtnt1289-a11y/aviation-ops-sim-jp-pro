@@ -97,7 +97,16 @@ export function computeSpot7StandbyPositions(X0 = -10) {
   };
 }
 
-// All 29 painted NGO stands (3 interactive + 5 Center Pier + 8 T1 + 8 Remote + 8 Cargo = 32? Actually 3+5+8+8+8 = 32; exact list from AirportScene3D.js)
+// Static worldDollies initial staging positions (T08 M4: ALL outside all 32 painted stand ERAs)
+export const INITIAL_WORLD_DOLLIES = [
+  { id: 'D_BULK', type: 'bulk', count: 3, x: -108, z: 12, heading: 0, coupled: false },
+  { id: 'D_AKE',  type: 'ake',  count: 3, x: -120, z: 22, heading: 0, coupled: false },
+  { id: 'D_AKH',  type: 'akh',  count: 2, x: -132, z: 32, heading: 0, coupled: false },
+  { id: 'D_PMC',  type: 'pmc',  count: 2, x: 175,  z: 24, heading: 0, coupled: false },
+  { id: 'D_SEMI', type: 'semi', count: 1, x: 162,  z: 30, heading: Math.PI, coupled: false }
+];
+
+// All 29 painted NGO stands (3 interactive + 5 Center Pier + 8 T1 + 8 Remote + 8 Cargo = 32; exact list from AirportScene3D.js)
 export function getAllPaintedStandPolygons(interactiveSpots = []) {
   const out = [];
   for (const sp of interactiveSpots) {
