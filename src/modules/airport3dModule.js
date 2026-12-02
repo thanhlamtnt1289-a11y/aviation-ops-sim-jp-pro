@@ -1348,8 +1348,18 @@ function stepPhysics(dt, now) {
   if (hudScr) hudScr.textContent = `SCORE ${a3d.score}/100`;
 }
 
+export function isResumableA3dState(r) {
+  if (!r || typeof r !== 'object') return false;
+  if ((r.flightPhaseIdx || 0) > 0) return true;
+  if (r.subtab === 'drive' || r.subtab === 'ops3d') return true;
+  if (r.dollySweepActive) return true;
+  return false;
+}
+
 export function saveA3dResume() {
-  appState.a3dResume = {
+  // T08 H2: Never overwrite an unhandled pending resume snapshot before user clicks Resume / Fresh start
+  if (appState.a3dResume && !a3d._resumeHandled && isResumableA3dState(appState.a3dResume)) return;
+  const snap = {
     subtab: a3d.subtab,
     flightPhaseIdx: a3d.flightPhaseIdx,
     flightProgress: Number((a3d.flightProgress || 0).toFixed(3)),
@@ -1357,8 +1367,11 @@ export function saveA3dResume() {
     camMode: a3d.camMode,
     veh: { x: Number(a3d.veh.x.toFixed(2)), z: Number(a3d.veh.z.toFixed(2)), heading: Number(a3d.veh.heading.toFixed(3)) },
     missionId: a3d.missionId,
+    dollySweepActive: Boolean(a3d.dollySweep && a3d.dollySweep.active && !a3d.dollySweep.done),
     savedAt: Date.now()
   };
+  if (!isResumableA3dState(snap)) return;
+  appState.a3dResume = snap;
   saveState();
 }
 
@@ -1485,7 +1498,8 @@ export async function startAirport3dLoop() {
       stepPhysics(dt, now);
       scene3d.renderFrame({ ...a3d, lang: appState.lang, liveryId: appState.livery || 'ANA', wbConseq: wbState.aircraftId === a3d.fleetAircraftId ? wbState.lastConseq : null }, now);
       drawNgoMinimap();
-      if (!a3d._lastResumeSave || now - a3d._lastResumeSave > 5000) {
+      if (!a3d._lastResumeSave) a3d._lastResumeSave = now;
+      if (now - a3d._lastResumeSave > 5000 && (a3d._resumeHandled || !isResumableA3dState(appState.a3dResume))) {
         a3d._lastResumeSave = now;
         saveA3dResume();
       }
@@ -1808,9 +1822,9 @@ export function renderAirport3dUI() {
   const fac = A3D_FACILITIES.find(f => f.id === a3d.selectedFacility) || A3D_FACILITIES[0];
   const curVp = A3D_VIEWPOINTS.find(v => v.id === a3d.camMode) || A3D_VIEWPOINTS[0];
 
-  const resumeBanner = (appState.a3dResume && !a3d._resumeHandled) ? `
+  const resumeBanner = (appState.a3dResume && !a3d._resumeHandled && isResumableA3dState(appState.a3dResume)) ? `
     <div id="a3d-resume-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1.5px solid var(--accent);font-size:13px;">
-      <span>🔄 ${t('前回の3Dシミュレーションの続きから再開しますか？', 'Tiếp tục mô phỏng 3D từ vị trí lần trước?', 'Resume 3D simulation where you left off?')} (${appState.a3dResume.fleetAircraftId} · ${appState.a3dResume.subtab})</span>
+      <span>🔄 ${t('前回の3Dシミュレーションの続きから再開しますか？', 'Tiếp tục mô phỏng 3D từ vị trí lần trước?', 'Resume 3D simulation where you left off?')} (${appState.a3dResume.fleetAircraftId} · ${appState.a3dResume.subtab === 'flight' ? `Phase ${(appState.a3dResume.flightPhaseIdx || 0) + 1}/10` : appState.a3dResume.subtab})</span>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-sm btn-primary" id="a3d-resume-yes">▶ ${t('再開する', 'Tiếp tục', 'Resume')}</button>
         <button class="btn btn-sm" id="a3d-resume-no">✕ ${t('最初から', 'Từ đầu', 'Fresh start')}</button>
@@ -2071,6 +2085,7 @@ export function renderAirport3dUI() {
   if (resYes) resYes.onclick = () => {
     const r = appState.a3dResume;
     a3d._resumeHandled = true;
+    a3d._lastResumeSave = performance.now();
     if (r) {
       a3d.subtab = r.subtab || 'flight';
       a3d.flightPhaseIdx = r.flightPhaseIdx ?? 0;
