@@ -20,7 +20,9 @@ Xong thì báo Claude: **"review PR T0x"** — Claude sẽ kiểm tra, sửa n�
 | [T05](T05-3d-era-camera-dolly.md) | 3D: GSE ngoài ERA khi máy bay vào spot · góc nhìn không tự nhảy · khớp nối dolly tiến/lùi · dọn nốt T02b | **Antigravity / Gemini** | Cao | ✅ Đã gộp (PR #17) |
 | [T03](T03-glossary-consistency.md) | Rà soát thuật ngữ 3 ngôn ngữ thống nhất toàn app | **Gemini** | Trung bình | Chờ làm |
 | [T04](T04-distractor-length.md) | Cân độ dài phương án nhiễu (TG1 110 câu + NGO 50 câu) | **Gemini** | Cao | Chờ làm |
-| [T06](T06-flight-schedule-shift-missions.md) | Bảng giờ bay (FIDS, Gantt spot, chi tiết chuyến) + nhiệm vụ theo ca ở 8 vị trí | **Antigravity** | Cao | Chờ làm |
+| [T06](T06-flight-schedule-shift-missions.md) | Bảng giờ bay (FIDS, Gantt spot, chi tiết chuyến) + nhiệm vụ theo ca ở 8 vị trí | **Antigravity** | Cao | ✅ Đã gộp (PR #18, #19) |
+| [T08](T08-audit-fixes.md) | Sửa lỗi sau kiểm tra tổng thể main (W&B ca làm, resume 3D, script ERA hỏng, ULD tràn ngang…) | **Antigravity** | Cao | Chờ làm |
+| [T09](T09-ngo-real-layout.md) | Sân đỗ NGO đúng thực tế theo AIP: 99 stand, pier chữ T, taxilane/đường GSE theo dữ liệu, ERA không đè đường (làm sau T08) | **Antigravity** | Cao | Chờ làm |
 
 Làm **song song** được: T01 và T03 sửa file dữ liệu khác nhau, T02 chỉ sửa CSS/markup. Mỗi task 1 PR riêng.
 
