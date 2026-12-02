@@ -552,11 +552,15 @@
     }
     .field input, .field select, .field textarea {
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       padding: 7px 10px;
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
       background: #fff;
       color: var(--text-primary);
+      text-overflow: ellipsis;
       font-family: inherit;
       font-size: 13px;
     }
@@ -2424,3 +2428,10 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .a3d-free-knob { width: 44px; height: 44px; border-radius: 50%; background: rgba(56, 189, 248, 0.85); border: 2px solid #fff; pointer-events: none; transform: translate(0, 0); }
 .a3d-free-btns { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .a3d-free-btns .btn { min-width: 44px; min-height: 44px; background: rgba(10, 20, 36, 0.78); color: #F8FAFC; border: 1px solid rgba(148, 163, 184, 0.45); backdrop-filter: blur(6px); }
+
+/* T08 M1 — ULD Strap & Panel Overflow Prevention (Desktop 1440 / iPad 1180 / Mobile) */
+#uld-controls-panel,
+#uld-controls-panel .card { min-width: 0; max-width: 100%; overflow-x: hidden; }
+.uld-strap-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 6px; min-width: 0; }
+.uld-select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; font-size: 12px; }
+.uld-strap-detail { margin-top: 4px; font-size: 12px; color: var(--text-secondary); line-height: 1.35; overflow-wrap: break-word; }

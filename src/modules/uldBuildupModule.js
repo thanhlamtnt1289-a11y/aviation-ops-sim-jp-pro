@@ -384,33 +384,45 @@ export const STRAP_TYPES = {
     ratedLbf: 2000, ratedKg: 907, ratedDaN: 890,
     wtKg: 0.8, colorTag: '#38BDF8', colorName: 'Blue',
     source: 'TSO-C172 / Ancra 2,000 lbf light webbing strap (training ref.)',
-    ja: '軽量タイダウンストラップ 2,000 lbf (907 kgf / 890 daN · 青タグ · 0.8kg)',
-    vi: 'Dây đai nhẹ 2.000 lbf (907 kgf / 890 daN · Nhãn xanh · 0,8 kg)',
-    en: 'Light Webbing Strap 2,000 lbf (907 kgf / 890 daN · Blue · 0.8 kg)'
+    shortJa: '2,000 lbf · 軽量 (907 kgf)',
+    shortVi: '2.000 lbf · Nhẹ (907 kgf)',
+    shortEn: '2,000 lbf · Light (907 kgf)',
+    ja: '軽量タイダウンストラップ 2,000 lbf (907 kgf / 890 daN · 0.8kg)',
+    vi: 'Dây đai nhẹ 2.000 lbf (907 kgf / 890 daN · 0,8 kg)',
+    en: 'Light Webbing Strap 2,000 lbf (907 kgf / 890 daN · 0.8 kg)'
   },
   WEB_5000: {
     id: 'WEB_5000',
     ratedLbf: 5000, ratedKg: 2268, ratedDaN: 2224,
     wtKg: 1.4, colorTag: '#FACC15', colorName: 'Yellow',
-    source: 'NAS 3610 / MS22000 / TSO-C172 standard 5,000 lbf aviation cargo strap',
-    ja: '標準航空貨物ストラップ 5,000 lbf (2,268 kgf / 2,224 daN · 黄タグ · 1.4kg)',
-    vi: 'Dây đai hàng không chuẩn 5.000 lbf (2.268 kgf / 2.224 daN · Nhãn vàng · 1,4 kg)',
-    en: 'Standard Aviation Strap 5,000 lbf (2,268 kgf / 2,224 daN · Yellow · 1.4 kg)'
+    source: 'FAA TSO-C172 standard 5,000 lbf aviation cargo strap',
+    shortJa: '5,000 lbf · 標準 (2,268 kgf)',
+    shortVi: '5.000 lbf · Chuẩn (2.268 kgf)',
+    shortEn: '5,000 lbf · Std (2,268 kgf)',
+    ja: '標準航空貨物ストラップ 5,000 lbf (2,268 kgf / 2,224 daN · 1.4kg)',
+    vi: 'Dây đai hàng không chuẩn 5.000 lbf (2.268 kgf / 2.224 daN · 1,4 kg)',
+    en: 'Standard Aviation Strap 5,000 lbf (2,268 kgf / 2,224 daN · 1.4 kg)'
   },
   WEB_10000: {
     id: 'WEB_10000',
     ratedLbf: 10000, ratedKg: 4536, ratedDaN: 4448,
     wtKg: 2.4, colorTag: '#EF4444', colorName: 'Red',
-    source: 'TSO-C172 / NAS 3610 heavy-duty 10,000 lbf freighter cargo strap',
-    ja: '重荷重ストラップ 10,000 lbf (4,536 kgf / 4,448 daN · 赤タグ · 2.4kg)',
-    vi: 'Dây đai hạng nặng 10.000 lbf (4.536 kgf / 4.448 daN · Nhãn đỏ · 2,4 kg)',
-    en: 'Heavy-Duty Cargo Strap 10,000 lbf (4,536 kgf / 4,448 daN · Red · 2.4 kg)'
+    source: 'FAA TSO-C172 heavy-duty 10,000 lbf freighter cargo strap',
+    shortJa: '10,000 lbf · 重荷重 (4,536 kgf)',
+    shortVi: '10.000 lbf · Nặng (4.536 kgf)',
+    shortEn: '10,000 lbf · Heavy (4,536 kgf)',
+    ja: '重荷重ストラップ 10,000 lbf (4,536 kgf / 4,448 daN · 2.4kg)',
+    vi: 'Dây đai hạng nặng 10.000 lbf (4.536 kgf / 4.448 daN · 2,4 kg)',
+    en: 'Heavy-Duty Cargo Strap 10,000 lbf (4,536 kgf / 4,448 daN · 2.4 kg)'
   },
   CHAIN_20000: {
     id: 'CHAIN_20000',
     ratedLbf: 20000, ratedKg: 9072, ratedDaN: 8896,
     wtKg: 12.0, colorTag: '#94A3B8', colorName: 'Steel',
     source: 'Boeing 747F/777F WBM 20,000 lbf steel tie-down chain & turnbuckle (training ref.)',
+    shortJa: '20,000 lbf · チェーン (9,072 kgf)',
+    shortVi: '20.000 lbf · Xích thép (9.072 kgf)',
+    shortEn: '20,000 lbf · Chain (9,072 kgf)',
     ja: '重量物用スチールチェーン 20,000 lbf (9,072 kgf / 8,896 daN · 12kg)',
     vi: 'Xích thép tăng đơ 20.000 lbf (9.072 kgf / 8.896 daN · 12 kg)',
     en: 'Heavy Steel Chain 20,000 lbf (9,072 kgf / 8,896 daN · 12 kg)'
@@ -421,6 +433,9 @@ export const STRAP_TYPES = {
     wtKg: 16.0, colorTag: '#F97316', colorName: 'Orange',
     netOnly: true,
     source: 'TSO-C90d / NAS 3610 ULD cargo net (insufficient alone for heavy ≥150 kg tie-down)',
+    shortJa: 'ULDネットのみ (単体固縛不可)',
+    shortVi: 'Chỉ lưới ULD (Không đủ ≥150 kg)',
+    shortEn: 'ULD Net Only (No heavy tie-down)',
     ja: 'ULD標準ネットのみ (TSO-C90d · 16kg) — ※150kg以上の重量物単体固縛は不可',
     vi: 'Chỉ dùng lưới ULD (TSO-C90d · 16 kg) — ⚠ Không đủ giữ kiện nặng ≥ 150 kg',
     en: 'ULD Cargo Net Only (TSO-C90d · 16 kg) — ⚠ Insufficient alone for ≥150 kg heavy cargo'
@@ -2462,21 +2477,26 @@ export function renderUldBuildupUI() {
                     <strong class="ja">🪢 ${t('ストラップ定格＆方向別固縛計算', 'Chọn dây Strap & Tính lực giữ theo hướng', 'Load-Rated Strap & Directional Restraint')}</strong>
                     ${stBadge}
                   </div>
-                  <div style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:6px;">
-                    <select id="uld-strap-sel" style="font-size:12px;">
-                      ${Object.values(STRAP_TYPES).map(st => `
-                        <option value="${st.id}" ${uldSimState.selectedStrapId === st.id ? 'selected' : ''}>
-                          ${t(st.ja, st.vi, st.en)}
-                        </option>
-                      `).join('')}
-                    </select>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <select id="uld-anchor-sel" style="flex:1;min-width:130px;font-size:12px;">
+                  <div class="uld-strap-controls">
+                    <div class="field" style="margin:0;">
+                      <select id="uld-strap-sel" class="uld-select">
+                        ${Object.values(STRAP_TYPES).map(st => `
+                          <option value="${st.id}" ${uldSimState.selectedStrapId === st.id ? 'selected' : ''}>
+                            ${t(st.shortJa, st.shortVi, st.shortEn)}
+                          </option>
+                        `).join('')}
+                      </select>
+                      <div class="uld-strap-detail">${t((STRAP_TYPES[uldSimState.selectedStrapId] || STRAP_TYPES.WEB_5000).ja, (STRAP_TYPES[uldSimState.selectedStrapId] || STRAP_TYPES.WEB_5000).vi, (STRAP_TYPES[uldSimState.selectedStrapId] || STRAP_TYPES.WEB_5000).en)}</div>
+                    </div>
+                    <div class="field" style="margin:0;">
+                      <select id="uld-anchor-sel" class="uld-select">
                         <option value="SEAT_TRACK" ${uldSimState.strapAnchor === 'SEAT_TRACK' ? 'selected' : ''}>${t('固定点: シートトラック (Seat Track)', 'Điểm neo: Ray Seat Track', 'Anchor: Seat Track')}</option>
                         <option value="PALLET_RING" ${uldSimState.strapAnchor === 'PALLET_RING' ? 'selected' : ''}>${t('固定点: パレット外周リング', 'Điểm neo: Khuyên viền mâm', 'Anchor: Pallet Edge Ring')}</option>
                         <option value="MAIN_DECK_RING" ${uldSimState.strapAnchor === 'MAIN_DECK_RING' ? 'selected' : ''}>${t('固定点: 機体床タイダウンリング', 'Điểm neo: Khoen sàn Main Deck', 'Anchor: Main-Deck Floor Ring')}</option>
                       </select>
-                      <select id="uld-angle-sel" style="min-width:140px;font-size:12px;">
+                    </div>
+                    <div class="field" style="margin:0;">
+                      <select id="uld-angle-sel" class="uld-select">
                         <option value="30" ${uldSimState.strapAngleDeg === 30 ? 'selected' : ''}>∠30° (cos 0.87 / sin 0.50)</option>
                         <option value="45" ${uldSimState.strapAngleDeg === 45 ? 'selected' : ''}>∠45° (cos 0.71 / sin 0.71)</option>
                         <option value="60" ${uldSimState.strapAngleDeg === 60 ? 'selected' : ''}>∠60° (cos 0.50 / sin 0.87)</option>
