@@ -35,6 +35,7 @@ const CORE_ASSETS = [
   './src/three3d/envLighting.js',
   './src/three3d/aircraft_3d_models.js',
   './src/three3d/crewBuilder3D.js',
+  './src/three3d/spotLayout.js',
   './src/three3d/AirportScene3D.js',
   './src/three3d/TurnaroundScene3D.js',
   './src/modules/dashboard.js',

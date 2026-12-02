@@ -1,27 +1,50 @@
 #!/usr/bin/env node
 /**
- * T05 Part A + Round 2 (R1) + Round 3 (R4) verification script:
- *   1. Parses REAL Spot 7 standby coordinates & yaws directly from src/three3d/AirportScene3D.js.
- *   2. Uses REAL mesh bounding boxes (THREE.Box3 extents measured from gseLibrary3D.js) for all 10 Spot 7 GSE.
- *   3. Checks EVERY aircraft type in AIRCRAFT_3D_SPECS (10 types) × all 4 corners of every vehicle's Box3:
+ * T05 + T08 H3/M4 ERA / ESA / Standby GSE & World Dollies Checker
+ *   1. Imports pure layout geometry directly from src/three3d/spotLayout.js (NO regex parsing of AirportScene3D.js).
+ *   2. Uses real mesh bounding boxes (THREE.Box3 extents measured from gseLibrary3D.js) for all 10 Spot 7 GSE.
+ *   3. Checks EVERY aircraft type in AIRCRAFT_3D_SPECS (10 types) x all 4 corners of every vehicle's Box3:
  *      (a) Outside real wing-hugging ERA polygon (isInsideEra).
  *      (b) Outside taxi-in wing-sweep corridor: |x - X0| < halfSpan + 3.0 && z < parkedWingLeadZ.
- *      (c) Strictly inside one of the painted forward ESA boxes.
- *      (d) Zero pairwise Box3 overlap AND >= 1.0 m separation between every pair of standby vehicles.
+ *      (c) Strictly inside one of the painted forward ESA boxes (computeSpotEsaBoxes).
+ *      (d) Clear of GSE Spine Road (z = 43.5): maxZ <= 42.5 (>= 1.0 m clearance).
+ *      (e) Zero pairwise Box3 overlap AND >= 1.0 m separation between every pair of standby vehicles.
+ *   4. Checks static worldDollies against ERA polygons.
  *
- * Usage: node scripts/check_era_standby.mjs [path/to/AirportScene3D.js]
+ * Usage: node scripts/check_era_standby.mjs
  * Exit code 0 = PASS (0 violations), 1 = FAIL.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { A3D_SPOTS, NGO_STAND7_X } from '../src/data/airports.js';
+import {
+  isInsideEra,
+  isPointInPoly,
+  computeSpotEsaBoxes,
+  computeSpot7StandbyPositions,
+  getAllPaintedStandPolygons
+} from '../src/three3d/spotLayout.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(__dirname, '..');
-const scenePath = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, 'src/three3d/AirportScene3D.js');
+const log = (...a) => (typeof console !== 'undefined' ? console.log(...a) : print(a.join(' ')));
+const exitFail = (msg) => {
+  if (msg) log(msg);
+  if (typeof process !== 'undefined' && process.exit) process.exit(1);
+  throw new Error(msg || 'check_era_standby FAILED');
+};
 
-// Exact local Box3 extents at yaw = 0 measured via THREE.Box3().setFromObject() on gseLibrary3D.js meshes:
-// When rotated by rotation.y = yaw (Three.js right-handed Y-up: x' = x*cos(yaw) + z*sin(yaw), z' = -x*sin(yaw) + z*cos(yaw))
+async function readText(relPath) {
+  if (typeof process !== 'undefined' && process.versions && process.versions.node) {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    return fs.readFileSync(path.resolve(dir, relPath), 'utf8');
+  }
+  if (typeof readFile === 'function') {
+    return readFile(relPath.replace(/^\.\.\//, ''));
+  }
+  throw new Error('No file reader available');
+}
+
+// Exact local Box3 extents at yaw = 0 measured via THREE.Box3().setFromObject() on gseLibrary3D.js meshes
 const GSE_LOCAL_BOX_YAW0 = {
   gpu:         { minX: -1.03, maxX: 1.03, minZ: -1.69, maxZ: 3.80 },
   catering:    { minX: -1.55, maxX: 1.55, minZ: -4.14, maxZ: 3.74 },
@@ -32,7 +55,7 @@ const GSE_LOCAL_BOX_YAW0 = {
   hydrant:     { minX: -2.33, maxX: 1.54, minZ: -3.29, maxZ: 3.29 },
   lav:         { minX: -1.43, maxX: 1.43, minZ: -2.99, maxZ: 3.20 },
   water:       { minX: -1.43, maxX: 1.43, minZ: -2.99, maxZ: 3.20 },
-  tug:         { minX: -1.74, maxX: 1.74, minZ: -3.04, maxZ: 7.22 },
+  tug:         { minX: -1.74, maxX: 1.74, minZ: -3.04, maxZ: 7.22 }
 };
 
 function worldBox(name, cx, cz, yaw) {
@@ -62,78 +85,44 @@ function boxGap(a, b) {
   return { overlap: false, gap: Math.hypot(gx, gz) };
 }
 
-// 1. Load pure ERA functions from src/three3d/TurnaroundScene3D.js
-const tsSrc = fs.readFileSync(path.join(root, 'src/three3d/TurnaroundScene3D.js'), 'utf8');
-const fnStart = tsSrc.indexOf('export function computeWingHuggingEraPolyline');
-const fnEnd = tsSrc.indexOf('function populateTextbookSpotMarkings');
-const eraBlock = tsSrc.slice(fnStart, fnEnd).replace(/export function /g, 'function ');
-const { isInsideEra } = new Function(`${eraBlock}\nreturn { isInsideEra };`)();
-
-// 2. Load AIRCRAFT_3D_SPECS from src/three3d/aircraft_3d_models.js
-const acSrc = fs.readFileSync(path.join(root, 'src/three3d/aircraft_3d_models.js'), 'utf8');
+// Load AIRCRAFT_3D_SPECS (pure data block) from src/three3d/aircraft_3d_models.js
+const acSrc = await readText('../src/three3d/aircraft_3d_models.js');
 const acStart = acSrc.indexOf('function buildAttachPoints');
 const acEnd = acSrc.indexOf('export function resolveAircraft3DType');
 const acBlock = acSrc.slice(acStart, acEnd).replace(/export const /g, 'const ');
 const AIRCRAFT_3D_SPECS = new Function(`${acBlock}\nreturn AIRCRAFT_3D_SPECS;`)();
 
-// 3. Load A3D_SPOTS & NGO_STAND7_X from src/data/airports.js
-const { A3D_SPOTS, NGO_STAND7_X } = await import(path.join(root, 'src/data/airports.js'));
 const spot7 = A3D_SPOTS.find(s => s.ngoNo === '7');
-
-// 4. Parse REAL _computeSpot7Layout() & standby yaws & ESA boxes from AirportScene3D.js
-const asSrc = fs.readFileSync(scenePath, 'utf8');
-const layoutStart = asSrc.indexOf('_computeSpot7Layout(spec, s) {');
-const layoutEnd = asSrc.indexOf('this.spot7Layout = L;', layoutStart);
-const layoutBody = asSrc
-  .slice(layoutStart + '_computeSpot7Layout(spec, s) {'.length, layoutEnd)
-  .replace(/this\.acRefOff/g, 'acRefOff');
-const evalSpot7Layout = new Function('spec', 's', 'acRefOff', 'NGO_STAND7_X', `${layoutBody}\nreturn L;`);
-
-// Parse standby yaws from stage(this.spot7Xxx, ..., yaw)
-function parseYaw(meshField, fallback) {
-  const m = asSrc.match(new RegExp(`stage\\(this\\.${meshField},[^,]+,[^,]+,\\s*([^)]+)\\)`));
-  if (!m) return fallback;
-  return new Function('PI', `return ${m[1]};`)(Math.PI);
-}
-const yaws = {
-  gpu: parseYaw('spot7Gpu', Math.PI * 0.5),
-  catering: parseYaw('spot7Catering', Math.PI / 2),
-  loader: Math.PI / 2,
-  dollyTrain: parseYaw('spot7DollyTrain', 0),
-  belt: parseYaw('spot7Belt', Math.PI / 2),
-  beltTractor: parseYaw('spot7BeltTractor', 0),
-  hydrant: parseYaw('spot7Hydrant', Math.PI / 2),
-  lav: parseYaw('spot7Lav', Math.PI / 2),
-  water: parseYaw('spot7Water', -Math.PI / 2),
-  tug: parseYaw('spot7Tug', -Math.PI / 2),
-};
-
-// Parse Spot 7 painted ESA boxes from addDashedBox(...) calls in AirportScene3D.js
-const sp7HalfSpan = spot7.wingHalf || 18;
-const sp7HalfL = spot7.eraHalfL || 23.0;
-const sp7Ecz = spot7.eraCz ?? spot7.cz;
-const sp7FuseR = sp7HalfSpan > 20 ? 2.6 : 1.9;
-const sp7BodyW = sp7FuseR + 6.8;
-const sp7WingW = sp7HalfSpan + 3.8;
-const esaBoxes = [];
-const esaSection = asSrc.slice(asSrc.indexOf('const bodyW = fuseR + 6.8;'), asSrc.indexOf('const drawStandEra ='));
-for (const m of esaSection.matchAll(/addDashedBox\(([^,]+),([^,]+),([^,]+),([^)]+)\)/g)) {
-  const vals = [m[1], m[2], m[3], m[4]].map(expr =>
-    new Function('sp', 'wingW', 'bodyW', 'ecz', 'halfL', 'halfSpan', `return ${expr};`)(
-      spot7, sp7WingW, sp7BodyW, sp7Ecz, sp7HalfL, sp7HalfSpan
-    )
-  );
-  esaBoxes.push({ minX: Math.min(vals[0], vals[2]), maxX: Math.max(vals[0], vals[2]), minZ: Math.min(vals[1], vals[3]), maxZ: Math.max(vals[1], vals[3]) });
-}
-
+const esaBoxes = computeSpotEsaBoxes(spot7);
 const refNG = AIRCRAFT_3D_SPECS.A320.attachPoints.noseGear.z;
 const X0 = NGO_STAND7_X;
+const GSE_ROAD_MAX_Z = 42.5; // >= 1.0 m north of GSE Spine Road at z = 43.5
+const standby = computeSpot7StandbyPositions(X0);
+const boxes = Object.entries(standby).map(([name, pos]) => worldBox(name, pos.x, pos.z, pos.yaw));
+
 let violations = 0;
+log(`Checking ${Object.keys(AIRCRAFT_3D_SPECS).length} aircraft types (Box3 + pairwise >= 1.0m + ESA + road z <= ${GSE_ROAD_MAX_Z}) via spotLayout.js:`);
+log(`Painted Spot 7 ESA boxes (${esaBoxes.length}):`, esaBoxes.map(b => `[${b.minX.toFixed(1)},${b.maxX.toFixed(1)}]x[${b.minZ.toFixed(1)},${b.maxZ.toFixed(1)}]`).join(', '));
 
-console.log(`Checking ${Object.keys(AIRCRAFT_3D_SPECS).length} aircraft types (full Box3 + pairwise >= 1.0m + ESA containment) against ${path.basename(scenePath)}:`);
-console.log(`Painted Spot 7 ESA boxes (${esaBoxes.length}):`, esaBoxes.map(b => `[${b.minX.toFixed(1)},${b.maxX.toFixed(1)}]x[${b.minZ.toFixed(1)},${b.maxZ.toFixed(1)}]`).join(', '));
+let minPairGap = Infinity;
+const pairBad = [];
+for (let i = 0; i < boxes.length; i++) {
+  for (let j = i + 1; j < boxes.length; j++) {
+    const g = boxGap(boxes[i], boxes[j]);
+    if (g.gap < minPairGap) minPairGap = g.gap;
+    if (g.overlap || g.gap < 1.0) pairBad.push({ a: boxes[i].name, b: boxes[j].name, ...g });
+  }
+}
+if (pairBad.length) {
+  log('  Pairwise Box3 overlaps / < 1.0m gaps:');
+  pairBad.forEach(p => log(`    - ${p.a} vs ${p.b}: ${p.overlap ? `OVERLAP ${p.ox.toFixed(2)}x${p.oz.toFixed(2)}m` : `gap ${p.gap.toFixed(2)}m < 1.0m`}`));
+}
 
-let printedOverlapOnce = false;
+const roadBad = boxes.filter(b => b.maxZ > GSE_ROAD_MAX_Z + 0.05);
+if (roadBad.length) {
+  log('  GSE Spine Road clearance violations (maxZ > 42.5):', roadBad.map(b => `${b.name}(${b.maxZ.toFixed(2)})`).join(', '));
+}
+
 for (const [acId, spec] of Object.entries(AIRCRAFT_3D_SPECS)) {
   const s = Math.min(1, (28.75 - 6.0 - X0) / (spec.wingspanM * 0.5));
   const acRefOff = refNG - spec.attachPoints.noseGear.z * s;
@@ -141,54 +130,30 @@ for (const [acId, spec] of Object.entries(AIRCRAFT_3D_SPECS)) {
   const halfSpan = spec.wingspanM * 0.5 * s;
   const wingLeadZ = Z0 + spec.lengthM * 0.16 * s;
 
-  const L = evalSpot7Layout(spec, s, acRefOff, X0);
-  const boxes = [
-    worldBox('gpu', L.gpuStandby.x, L.gpuStandby.z, yaws.gpu),
-    worldBox('catering', L.catStandby.x, L.catStandby.z, yaws.catering),
-    worldBox('loader', L.loaderStandby.x, L.loaderStandby.z, yaws.loader),
-    worldBox('dollyTrain', (L.dollyStandby || { x: L.dolly.x - 6 }).x, (L.dollyStandby || { z: L.dolly.z + 3 }).z, yaws.dollyTrain),
-    worldBox('belt', L.beltStandby.x, L.beltStandby.z, yaws.belt),
-    worldBox('beltTractor', (L.beltTractorStandby || { x: L.beltTractor.x - 6 }).x, (L.beltTractorStandby || { z: L.beltTractor.z - 3 }).z, yaws.beltTractor),
-    worldBox('hydrant', L.fuelStandby.x, L.fuelStandby.z, yaws.hydrant),
-    worldBox('lav', L.lavStandby.x, L.lavStandby.z, yaws.lav),
-    worldBox('water', L.waterStandby.x, L.waterStandby.z, yaws.water),
-    worldBox('tug', L.tugStandby.x, L.tugStandby.z, yaws.tug),
-  ];
-
   const eraBad = boxes.filter(b => b.corners.some(([px, pz]) => isInsideEra(px, pz, spot7)));
   const sweepBad = boxes.filter(b => b.corners.some(([px, pz]) => Math.abs(px - X0) < (halfSpan + 3.0) && pz < wingLeadZ));
   const esaBad = boxes.filter(b => !esaBoxes.some(e => b.minX >= e.minX - 0.05 && b.maxX <= e.maxX + 0.05 && b.minZ >= e.minZ - 0.05 && b.maxZ <= e.maxZ + 0.05));
 
-  const pairBad = [];
-  for (let i = 0; i < boxes.length; i++) {
-    for (let j = i + 1; j < boxes.length; j++) {
-      const g = boxGap(boxes[i], boxes[j]);
-      if (g.overlap || g.gap < 1.0) {
-        pairBad.push({ a: boxes[i].name, b: boxes[j].name, ...g });
-      }
-    }
-  }
-  if (!printedOverlapOnce && pairBad.length) {
-    printedOverlapOnce = true;
-    console.log('  Pairwise Box3 overlaps / < 1.0m gaps:');
-    pairBad.forEach(p => console.log(`    - ${p.a} vs ${p.b}: ${p.overlap ? `OVERLAP ${p.ox.toFixed(2)}x${p.oz.toFixed(2)}m` : `gap ${p.gap.toFixed(2)}m < 1.0m`}`));
-  }
-
-  const acViol = eraBad.length + sweepBad.length + esaBad.length + pairBad.length;
+  const acViol = eraBad.length + sweepBad.length + esaBad.length + pairBad.length + roadBad.length;
   violations += acViol;
-  console.log(
-    `  [${acViol === 0 ? 'OK  ' : 'FAIL'}] ${acId.padEnd(5)} | ERA:${eraBad.length} Sweep:${sweepBad.length} OutOfESA:${esaBad.length}${esaBad.length ? '[' + esaBad.map(x => x.name).join(',') + ']' : ''} Overlap/Tight:${pairBad.length}`
-  );
+  log(`  [${acViol === 0 ? 'OK  ' : 'FAIL'}] ${acId.padEnd(5)} | ERA:${eraBad.length} Sweep:${sweepBad.length} OutOfESA:${esaBad.length} Road:${roadBad.length} Overlap/Tight:${pairBad.length}`);
 }
 
-// Also verify worldDollies against all A3D_SPOTS
+const maxGseZ = Math.max(...boxes.map(b => b.maxZ));
+log(`Spot 7 summary: minPairGap=${minPairGap.toFixed(2)}m (>= 1.0m), maxZ=${maxGseZ.toFixed(2)}m (<= ${GSE_ROAD_MAX_Z}m), paintedStands=${getAllPaintedStandPolygons(A3D_SPOTS).length}`);
+
+// Interactive stands worldDollies check (upgraded to all painted stands in M4)
 const worldDollies = [
   { id: 'D_BULK', x: -108, z: 12 }, { id: 'D_AKE', x: -120, z: 22 },
   { id: 'D_AKH', x: -132, z: 32 }, { id: 'D_PMC', x: 175, z: 24 }, { id: 'D_SEMI', x: 196, z: 14 }
 ];
 for (const wd of worldDollies) {
-  if (A3D_SPOTS.some(sp => isInsideEra(wd.x, wd.z, sp))) violations++;
+  if (A3D_SPOTS.some(sp => isInsideEra(wd.x, wd.z, sp))) {
+    log(`  [FAIL] worldDolly ${wd.id} (${wd.x},${wd.z}) inside interactive spot ERA`);
+    violations++;
+  }
 }
 
-console.log(`\nTotal violations: ${violations}`);
-process.exit(violations === 0 ? 0 : 1);
+log(`Total violations: ${violations}`);
+if (violations > 0) exitFail();
+if (typeof process !== 'undefined' && process.exit) process.exit(0);

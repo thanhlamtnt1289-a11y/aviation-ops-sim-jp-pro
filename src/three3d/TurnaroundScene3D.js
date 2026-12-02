@@ -1,6 +1,8 @@
 // Real-Geo 5-Airport Three.js 3D Engine + Authentic Textbook ERA/ESA/PBB Markings
 // + Realistic GSE Staging, 5m Brake-Check, Mechanical Lifts/Hoses/ULDs + Articulated 3D Ground Crew
 import * as THREE from 'three';
+import { computeWingHuggingEraPolyline, getSpotEraPolygon, isInsideEra } from './spotLayout.js';
+export { computeWingHuggingEraPolyline, getSpotEraPolygon, isInsideEra };
 import { convertAirportToCartesian } from '../data/airport_geo_data.js';
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
 import { createDetailedAirliner3D } from './aircraftBuilder3D.js';
@@ -168,67 +170,8 @@ function makeSpotNumberTexture(spotLabel) {
 
 // =====================================================================
 // AUTHENTIC TEXTBOOK ERA + ESA + PBB + UTILITY PIT MARKINGS BUILDER
-// Source: JEAE GHtext_1 p.20–21, sws_ii_GH p.131–133 (別添2・別添3), NGO 01-1 p.30, 02-2 p.3 & p.8
-//   - ERA (機材制限区域): Single solid Bright Red line (明るい赤) hugging swept wings & nose chevron, OPEN at rear!
-//   - ESA (機材待機区域): White dashed rectangular GSE staging bays OUTSIDE the red ERA!
-//   - PBB稼働区域: Red cross-hatched zone on Port (+X) + White [ ] PBB待機位置 standby box!
+// Pure ERA polygon/math helpers live in ./spotLayout.js (re-exported at top).
 // =====================================================================
-export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fuseR = 2.88, rearZOverride = null, leadZOverride = null) {
-  const bodyW = fuseR + 6.8;         // ≥7.5m clearance along fuselage waist
-  const noseShoulderW = fuseR + 5.0; // Tapered shoulder beside radome
-  const wingW = halfSpan + 3.0;      // ≥3.0m clearance outside wingtips (prevents adjacent-stand ERA overlap)
-  const noseApexZ = halfL + 7.5;     // Pointed nose chevron apex (︿) per NGO #77 & JEAE diagram!
-  const noseShoulderZ = halfL + 2.2;
-  // Enclose swept wings cleanly IN FRONT of the wing leading edge (matches real NGO Centrair stands —
-  // never slices across A320/B738 forward wings on multi-type Code-E stands!).
-  const wingRootLeadZ = leadZOverride ? leadZOverride.root : halfL * 0.56;
-  const wingTipLeadZ = leadZOverride ? leadZOverride.tip : halfL * 0.22;
-  const wingTipTrailZ = -halfSpan * 0.32 - 4.8;
-  const rearClearZ = rearZOverride !== null
-    ? rearZOverride
-    : Math.min(-(halfL + 4.5), wingTipTrailZ - 30.0);
-
-  return [
-    [ wingW,          rearClearZ],     // 0: Port (+X) rear open corridor end (full wing-sweep width)
-    [ wingW,          wingTipLeadZ],   // 1: Port wingtip leading corner
-    [ bodyW,          wingRootLeadZ],  // 2: Port forward fuselage shoulder (swept leading edge)
-    [ noseShoulderW,  noseShoulderZ],  // 3: Port nose shoulder
-    [ 0,              noseApexZ],      // 4: Nose Diamond Chevron Apex (︿)
-    [-noseShoulderW,  noseShoulderZ],  // 5: Starboard (-X) nose shoulder
-    [-bodyW,          wingRootLeadZ],  // 6: Starboard forward fuselage shoulder
-    [-wingW,          wingTipLeadZ],   // 7: Starboard wingtip leading corner
-    [-wingW,          rearClearZ]      // 8: Starboard (-X) rear open corridor end (OPEN BACK)
-  ];
-}
-
-// World-space ERA polygon for a spot entry in A3D_SPOTS (identical params to AirportScene3D rendering)
-export function getSpotEraPolygon(spot) {
-  const halfSpan = spot.wingHalf || 18;
-  const halfL = spot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
-  const ecz = spot.eraCz ?? spot.cz;
-  const fuseR = halfSpan > 20 ? 2.6 : 1.9;
-  const rearLocalZ = -32.8 - ecz; // Aligns cleanly north of Behind-Stand GSE Road (z = -38, north edge -33.6)
-  // On multi-type nose-referenced stands (eraCz < cz, e.g. Spot 7), keep wing leading edge ahead of A320 wing!
-  const leadOverride = spot.eraCz !== undefined && spot.eraCz < spot.cz
-    ? { root: (spot.cz + 10.5) - ecz, tip: (spot.cz + 4.5) - ecz }
-    : null;
-  const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ, leadOverride);
-  return localPts.map(([lx, lz]) => [spot.cx + lx, ecz + lz]);
-}
-
-// Pure ray-casting point-in-polygon check against the real wing-hugging ERA polygon
-export function isInsideEra(x, z, spot) {
-  const poly = getSpotEraPolygon(spot);
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i][0], zi = poly[i][1];
-    const xj = poly[j][0], zj = poly[j][1];
-    const intersect = ((zi > z) !== (zj > z)) &&
-      (x < ((xj - xi) * (z - zi)) / (zj - zi) + xi);
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
 
 function populateTextbookSpotMarkings(group, opts = {}) {
   const halfL = opts.halfL || 32.0;
