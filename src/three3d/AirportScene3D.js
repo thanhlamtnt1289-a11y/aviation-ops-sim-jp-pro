@@ -2,6 +2,18 @@
 import * as THREE from 'three';
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
 import { A3D_AIRPORTS, A3D_SPOTS, A3D_CLOUDS, A3D_FLIGHT_PHASES, NGO_CARGO_DISTRICT, NGO_STAND7_X, computeFlightCyclePose, computeViewpointCamera } from '../data/airports.js';
+import {
+  NGO_FRAME,
+  NGO_STANDS,
+  NGO_TAXIWAYS,
+  NGO_ROADS,
+  NGO_BUILDINGS,
+  NGO_AC_CODES,
+  NGO_TRAFFIC_RULES,
+  ngoStand,
+  ngoStandEraBox,
+  ngoSegBox
+} from '../data/ngoLayout.js';
 import { createDetailedAirliner3D } from './aircraftBuilder3D.js';
 import { registerProceduralFallback } from './aircraft_3d_models.js';
 registerProceduralFallback(createDetailedAirliner3D);
@@ -22,9 +34,85 @@ import {
   createArticulatedCrew3D,
   animateCrewSignal
 } from './crewBuilder3D.js';
-import { computeWingHuggingEraPolyline, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions } from './spotLayout.js';
+import { computeWingHuggingEraPolyline, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
 import { buildGse, buildTurnaroundGseMesh } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
+
+// Zero-dependency flat-quad batcher (T09 A8): merges thousands of ground lines/pavements/badges into 1 draw call per material
+function buildMergedQuadsMesh(quads, mat, renderOrder = 4, receiveShadow = false) {
+  const n = quads.length;
+  if (!n) return null;
+  const pos = new Float32Array(n * 4 * 3);
+  const norm = new Float32Array(n * 4 * 3);
+  const uv = new Float32Array(n * 4 * 2);
+  const idx = new Uint32Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const q = quads[i];
+    const hw = q.w * 0.5, hd = q.d * 0.5;
+    const c = Math.cos(q.rotY || 0), s = Math.sin(q.rotY || 0);
+    const y = q.y ?? 0.1;
+    const u0 = q.u0 ?? 0, v0 = q.v0 ?? 0, u1 = q.u1 ?? 1, v1 = q.v1 ?? 1;
+    const corners = [
+      [-hw, -hd, u0, v1],
+      [ hw, -hd, u1, v1],
+      [ hw,  hd, u1, v0],
+      [-hw,  hd, u0, v0]
+    ];
+    for (let k = 0; k < 4; k++) {
+      const [lx, lz, cu, cv] = corners[k];
+      const wx = q.cx + lx * c + lz * s;
+      const wz = q.cz - lx * s + lz * c;
+      const vi = (i * 4 + k) * 3;
+      pos[vi] = wx; pos[vi + 1] = y; pos[vi + 2] = wz;
+      norm[vi] = 0; norm[vi + 1] = 1; norm[vi + 2] = 0;
+      const ui = (i * 4 + k) * 2;
+      uv[ui] = cu; uv[ui + 1] = cv;
+    }
+    const ii = i * 6, b = i * 4;
+    idx[ii] = b; idx[ii + 1] = b + 2; idx[ii + 2] = b + 1;
+    idx[ii + 3] = b; idx[ii + 4] = b + 3; idx[ii + 5] = b + 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = renderOrder;
+  mesh.receiveShadow = receiveShadow;
+  return mesh;
+}
+
+// 10x10 Stand Number Texture Atlas (all 99 NGO stands in ONE single draw call, zero word-wrapping!)
+function makeStandNumberAtlasTexture(stands) {
+  const c = document.createElement('canvas');
+  c.width = 2048; c.height = 2048;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const cols = 10, rows = 10;
+  const cw = c.width / cols, ch = c.height / rows;
+  stands.forEach((st, idx) => {
+    const col = idx % cols, row = Math.floor(idx / cols);
+    const x0 = col * cw, y0 = row * ch;
+    const isMarsSec = Boolean(st.mars && /[A-Z]$/.test(st.no));
+    ctx.fillStyle = isMarsSec ? '#1e3a8a' : '#1e293b';
+    ctx.fillRect(x0 + 8, y0 + 26, cw - 16, ch - 52);
+    ctx.strokeStyle = isMarsSec ? '#60a5fa' : '#facc15';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(x0 + 11, y0 + 29, cw - 22, ch - 58);
+    ctx.fillStyle = isMarsSec ? '#bfdbfe' : '#facc15';
+    const txt = String(st.no);
+    const fontSize = txt.length >= 4 ? 54 : (txt.length === 3 ? 68 : 82);
+    ctx.font = `900 ${fontSize}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, x0 + cw * 0.5, y0 + ch * 0.52);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
 
 function makeRunwayTexture(rwyPair = '36/18', isSnow = false) {
   const c = document.createElement('canvas');
@@ -501,13 +589,14 @@ export class AirportScene3D {
     this.staticGroup.add(sea);
     this.seaMesh = sea;
 
-    // 2. Authentic 1:1 Meter Chamfered 4,370m × 1,920m Artificial Island (Chubu Centrair RJGG)
-    //    Spanning X = -2,120m (South) to +2,250m (North) [4,370m] & Z = -730m (West Ise Bay) to +1,190m (East Marina/Skyway) [1,920m]!
+    // 2. Authentic 1:1 Meter Chamfered Artificial Island (Chubu Centrair RJGG)
+    //    Extended West to NGO_FRAME.RWY_Z - 165 (~ -900m) to hold RWY 18/36 + 8.5km perimeter road cleanly on land!
     const landHex = (ap.landCol[0] << 16) | (ap.landCol[1] << 8) | ap.landCol[2];
+    const westWallZ = NGO_FRAME.RWY_Z - 165;
     const islandPts = [
-      [-1820, -730], [1940, -730], [2250, -480], [2250, 480],
-      [1650, 960], [380, 1190], [-760, 1190], [-1480, 860],
-      [-2120, 460], [-2120, -480]
+      [-2120, westWallZ], [1980, westWallZ], [2250, -560], [2250, 480],
+      [1650, 960], [380, 1190], [-760, 1190], [-1560, 860],
+      [-2240, 460], [-2240, -560]
     ];
     const islShape = new THREE.Shape();
     islShape.moveTo(islandPts[0][0], -islandPts[0][1]);
@@ -604,7 +693,9 @@ export class AirportScene3D {
     const texIls = makeRoadMarkingTexture('ILS制限区域', '#334155', '#FFFFFF', '#2563EB');
     const texH38 = makeRoadMarkingTexture('高さ制限 3.8m', '#FACC15', '#0F172A', '#DC2626');
 
-    // 4. TRUE 1:1 SCALE RUNWAY 36/18 (3,500m × 60m at z = -580, exact 400m West of 300m Center Pier Tip z = -180!)
+    // 4. TRUE 1:1 SCALE RUNWAY 36/18 (3,500m × 60m at NGO_FRAME.RWY_X / RWY_Z — T09 A1)
+    const rwyX = NGO_FRAME.RWY_X;
+    const rwyZ = NGO_FRAME.RWY_Z;
     const rwyLen = airportId === 'NRT' ? 4000 : (airportId === 'CTS' ? 3000 : 3500);
     const rwyTex = makeRunwayTexture(ap.rwy, ap.snow);
     this.runwayMat = new THREE.MeshStandardMaterial({
@@ -616,28 +707,28 @@ export class AirportScene3D {
       polygonOffsetUnits: -2
     });
     // Graded grass safety strip around runway
-    addBox(rwyLen + 360, 0.04, 190, ap.snow ? 0xdbe5ef : 0x5c7c54, 0, 0.01, -580, { roughness: 0.92 });
+    addBox(rwyLen + 360, 0.04, 190, ap.snow ? 0xdbe5ef : 0x5c7c54, rwyX, 0.01, rwyZ, { roughness: 0.92 });
     const rwy = new THREE.Mesh(new THREE.PlaneGeometry(rwyLen, 60), this.runwayMat);
     rwy.rotation.x = -Math.PI / 2;
-    rwy.position.set(0, 0.14, -580);
+    rwy.position.set(rwyX, 0.14, rwyZ);
     rwy.renderOrder = 3;
     rwy.receiveShadow = true;
     this.staticGroup.add(rwy);
 
-    // 420m Approach Lighting System (ALS) Piers extending into Ise Bay off South (RWY 36) & North (RWY 18) ends!
+    // 420m Approach Lighting System (ALS) Piers extending into Ise Bay off South (RWY 36) & North (RWY 18) ends
     [-1, 1].forEach(dir => {
-      const startX = dir * (rwyLen * 0.5 + 15);
-      addBox(420, 1.2, 4.2, 0x94a3b8, startX + dir * 210, 0.8, -580, { metalness: 0.35 });
+      const startX = rwyX + dir * (rwyLen * 0.5 + 15);
+      addBox(420, 1.2, 4.2, 0x94a3b8, startX + dir * 210, 0.8, rwyZ, { metalness: 0.35 });
       for (let step = 30; step <= 420; step += 45) {
         const px = startX + dir * step;
-        addBox(2.2, 3.4, 2.2, 0x64748b, px, -0.7, -580);
+        addBox(2.2, 3.4, 2.2, 0x64748b, px, -0.7, rwyZ);
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, step === 210 ? 22 : 9.5), new THREE.MeshBasicMaterial({ color: 0xfffbeb }));
-        bar.position.set(px, 1.65, -580);
+        bar.position.set(px, 1.65, rwyZ);
         this.staticGroup.add(bar);
       }
     });
 
-    // Instanced Runway Edge Lights (every 60m along 3,500m) + Threshold Bars + Dual PAPI!
+    // Instanced Runway Edge Lights + Threshold Bars + Dual PAPI (all anchored to rwyX / rwyZ)
     {
       const halfR = rwyLen * 0.5 - 12;
       const step = 60;
@@ -648,7 +739,7 @@ export class AirportScene3D {
       for (let lx = -halfR; lx <= halfR; lx += step) {
         [-31.8, 31.8].forEach(lz => {
           if (idx < cnt) {
-            dummy.position.set(lx, 0.55, -580 + lz);
+            dummy.position.set(rwyX + lx, 0.55, rwyZ + lz);
             dummy.updateMatrix();
             edgeInst.setMatrixAt(idx++, dummy.matrix);
           }
@@ -657,84 +748,118 @@ export class AirportScene3D {
       edgeInst.count = idx;
       this.staticGroup.add(edgeInst);
 
-      // Green / Red Threshold Light Bars & PAPI 4-Light Units
+      const thrGeo = new THREE.SphereGeometry(0.62, 6, 6);
+      const gInst = new THREE.InstancedMesh(thrGeo, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 12);
+      const rInst = new THREE.InstancedMesh(thrGeo, new THREE.MeshBasicMaterial({ color: 0xef4444 }), 12);
+      let ti = 0;
       for (let tz = -28; tz <= 28; tz += 5.6) {
-        const gL = new THREE.Mesh(new THREE.SphereGeometry(0.62, 6, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-        gL.position.set(-rwyLen * 0.5 + 3, 0.52, -580 + tz);
-        const rL = new THREE.Mesh(new THREE.SphereGeometry(0.62, 6, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-        rL.position.set(rwyLen * 0.5 - 3, 0.52, -580 + tz);
-        this.staticGroup.add(gL, rL);
+        dummy.position.set(rwyX - rwyLen * 0.5 + 3, 0.52, rwyZ + tz);
+        dummy.updateMatrix(); gInst.setMatrixAt(ti, dummy.matrix);
+        dummy.position.set(rwyX + rwyLen * 0.5 - 3, 0.52, rwyZ + tz);
+        dummy.updateMatrix(); rInst.setMatrixAt(ti, dummy.matrix);
+        ti++;
       }
-      [-rwyLen * 0.5 + 360, rwyLen * 0.5 - 360].forEach(px => {
+      gInst.count = ti; rInst.count = ti;
+      this.staticGroup.add(gInst, rInst);
+
+      [rwyX - rwyLen * 0.5 + 360, rwyX + rwyLen * 0.5 - 360].forEach(px => {
         for (let pi = 0; pi < 4; pi++) {
           const papi = new THREE.Mesh(
             new THREE.BoxGeometry(1.5, 0.95, 1.4),
             new THREE.MeshBasicMaterial({ color: pi < 2 ? 0xffffff : 0xef4444 })
           );
-          papi.position.set(px, 0.75, -618 - pi * 4.2);
+          papi.position.set(px, 0.75, rwyZ - 38 - pi * 4.2);
           this.staticGroup.add(papi);
         }
       });
     }
 
-    // 5. FULL PARALLEL TAXIWAYS A (-415), B (-335), C (-235), INNER TAXILANE D5 (-62) & RAPID EXITS A1–A10
-    const addTwyStrip = (ax, az, bx, bz, widthM = 25) => {
+    // 5. FULL DATA-DRIVEN NGO TAXIWAYS (TWY A/B/C + Apron Taxiway + Taxilanes + Rapid Exits A1–A10 — T09 A2–A5)
+    //    All pavements & markings batched into merged BufferGeometries (keeps draw calls low!).
+    const twyPavQuads = [];
+    const roadPavQuads = [];
+    const yellowLineQuads = [];
+    const whiteLineQuads = [];
+    const blueLineQuads = [];
+    const redLineQuads = [];
+
+    const pushSeg = (arr, ax, az, bx, bz, thick, y, pad = 0) => {
       const len = Math.hypot(bx - ax, bz - az);
-      const grp = new THREE.Group();
-      grp.position.set((ax + bx) * 0.5, 0.06, (az + bz) * 0.5);
-      grp.rotation.y = Math.atan2(bx - ax, bz - az);
-      const pav = new THREE.Mesh(
-        new THREE.BoxGeometry(widthM, 0.08, len + widthM * 0.35),
-        new THREE.MeshStandardMaterial({ color: 0x3b4453, roughness: 0.78 })
-      );
-      pav.receiveShadow = true;
-      grp.add(pav);
-      const cl = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.04, len),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-      );
-      cl.position.y = 0.055;
-      grp.add(cl);
-      this.staticGroup.add(grp);
+      if (len < 0.05) return;
+      arr.push({ cx: (ax + bx) * 0.5, cz: (az + bz) * 0.5, w: thick, d: len + pad, rotY: Math.atan2(bx - ax, bz - az), y });
+    };
+    const pushTwyStrip = (ax, az, bx, bz, widthM = 30, edgeLines = false) => {
+      pushSeg(twyPavQuads, ax, az, bx, bz, widthM, 0.06, widthM * 0.35);
+      pushSeg(yellowLineQuads, ax, az, bx, bz, 0.62, 0.095, 0);
+      if (edgeLines) {
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len > 0.1) {
+          const nx = -(bz - az) / len * (widthM * 0.48);
+          const nz = (bx - ax) / len * (widthM * 0.48);
+          pushSeg(yellowLineQuads, ax + nx, az + nz, bx + nx, bz + nz, 0.28, 0.093, 0);
+          pushSeg(yellowLineQuads, ax - nx, az - nz, bx - nx, bz - nz, 0.28, 0.093, 0);
+        }
+      }
     };
 
-    // Parallel A-TWY (-415), B-TWY (-335), C-TWY (-235) & Inner Apron Taxilane (-62)
-    addTwyStrip(-1740, -415, 1740, -415, 25);
-    addTwyStrip(-1580, -335, 1640, -335, 25);
-    addTwyStrip(-1380, -235, 1600, -235, 25);
-    addTwyStrip(-1150, -62, 1520, -62, 22);
+    // Draw all TWY A/B/C, Apron Taxiway & Taxilanes directly from NGO_TAXIWAYS (T09 A2 & A5)
+    NGO_TAXIWAYS.forEach(tw => {
+      if (tw.kind === 'runway') return;
+      const [[ax, az], [bx, bz]] = tw.cl;
+      pushTwyStrip(ax, az, bx, bz, tw.width, tw.kind === 'taxilane');
+    });
 
-    // Runway Exits A1–A10 (including high-speed angled exits & Runway Hold-Short bars at z = -470!)
+    // Smooth ~60 m radius curved jog fillets at x = 400 (TWY A, TWY B, Apron Taxiway — T09 A2)
     [
-      [-1720, -1720], // A1 (South RWY 36 Threshold)
-      [-1380, -1290], // A2
-      [-960, -860],   // A3
-      [-520, -430],   // A4
-      [-160, -160],   // A5
-      [180, 255],     // A6 (High-Speed Exit used by JP102 in Phase 2!)
-      [560, 470],     // A7
-      [980, 890],     // A8
-      [1380, 1300],   // A9
-      [1720, 1720]    // A10 (North RWY 18 Threshold)
-    ].forEach(([rx, ax]) => {
-      addTwyStrip(rx, -580, ax, -415, 24);
-      // Red/Yellow Runway Hold-Short Bar
-      const hx = rx + (ax - rx) * 0.66;
-      addBox(24, 0.05, 1.2, 0xdc2626, hx, 0.11, -472);
-      addBox(24, 0.06, 0.55, 0xfacc15, hx, 0.12, -470.5);
+      [-560, -525, 30], // TWY A jog
+      [-484, -440, 30], // TWY B jog
+      [-408, -352, 30]  // Apron taxiway jog
+    ].forEach(([zS, zN, w]) => {
+      const pts = [];
+      const steps = 8;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const sm = t * t * (3 - 2 * t);
+        pts.push([400 - 60 + 120 * t, zS + (zN - zS) * sm]);
+      }
+      for (let i = 0; i < pts.length - 1; i++) {
+        pushTwyStrip(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w, false);
+      }
     });
 
-    // Crossovers between A-TWY, B-TWY, C-TWY & Inner Apron Taxilane
-    [-1360, -920, -680, -440, -108, 255, 520, 960, 1380].forEach(cx => {
-      addTwyStrip(cx, -415, cx, -235, 23);
-    });
-    // Apron Entry/Exit Links (avoiding the 300m Center Pier at x ∈ [18, 74]!)
-    [-920, -680, -440, -108, 0, 148, 340, 520, 960, 1380].forEach(cx => {
-      const zFrom = cx === 0 ? -235 : -235;
-      addTwyStrip(cx, zFrom, cx, -55, 22);
+    // Rapid Exits A1–A10 shifted by NGO_FRAME.RWY_X (-128.2), widths 32m (A1/A10) & 34m (A2–A9) (T09 A3)
+    [
+      [-1720, -1720, 32], // A1 (RWY 36 threshold)
+      [-1380, -1290, 34], // A2
+      [-960, -860, 34],   // A3
+      [-520, -430, 34],   // A4 (High-speed exit)
+      [-160, -160, 34],   // A5
+      [180, 255, 34],     // A6 (High-speed exit)
+      [560, 470, 34],     // A7
+      [980, 890, 34],     // A8
+      [1380, 1300, 34],   // A9
+      [1720, 1720, 32]    // A10 (RWY 18 threshold)
+    ].forEach(([rxOff, axOff, w]) => {
+      const rx = rwyX + rxOff;
+      const ax = rwyX + axOff;
+      const twyAZ = ax >= 400 ? -525 : -560;
+      pushTwyStrip(rx, rwyZ, ax, twyAZ, w, false);
+      // Red/Yellow Runway Hold-Short Bar (90 m east of RWY centerline)
+      const holdZ = rwyZ + 90;
+      const u = (holdZ - rwyZ) / (twyAZ - rwyZ);
+      const hx = rx + (ax - rx) * u;
+      redLineQuads.push({ cx: hx, cz: holdZ, w, d: 1.2, rotY: 0, y: 0.11 });
+      yellowLineQuads.push({ cx: hx, cz: holdZ + 1.4, w, d: 0.55, rotY: 0, y: 0.115 });
     });
 
-    // 6. FULL 1:1 CONCRETE APRONS (T2 South, T1 Main + 300m Center Pier, Remote #200-#600, North Cargo #101-#119 & Coast Guard)
+    // Crossovers connecting TWY A ↔ TWY B ↔ Apron Taxiway / TWY C (34 m wide — T09 A3)
+    [-1480, -1091, -791, -492, -405, -46, 42, 352, 560, 960, 1380, 1590].forEach(cx => {
+      const zA = cx >= 400 ? -525 : -560;
+      const zC = cx >= 400 ? -352 : -408;
+      pushTwyStrip(cx, zA, cx, zC, 34, false);
+    });
+
+    // 6. FULL 1:1 CONCRETE APRONS covering all 99 AIP stands (T1, Pier, T2, Remote 200–600, Cargo 101–119 & North GA)
     this.apronMat = new THREE.MeshStandardMaterial({ map: this.texConcrete, color: 0xf3efe6, roughness: 0.82, metalness: 0.0 });
     const addApronSlab = (w, d, cx, cz) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.apronMat);
@@ -743,169 +868,148 @@ export class AirportScene3D {
       m.receiveShadow = true;
       this.staticGroup.add(m);
     };
-    addApronSlab(3180, 185, 340, 38);     // Continuous Main / T2 / Cargo Apron (-1250 .. +1930, z = -54 .. +131)
-    addApronSlab(128, 165, 46, -122);     // 300m T1 Center Pier Apron Pad (x = -18..110, z = -204..-40)
-    addApronSlab(1340, 124, 860, -142);   // North Remote (#201-#206) & Cargo (#101-#119) Outer Apron Pad
-    addApronSlab(960, 124, -680, -142);   // South Remote (#301-#601) Outer Apron Pad
+    addApronSlab(3520, 560, 220, -100);   // Continuous Main + Pier + Remote 200–600 + Cargo + T2 Apron (-1540..+1980, z=-380..+180)
+    addApronSlab(520, 180, -1180, 140);   // T2 East Apron (#77–#80 & J-TAXILANE)
 
-    // 7. OFFICIAL 2.8km AIRSIDE GSE SPINE ROAD, BEHIND-STAND ROAD, CENTER PIER LOOP, SERVICE LANES & 8.5km PERIMETER ROAD
-    // 2.8km Dual-Lane Head-of-Stand GSE Spine Road (z = +50, width 13m, x = -1260 .. +1850)
-    addBox(3110, 0.06, 13, 0x475364, 295, 0.05, 50, { roughness: 0.76 });
-    for (let gx = -1240; gx <= 1830; gx += 20) {
-      addBox(8.5, 0.04, 0.30, 0xf8fafc, gx, 0.09, 50);
-    }
-    // Solid white No-Parallel-Driving line (並走禁止) in front of Airport Fire Station (x = 490), Cargo (155), Center Pier (46) & T2 (-570)
-    addBox(68, 0.05, 0.40, 0xf8fafc, 490, 0.095, 50);
-    addDecal(texNoPar, 16, 4.6, 490, 0.11, 50);
-    addBox(52, 0.05, 0.40, 0xf8fafc, 155, 0.095, 50);
-    addDecal(texNoPar, 14, 4.4, 155, 0.11, 50);
-    addBox(42, 0.05, 0.40, 0xf8fafc, 46, 0.095, 50);
-    addDecal(texNoPar, 12, 4.0, 46, 0.11, 50);
-    addBox(48, 0.05, 0.40, 0xf8fafc, -570, 0.095, 50);
-    addDecal(texNoPar, 14, 4.4, -570, 0.11, 50);
-
-    // Green Pedestrian & Bicycle Walkway (歩行者・自転車通行帯) along T1 Wings & T2 + Zebra Crosswalk at Center Pier
-    addBox(840, 0.04, 2.6, 0x16a34a, 0, 0.095, 58.2);
-    addBox(390, 0.04, 2.6, 0x16a34a, -765, 0.095, 58.2);
-    for (let zx = 34; zx <= 58; zx += 2.4) {
-      addBox(1.2, 0.05, 10.2, 0xf8fafc, zx, 0.10, 50);
-    }
-
-    // Behind-Stand Vehicle Road (z = -38) split cleanly around the 300m Center Pier + Red ABL Boundary (-42.3)
-    addBox(1280, 0.06, 8.8, 0x475364, -620, 0.05, -38, { roughness: 0.76 }); // x = -1260 .. +20
-    addBox(1778, 0.06, 8.8, 0x475364, 961, 0.05, -38, { roughness: 0.76 });  // x = +72 .. +1850
-    addBox(1280, 0.08, 0.9, 0xdc2626, -620, 0.09, -42.5);
-    addBox(1778, 0.08, 0.9, 0xdc2626, 961, 0.09, -42.5);
-
-    // 300m Center Pier Tip Perimeter Loop Road (x = 20 & x = 72 along z = -38..-194, wrapping across z = -194!)
-    addBox(8.8, 0.06, 160, 0x475364, 20.5, 0.05, -116, { roughness: 0.76 });
-    addBox(8.8, 0.06, 160, 0x475364, 71.5, 0.05, -116, { roughness: 0.76 });
-    addBox(60, 0.06, 8.8, 0x475364, 46.0, 0.05, -194, { roughness: 0.76 });
-    addBox(64, 0.08, 0.85, 0xdc2626, 46.0, 0.09, -199.2); // Red ABL at Center Pier Tip!
-
-    // Official White-Zippered Service Lanes (サービスレーン) with Inverted Priority Triangle (前方優先道路)
-    const addServiceLane = (xCenter, zStart, zEnd) => {
-      const len = Math.abs(zEnd - zStart);
-      const zMid = (zStart + zEnd) * 0.5;
-      addBox(14, 0.06, len, 0x475364, xCenter, 0.065, zMid, { roughness: 0.75 });
-      addBox(0.38, 0.04, len, 0xf8fafc, xCenter, 0.105, zMid);
-      for (let sz = Math.min(zStart, zEnd) + 2; sz <= Math.max(zStart, zEnd) - 2; sz += 4.4) {
-        addBox(0.32, 0.04, 2.0, 0xf8fafc, xCenter - 6.6, 0.105, sz);
-        addBox(0.32, 0.04, 2.0, 0xf8fafc, xCenter - 5.9, 0.105, sz + 1.9);
-        addBox(0.32, 0.04, 2.0, 0xf8fafc, xCenter + 6.6, 0.105, sz);
-        addBox(0.32, 0.04, 2.0, 0xf8fafc, xCenter + 5.9, 0.105, sz + 1.9);
+    // 7. DATA-DRIVEN GSE ROADS & SERVICE LANE CROSSINGS FROM NGO_ROADS (T09 A6)
+    NGO_ROADS.forEach(rd => {
+      const [[ax, az], [bx, bz]] = rd.cl;
+      const isHoriz = Math.abs(az - bz) < 0.01;
+      const len = Math.hypot(bx - ax, bz - az);
+      const hw = rd.width * 0.5;
+      pushSeg(roadPavQuads, ax, az, bx, bz, rd.width, 0.068, 0);
+      if (rd.kind === 'crossing') {
+        // White zebra / zipper stripes along crossing edges + center dashed line
+        const dx = (bx - ax) / len, dz = (bz - az) / len;
+        const nx = -dz, nz = dx;
+        pushSeg(whiteLineQuads, ax, az, bx, bz, 0.34, 0.106, 0);
+        for (let s = 2; s < len - 2; s += 4.5) {
+          const sx = ax + dx * s, sz = az + dz * s;
+          pushSeg(whiteLineQuads, sx + nx * (hw - 0.5), sz + nz * (hw - 0.5), sx + dx * 2.1 + nx * (hw - 0.5), sz + dz * 2.1 + nz * (hw - 0.5), 0.32, 0.106, 0);
+          pushSeg(whiteLineQuads, sx - nx * (hw - 0.5), sz - nz * (hw - 0.5), sx + dx * 2.1 - nx * (hw - 0.5), sz + dz * 2.1 - nz * (hw - 0.5), 0.32, 0.106, 0);
+        }
+        // Priority stop markings at both entrances of the crossing
+        const rotA = isHoriz ? Math.PI / 2 : Math.PI;
+        const rotB = isHoriz ? -Math.PI / 2 : 0;
+        addDecal(texPriority, 7.2, 7.2, ax + dx * 5.5, 0.115, az + dz * 5.5, rotA);
+        addDecal(texPriority, 7.2, 7.2, bx - dx * 5.5, 0.115, bz - dz * 5.5, rotB);
+      } else {
+        // Standard GSE road: white edge lines + dashed white center line
+        const dx = (bx - ax) / len, dz = (bz - az) / len;
+        const nx = -dz * (hw - 0.3), nz = dx * (hw - 0.3);
+        pushSeg(whiteLineQuads, ax + nx, az + nz, bx + nx, bz + nz, 0.24, 0.102, 0);
+        pushSeg(whiteLineQuads, ax - nx, az - nz, bx - nx, bz - nz, 0.24, 0.102, 0);
+        for (let s = 4; s < len - 6; s += 16) {
+          pushSeg(whiteLineQuads, ax + dx * s, az + dz * s, ax + dx * (s + 7), az + dz * (s + 7), 0.24, 0.102, 0);
+        }
       }
-    };
-    // One 前方優先道路 marking + stop bar PER DIRECTION, placed on the lane just before the taxiway edge
-    // (the texture carries its own white stop bar along one edge; rot π puts that bar on the -Z side).
-    const addPriorityStops = (xCenter, zTwy, twyHalfW) => {
-      const stopA = zTwy + twyHalfW + 0.5;   // vehicles heading -Z stop here
-      const stopB = zTwy - twyHalfW - 0.5;   // vehicles heading +Z stop here
-      addDecal(texPriority, 8, 8, xCenter, 0.115, stopA + 4.2, Math.PI);
-      addDecal(texPriority, 8, 8, xCenter, 0.115, stopB - 4.2, 0);
-    };
-    [-31, -155, 148, -520, 520].forEach(sx => { addServiceLane(sx, -82, -42); addPriorityStops(sx, -62, 11); });
-    [-108, 148, -520, 520].forEach(sx => { addServiceLane(sx, -256, -208); addPriorityStops(sx, -235, 12.5); });
+    });
 
-    // 8.5km Airport Perimeter Road (場周道路: West Seawall z = -685, South x = -2060, North x = +2130; Max 40 km/h)
-    addBox(4204, 0.06, 15, 0x3b4554, 35, 0.05, -685, { roughness: 0.76 });
-    addBox(15, 0.06, 1220, 0x3b4554, -2060, 0.05, -80, { roughness: 0.76 });
-    addBox(15, 0.06, 1020, 0x3b4554, 2130, 0.05, -180, { roughness: 0.76 });
-    for (let px = -2020; px <= 2090; px += 36) addBox(14, 0.04, 0.38, 0xf8fafc, px, 0.09, -685);
-    addDecal(texStop, 12, 4.8, -2060, 0.11, -580, Math.PI / 2);
-    addDecal(texStop, 12, 4.8, 2130, 0.11, -580, Math.PI / 2);
+    // 4 Official 前方航空機優先標識 (Aircraft-Ahead Priority Signs) from NGO_TRAFFIC_RULES (T09 D4)
+    (NGO_TRAFFIC_RULES.aircraftAheadPrioritySigns || []).forEach(ps => {
+      const [px, pz] = ps.at;
+      addDecal(texPriority, 6.8, 6.8, px, 0.115, pz, Math.PI / 2);
+      whiteLineQuads.push({ cx: px, cz: pz, w: 0.45, d: 6.8, rotY: 0, y: 0.112 });
+    });
 
-    // Official Blue-Bordered ILS Restricted Zones (ILS制限区域) with Illuminated Red Warning Lamps!
-    [[-1300, 260], [-200, 110], [1300, 260]].forEach(([ix, iw], idx) => {
-      addBox(iw, 0.05, 0.85, 0x2563eb, ix, 0.10, -677.2);
-      addBox(iw, 0.05, 0.85, 0x2563eb, ix, 0.10, -692.8);
-      addDecal(texIls, 22, 6.2, ix, 0.11, -685);
+    // Red ABL Boundary along Apron Taxiway edge & Pier-tip lane (教材2 J03-7)
+    pushSeg(redLineQuads, -1520, -364, 400, -364, 0.85, 0.104, 0);
+    pushSeg(redLineQuads, 400, -310, 1720, -310, 0.85, 0.104, 0);
+
+    // Green Pedestrian & Bicycle Walkway along T1 facade (z = 57.2) + 2 Crosswalks near Spot 8 & Spot 9 (教材1 J03-2 §09)
+    addBox(1340, 0.04, 2.2, 0x16a34a, -260, 0.095, 57.0);
+    [-120, -195].forEach(cx => {
+      for (let zx = cx - 6; zx <= cx + 6; zx += 2.2) {
+        whiteLineQuads.push({ cx: zx, cz: 50, w: 1.0, d: 10.5, rotY: 0, y: 0.106 });
+      }
+    });
+
+    // 8.5km Airport Perimeter Road anchored at z = NGO_FRAME.RWY_Z - 105 (T09 B7)
+    const perimZ = rwyZ - 105;
+    pushSeg(roadPavQuads, -2060, perimZ, 2000, perimZ, 15, 0.06, 0);
+    pushSeg(roadPavQuads, -2060, perimZ, -2060, 460, 15, 0.06, 0);
+    pushSeg(roadPavQuads, 2000, perimZ, 2000, 320, 15, 0.06, 0);
+    for (let px = -2020; px <= 1960; px += 36) {
+      whiteLineQuads.push({ cx: px, cz: perimZ, w: 14, d: 0.38, rotY: 0, y: 0.098 });
+    }
+    addDecal(texStop, 12, 4.8, -2060, 0.11, rwyZ, Math.PI / 2);
+    addDecal(texStop, 12, 4.8, 2000, 0.11, rwyZ, Math.PI / 2);
+
+    // Official Blue-Bordered ILS Restricted Zones with Illuminated Red Warning Lamps along West Perimeter Road
+    [[-1420, 260], [-320, 110], [1180, 260]].forEach(([ix, iw], idx) => {
+      blueLineQuads.push({ cx: ix, cz: perimZ + 7.8, w: iw, d: 0.85, rotY: 0, y: 0.105 });
+      blueLineQuads.push({ cx: ix, cz: perimZ - 7.8, w: iw, d: 0.85, rotY: 0, y: 0.105 });
+      addDecal(texIls, 22, 6.2, ix, 0.11, perimZ);
       const poleX = ix + iw * 0.48;
-      addBox(0.55, 5.2, 0.55, 0x94a3b8, poleX, 2.6, -675.5);
-      addBox(4.8, 2.2, 0.35, 0xf8fafc, poleX, 4.2, -675.5);
-      const lamp = new THREE.Mesh(
-        new THREE.SphereGeometry(0.85, 12, 12),
-        new THREE.MeshBasicMaterial({ color: 0xef4444 })
-      );
-      lamp.position.set(poleX, 6.0, -675.5);
+      addBox(0.55, 5.2, 0.55, 0x94a3b8, poleX, 2.6, perimZ + 9.5);
+      addBox(4.8, 2.2, 0.35, 0xf8fafc, poleX, 4.2, perimZ + 9.5);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      lamp.position.set(poleX, 6.0, perimZ + 9.5);
       this.staticGroup.add(lamp);
       this.ilsLamps.push(lamp);
       if (idx === 1) this.ilsLampMesh = lamp;
     });
 
-    // 8. AUTHENTIC TEXTBOOK WING-HUGGING OPEN-BACK ERA + ESA + PBB HATCHED + 4 COLOR PITS FOR INTERACTIVE SPOTS 6, 7, 14!
+    // 8. INTERACTIVE SPOTS (6, 7, 14) + ALL 99 AIP STANDS FROM NGO_STANDS (T09 A8 & B2)
     const eraRedMat = new THREE.MeshBasicMaterial({ color: 0xef233c, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 });
     const eraWhtMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 });
     const eraTintMat = new THREE.MeshBasicMaterial({ color: 0xef233c, transparent: true, opacity: 0.055, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
 
-    const addEraSeg = (ax, az, bx, bz, thick, mat, yPos) => {
-      const segLen = Math.hypot(bx - ax, bz - az);
-      const seg = new THREE.Mesh(new THREE.PlaneGeometry(thick, segLen + thick * 0.35), mat);
-      seg.rotation.x = -Math.PI / 2;
-      const w = new THREE.Group();
-      w.position.set((ax + bx) * 0.5, yPos, (az + bz) * 0.5);
-      w.rotation.y = Math.atan2(bx - ax, bz - az);
-      seg.renderOrder = 5;
-      w.add(seg);
-      this.staticGroup.add(w);
-    };
-    const addDashedBox = (x1, z1, x2, z2) => {
+    const pushDashedBox = (x1, z1, x2, z2) => {
       const side = (ax, az, bx, bz) => {
         const len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.1) return;
         const dx = (bx - ax) / len, dz = (bz - az) / len;
         for (let d = 0; d < len; d += 3.0) {
           const e = Math.min(len, d + 1.8);
-          addEraSeg(ax + dx * d, az + dz * d, ax + dx * e, az + dz * e, 0.24, eraWhtMat, 0.112);
+          pushSeg(whiteLineQuads, ax + dx * d, az + dz * d, ax + dx * e, az + dz * e, 0.24, 0.112, 0);
         }
       };
       side(x1, z1, x2, z1); side(x2, z1, x2, z2); side(x2, z2, x1, z2); side(x1, z2, x1, z1);
     };
 
+    const interactiveNos = new Set(A3D_SPOTS.map(sp => String(sp.ngoNo)));
+
+    // 8A. Full Interactive Markings for Spot 6, Spot 7 & Spot 14 (supports heading +z / +x / -x via spotLocalToWorld)
     A3D_SPOTS.forEach(sp => {
       const halfSpan = sp.wingHalf || 18;
       const halfL = sp.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
-      const ecz = sp.eraCz ?? sp.cz; // ERA centre (nose-gear-referenced stands extend aft for long types)
-      const fuseR = halfSpan > 20 ? 2.6 : 1.9;
+      const localEcz = sp.eraLocalZ !== undefined ? sp.eraLocalZ : ((sp.eraCz ?? sp.cz) - sp.cz);
+      const rotY = spotHeadingYaw(sp.heading);
+      const toW = (lx, lz) => spotLocalToWorld(sp, lx, lz);
 
-      addBox(0.50, 0.04, 62, 0xf5c818, sp.cx, 0.08, -3);
-      addBox(7.2, 0.04, 0.45, 0xf5c818, sp.cx, 0.085, ecz + halfL - 3.5);
-      addBox(5.6, 0.04, 0.32, 0xf5c818, sp.cx, 0.085, ecz + halfL - 5.5);
-      addBox(3.4, 0.04, 0.28, 0xf8fafc, sp.cx, 0.085, sp.cz - 8.5);
+      // Yellow lead-in + stop bars + white NLG reference bar
+      const [l0x, l0z] = toW(0, -52);
+      const [l1x, l1z] = toW(0, Math.min(localEcz + halfL - 2, 22));
+      pushSeg(yellowLineQuads, l0x, l0z, l1x, l1z, 0.50, 0.088, 0);
+      const [sbA0x, sbA0z] = toW(-3.6, localEcz + halfL - 3.5);
+      const [sbA1x, sbA1z] = toW( 3.6, localEcz + halfL - 3.5);
+      pushSeg(yellowLineQuads, sbA0x, sbA0z, sbA1x, sbA1z, 0.45, 0.092, 0);
+      const [sbB0x, sbB0z] = toW(-2.8, localEcz + halfL - 5.5);
+      const [sbB1x, sbB1z] = toW( 2.8, localEcz + halfL - 5.5);
+      pushSeg(yellowLineQuads, sbB0x, sbB0z, sbB1x, sbB1z, 0.32, 0.092, 0);
+      const [ng0x, ng0z] = toW(-1.7, -8.5);
+      const [ng1x, ng1z] = toW( 1.7, -8.5);
+      pushSeg(whiteLineQuads, ng0x, ng0z, ng1x, ng1z, 0.28, 0.092, 0);
 
-      const sTex = makeStandBadgeTexture(sp.ngoNo);
-      const sPlate = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.4), new THREE.MeshStandardMaterial({ map: sTex, roughness: 0.7 }));
-      sPlate.rotation.x = -Math.PI / 2;
-      // Keep stand number plate strictly south of the Head-of-Stand GSE Spine Road (south edge z = +43.5)
-      sPlate.position.set(sp.cx, 0.09, Math.min(ecz + halfL + 7.2, 40.5));
-      this.staticGroup.add(sPlate);
+      // 4 Color-Coded Apron Utility Pits (Hydrant, Bonding, GPU, PC-Air)
+      [[-10.6, -2.0, 1.4, 0xf8fafc], [-11.8, 0.2, 0.75, 0xef4444], [-5.8, 16.5, 1.1, 0x2563eb], [5.2, 10.5, 1.1, 0xfacc15]].forEach(([px, pz, sz, col]) => {
+        const [wx, wz] = toW(px, pz);
+        addBox(sz, 0.05, sz, col, wx, 0.095, wz);
+      });
 
-      // 4 Color-Coded Apron Utility Pits (White Hydrant, Red Bonding, Blue GPU, Yellow PC-Air)
-      addBox(1.4, 0.05, 1.4, 0xf8fafc, sp.cx - 10.6, 0.095, sp.cz - 2.0);
-      addBox(0.75, 0.05, 0.75, 0xef4444, sp.cx - 11.8, 0.095, sp.cz + 0.2);
-      addBox(1.1, 0.05, 1.1, 0x2563eb, sp.cx - 5.8, 0.095, sp.cz + 16.5);
-      addBox(1.1, 0.05, 1.1, 0xfacc15, sp.cx + 5.2, 0.095, sp.cz + 10.5);
-
-      // Port (+X) PBB Red Cross-Hatched Zone + White [ ] Standby Box
-      const px = sp.cx + 12.2, pz = sp.cz + 11.5;
-      addBox(16.5, 0.04, 9.2, 0xdc2626, px, 0.08, pz, { transparent: true, opacity: 0.20 });
-      addBox(16.5, 0.05, 0.32, 0xdc2626, px, 0.09, pz - 4.6);
-      addBox(16.5, 0.05, 0.32, 0xdc2626, px, 0.09, pz + 4.6);
+      // Port (+X local) PBB Red Cross-Hatched Zone
+      const [pbbCx, pbbCz] = toW(12.2, 11.5);
+      const pbbZone = addBox(16.5, 0.04, 9.2, 0xdc2626, pbbCx, 0.08, pbbCz, { transparent: true, opacity: 0.20 });
+      pbbZone.rotation.y = rotY;
       for (let hx = -6.5; hx <= 6.5; hx += 3.2) {
-        const bar = addBox(0.30, 0.04, 10.8, 0xef4444, px + hx, 0.095, pz);
-        bar.rotation.y = 0.62;
+        const [bx, bz] = toW(12.2 + hx, 11.5);
+        const bar = addBox(0.30, 0.04, 10.8, 0xef4444, bx, 0.095, bz);
+        bar.rotation.y = rotY + 0.62;
       }
-      addDashedBox(px + 4.5, pz - 2.2, px + 8.2, pz + 2.2);
 
-      // Open-Back Straight-Rear Bright Red ERA Polyline — aligned cleanly on z = -32.8
-      // (strictly north of Behind-Stand GSE Vehicle Road z = -38 / north edge -33.6!)
-      // On multi-type nose-referenced stands (Spot 7), wing leading edge stays ahead of A320's wing too!
-      const rearLocalZ = -32.8 - ecz;
-      const leadOverride = sp.eraCz !== undefined && sp.eraCz < sp.cz
-        ? { root: (sp.cz + 10.5) - ecz, tip: (sp.cz + 4.5) - ecz }
-        : null;
-      const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ, leadOverride);
-      const worldPts = localPts.map(([lx, lz]) => [sp.cx + lx, ecz + lz]);
-
+      // Wing-hugging Open-Back Red ERA Polygon (exact shared geometry from spotLayout.js)
+      const worldPts = getSpotEraPolygon(sp);
       const eShape = new THREE.Shape();
       eShape.moveTo(worldPts[0][0], -worldPts[0][1]);
       for (let i = 1; i < worldPts.length; i++) eShape.lineTo(worldPts[i][0], -worldPts[i][1]);
@@ -917,90 +1021,94 @@ export class AirportScene3D {
       this.staticGroup.add(eFill);
 
       for (let i = 0; i < worldPts.length - 1; i++) {
-        addEraSeg(worldPts[i][0], worldPts[i][1], worldPts[i + 1][0], worldPts[i + 1][1], 0.48, eraRedMat, 0.11);
+        pushSeg(redLineQuads, worldPts[i][0], worldPts[i][1], worldPts[i + 1][0], worldPts[i + 1][1], 0.48, 0.11, 0.2);
       }
-      const lastEraIdx = worldPts.length - 1;
-      addEraSeg(worldPts[0][0], worldPts[0][1], worldPts[0][0] + 2.0, worldPts[0][1], 0.48, eraRedMat, 0.11);
-      addEraSeg(worldPts[lastEraIdx][0], worldPts[lastEraIdx][1], worldPts[lastEraIdx][0] - 2.0, worldPts[lastEraIdx][1], 0.48, eraRedMat, 0.11);
 
-      // Only forward-of-wing ESA staging bays (shared pure formula in spotLayout.js)
-      const [stbdEsa, portEsa] = computeSpotEsaBoxes(sp);
-      addDashedBox(stbdEsa.minX, stbdEsa.minZ, stbdEsa.maxX, stbdEsa.maxZ);
-      addDashedBox(portEsa.minX, portEsa.minZ, portEsa.maxX, portEsa.maxZ);
+      // Forward / side ESA staging bays (shared pure formula in spotLayout.js)
+      const esaBoxes = computeSpotEsaBoxes(sp);
+      esaBoxes.forEach(eb => pushDashedBox(eb.minX, eb.minZ, eb.maxX, eb.maxZ));
     });
 
-    // Helper for painted stand badges, lead-in lines & aligned Open-Back Red ERA across T1, Pier, T2, Remote & Cargo!
-    const drawStandEra = (cx, cz, rotY = 0, halfL = 19, halfSpan = 18, fuseR = 2.0, hasPbb = false, rearLocalZ = null) => {
-      const grp = new THREE.Group();
-      grp.position.set(cx, 0, cz);
-      grp.rotation.y = rotY;
-      const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ);
-      for (let i = 0; i < localPts.length - 1; i++) {
-        const ax = localPts[i][0], az = localPts[i][1];
-        const bx = localPts[i + 1][0], bz = localPts[i + 1][1];
-        const len = Math.hypot(bx - ax, bz - az);
-        const seg = new THREE.Mesh(new THREE.PlaneGeometry(0.42, len + 0.15), eraRedMat);
-        seg.rotation.x = -Math.PI / 2;
-        const w = new THREE.Group();
-        w.position.set((ax + bx) * 0.5, 0.105, (az + bz) * 0.5);
-        w.rotation.y = Math.atan2(bx - ax, bz - az);
-        seg.renderOrder = 5;
-        w.add(seg);
-        grp.add(w);
+    // 8B. ALL 99 AIP STANDS FROM NGO_STANDS (10x10 Stand Number Atlas + Merged Red ERAs + Yellow Lead-ins + Blue MARS — T09 A8)
+    const standBadgeQuads = [];
+    const atlasTex = makeStandNumberAtlasTexture(NGO_STANDS);
+    const atlasCols = 10, atlasRows = 10;
+
+    NGO_STANDS.forEach((st, idx) => {
+      const rotY = spotHeadingYaw(st.heading);
+      const toW = (lx, lz) => spotLocalToWorld({ cx: st.x, cz: st.z, heading: st.heading }, lx, lz);
+      const isMarsSec = Boolean(st.mars && /[A-Z]$/.test(st.no));
+      const codeSpec = NGO_AC_CODES[st.maxCode] || NGO_AC_CODES.C;
+      const box = ngoStandEraBox(st);
+
+      // Stand number plate in 10x10 texture atlas (1 single draw call for all 99 stands!)
+      const col = idx % atlasCols, row = Math.floor(idx / atlasCols);
+      const u0 = col / atlasCols, u1 = (col + 1) / atlasCols;
+      const v1 = 1 - row / atlasRows, v0 = 1 - (row + 1) / atlasRows;
+      const badgeLocalZ = interactiveNos.has(st.no) ? (st.no === '14' ? 14.5 : 30.0) : Math.min(NGO_FRAME.noseAheadOfCheckpoint + 5.5, 11.5);
+      const [bx, bz] = toW(0, badgeLocalZ);
+      standBadgeQuads.push({ cx: bx, cz: bz, w: 7.2, d: 4.4, rotY, y: 0.114, u0, v0, u1, v1 });
+
+      if (interactiveNos.has(st.no)) return; // Interactive stands already drew full ERA/lead-in above
+
+      if (isMarsSec) {
+        // MARS secondary stand: blue stop bar only, no red ERA (T09 A8)
+        const [s0x, s0z] = toW(-4.0, 0);
+        const [s1x, s1z] = toW( 4.0, 0);
+        pushSeg(blueLineQuads, s0x, s0z, s1x, s1z, 0.55, 0.105, 0);
+        const [l0x, l0z] = toW(0, -codeSpec.len * 0.65);
+        const [l1x, l1z] = toW(0, 2);
+        pushSeg(blueLineQuads, l0x, l0z, l1x, l1z, 0.36, 0.098, 0);
+        return;
       }
-      if (hasPbb) {
-        const pbbZ = halfL - 7.5;
-        const px = fuseR + 10.2;
-        const zone = new THREE.Mesh(new THREE.PlaneGeometry(13, 8.2), eraTintMat);
-        zone.rotation.x = -Math.PI / 2;
-        zone.position.set(px, 0.095, pbbZ);
-        grp.add(zone);
+
+      // Primary stand: yellow lead-in + stop bar + wing-hugging red ERA clamped strictly inside ngoStandEraBox(st)
+      const leadBack = codeSpec.len + 18;
+      const [l0x, l0z] = toW(0, -leadBack);
+      const [l1x, l1z] = toW(0, NGO_FRAME.noseAheadOfCheckpoint);
+      pushSeg(yellowLineQuads, l0x, l0z, l1x, l1z, 0.42, 0.088, 0);
+      const [sb0x, sb0z] = toW(-4.2, 0);
+      const [sb1x, sb1z] = toW( 4.2, 0);
+      pushSeg(yellowLineQuads, sb0x, sb0z, sb1x, sb1z, 0.48, 0.092, 0);
+
+      // Fit wing-hugging ERA polyline strictly inside ngoStandEraBox(st)
+      const halfSpan = codeSpec.span * 0.5;
+      const halfL = Math.max(6, (codeSpec.len - 6) * 0.5);
+      const noseLocalZ = NGO_FRAME.noseAheadOfCheckpoint + NGO_FRAME.eraMargin; // nose apex = checkpoint + 6 + 3
+      const tailLocalZ = NGO_FRAME.noseAheadOfCheckpoint - codeSpec.len - NGO_FRAME.eraMargin;
+      const centerLocalZ = (noseLocalZ + tailLocalZ) * 0.5;
+      const fuseR = halfSpan > 22 ? 2.6 : (halfSpan > 14 ? 1.9 : 1.2);
+      const rawLocal = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, tailLocalZ - centerLocalZ);
+      const eraPts = rawLocal.map(([lx, lz]) => {
+        const [wx, wz] = toW(lx, centerLocalZ + lz);
+        return [
+          Math.max(box.x1, Math.min(box.x2, wx)),
+          Math.max(box.z1, Math.min(box.z2, wz))
+        ];
+      });
+      for (let i = 0; i < eraPts.length - 1; i++) {
+        pushSeg(redLineQuads, eraPts[i][0], eraPts[i][1], eraPts[i + 1][0], eraPts[i + 1][1], 0.40, 0.106, 0.15);
       }
-      this.staticGroup.add(grp);
-    };
-
-    const addStandMark = (sx, sz, no, rotY = 0, lineLen = 36, opts = {}) => {
-      addDecal(makeStandBadgeTexture(no), 7.0, 4.2, sx, 0.10, sz, rotY);
-      const dz = rotY === 0 ? -lineLen * 0.5 : 0;
-      const dx = rotY !== 0 ? (rotY > 0 ? -lineLen * 0.5 : lineLen * 0.5) : 0;
-      const ln = addBox(rotY === 0 ? 0.45 : lineLen, 0.04, rotY === 0 ? lineLen : 0.45, 0xf5c818, sx + dx, 0.08, sz + dz);
-      // Place aircraft-center ERA contour slightly behind badge along lead-in
-      const eraDist = opts.eraDist ?? 18;
-      const ecx = sx + (rotY !== 0 ? (rotY > 0 ? -eraDist : eraDist) : 0);
-      const ecz = sz + (rotY === 0 ? -eraDist : 0);
-      const rearLocalZ = opts.rearWorldZ !== undefined
-        ? (opts.rearWorldZ - ecz)
-        : (opts.rearLocalZ ?? -((opts.halfL || 19) + 4.5));
-      drawStandEra(ecx, ecz, rotY, opts.halfL || 19, opts.halfSpan || 18, opts.fuseR || 2.0, Boolean(opts.hasPbb), rearLocalZ);
-      return ln;
-    };
-
-    // Center Pier Stands (#8, #9, #10 on North +X side; #12, #13 on South -X side)
-    // Kept strictly clear of Behind-Stand GSE Road (z = -38) AND Center Pier Loop Roads (x = 20.5 & x = 71.5)!
-    [[107, -68, '8', -Math.PI / 2], [107, -118, '9', -Math.PI / 2], [107, -168, '10', -Math.PI / 2],
-     [-15, -95, '12', Math.PI / 2], [-15, -152, '13', Math.PI / 2]].forEach(([sx, sz, no, ry]) => {
-      addStandMark(sx, sz, no, ry, 28, { halfL: 19, halfSpan: 18, fuseR: 2.1, hasPbb: true, eraDist: -4, rearLocalZ: -23.5 });
     });
 
-    // T1 North Domestic (#2-#5) & T1 South International (#16-#24) — all rear ERAs aligned cleanly at z = -32.8!
-    [[210, 28, '5'], [285, 28, '4'], [360, 28, '3'], [420, 28, '2'],
-     [-185, 28, '16'], [-265, 28, '19'], [-345, 28, '22'], [-415, 28, '24']].forEach(([sx, sz, no]) => {
-      addStandMark(sx, sz, no, 0, 42, { halfL: 21, halfSpan: 21, fuseR: 2.3, hasPbb: true, eraDist: 18, rearWorldZ: -32.8 });
-    });
+    // Commit all batched ground layers (total: 6 draw calls for ALL taxiways, roads, 99 ERAs, 99 lead-ins, 99 stand numbers!)
+    const twyPavMat = new THREE.MeshStandardMaterial({ color: 0x3b4453, roughness: 0.78 });
+    const roadPavMat = new THREE.MeshStandardMaterial({ color: 0x475364, roughness: 0.76 });
+    const yelLineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    const bluLineMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 });
+    const badgeAtlasMat = new THREE.MeshStandardMaterial({ map: atlasTex, transparent: true, alphaTest: 0.2, roughness: 0.68, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 });
 
-    // Remote Stands (#201-#206 North, #301-#601 South)
-    [[230, -110, '201'], [315, -110, '203'], [405, -110, '206'],
-     [-260, -110, '301'], [-380, -110, '303'], [-560, -110, '401'], [-740, -110, '501'], [-910, -110, '601']].forEach(([rx, rz, no]) => {
-      addStandMark(rx, rz, no, 0, 46, { halfL: 20, halfSpan: 18.5, fuseR: 2.0, hasPbb: false, eraDist: 22, rearLocalZ: -25.0 });
-    });
+    [
+      buildMergedQuadsMesh(twyPavQuads, twyPavMat, 2, true),
+      buildMergedQuadsMesh(roadPavQuads, roadPavMat, 3, true),
+      buildMergedQuadsMesh(yellowLineQuads, yelLineMat, 4, false),
+      buildMergedQuadsMesh(whiteLineQuads, eraWhtMat, 5, false),
+      buildMergedQuadsMesh(blueLineQuads, bluLineMat, 5, false),
+      buildMergedQuadsMesh(redLineQuads, eraRedMat, 5, false),
+      buildMergedQuadsMesh(standBadgeQuads, badgeAtlasMat, 6, false)
+    ].forEach(m => { if (m) this.staticGroup.add(m); });
 
-    // North Cargo Freighter Stands (#101-#119 — Widebody B77F scale!) — rear ERAs aligned cleanly at z = -32.8!
-    [[575, 22, '101'], [665, 22, '103'], [765, 22, '105'], [875, 22, '107'],
-     [990, 22, '109'], [1110, 22, '112'], [1235, 22, '115'], [1365, 22, '119']].forEach(([cx, cz, no]) => {
-      addStandMark(cx, cz, no, 0, 54, { halfL: 26, halfSpan: 25, fuseR: 2.7, hasPbb: false, eraDist: 20, rearWorldZ: -32.8 });
-    });
-
-    // 9. ALL 1:1 ARCHITECTURE & DISTRICTS (100% ALIGNED WITH A3D_OBSTACLES!)
+    // 9. ALL 27 BUILDINGS DERIVED 100% FROM NGO_BUILDINGS IN ngoLayout.js (T09 A7)
     this.glassMat = new THREE.MeshPhysicalMaterial({ map: this.texGlass, roughness: 0.06, metalness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.35, emissive: new THREE.Color(0x000000) });
     this.roofMat = new THREE.MeshStandardMaterial({ map: makeRoofTexture(), color: 0xffffff, roughness: 0.42, metalness: 0.55, envMapIntensity: 1.0 });
     const glassBox = (w, h, d, x, y, z) => {
@@ -1017,109 +1125,123 @@ export class AirportScene3D {
       this.staticGroup.add(m); return m;
     };
 
-    // 9A. Terminal 1 Main Building ([-165..185, 68..175]) + North Wing ([185..430, 66..112]) + South Wing ([-435..-165, 66..112])
-    addBox(350, 4.5, 107, 0xdbe3ee, 10, 2.25, 121.5);
-    glassBox(344, 14.5, 101, 10, 11.75, 121.5);
-    roofBox(362, 2.6, 113, 10, 20.3, 121.5);
+    const cargoHandledRx = /^(Int'l Cargo Terminal [123]|Domestic Airline Cargo Shed|Domestic Forwarder Shed|Cargo office)/;
+    NGO_BUILDINGS.forEach(b => {
+      if (cargoHandledRx.test(b.id)) return; // Rendered in detail by _buildNgoCargoDistrict() using NGO_CARGO_DISTRICT
+      const w = b.x2 - b.x1, d = b.z2 - b.z1;
+      const cx = (b.x1 + b.x2) * 0.5, cz = (b.z1 + b.z2) * 0.5;
 
-    // T1 North Domestic Wing & T1 South International Wing
-    [[307.5, 89, 245, 46], [-300, 89, 270, 46]].forEach(([wx, wz, ww, wd]) => {
-      addBox(ww, 3.6, wd, 0xdbe3ee, wx, 1.8, wz);
-      glassBox(ww - 4, 10.4, wd - 4, wx, 8.8, wz);
-      roofBox(ww + 4, 1.9, wd + 4, wx, 14.9, wz);
+      if (/^T1 main building/.test(b.id) || /^T1 (north|south) wing/.test(b.id)) {
+        const H = 22.0;
+        addBox(w, 4.5, d, 0xdbe3ee, cx, 2.25, cz);
+        glassBox(Math.max(4, w - 4), H - 7.0, Math.max(4, d - 4), cx, 4.5 + (H - 7.0) * 0.5, cz);
+        roofBox(w + 3, 2.5, d + 3, cx, H - 1.25, cz);
+      } else if (/^T1 Centre Pier/.test(b.id)) {
+        // Centre Pier (18 m tall) acts as a 5 m clearance bridge over R1 (z ∈ [43.5, 56.5]) + Rooftop Wooden Sky Deck!
+        const fingerD = 43.2 - b.z1;
+        const fingerCz = (b.z1 + 43.2) * 0.5;
+        addBox(w, 4.0, fingerD, 0xdbe3ee, cx, 2.0, fingerCz);
+        glassBox(w - 1.5, 11.6, fingerD - 1.5, cx, 9.8, fingerCz);
+        roofBox(w + 1.2, 2.4, fingerD + 1.0, cx, 16.8, fingerCz);
+        // Elevated bridge spanning R1 (z 43.2 .. 58.0, underside at y = 5.0 m > 3.8 m height limit!)
+        const brD = b.z2 - 43.2;
+        const brCz = (43.2 + b.z2) * 0.5;
+        glassBox(w - 1.5, 10.6, brD, cx, 10.3, brCz);
+        roofBox(w + 1.2, 2.4, brD + 0.5, cx, 16.8, brCz);
+        addBox(w + 0.4, 0.85, 1.0, 0xfacc15, cx, 4.55, 43.5);
+        addBox(w + 0.4, 0.85, 1.0, 0xfacc15, cx, 4.55, 56.5);
+        addDecal(texH38, 12, 3.4, cx, 0.11, 50);
+        // Rooftop Wooden Sky Deck (スカイデッキ) out to pier tip
+        const deckD = d - 14;
+        addBox(16, 0.6, deckD, 0xa8764c, cx, 18.3, cz, { roughness: 0.78 });
+        addBox(0.35, 1.2, deckD, 0xe2e8f0, cx - 8, 19.2, cz, { metalness: 0.6 });
+        addBox(0.35, 1.2, deckD, 0xe2e8f0, cx + 8, 19.2, cz, { metalness: 0.6 });
+      } else if (/^ATC Tower/.test(b.id)) {
+        // 86.75 m Centrair ATC Tower from NGO_BUILDINGS coords
+        addBox(w, 10, d, 0xd2dae4, cx, 5.0, cz);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 7.2, 68, 16), new THREE.MeshStandardMaterial({ color: 0xeef2f7, roughness: 0.38 }));
+        shaft.position.set(cx, 44.0, cz); shaft.castShadow = true;
+        this.staticGroup.add(shaft);
+        const cab = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 6.2, 7.2, 12), new THREE.MeshPhysicalMaterial({ color: 0x1e4e79, roughness: 0.12, metalness: 0.78, clearcoat: 1.0, side: THREE.FrontSide }));
+        cab.position.set(cx, 81.6, cz);
+        this.staticGroup.add(cab);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 8.8, 2.0, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
+        cap.position.set(cx, 86.2, cz);
+        this.staticGroup.add(cap);
+      } else if (/^Jet fuel farm/.test(b.id)) {
+        // 5 Cylindrical White Storage Tanks in SE Corner (T09 A7)
+        addBox(w, 1.6, d, 0x94a3b8, cx, 0.8, cz);
+        const tankMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.35 });
+        const tankGeo = new THREE.CylinderGeometry(16.5, 16.5, 19.5, 20);
+        const offsets = [[-36, -34], [0, -34], [36, -34], [-22, 26], [22, 26]];
+        offsets.forEach(([ox, oz]) => {
+          const tank = new THREE.Mesh(tankGeo, tankMat);
+          tank.position.set(cx + ox, 9.75, cz + oz);
+          tank.castShadow = true;
+          this.staticGroup.add(tank);
+        });
+      } else if (/^Airport Fire Station/.test(b.id)) {
+        addBox(w, 10.5, d, 0xf8fafc, cx, 5.25, cz);
+        addBox(w + 2, 1.8, d + 2, 0xdc2626, cx, 11.4, cz);
+      } else if (/^Flight of Dreams/.test(b.id)) {
+        addBox(w, 19.0, d, 0xf1f5f9, cx, 9.5, cz);
+        addBox(w + 3, 2.4, d + 3, 0x0f172a, cx, 20.2, cz);
+      } else if (/^T2 concourse|^T2 \(/.test(b.id)) {
+        const h = /concourse/.test(b.id) ? 9.5 : 13.0;
+        addBox(w, h, d, 0xe2e8f0, cx, h * 0.5, cz);
+        addBox(w + 2, 1.8, d + 2, 0x0284c7, cx, h + 0.9, cz);
+      } else if (/^JCG|^Business-jet|^JCAB|^MRO hangar/.test(b.id)) {
+        const col = /JCG/.test(b.id) ? 0x0f766e : (/MRO/.test(b.id) ? 0x334155 : 0x475569);
+        addBox(w, 14.0, d, 0xe2e8f0, cx, 7.0, cz);
+        addBox(w + 2, 2.0, d + 2, col, cx, 15.0, cz);
+      } else if (/Vehicle driving training/.test(b.id)) {
+        addBox(w, 0.12, d, 0x475569, cx, 0.06, cz, { roughness: 0.85 });
+      } else {
+        // Catering, Bus Lounge, Hydrogen, Energy Centre, Aircraft Supplies
+        addBox(w, 11.0, d, 0xdbe4ef, cx, 5.5, cz);
+        addBox(w + 1.5, 1.4, d + 1.5, 0x64748b, cx, 11.7, cz);
+      }
     });
 
-    // 9B. Iconic 300m T1 Center Pier (センターピア: x ∈ [28, 64], z = +68 out to z = -180 — exact 400.0m from RWY 36/18!)
-    //     + Elevated 3.8m-Clearance Fixed Bridge across z = 50 GSE Spine Road + Rooftop Wooden Sky Deck!
-    glassBox(34, 8.8, 28, 46, 9.2, 54); // Bottom at y = 4.8m (>3.8m clearance sign!)
-    roofBox(36, 1.4, 30, 46, 14.3, 54);
-    addBox(36.2, 0.85, 1.1, 0xfacc15, 46, 4.35, 43.2);
-    addBox(36.2, 0.85, 1.1, 0xfacc15, 46, 4.35, 56.8);
-    addDecal(texH38, 12, 3.4, 46, 0.11, 50);
-    addDecal(texStop, 8.5, 3.4, 46, 0.11, 39.5);
-
-    // 220m Main Finger of the 300m Center Pier (x ∈ [28, 64], z ∈ [-180, +40])
-    addBox(36, 4.0, 220, 0xdbe3ee, 46, 2.0, -70);
-    glassBox(34.5, 9.6, 218, 46, 8.8, -70);
-    roofBox(36.8, 1.4, 221, 46, 14.3, -70);
-    // Famous 300m Centrair Wooden Sky Deck (スカイデッキ) along the roof out to z = -178m!
-    addBox(16, 0.65, 238, 0xa8764c, 46, 15.3, -58, { roughness: 0.78 });
-    addBox(0.35, 1.2, 238, 0xe2e8f0, 38.2, 16.2, -58, { metalness: 0.6 });
-    addBox(0.35, 1.2, 238, 0xe2e8f0, 53.8, 16.2, -58, { metalness: 0.6 });
-    addBox(16, 1.2, 0.35, 0xe2e8f0, 46, 16.2, -177, { metalness: 0.6 });
-
-    // Fixed Passenger Bridges & Rotundas for Spot 6 (-48), Spot 7 (+21), and Spot 14 (+122)
-    const addPortPier = (rotX, rotZ1, rotZ2) => {
-      const zEnd = Math.min(rotZ1, rotZ2 || rotZ1);
-      const len = 68 - zEnd;
-      glassBox(3.8, 3.2, len, rotX, 5.8, zEnd + len * 0.5);
-      addBox(4.2, 0.45, len, 0xeef2f8, rotX, 7.6, zEnd + len * 0.5);
+    // Fixed Passenger Bridges & Rotundas for Interactive Spots (Spot 7, Spot 6 on T1 North Wing; Spot 14 on Centre Pier South Face)
+    const addPortPierT1 = (rotX, rotZ) => {
+      const len = 58 - rotZ;
+      glassBox(3.8, 3.2, len, rotX, 5.8, rotZ + len * 0.5);
+      addBox(4.2, 0.45, len, 0xeef2f8, rotX, 7.6, rotZ + len * 0.5);
       addBox(4.4, 0.65, 0.9, 0xfacc15, rotX, 4.1, 43.5);
       addBox(4.4, 0.65, 0.9, 0xfacc15, rotX, 4.1, 56.5);
       addDecal(texH38, 10, 2.8, rotX, 0.11, 50);
       const rot1 = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 7.6, 16), new THREE.MeshStandardMaterial({ color: 0xd8e0ea, roughness: 0.35, metalness: 0.25 }));
-      rot1.position.set(rotX, 3.8, rotZ1);
-      rot1.castShadow = true;
+      rot1.position.set(rotX, 3.8, rotZ); rot1.castShadow = true;
       this.staticGroup.add(rot1);
-      if (rotZ2) {
-        const rot2 = rot1.clone();
-        rot2.position.z = rotZ2;
-        this.staticGroup.add(rot2);
-      }
     };
-    addPortPier(-44, 21.5, null);
-    addPortPier(21, 21.5, null);
-    addPortPier(139, 23.5, 13.5);
+    const st7D = ngoStand('7') || { x: -10, z: 10 };
+    const st6D = ngoStand('6') || { x: 54.9, z: 4.2 };
+    const st14D = ngoStand('14') || { x: -286.2, z: -310.2 };
+    addPortPierT1(st7D.x + 31, st7D.z + 11.5);
+    addPortPierT1(st6D.x + 24, st6D.z + 11.5);
+    // Spot 14 Fixed Bridge extending West (-X) from Centre Pier South Face (x = -247.4) over R2S (x = -255.4) to Port (-Z) of Spot 14
+    {
+      const pierFaceX = -247.4;
+      const rotX = st14D.x + 22.0;
+      const rotZ = st14D.z - 12.0; // Port side (-Z) for heading '+x'
+      const len = pierFaceX - rotX;
+      glassBox(len, 3.2, 3.8, rotX + len * 0.5, 5.8, rotZ);
+      addBox(len, 0.45, 4.2, 0xeef2f8, rotX + len * 0.5, 7.6, rotZ);
+      addBox(0.9, 0.65, 4.4, 0xfacc15, -251.4, 4.1, rotZ);
+      addBox(0.9, 0.65, 4.4, 0xfacc15, -259.4, 4.1, rotZ);
+      const rot14 = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 7.6, 16), new THREE.MeshStandardMaterial({ color: 0xd8e0ea, roughness: 0.35, metalness: 0.25 }));
+      rot14.position.set(rotX, 3.8, rotZ); rot14.castShadow = true;
+      this.staticGroup.add(rot14);
+    }
 
-    // Center-Pier loop roads cross the inner taxilane (z = -62): give way before the taxilane edge.
-    // (The old duplicates at (-34,-38) / (-145,-38) sat on top of the service-lane markings — removed.)
-    addPriorityStops(20.5, -62, 11);
-    addPriorityStops(71.5, -62, 11);
-    addDecal(texPriority, 7.2, 7.2, -570, 0.11, 42);
+    // North Cargo District detailed sheds/canopies/dollies from NGO_CARGO_DISTRICT (coords from NGO_BUILDINGS)
+    this._buildNgoCargoDistrict(addBox, addDecal);
 
-    // 9C. 86.75m Centrair ATC Tower — NORTH-EAST of T1 (Wikipedia: 第1ターミナルの北東) [318..342, 163..187], center (330, 175)
-    //     Camera POV sits at [330, 82.5, 172]; FrontSide glass cylinder (r=6.8) lets camera look out unobstructed!
-    addBox(24, 10, 24, 0xd2dae4, 330, 5.0, 175);
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.8, 7.2, 68, 16),
-      new THREE.MeshStandardMaterial({ color: 0xeef2f7, roughness: 0.38 })
-    );
-    shaft.position.set(330, 44.0, 175);
-    shaft.castShadow = true;
-    this.staticGroup.add(shaft);
-    const cab = new THREE.Mesh(
-      new THREE.CylinderGeometry(8.2, 6.2, 7.2, 12),
-      new THREE.MeshPhysicalMaterial({ color: 0x1e4e79, roughness: 0.12, metalness: 0.78, clearcoat: 1.0, side: THREE.FrontSide })
-    );
-    cab.position.set(330, 81.6, 175);
-    this.staticGroup.add(cab);
-    const cap = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.2, 8.8, 2.0, 12),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 })
-    );
-    cap.position.set(330, 86.2, 175);
-    this.staticGroup.add(cap);
-
-    // 9D. Access Plaza, Meitetsu Centrair Station, Airport Hotels & P1/P2 Multi-Storey Car Parks (z = 210..480)
-    addBox(120, 15, 76, 0xe2e8f0, 118, 7.5, 255, { roughness: 0.4 });
-    addBox(124, 2.0, 80, 0x0284c7, 118, 16.0, 255);
-    addBox(28, 11, 80, 0xcbd5e1, 56, 7.5, 215); // Link concourse to T1
-    addBox(190, 18, 125, 0xcbd5e1, -15, 9.0, 395); // P1 Multi-Storey Parking
-    addBox(190, 18, 125, 0xcbd5e1, 245, 9.0, 395); // P2 Multi-Storey Parking
-    addBox(86, 36, 42, 0xdbeafe, -95, 18.0, 260, { map: this.texGlass, roughness: 0.25, metalness: 0.55 }); // Centrair Hotel
-
-    // 9E. South District: Flight of Dreams ([-535..-455, 145..225]), Terminal 2 LCC ([-960..-565, 95..168]), Blast Fence & Aichi Sky Expo!
-    addBox(80, 20, 80, 0xf1f5f9, -495, 10.0, 185);
-    addBox(84, 2.4, 84, 0x0f172a, -495, 21.2, 185); // Flight of Dreams B787 ZA001 Hall!
-
-    addBox(395, 12.5, 73, 0xe2e8f0, -762.5, 6.25, 131.5);
-    addBox(400, 2.0, 76, 0x0284c7, -762.5, 13.5, 131.5);
-    [[-590, 36, '71'], [-650, 36, '72'], [-715, 36, '74'], [-785, 36, '76'], [-855, 36, '78'], [-930, 58, '77'], [-890, 58, '80']].forEach(([sx, sz, no]) => {
-      addStandMark(sx, sz, no, 0, 34);
-    });
-
-    // Official Yellow Jet Blast Caution Boxes (ブラスト注意: training yard -117,-17 + #71 -570,34 + #77 -975,79) & T2 Blast Fence (-1009, 85)
-    [[-117, -17, 26, 18], [-570, 34, 38, 22], [-975, 79, 38, 30]].forEach(([bx, bz, bw, bd]) => {
+    // T2 Jet Blast Caution Boxes (#71 & #77 Yellow Boxes — 教材2 J03-5 §06–07, T09 D2)
+    const st71 = ngoStand('71') || { x: -990, z: 9.2 };
+    const st77 = ngoStand('77') || { x: -1212.4, z: 134.3 };
+    [[st71.x, st71.z - 42, 36, 20], [st77.x, st77.z + 36, 36, 20]].forEach(([bx, bz, bw, bd]) => {
       addBox(bw, 0.05, 0.85, 0xfacc15, bx, 0.10, bz - bd * 0.5);
       addBox(bw, 0.05, 0.85, 0xfacc15, bx, 0.10, bz + bd * 0.5);
       addBox(0.85, 0.05, bd, 0xfacc15, bx - bw * 0.5, 0.10, bz);
@@ -1127,98 +1249,85 @@ export class AirportScene3D {
       addBox(bw - 1.5, 0.03, bd - 1.5, 0xfacc15, bx, 0.075, bz, { transparent: true, opacity: 0.18 });
       addDecal(texBlast, Math.min(22, bw - 4), 5.8, bx, 0.11, bz);
     });
-    addBox(1.8, 6.5, 66, 0x64748b, -1009, 3.25, 85, { metalness: 0.45 }); // T2 Blast Fence!
 
-    // Aichi Sky Expo Exhibition Complex (South Island East side)
+    // Landside Access Plaza, Meitetsu Station, Car Parks & Aichi Sky Expo (east of T1/T2)
+    addBox(120, 15, 76, 0xe2e8f0, -160, 7.5, 255, { roughness: 0.4 });
+    addBox(124, 2.0, 80, 0x0284c7, -160, 16.0, 255);
+    addBox(190, 18, 125, 0xcbd5e1, -280, 9.0, 395);
+    addBox(190, 18, 125, 0xcbd5e1, -30, 9.0, 395);
     addBox(420, 16, 185, 0xdbe4ef, -850, 8.0, 480);
     addBox(428, 2.2, 192, 0x334155, -850, 17.1, 480);
-
-    // 9F. North District: Airport Fire Station ([465..515, 62..102]), Cargo Sheds 1–3 ([545..1290, 72..155]), Fuel Farm & Coast Guard!
-    addBox(50, 10.5, 40, 0xf8fafc, 490, 5.25, 82);
-    addBox(52, 1.8, 42, 0xdc2626, 490, 11.4, 82);
-    addBox(44, 0.06, 20, 0xdc2626, 490, 0.09, 32, { transparent: true, opacity: 0.28 }); // Red ARFF Emergency Apron Box
-    [474, 506].forEach(fx => {
-      addBox(0.45, 4.5, 0.45, 0x94a3b8, fx, 2.25, 58);
-      const fLamp = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-      fLamp.position.set(fx, 4.8, 58);
-      this.staticGroup.add(fLamp);
-    });
-
-    // North Cargo District (貨物地区): Int'l Cargo Terminals 1–3, domestic sheds, canopies, truck yard, gate
-    this._buildNgoCargoDistrict(addBox, addDecal);
-
-    // Jet A-1 Aviation Fuel Farm ([1330..1510, 150..290]) — 8 Cylindrical White Storage Tanks!
-    addBox(180, 1.8, 140, 0x94a3b8, 1420, 0.9, 220);
-    for (let tx = 1358; tx <= 1484; tx += 42) {
-      for (let tz = 185; tz <= 255; tz += 70) {
-        const tank = new THREE.Mesh(
-          new THREE.CylinderGeometry(15.5, 15.5, 19.5, 20),
-          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.35 })
-        );
-        tank.position.set(tx, 9.75, tz);
-        tank.castShadow = true;
-        this.staticGroup.add(tank);
-      }
-    }
-
-    // Japan Coast Guard Centrair Air Base (海上保安庁 N1–N6: [1620..1820, 68..135])
-    addBox(200, 13.5, 67, 0xe2e8f0, 1720, 6.75, 101.5);
-    addBox(204, 1.8, 70, 0x0f766e, 1720, 14.4, 101.5);
-    [1660, 1730, 1800].forEach((hx, hi) => {
-      addStandMark(hx, 18, `N${hi + 1}`, 0, 32);
-    });
   }
 
   initDynamicActors() {
-    // 1. Primary Interactive Neighbor Stands: Spot 6 (-68, 10: JAL B738) & Spot 14 (103, 10: ANA B788 — clear of 300m Pier & Spot 14 Rotunda!)
+    // 1. Primary Interactive Neighbor Stands from AIP NGO_STANDS: Spot 6 (JAL B738) & Spot 14 (ANA B788 on Centre Pier South Face!)
+    const st6 = ngoStand('6') || { x: 54.9, z: 4.2, heading: '+z' };
+    const st7 = ngoStand('7') || { x: -10, z: 10, heading: '+z' };
+    const st14 = ngoStand('14') || { x: -286.2, z: -310.2, heading: '+x' };
+
     this.spot6Ac = createFleetAircraft3D('B738', 'JAL');
-    this.spot6Ac.position.set(-68, 0, 10);
+    this.spot6Ac.position.set(st6.x, 0, st6.z);
+    this.spot6Ac.rotation.y = spotHeadingYaw(st6.heading);
     this.dynamicGroup.add(this.spot6Ac);
 
     this.spot14Ac = createFleetAircraft3D('B788', 'ANA');
-    this.spot14Ac.position.set(103, 0, 10);
+    this.spot14Ac.position.set(st14.x, 0, st14.z);
+    this.spot14Ac.rotation.y = spotHeadingYaw(st14.heading);
     this.dynamicGroup.add(this.spot14Ac);
 
-    this.spot6Pbb = this.createPbbMesh(-44, -65.9, 21.5, 3.6);
+    this.spot6Pbb = this.createPbbMesh(st6.x + 24, st6.x + 2.1, st6.z + 11.5, 3.6);
     this.dynamicGroup.add(this.spot6Pbb);
-    this.spot14Pbb1 = this.createPbbMesh(139, 106.0, 23.5, 4.4);
-    this.spot14Pbb2 = this.createPbbMesh(139, 106.0, 13.5, 4.4);
+
+    // Spot 14 PBB: extends from Centre Pier South Face rotunda (-264.2, -322.2) to Port L1 door of B788 (heading +x → port = -z)
+    const pbb14 = new THREE.Group();
+    const p14Start = new THREE.Vector3(st14.x + 22.0, 4.4, st14.z - 12.0);
+    const p14End = new THREE.Vector3(st14.x + 10.5, 4.4, st14.z - 2.6);
+    const p14Len = p14Start.distanceTo(p14End);
+    const p14Tun = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.1, p14Len), new THREE.MeshStandardMaterial({ color: 0xeef2f7, roughness: 0.42 }));
+    p14Tun.position.copy(p14Start).lerp(p14End, 0.5);
+    p14Tun.lookAt(p14End);
+    p14Tun.castShadow = true;
+    pbb14.add(p14Tun);
+    this.spot14Pbb1 = pbb14;
+    this.spot14Pbb2 = new THREE.Group();
     this.dynamicGroup.add(this.spot14Pbb1, this.spot14Pbb2);
 
+    // Spot 14 Starboard (+Z world for heading +x) High-Lift Loaders
     const b14a = createGseMesh('lowloader', { wide: true, uldType: 'AKE', deckY: 2.4 });
-    b14a.position.set(94.4, 0, 20.0); b14a.rotation.y = Math.PI / 2;
+    b14a.position.set(st14.x + 8.0, 0, st14.z + 9.0); b14a.rotation.y = 0;
     const b14b = createGseMesh('lowloader', { wide: true, uldType: 'PMC', deckY: 2.4 });
-    b14b.position.set(94.4, 0, -3.0); b14b.rotation.y = Math.PI / 2;
+    b14b.position.set(st14.x - 14.0, 0, st14.z + 9.0); b14b.rotation.y = 0;
     this.dynamicGroup.add(b14a, b14b);
     this.spot14Gse = [b14a, b14b];
 
-    // 1B. Scale-Authentic Parked Fleet Across the 4.37km Island (T1 Wings, 300m Center Pier, T2 LCC, Remote #200/#300 & North Cargo #103/#109!)
+    // 1B. Scale-Authentic Parked Fleet Positioned Directly on AIP Stands from NGO_STANDS!
     this.parkedFleetGroup = new THREE.Group();
     if (!this.compact) {
       [
-        { prof: 'B738', liveryId: 'ANA', x: 360, z: 12, yaw: 0 },              // T1 North Domestic #3
-        { prof: 'B788', liveryId: 'ANA', x: 104, z: -95, yaw: -Math.PI / 2 },  // 300m Center Pier #9 (clear of Pier wall x=64!)
-        // (#13 parked aircraft removed: it sat inside the Spot 7 lead-in / pushback corridor x = NGO_STAND7_X)
-        { prof: 'B788', liveryId: 'JAL', x: -265, z: 12, yaw: 0 },             // T1 South International #19
-        { prof: 'A320', liveryId: 'ANA', x: -345, z: 12, yaw: 0 },             // T1 South International #22
-        { prof: 'A320', liveryId: 'ANA', x: -650, z: 20, yaw: 0 },             // T2 LCC #72
-        { prof: 'B738', liveryId: 'JAL', x: -785, z: 20, yaw: 0 },             // T2 LCC #76
-        { prof: 'B738', liveryId: 'ANA', x: 315, z: -135, yaw: 0 },            // North Remote #203
-        { prof: 'A320', liveryId: 'JAL', x: -380, z: -135, yaw: 0 },           // South Remote #303
-        { prof: 'B77F', liveryId: 'ANA', x: 665, z: 4, yaw: 0 },               // North Cargo #103 (B777F Freighter!)
-        { prof: 'B77F', liveryId: 'ANA', x: 990, z: 4, yaw: 0 }                // North Cargo #109 (B777F Freighter!)
+        { prof: 'B738', liveryId: 'ANA', no: '3' },
+        { prof: 'B788', liveryId: 'ANA', no: '10' },
+        { prof: 'B788', liveryId: 'JAL', no: '19' },
+        { prof: 'A320', liveryId: 'ANA', no: '22' },
+        { prof: 'A320', liveryId: 'ANA', no: '72' },
+        { prof: 'B738', liveryId: 'JAL', no: '75' },
+        { prof: 'B738', liveryId: 'ANA', no: '203' },
+        { prof: 'A320', liveryId: 'JAL', no: '303' },
+        { prof: 'B77F', liveryId: 'ANA', no: '103' },
+        { prof: 'B77F', liveryId: 'ANA', no: '109' }
       ].forEach(cfg => {
+        const st = ngoStand(cfg.no);
+        if (!st) return;
         const p = AIRCRAFT_PROFILES[cfg.prof] || AIRCRAFT_PROFILES.A320;
         const ac = createFleetAircraft3D(cfg.prof, cfg.liveryId, p.visual3d);
-        ac.position.set(cfg.x, 0, cfg.z);
-        ac.rotation.y = cfg.yaw;
+        ac.position.set(st.x, 0, st.z);
+        ac.rotation.y = spotHeadingYaw(st.heading);
         this.parkedFleetGroup.add(ac);
       });
     }
     this.dynamicGroup.add(this.parkedFleetGroup);
 
-    // 2. Spot 7 Interactive PBB (Rotunda at x = 21) + Full Textbook GSE Fleet!
-    this.spot7Pbb = this.createPbbMesh(21, 2.1, 21.5, 3.6);
+    // 2. Spot 7 Interactive PBB (Rotunda at st7.x + 31 = 21) + Full Textbook GSE Fleet!
+    this.spot7Pbb = this.createPbbMesh(st7.x + 31, st7.x + 12.1, st7.z + 11.5, 3.6);
     this.spot7Pbb.userData.interact = { type: 'pbb', label: 'PBB Dock / Retract' };
     this.dynamicGroup.add(this.spot7Pbb);
 
@@ -2950,6 +3059,17 @@ export class AirportScene3D {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+    if (typeof window !== 'undefined' && window.__a3dDiag && this.renderer && this.renderer.info) {
+      window.__a3dDiag.drawCalls = this.renderer.info.render.calls;
+      window.__a3dDiag.triangles = this.renderer.info.render.triangles;
+      this._fpsFrames = (this._fpsFrames || 0) + 1;
+      if (!this._fpsT0) this._fpsT0 = now;
+      if (now - this._fpsT0 >= 1000) {
+        window.__a3dDiag.fps = Math.round((this._fpsFrames * 1000) / (now - this._fpsT0));
+        this._fpsFrames = 0;
+        this._fpsT0 = now;
+      }
+    }
     if (hideOwner) povOwner.visible = true;
 
     if (this.hudCanvas && !this.compact) {
@@ -3049,16 +3169,23 @@ export class AirportScene3D {
     }
     // Ground-level views (pilot, cab, crew POVs, behind-marshaller) skip far-away landmark tags so nothing covers the aircraft
     if (!['pilot', 'gse_cab', 'marshaller', 'marshal_rear', 'headset', 'loadmaster'].includes(povKind)) {
-      drawTag([0, 4.5, -580], `${ap.id} RWY ${ap.rwy} (3,500m × 60m)`, 'rgba(185,28,28,0.90)', '#FFF', 2);
-      drawTag([330, 92, 175], `${ap.twr} (86.75m)`, 'rgba(15,23,42,0.88)', '#FFF', 1);
-      drawTag([46, 19.5, -145], '300m CENTER PIER · SKY DECK (#8–#18)', 'rgba(27,79,156,0.90)', '#FFF', 1);
-      drawTag([-762, 18, 131], 'T2 LCC (#71–#80)', 'rgba(2,132,199,0.88)', '#FFF', 1);
-      drawTag([-495, 24, 185], 'FLIGHT OF DREAMS', 'rgba(15,23,42,0.88)', '#FDE68A', 1);
-      drawTag([712, 19, 113], 'CARGO (#101–#119)', 'rgba(71,85,105,0.88)', '#FFF', 1);
-      drawTag([490, 15, 82], 'ARFF FIRE STATION', 'rgba(185,28,28,0.88)', '#FFF', 1);
-      drawTag([124, 16, 860], 'CENTRAIR SKYWAY & μ-SKY RAIL', 'rgba(29,78,216,0.86)', '#FFF', 1);
-      drawTag([-31, 2.2, -60], 'SERVICE LANE', 'rgba(15,23,42,0.88)', '#7DD3FC', 1);
-      drawTag([-200, 7.5, -685], state.ilsRedOn ? 'ILS RED: NO ENTRY' : 'ILS ZONE (40km/h)', state.ilsRedOn ? 'rgba(220,38,38,0.92)' : 'rgba(37,99,235,0.86)', '#FFF', 1);
+      const bMid = rx => { const b = NGO_BUILDINGS.find(it => rx.test(it.id)); return b ? [(b.x1 + b.x2) * 0.5, (b.z1 + b.z2) * 0.5] : null; };
+      drawTag([NGO_FRAME.RWY_X, 4.5, NGO_FRAME.RWY_Z], `${ap.id} RWY ${ap.rwy} (3,500m × 60m)`, 'rgba(185,28,28,0.90)', '#FFF', 2);
+      const twrM = bMid(/^ATC Tower/); if (twrM) drawTag([twrM[0], 92, twrM[1]], `${ap.twr} (86.75m)`, 'rgba(15,23,42,0.88)', '#FFF', 1);
+      const pierM = bMid(/^T1 Centre Pier/); if (pierM) drawTag([pierM[0], 21, pierM[1]], 'CENTER PIER · SKY DECK (#9–#17)', 'rgba(27,79,156,0.90)', '#FFF', 1);
+      const t2M = bMid(/^T2 \(/); if (t2M) drawTag([t2M[0], 18, t2M[1]], 'T2 LCC (#71–#80)', 'rgba(2,132,199,0.88)', '#FFF', 1);
+      const fodM = bMid(/^Flight of Dreams/); if (fodM) drawTag([fodM[0], 24, fodM[1]], 'FLIGHT OF DREAMS', 'rgba(15,23,42,0.88)', '#FDE68A', 1);
+      const cgoM = bMid(/^Int'l Cargo Terminal 1/); if (cgoM) drawTag([cgoM[0], 20, cgoM[1]], 'CARGO (#101–#119)', 'rgba(71,85,105,0.88)', '#FFF', 1);
+      const firM = bMid(/^Airport Fire Station/); if (firM) drawTag([firM[0], 15, firM[1]], 'ARFF FIRE STATION', 'rgba(185,28,28,0.88)', '#FFF', 1);
+      // Official J08 2022 Taxilane & Taxiway signs (T09 A5)
+      [
+        ['D-TAXILANE', 160, -111], ['E-TAXILANE', -820, -111],
+        ['D5', -46, -260], ['D6', 42, -260], ['D7', 352, -260],
+        ['E6', -405, -260], ['E5', -492, -260], ['E4', -791, -260], ['E3', -1091, -260], ['E2', -1365, -260],
+        ['TWY A', -200, -560], ['TWY B', -200, -484], ['エプロン誘導路', -200, -408], ['TWY C', 950, -395],
+        ['P (T2)', -1300, 30], ['J-TAXILANE', -1180, 200], ['N-TAXILANE', 1790, -267]
+      ].forEach(([lbl, tx, tz]) => drawTag([tx, 2.2, tz], lbl, 'rgba(15,23,42,0.84)', '#FACC15', 1));
+      drawTag([-320, 7.5, NGO_FRAME.RWY_Z - 105], state.ilsRedOn ? 'ILS RED: NO ENTRY' : 'ILS ZONE (40km/h)', state.ilsRedOn ? 'rgba(220,38,38,0.92)' : 'rgba(37,99,235,0.86)', '#FFF', 1);
     }
 
     if (state.subtab === 'drive') {
