@@ -12,6 +12,7 @@ import base64
 import json
 import posixpath
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,7 +58,16 @@ def build():
         "three/addons/loaders/GLTFLoader.js": to_data_uri(gltf_loader_js),
     }
 
-    js_files = sorted((ROOT / "src").rglob("*.js"))
+    try:
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "src/**/*.js", "src/*.js"],
+            cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        ).splitlines()
+        js_files = sorted(ROOT / p for p in tracked if p.endswith(".js") and (ROOT / p).exists())
+    except Exception:
+        js_files = sorted((ROOT / "src").rglob("*.js"))
+    if not js_files:
+        js_files = sorted((ROOT / "src").rglob("*.js"))
     for jf in js_files:
         rel = jf.relative_to(ROOT).as_posix()
         raw = jf.read_text(encoding="utf-8")
