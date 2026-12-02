@@ -6,3 +6,4 @@ dist/
 .env.*
 __harness.html
 __gse_showroom.html
+*.mp4
