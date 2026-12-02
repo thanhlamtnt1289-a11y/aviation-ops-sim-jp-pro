@@ -19,7 +19,7 @@ import {
 import {
   renderFieldDrillsModule, openDictionaryQuery, openFieldSubtab, resetMarshalShiftSession
 } from './modules/fieldDrillsModule.js';
-import { renderQuizModule, openNgoExamMode, stopQuizTimer, openQuizTopic, openQuizExam } from './modules/quizModule.js';
+import { ALL_QUESTIONS, renderQuizModule, openNgoExamMode, stopQuizTimer, openQuizTopic, openQuizExam } from './modules/quizModule.js';
 import {
   taState, renderTurnaroundModule, stopTurnaround3D, setTurnaroundNavCallback,
   renderPaxModule, renderCargoModule, openCargoSubtab, stopCargo3D, renderSafetyModule, resetSafetyShiftSession
@@ -41,7 +41,7 @@ const MODULE_TITLES = {
   pax: ['B. 旅客サービス（搭乗手続・手荷物・PRM）', 'B. Dịch vụ Hành khách (Check-in, Hành lý, PRM)', 'B. Passenger Service (Check-in, Baggage, PRM)'],
   cargo: ['C. 3D ULDビルドアップ実技ゲーム・航空貨物・IATA危険物', 'C. Trò chơi Đóng hàng ULD 3D thực tế, Hàng hóa & IATA DGR', 'C. Realistic 3D ULD Build-up Sim, Air Cargo & IATA DGR'],
   safety: ['E. 安全管理・FOD・コンプライアンス（JCAB/SMS）', 'E. An toàn Sân đỗ, FOD & Luật JCAB/SMS', 'E. Safety, FOD & Compliance (JCAB/SMS)'],
-  quiz: ['F. 特定技能 ＆ NGO車両運転講習 総合試験（342問）', 'F. Ôn thi Kỹ năng Đặc định & Bằng lái Sân đỗ NGO (342 câu)', 'F. SSW & NGO Airside Driving Exam Suite (342 Qs)'],
+  quiz: [`F. 特定技能 ＆ NGO車両運転講習 総合試験（${ALL_QUESTIONS.length}問）`, `F. Ôn thi Kỹ năng Đặc định & Bằng lái Sân đỗ NGO (${ALL_QUESTIONS.length} câu)`, `F. SSW & NGO Airside Driving Exam Suite (${ALL_QUESTIONS.length} Qs)`],
   ops: ['H. マーシャリング・ライトガン・MCA無線・音声辞典', 'H. Marshalling, Light Gun, MCA Radio & Từ điển', 'H. Marshalling, Light Gun, MCA Radio & Dictionary'],
   schedule: ['I. フライトスケジュール（FIDS・スポット・便詳細）', 'I. Bảng giờ bay (FIDS · Biểu đồ Spot · Chi tiết)', 'I. Flight Schedule Board (FIDS · Gantt · Detail)'],
   shift: ['J. シフト実習・勤務ミッション（8職種・KY・日報）', 'J. Nhiệm vụ theo ca làm việc (8 vị trí · KY · Báo cáo)', 'J. Shift Duty & Missions (8 Roles · KY · Daily Report)']
@@ -55,7 +55,7 @@ const MOBILE_TITLES = {
   pax: ['旅客・PRM', 'Hành khách', 'Passengers'],
   cargo: ['ULD・貨物・DGR', 'Xếp hàng ULD', 'ULD & Cargo'],
   safety: ['安全・FOD・SMS', 'An toàn SMS', 'Safety & SMS'],
-  quiz: ['模擬試験 (342問)', 'Ôn thi (342 câu)', 'Exam (342 Qs)'],
+  quiz: [`模擬試験 (${ALL_QUESTIONS.length}問)`, `Ôn thi (${ALL_QUESTIONS.length} câu)`, `Exam (${ALL_QUESTIONS.length} Qs)`],
   ops: ['合図・無線・辞典', 'Tín hiệu & Radio', 'Signals & Radio'],
   schedule: ['フライト時刻表', 'Bảng giờ bay', 'Schedule'],
   shift: ['シフト実習', 'Ca trực thực tập', 'Shift Duty']

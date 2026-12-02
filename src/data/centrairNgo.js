@@ -1021,7 +1021,7 @@ export const NGO_DRIVING_QUIZ = [
     expEn: 'Article 14 prohibits abandoning vehicles, equipment, or items on the apron. Always return GSE to designated white-lined parking bays.'
   },
   {
-    id: 'NGO51', topic: 'ngo_driving',
+    id: 'NGO51', topic: 'ngo_driving', src: 'NGO現場運用（Lâm確認）',
     qJa: 'NGO現場運用における手荷物バルクカートの最大牽引台数と連結ルールとして正しいものはどれですか？',
     qVi: 'Theo vận hành thực tế tại sân bay NGO, số xe bulk hành lý kéo tối đa và cách ghép đoàn đúng là gì?',
     qEn: 'Under NGO field operations, what is the maximum number of bulk baggage carts and their coupling rule?',
@@ -1049,7 +1049,7 @@ export const NGO_DRIVING_QUIZ = [
     expEn: 'NGO field operations (confirmed 2026-12-01): Bulk carts are limited to 6 units max, arranged as two continuous 3-cart groups (3+3) at max 15 km/h.'
   },
   {
-    id: 'NGO52', topic: 'ngo_driving',
+    id: 'NGO52', topic: 'ngo_driving', src: 'NGO現場運用（Lâm確認）',
     qJa: 'NGO現場運用における96"パレットドーリー（PMC/PAG）の最大牽引台数（空車・実車）の正しい組み合わせは？',
     qVi: 'Theo vận hành thực tế tại NGO, giới hạn kéo tối đa của Dolly 96" (PMC/PAG) khi rỗng và khi có hàng là bao nhiêu?',
     qEn: 'Under NGO field operations, what is the maximum towing limit for 96" (PMC/PAG) pallet dollies when empty vs. loaded?',

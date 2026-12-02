@@ -13,6 +13,9 @@ export function renderDashboard(actions) {
 
   const overall = computeOverallProgress();
   const totalQ = ALL_QUESTIONS.length;
+  const ngoQ = NGO_DRIVING_QUIZ.length;
+  const tg1Q = QUIZ_BANK.length;
+  const visualQ = ALL_QUESTIONS.filter(q => q.visual).length;
   const totalDict = OPS_DICTIONARY.length + NGO_EXTRA_DICTIONARY.length;
   const srsCount = Object.keys(appState.srsWrong || {}).length;
   const acc = appState.quizStats.answered > 0
@@ -36,9 +39,9 @@ export function renderDashboard(actions) {
         </h2>
         <div style="font-size:12.5px;color:#BAE6FD;">
           ${t(
-            `10機種W&B・5空港Three.js 3D（影・Bloom・直接クリック）・${totalQ}問試験（NGO運転50問含む）・ライトガン＆MCA無線`,
-            `10 dòng tàu bay W&B · 5 sân bay Three.js 3D · ${totalQ} câu thi (gồm 50 câu bằng lái NGO) · Light Gun & MCA Radio`,
-            `10-Fleet W&B · 5-Airport Three.js PBR 3D · ${totalQ} Exam Qs (incl. 50 NGO Driving) · Light Gun & MCA Radio`
+            `10機種W&B・5空港Three.js 3D（影・Bloom・直接クリック）・${totalQ}問試験（NGO運転${ngoQ}問含む）・ライトガン＆MCA無線`,
+            `10 dòng tàu bay W&B · 5 sân bay Three.js 3D · ${totalQ} câu thi (gồm ${ngoQ} câu bằng lái NGO) · Light Gun & MCA Radio`,
+            `10-Fleet W&B · 5-Airport Three.js PBR 3D · ${totalQ} Exam Qs (incl. ${ngoQ} NGO Driving) · Light Gun & MCA Radio`
           )}
         </div>
       </div>
@@ -49,7 +52,7 @@ export function renderDashboard(actions) {
         </div>
         <div class="pro-only" style="display:flex;flex-direction:column;gap:6px;">
           <button class="efb-btn active" id="dash-go-uld-sim">🏗 ${t('3D ULDビルドアップ実習へ', 'Chơi Đóng hàng ULD 3D thực tế', 'Open 3D ULD Buildup Game')}</button>
-          <button class="efb-btn" id="dash-go-ngo-exam">🚗 ${t('NGO車両運転 50問試験へ', 'Thi Bằng lái Sân đỗ NGO (50 câu)', 'NGO Airside Driving Exam (50Q)')}</button>
+          <button class="efb-btn" id="dash-go-ngo-exam">🚗 ${t(`NGO車両運転 ${ngoQ}問試験へ`, `Thi Bằng lái Sân đỗ NGO (${ngoQ} câu)`, `NGO Airside Driving Exam (${ngoQ}Q)`)}</button>
           <button class="efb-btn" id="dash-go-3d">🛫 ${t('3D空港 (Three.js) を開く', 'Mở Sân bay 3D Three.js', 'Open Three.js 3D Airport')}</button>
           <button class="efb-btn" id="dash-go-wb">⚖ ${t('W&B + 3D分割画面へ', 'Mở W&B + 3D song song', 'Open W&B + Split 3D')}</button>
         </div>
@@ -124,7 +127,7 @@ export function renderDashboard(actions) {
         </div>
         <div class="ja" style="font-weight:700;margin-top:8px;">${t(`F. 特定技能＆NGO運転 模擬試験 (${totalQ}問)`, `F. Ôn thi Kỹ năng Đặc định & Lái xe NGO (${totalQ} câu)`, `F. SSW & NGO Driving Exam Bank (${totalQ} Qs)`)}</div>
         <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
-          ${t('公式NGO運転50問＋特定技能110問・図版SVG 32問・タイマー模試', '50 câu chuẩn giáo trình NGO + 110 câu JEAE · 32 hình SVG', '50 official NGO driving + 110 JEAE SSW questions · 32 SVG visuals')}
+          ${t(`NGO運転${ngoQ}問＋特定技能${tg1Q}問・図版SVG ${visualQ}問・タイマー模試`, `${ngoQ} câu NGO + ${tg1Q} câu JEAE · ${visualQ} hình SVG`, `${ngoQ} NGO driving + ${tg1Q} JEAE SSW questions · ${visualQ} SVG visuals`)}
         </div>
       </button>
 
