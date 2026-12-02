@@ -1116,9 +1116,9 @@ export const QUIZ_BANK = [
       expVi: 'Nổ phao trượt thoát hiểm ngoài ý muốn có thể hất văng nhân viên gây tử vong và làm hủy chuyến bay — luôn kiểm tra kỹ chế độ Disarmed trước khi chạm tay nắm cửa!',
       expEn: 'Inadvertent slide deployment can fatally injure ramp staff and ground the aircraft; always confirm Disarmed status before opening.' },
     { id: 'Q111', topic: 'cargo',
-      qJa: '底面90×80cm（0.72m²）・質量1,150kgのプレス金型をPMC（床面強度上限980kg/m²）へ直置きした場合の床面圧と対策は？',
-      qVi: 'Đặt trực tiếp khuôn thép 1.150 kg có đáy 90×80 cm (0,72 m²) lên mâm PMC (giới hạn sàn 980 kg/m²) sẽ gây áp lực bao nhiêu và cần xử lý thế nào?',
-      qEn: 'A 1,150 kg press die with a 90×80 cm (0.72 m²) base is placed directly on a PMC (980 kg/m² limit). What is its floor pressure and required action?',
+      qJa: '底面90×80cm（0.72m²）・質量1,150kgのプレス金型をワイドボディ下部貨物室PMC（訓練基準上限 976 kg/m²＝200 lb/ft²）へ直置きした場合の床面圧と対策は？',
+      qVi: 'Đặt trực tiếp khuôn thép 1.150 kg có đáy 90×80 cm (0,72 m²) lên mâm PMC khoang dưới thân rộng (giới hạn sàn tập huấn 976 kg/m² = 200 lb/ft²) sẽ gây áp lực bao nhiêu và cần xử lý thế nào?',
+      qEn: 'A 1,150 kg press die with a 90×80 cm (0.72 m²) base is placed directly on a widebody lower-deck PMC (976 kg/m² / 200 lb/ft² training ref. limit). What is its floor pressure and required action?',
       optsJa: [
         '約1,597kg/m²で上限超過のため補強板スプレッダーが必須',
         '約828kg/m²で許容範囲内のためスプレッダーなしで搭載可能',
@@ -1138,9 +1138,9 @@ export const QUIZ_BANK = [
         'About 1,150 kg/m² — acceptable if total ULD gross is legal'
       ],
       ans: 0,
-      expJa: '1,150 ÷ 0.72 = 1,597.2 kg/m² > 980 kg/m²。総重量が上限内でも床面圧（面積荷重）を超えると機体床を損傷するため、スプレッダーで接地面積を拡大します。',
-      expVi: '1.150 ÷ 0,72 = 1.597,2 kg/m² > 980 kg/m². Dù tổng khối lượng chưa quá Max Gross, vượt áp lực mặt sàn vẫn làm biến dạng sàn tàu bay nên bắt buộc dùng Spreader.',
-      expEn: '1,150 ÷ 0.72 = 1,597.2 kg/m² > 980 kg/m². Area floor load limits must be met independently of ULD max gross weight using a spreader board.' },
+      expJa: '1,150 ÷ 0.72 = 1,597.2 kg/m² > 976 kg/m²（200 lb/ft²、Boeing WBM / IATA ULDR 訓練基準値）。総重量が上限内でも床面圧を超えると機体床を損傷するため、スプレッダーで接地面積を拡大します。',
+      expVi: '1.150 ÷ 0,72 = 1.597,2 kg/m² > 976 kg/m² (200 lb/ft², giá trị tập huấn theo Boeing WBM / IATA ULDR). Dù chưa quá Max Gross, vượt áp lực mặt sàn vẫn gây hỏng sàn tàu bay nên bắt buộc dùng Spreader.',
+      expEn: '1,150 ÷ 0.72 = 1,597.2 kg/m² > 976 kg/m² (200 lb/ft², Boeing WBM / IATA ULDR training ref.). Area floor load limits must be met independently of ULD max gross weight using a spreader board.' },
     { id: 'Q112', topic: 'cargo',
       qJa: 'スプレッダー（補強板）を使用して床面圧を計算する際、分子（総質量）に含めるべき正しい項目は？',
       qVi: 'Khi tính áp lực mặt sàn có sử dụng tấm phân tải Spreader, tử số (tổng khối lượng) phải bao gồm những thành phần nào?',
@@ -1173,26 +1173,26 @@ export const QUIZ_BANK = [
       qEn: 'If a 1,150 kg die rests on a 150×120 cm spreader (1.80 m², 28 kg self-weight), what is the resulting floor pressure?',
       optsJa: [
         '約 639 kg/m²（スプレッダー自重28kgを除外して算出した面圧）',
-        '約 980 kg/m²（ワイドボディ下部貨物室の標準上限と完全一致）',
+        '約 976 kg/m²（ワイドボディ下部貨物室の標準上限と完全一致）',
         '約 654 kg/m²（総質量 1,178 kg ÷ 1.80 m²）',
         '約 1,178 kg/m²（面積1.80m²で割らず総重量をそのまま表示）'
       ],
       optsVi: [
         'Khoảng 639 kg/m² (bỏ qua 28 kg tự trọng của tấm phân tải)',
-        'Khoảng 980 kg/m² (bằng đúng giới hạn sàn khoang dưới thân rộng)',
+        'Khoảng 976 kg/m² (bằng đúng giới hạn sàn khoang dưới thân rộng)',
         'Khoảng 654 kg/m² (lấy tổng 1.178 kg chia cho 1,80 m²)',
         'Khoảng 1.178 kg/m² (lấy tổng khối lượng mà không chia diện tích)'
       ],
       optsEn: [
         'About 639 kg/m² (excluding the 28 kg spreader board self-weight)',
-        'About 980 kg/m² (matching the widebody lower-deck floor limit)',
+        'About 976 kg/m² (matching the widebody lower-deck floor limit)',
         'About 654 kg/m² (total 1,178 kg divided by 1.80 m² area)',
         'About 1,178 kg/m² (total mass without dividing by contact area)'
       ],
       ans: 2,
-      expJa: '(1,150 + 28) ÷ 1.80 = 654.4 kg/m²となり、PMC下部貨物室の上限980kg/m²（ワイドボディ基準976kg/m²）を安全にクリアします。',
-      expVi: '(1.150 + 28) ÷ 1,80 = 654,4 kg/m², đạt chuẩn an toàn dưới giới hạn 980 kg/m² của PMC (và 976 kg/m² của khoang dưới thân rộng).',
-      expEn: '(1,150 + 28) ÷ 1.80 = 654.4 kg/m², safely below the 980 kg/m² PMC limit and 976 kg/m² widebody lower-deck limit.' },
+      expJa: '(1,150 + 28) ÷ 1.80 = 654.4 kg/m²となり、ワイドボディ下部貨物室の上限 976 kg/m²（200 lb/ft²・訓練基準値）を安全にクリアします。※補強板の全面を均等接地とみなす剛体仮定の訓練計算であり、実務では各機WBMの板厚規定に従います。',
+      expVi: '(1.150 + 28) ÷ 1,80 = 654,4 kg/m², đạt chuẩn dưới giới hạn 976 kg/m² (200 lb/ft², giá trị tập huấn) của khoang dưới thân rộng. ※ Phép tính tập huấn giả định tấm phân tải cứng tuyệt đối chịu lực toàn diện tích; thực tế tuân theo quy định độ dày gỗ trong WBM hãng.',
+      expEn: '(1,150 + 28) ÷ 1.80 = 654.4 kg/m², safely below the 976 kg/m² (200 lb/ft², training ref.) widebody lower-deck limit. Note: Training calculation assumes a rigid board spreading load across its full area; follow carrier WBM thickness rules in ops.' },
     { id: 'Q114', topic: 'cargo',
       qJa: '244×150cmの特大スプレッダーを選んだが、使用するULDの有効床面幅が140cmしかない場合の正しい対応は？',
       qVi: 'Bạn chọn tấm Spreader cỡ đại 244×150 cm nhưng bề rộng hữu dụng của ULD chỉ có 140 cm. Cách xử lý đúng là gì?',
@@ -1220,9 +1220,9 @@ export const QUIZ_BANK = [
       expVi: 'Tấm Spreader lớn hơn sàn hữu dụng ULD sẽ vướng rãnh khóa, không móc được lưới và gây kẹt chốt khoang máy bay — phải đổi sang tấm vừa khổ hoặc chuyển sang ULD lớn hơn.',
       expEn: 'An oversized spreader blocks seat tracks, net attachment, and aircraft floor locks — switch to a properly sized spreader or a larger ULD.' },
     { id: 'Q115', topic: 'cargo',
-      qJa: '航空貨物で最も広く使われるNAS 3610 / TSO-C172標準タイダウンストラップ（黄タグ）の定格荷重（Rated Capacity）は？',
-      qVi: 'Tải trọng định mức (Rated Capacity) của dây chằng hàng không tiêu chuẩn NAS 3610 / TSO-C172 (nhãn vàng) phổ biến nhất là bao nhiêu?',
-      qEn: 'What is the rated load capacity of the standard NAS 3610 / TSO-C172 yellow-tag aviation tie-down strap?',
+      qJa: '航空貨物で最も広く使われるFAA TSO-C172準拠の標準タイダウンストラップの定格荷重（Rated Capacity）は？',
+      qVi: 'Tải trọng định mức (Rated Capacity) của dây chằng hàng không tiêu chuẩn theo FAA TSO-C172 phổ biến nhất là bao nhiêu?',
+      qEn: 'What is the rated load capacity of the most common FAA TSO-C172 standard aviation cargo tie-down strap?',
       optsJa: [
         '5,000 lbf（約 2,268 kgf / 2,224 daN）',
         '500 lbf（約 227 kgf / 222 daN）',
@@ -1242,9 +1242,9 @@ export const QUIZ_BANK = [
         '1,000 lbf (approx. 454 kgf / 445 daN)'
       ],
       ans: 0,
-      expJa: '航空貨物用標準タイダウンベルト（MS22000 / NAS 3610）は5,000 lbf（2,268 kgf）が基本規格です。超重量物では10,000 lbf帯や20,000 lbfチェーンを使用します。',
-      expVi: 'Dây đai chằng hàng không tiêu chuẩn (NAS 3610 / MS22000) có định mức 5.000 lbf (2.268 kgf); hàng siêu nặng hơn dùng loại 10.000 lbf hoặc xích thép 20.000 lbf.',
-      expEn: 'Standard NAS 3610 / MS22000 aviation cargo tie-down straps are rated at 5,000 lbf (2,268 kgf); heavier loads use 10,000 lbf straps or 20,000 lbf chains.' },
+      expJa: '航空貨物用標準タイダウンベルト（FAA TSO-C172 / 各社仕様）は5,000 lbf（2,268 kgf）が基本です（タグ色はメーカー・会社により異なります）。超重量物では10,000 lbf帯や20,000 lbfチェーンを使用します。',
+      expVi: 'Dây đai chằng hàng không tiêu chuẩn (FAA TSO-C172 / quy cách hãng) phổ biến ở mức 5.000 lbf (2.268 kgf; màu nhãn có thể khác nhau tùy nhà sản xuất). Hàng siêu nặng hơn dùng loại 10.000 lbf hoặc xích thép 20.000 lbf.',
+      expEn: 'Standard aviation cargo tie-down straps (FAA TSO-C172 / carrier spec) are commonly rated at 5,000 lbf (2,268 kgf; tag color varies by manufacturer). Heavier loads use 10,000 lbf straps or 20,000 lbf chains.' },
     { id: 'Q116', topic: 'cargo',
       qJa: '床面に対して角度θ（例：45°や60°）をつけて斜めに張ったストラップの水平方向（前後・左右）および垂直方向（上方）の有効固縛力は？',
       qVi: 'Khi dây chằng nghiêng góc θ so với mặt sàn ULD (ví dụ 45° hoặc 60°), thành phần lực giữ hiệu dụng theo phương ngang và phương đứng được tính thế nào?',
@@ -1272,9 +1272,9 @@ export const QUIZ_BANK = [
       expVi: 'Lực căng dây phân tách theo lượng giác: góc càng dốc (60°) lực giữ lên (sin60°=0,87) tăng nhưng lực giữ ngang (cos60°=0,50) giảm một nửa.',
       expEn: 'Tension resolves trigonometrically: steeper angles (60°) boost upward restraint (sin 60° = 0.87) while cutting horizontal restraint in half (cos 60° = 0.50).' },
     { id: 'Q117', topic: 'cargo',
-      qJa: '質量1,150kgの金型に前方1.5g（必要1,725kgf）の固縛を行う際、5,000 lbf（2,268kgf）ストラップを角度60°（cos60°=0.50）で張る場合、前方に最低何本必要か？',
-      qVi: 'Cần giữ hướng trước 1,5g (yêu cầu 1.725 kgf) cho khuôn 1.150 kg bằng dây 5.000 lbf (2.268 kgf) đặt nghiêng góc 60° (cos60° = 0,50). Tối thiểu cần mấy dây?',
-      qEn: 'To restrain a 1,150 kg die forward at 1.5g (1,725 kgf required) using 5,000 lbf (2,268 kgf) straps at 60° (cos 60° = 0.50), what is the minimum number of straps?',
+      qJa: '質量1,150kgの金型に訓練基準値の前方1.5g（必要1,725kgf）の固縛を行う際、5,000 lbf（2,268kgf）ストラップを角度60°（cos60°=0.50）で張る場合、前方に最低何本必要か？',
+      qVi: 'Cần giữ hướng trước theo giá trị tập huấn 1,5g (yêu cầu 1.725 kgf) cho khuôn 1.150 kg bằng dây 5.000 lbf (2.268 kgf) đặt nghiêng góc 60° (cos60° = 0,50). Tối thiểu cần mấy dây?',
+      qEn: 'To restrain a 1,150 kg die forward at the 1.5g training reference factor (1,725 kgf required) using 5,000 lbf (2,268 kgf) straps at 60° (cos 60° = 0.50), what is the minimum number of straps?',
       optsJa: [
         '1本（有効 1,134 kgf — 定格2,268kgfが1,725kgf以上だから十分）',
         '4本（有効 4,536 kgf — 角度60°では必ず4倍の本数が必要になる）',
@@ -1294,9 +1294,9 @@ export const QUIZ_BANK = [
         '0 straps (a standard ULD cargo net alone covers 1.5g forward)'
       ],
       ans: 2,
-      expJa: '1本あたりの水平有効力 = 2,268 × cos60° = 1,134 kgf。1本では1,725kgfに不足するため、最低2本（合計2,268 kgf）が必要です。',
-      expVi: 'Lực giữ ngang hiệu dụng của 1 dây ở 60° là 2.268 × 0,50 = 1.134 kgf < 1.725 kgf nên 1 dây bị thiếu; cần tối thiểu 2 dây (tổng 2.268 kgf ≥ 1.725 kgf).',
-      expEn: 'Effective horizontal capacity per strap at 60° is 2,268 × 0.50 = 1,134 kgf. One strap is short of 1,725 kgf, so at least 2 straps (2,268 kgf) are required.' },
+      expJa: '1本あたりの水平有効力 = 2,268 × cos60° = 1,134 kgf。1本では1,725kgfに不足するため、最低2本（合計2,268 kgf）が必要です。※1.5gは本アプリの訓練基準値であり、機種・区画によりWBM規定値が異なります。',
+      expVi: 'Lực giữ ngang hiệu dụng của 1 dây ở 60° là 2.268 × 0,50 = 1.134 kgf < 1.725 kgf nên 1 dây bị thiếu; cần tối thiểu 2 dây (tổng 2.268 kgf ≥ 1.725 kgf). ※ 1,5g là giá trị tập huấn; thực tế kiểm tra theo WBM từng loại tàu bay.',
+      expEn: 'Effective horizontal capacity per strap at 60° is 2,268 × 0.50 = 1,134 kgf. One strap is short of 1,725 kgf, so at least 2 straps (2,268 kgf) are required. Note: 1.5g is a training reference value; verify exact factors in the aircraft WBM.' },
     { id: 'Q118', topic: 'cargo',
       qJa: '1,180kgのタービン部品をPMCパレットに搭載する際、ULDネットのみや軽量2,000 lbfストラップだけで固縛してはいけない理由は？',
       qVi: 'Khi đóng cụm tua-bin 1.180 kg lên mâm PMC, vì sao KHÔNG được chỉ dùng lưới ULD hoặc dây đai nhẹ 2.000 lbf để chằng giữ?',
@@ -1320,9 +1320,9 @@ export const QUIZ_BANK = [
         'Because flight G-loads can snap weak straps/nets and cause load shift'
       ],
       ans: 3,
-      expJa: '重量物は飛行中の急減速・乱気流で数トン相当の慣性力（前後左右1.5g・上方2.0g等）が発生します。定格5,000 lbf以上のストラップでシートトラックへ直接固縛した上でネットを掛けます。',
-      expVi: 'Hàng nặng sinh lực quán tính hàng tấn khi phanh/gặp nhiễu động (1,5g ngang, 2,0g lên). Phải chằng trực tiếp vào rãnh Seat Track bằng dây ≥ 5.000 lbf trước khi phủ lưới.',
-      expEn: 'Heavy cargo generates multi-ton inertial loads (1.5g horiz, 2.0g up) in flight — it must be tied directly to seat tracks with ≥5,000 lbf straps in addition to the net.' }
+      expJa: '重量物は飛行中の急減速・乱気流で数トン相当の慣性力（訓練基準値：前後左右1.5g・上方2.0g等、機種WBMにより異なる）が発生します。定格5,000 lbf以上のストラップでシートトラックへ直接固縛した上でネットを掛けます。',
+      expVi: 'Hàng nặng sinh lực quán tính hàng tấn khi phanh/nhiễu động (giá trị tập huấn: ngang 1,5g · lên 2,0g; tùy WBM tàu bay có thể cao hơn). Phải chằng trực tiếp vào rãnh Seat Track bằng dây ≥ 5.000 lbf trước khi phủ lưới.',
+      expEn: 'Heavy cargo generates multi-ton inertial loads in flight (training ref.: 1.5g horiz / 2.0g up; actual WBM factors vary by aircraft) — tie directly to seat tracks with ≥5,000 lbf straps in addition to the net.' }
   ];
 
   // Vẽ hình minh họa SVG trực quan cho Câu hỏi Hình ảnh (Marshalling, Biển báo sân bay, Nhãn DGR) — dùng chung cho Module F & H!

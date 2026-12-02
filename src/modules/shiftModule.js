@@ -20,11 +20,31 @@ const shiftUI = {
   selShiftId: 'early',
   selRoleId: 'marshaller',
   kyAnswers: {},
+  kyOrders: {},
+  eventOrders: {},
   handoverSel: {},
   checkTaskId: null,
   checkQuizIdx: 0,
+  checkOrder: [],
   checkWrong: false
 };
+
+// T08 M3: Unbiased Fisher-Yates index permutation
+function shuffleIndices(n) {
+  const arr = Array.from({ length: n }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function getOrderFor(map, key, len) {
+  if (!map[key] || map[key].length !== len) {
+    map[key] = shuffleIndices(len);
+  }
+  return map[key];
+}
 
 // T06c #6: 3 unique 4-option verification questions per read-only task category (random pick, balanced lengths)
 const VERIFY_QUIZ_BANK = {
@@ -169,7 +189,8 @@ const KY_QUESTIONS = [
     qEn: '【KY①】Inbound aircraft entering stand (red beacon ON). Where must GSE wait?',
     opts: [
       { ok: true,  ja: '赤線ERA外の白破線ESAで停止し、輪止め完了と消灯を確認後に進入する', vi: 'Dừng ngoài vạch đỏ ERA trong ô trắng ESA, chờ chèn bánh và tắt beacon rồi mới vào', en: 'Hold outside red ERA in white ESA bay until chocks are set and beacon is OFF' },
-      { ok: false, ja: '作業短縮のため翼端付近のERA内まで先に前進し、停止線前で待機する', vi: 'Tiến sẵn vào trong vùng ERA gần đầu cánh để tiết kiệm thời gian bốc xếp hành lý', en: 'Pre-position inside the ERA near wingtip area to save turnaround loading time' }
+      { ok: false, ja: '作業短縮のため翼端付近のERA内まで先に前進し、停止線前で待機する', vi: 'Tiến sẵn vào trong vùng ERA gần đầu cánh để tiết kiệm thời gian bốc xếp hành lý', en: 'Pre-position inside the ERA near wingtip area to save turnaround loading time' },
+      { ok: false, ja: 'ハザードランプを点滅させればベルトローダーのみERA内へ先行進入してよい', vi: 'Bật đèn hazard thì riêng xe belt loader được phép vào trước trong vạch đỏ ERA', en: 'Belt loaders with hazard flashers ON may enter inside the red ERA line early' }
     ]
   },
   {
@@ -179,7 +200,8 @@ const KY_QUESTIONS = [
     qEn: '【KY②】When a Lightning Ramp-Closure Alert is issued during shift, what is the correct action?',
     opts: [
       { ok: false, ja: '定時出発を優先し、給油・ヘッドセット接続と手荷物搭載だけは続行する', vi: 'Ưu tiên đúng giờ bay, vẫn tiếp tục nạp nhiên liệu, đeo headset và xếp hành lý', en: 'Prioritize on-time departure and continue fueling, headset ops and baggage loading' },
-      { ok: true,  ja: '直ちに屋外作業・給油・ヘッドセット接続を中止し、安全な屋内へ避難する', vi: 'Lập tức dừng mọi việc ngoài trời (gồm nạp nhiên liệu, headset) và sơ tán vào nhà', en: 'Immediately suspend all outdoor ramp work, fueling and headset ops and shelter indoors' }
+      { ok: true,  ja: '直ちに屋外作業・給油・ヘッドセット接続を中止し、安全な屋内へ避難する', vi: 'Lập tức dừng mọi việc ngoài trời (gồm nạp nhiên liệu, headset) và sơ tán vào nhà', en: 'Immediately suspend all outdoor ramp work, fueling and headset ops and shelter indoors' },
+      { ok: false, ja: '金属工具だけ片付ければ、主翼の下に入って手荷物の仕分け作業を続けてよい', vi: 'Chỉ cần cất dụng cụ kim loại rồi đứng dưới cánh máy bay tiếp tục phân loại hành lý', en: 'Stow metal tools only and continue sorting baggage while standing beneath the wing' }
     ]
   }
 ];
@@ -196,7 +218,8 @@ const SHIFT_EVENTS_POOL = [
     descEn: 'Target flight ETA shifted +20 min. Adjust task deadlines and check downstream impact.',
     opts: [
       { ok: true,  ja: '最新ETAに合わせてFOD点検・待機時刻を再調整し、関係部署へ共有する', vi: 'Điều chỉnh lại giờ kiểm tra FOD/đón tàu theo ETA mới và báo các bộ phận liên quan', en: 'Re-time FOD/standby to new ETA and coordinate with ramp & load control' },
-      { ok: false, ja: '旧STAのままERA内にGSEを並べて待ち続ける', vi: 'Cứ đưa GSE vào trong ERA đứng đợi theo giờ STA cũ', en: 'Move GSE inside ERA at original STA and wait', severe: { ja: '赤ビーコン点灯・到着前にERA内へGSEを進入させた', vi: 'Đưa xe GSE vào trong vùng ERA trước khi máy bay dừng & tắt beacon', en: 'Entered ERA with GSE prior to arrival / beacon OFF' } }
+      { ok: false, ja: '旧STAのままERA内にGSEを並べてエンジン停止前から機体横で待機する', vi: 'Cứ đưa GSE vào trong vùng ERA đứng đợi sẵn từ giờ STA cũ trước khi tàu đến', en: 'Move GSE inside ERA at original STA and wait before aircraft arrival', severe: { ja: '赤ビーコン点灯・到着前にERA内へGSEを進入させた', vi: 'Đưa xe GSE vào trong vùng ERA trước khi máy bay dừng & tắt beacon', en: 'Entered ERA with GSE prior to arrival / beacon OFF' } },
+      { ok: false, ja: '関係部署へ連絡せず単独判断で後続便のスポット割当を別スポットへ変更する', vi: 'Tự ý đổi spot đỗ của chuyến tiếp theo mà không báo với điều hành sân đỗ', en: 'Reassign the next flight to another stand unilaterally without notifying Ops' }
     ]
   },
   {
@@ -210,7 +233,8 @@ const SHIFT_EVENTS_POOL = [
     descEn: 'Lightning detected within 10km of airfield. Decide the proper safety action.',
     opts: [
       { ok: true,  ja: '直ちに全屋外作業を中断・屋内避難し、警報解除までタスクを保留する', vi: 'Dừng ngay mọi công việc ngoài trời, sơ tán vào trong nhà và tạm treo nhiệm vụ tới khi hết cảnh báo', en: 'Suspend all outdoor ramp work immediately, shelter indoors & hold tasks until all-clear' },
-      { ok: false, ja: '定時出発を優先し、ヘッドセット接続と荷役を続行する', vi: 'Ưu tiên đúng giờ bay, tiếp tục đeo headset và bốc xếp ngoài trời', en: 'Prioritize on-time departure and keep working on the ramp', severe: { ja: '雷警報（屋外作業停止）を無視してランプ作業を続行した', vi: 'Bỏ qua cảnh báo sét (雷警報), tiếp tục làm việc ngoài sân đỗ', en: 'Ignored Lightning Ramp-Closure Alert and continued outdoor work' } }
+      { ok: false, ja: '定時出発を優先し、ヘッドセット接続と手荷物荷役をそのまま続行する', vi: 'Ưu tiên đúng giờ bay, vẫn tiếp tục đeo headset và bốc xếp hành lý ngoài trời', en: 'Prioritize on-time departure and keep headset and ramp loading going', severe: { ja: '雷警報（屋外作業停止）を無視してランプ作業を続行した', vi: 'Bỏ qua cảnh báo sét (雷警報), tiếp tục làm việc ngoài sân đỗ', en: 'Ignored Lightning Ramp-Closure Alert and continued outdoor work' } },
+      { ok: false, ja: '給油車だけ撤収させ、主翼の下で雨を避けながらベルトローダー作業を続ける', vi: 'Chỉ rút xe nhiên liệu, còn lại trú dưới cánh máy bay tiếp tục chạy băng chuyền', en: 'Withdraw only the fueler and continue belt-loader ops sheltering under the wing', severe: { ja: '雷警報中に屋外・翼下で荷役作業を継続した', vi: 'Tiếp tục làm việc dưới cánh máy bay trong lúc có cảnh báo sét', en: 'Continued outdoor ramp work under wing during Lightning Alert' } }
     ]
   },
   {
@@ -223,8 +247,9 @@ const SHIFT_EVENTS_POOL = [
     descVi: 'Trong lúc phân loại hàng phát hiện kiện pin Lithium-ion (UN3480) không có khai báo DGR.',
     descEn: 'Unmarked boxes of Lithium-ion batteries (UN3480) discovered during cargo build-up.',
     opts: [
-      { ok: true,  ja: '搭載を即時停止し、隔離保管のうえDGR責任者・ロードコントロールへ報告（NOTOC確認）', vi: 'Dừng xếp lên tàu ngay, cách ly kiện hàng và báo ngay bộ phận DGR / Load Control (kiểm tra NOTOC)', en: 'Stop loading immediately, segregate shipment & report to DGR officer / Load Control' },
-      { ok: false, ja: '少量なのでそのままバルク貨物室へ搭載する', vi: 'Số lượng ít nên cứ xếp tạm vào hầm hàng rời (bulk) cho kịp giờ', en: 'Load into bulk hold anyway since quantity appears small', severe: { ja: '未申告危険物（UN3480）を確認せずそのまま搭載した', vi: 'Cho xếp hàng nguy hiểm chưa khai báo (UN3480) lên máy bay', en: 'Loaded undeclared DGR (UN3480) onto aircraft without clearance' } }
+      { ok: true,  ja: '直ちに搭載を停止して隔離保管し、DGR責任者とLCへ報告する', vi: 'Dừng xếp ngay, cách ly kiện hàng và báo ngay DGR / Load Control kiểm tra NOTOC', en: 'Stop loading immediately, segregate box & report to DGR team / Load Control' },
+      { ok: false, ja: '少量なので定時出発を優先し、そのままバルク貨物室へ搭載する', vi: 'Số lượng ít nên ưu tiên đúng giờ, cứ xếp tạm vào hầm hàng rời giao sân bay đến', en: 'Load into bulk hold anyway as quantity is small and inform destination crew', severe: { ja: '未申告危険物（UN3480）を確認せずそのまま搭載した', vi: 'Cho xếp hàng nguy hiểm chưa khai báo (UN3480) lên máy bay', en: 'Loaded undeclared DGR (UN3480) onto aircraft without clearance' } },
+      { ok: false, ja: '現場の判断でDGRラベルを貼り直し、NOTOCなしで搭載する', vi: 'Tự dán nhãn DGR tại chỗ rồi xếp vào container mà không lập khai báo trên NOTOC', en: 'Affix a spare DGR label on site and load into container without NOTOC entry', severe: { ja: 'NOTOC未記載・未承認のまま危険物を搭載した', vi: 'Xếp hàng nguy hiểm lên tàu không qua kiểm duyệt và không có NOTOC', en: 'Loaded DGR without formal acceptance or NOTOC documentation' } }
     ]
   },
   {
@@ -237,8 +262,9 @@ const SHIFT_EVENTS_POOL = [
     descVi: 'Đã đến giờ đóng cửa nhưng 1 hành khách có hành lý ký gửi chưa lên tàu. Xử lý theo quy định an ninh.',
     descEn: 'At boarding close, 1 passenger with checked baggage has not boarded. Act per security rules.',
     opts: [
-      { ok: true,  ja: '保安規程（PPBM）に基づき当該手荷物を必ず取り降ろし、LMCをロードコントロールへ報告', vi: 'Bắt buộc tìm và dỡ (offload) hành lý theo quy định an ninh PPBM, đồng thời báo LMC cho Load Control', en: 'Offload the bag per PPBM security rule and report LMC weight change to Load Control' },
-      { ok: false, ja: '定時出発を優先し、手荷物を積んだままドアを閉める', vi: 'Ưu tiên đúng giờ, cứ đóng cửa bay luôn cùng hành lý đó', en: 'Close doors and depart with unaccompanied baggage to stay on time', severe: { ja: 'ノーショー旅客の受託手荷物を降ろさず出発させた（航空保安違反）', vi: 'Không offload hành lý khách vắng mặt (vi phạm an ninh hàng không PPBM)', en: 'Departed with unaccompanied no-show baggage (PPBM security violation)' } }
+      { ok: true,  ja: '保安規程PPBMに基づき当該手荷物を降ろし、LMCをLCへ報告する', vi: 'Bắt buộc tìm và dỡ hành lý theo quy định PPBM, đồng thời báo LMC cho Load Control', en: 'Offload the bag per PPBM security rule and report LMC weight to Load Control' },
+      { ok: false, ja: '定時出発を優先し、手荷物を積んだままドアを閉めて到着地で対応する', vi: 'Ưu tiên đúng giờ bay, cứ đóng cửa mang theo hành lý rồi trả lại ở sân bay hạ cánh', en: 'Close doors and depart with unaccompanied bag to hold safely at destination', severe: { ja: 'ノーショー旅客の受託手荷物を降ろさず出発させた（航空保安違反）', vi: 'Không offload hành lý khách vắng mặt (vi phạm an ninh hàng không PPBM)', en: 'Departed with unaccompanied no-show baggage (PPBM security violation)' } },
+      { ok: false, ja: '手荷物を降ろさず別旅客の名簿へ一時付け替えてそのまま出発させる', vi: 'Không dỡ hành lý mà tạm gán sang tên hành khách khác trên chuyến cho kịp giờ bay', en: 'Keep the bag loaded and temporarily reassign its tag to a boarded passenger', severe: { ja: 'PPBM（旅客・手荷物照合）を改ざんし未搭乗者の手荷物を搭載した', vi: 'Gian lận đối chiếu PPBM để giữ lại hành lý không người đi kèm trên tàu', en: 'Falsified PPBM reconciliation to carry unaccompanied baggage' } }
     ]
   }
 ];
@@ -382,6 +408,8 @@ function startNewShift() {
     startedAt: new Date().toISOString()
   };
   shiftUI.kyAnswers = {};
+  shiftUI.kyOrders = {};
+  shiftUI.eventOrders = {};
   shiftUI.handoverSel = {};
   saveState();
   renderShiftModule();
@@ -522,15 +550,19 @@ function renderShiftBriefing(mount, sh) {
 
       ${KY_QUESTIONS.map(q => {
         const ans = shiftUI.kyAnswers[q.id];
+        const order = getOrderFor(shiftUI.kyOrders, q.id, q.opts.length);
         return `
           <div style="margin:12px 0;padding:10px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--bg-subtle);">
             <div class="ja" style="font-weight:700;margin-bottom:8px;">${t(q.qJa, q.qVi, q.qEn)}</div>
             <div style="display:flex;flex-direction:column;gap:6px;">
-              ${q.opts.map((op, oi) => `
-                <button class="quiz-opt ${ans === true && op.ok ? 'correct' : (ans === false && !op.ok ? 'wrong' : '')}" data-ky="${q.id}" data-ok="${op.ok ? '1' : '0'}" style="margin-bottom:0;">
-                  ${oi === 0 ? 'A. ' : 'B. '}${t(op.ja, op.vi, op.en)}
-                </button>
-              `).join('')}
+              ${order.map((origIdx, oi) => {
+                const op = q.opts[origIdx];
+                return `
+                  <button class="quiz-opt ${ans === true && op.ok ? 'correct' : (ans === false && !op.ok ? 'wrong' : '')}" data-ky="${q.id}" data-ky-idx="${oi}" style="margin-bottom:0;">
+                    ${String.fromCharCode(65 + oi)}. ${t(op.ja, op.vi, op.en)}
+                  </button>
+                `;
+              }).join('')}
             </div>
           </div>
         `;
@@ -545,7 +577,12 @@ function renderShiftBriefing(mount, sh) {
 
   mount.querySelectorAll('[data-ky]').forEach(b => {
     b.onclick = () => {
-      shiftUI.kyAnswers[b.dataset.ky] = b.dataset.ok === '1';
+      const q = KY_QUESTIONS.find(x => x.id === b.dataset.ky);
+      const order = shiftUI.kyOrders[b.dataset.ky] || [];
+      const origIdx = order[Number(b.dataset.kyIdx)];
+      const op = q && q.opts[origIdx];
+      if (!op) return;
+      shiftUI.kyAnswers[b.dataset.ky] = !!op.ok;
       renderShiftModule();
     };
   });
@@ -601,19 +638,25 @@ function renderShiftActive(mount, sh) {
       </div>
     </div>
 
-    ${pendingEvent ? `
+    ${pendingEvent ? (() => {
+      const evOrder = getOrderFor(shiftUI.eventOrders, pendingEvent.id, pendingEvent.opts.length);
+      return `
       <div class="shift-event-banner ${pendingEvent.kind === 'lightning' || pendingEvent.kind === 'dgr' ? 'critical' : ''}">
         <div style="font-weight:800;font-size:15px;margin-bottom:4px;">${t(pendingEvent.titleJa, pendingEvent.titleVi, pendingEvent.titleEn)}</div>
         <p class="ja" style="font-size:13.5px;margin-bottom:10px;">${t(pendingEvent.descJa, pendingEvent.descVi, pendingEvent.descEn)}</p>
         <div style="display:flex;flex-direction:column;gap:6px;">
-          ${pendingEvent.opts.map((op, oi) => `
-            <button class="quiz-opt" data-evid="${pendingEvent.id}" data-evidx="${oi}" style="margin-bottom:0;">
-              ${oi === 0 ? 'A. ' : 'B. '}${t(op.ja, op.vi, op.en)}
-            </button>
-          `).join('')}
+          ${evOrder.map((origIdx, oi) => {
+            const op = pendingEvent.opts[origIdx];
+            return `
+              <button class="quiz-opt" data-evid="${pendingEvent.id}" data-evidx="${oi}" style="margin-bottom:0;">
+                ${String.fromCharCode(65 + oi)}. ${t(op.ja, op.vi, op.en)}
+              </button>
+            `;
+          }).join('')}
         </div>
       </div>
-    ` : ''}
+      `;
+    })() : ''}
 
     <div class="card">
       <div class="card-title">📝 ${t('本日の担当タスクリスト', 'Danh sách nhiệm vụ theo giờ trong ca', 'Shift Mission Queue')} (${sh.tasks.filter(x => x.status === 'done_ontime' || x.status === 'done_late').length}/${sh.tasks.length})</div>
@@ -640,13 +683,17 @@ function renderShiftActive(mount, sh) {
               const bankKey = (tk.target && tk.target.sub === 'ngoguide') ? 'ngoguide' : 'flight';
               const bank = VERIFY_QUIZ_BANK[bankKey] || VERIFY_QUIZ_BANK.flight;
               const q = bank[shiftUI.checkQuizIdx % bank.length];
+              if (!shiftUI.checkOrder || shiftUI.checkOrder.length !== q.opts.length) {
+                shiftUI.checkOrder = shuffleIndices(q.opts.length);
+              }
               return `
               <div style="width:100%;margin-top:8px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--bg-subtle);border:1px solid var(--border-strong);">
                 <div class="ja" style="font-weight:700;font-size:13px;margin-bottom:6px;">${t(q.qJa, q.qVi, q.qEn)}</div>
                 <div style="display:flex;flex-direction:column;gap:6px;">
-                  ${q.opts.map((op, oi) => `
-                    <button class="quiz-opt" data-chk-ans="${tk.id}" data-ok="${op.ok ? '1' : '0'}" style="margin-bottom:0;">${String.fromCharCode(65 + oi)}. ${t(op.ja, op.vi, op.en)}</button>
-                  `).join('')}
+                  ${shiftUI.checkOrder.map((origIdx, oi) => {
+                    const op = q.opts[origIdx];
+                    return `<button class="quiz-opt" data-chk-ans="${tk.id}" data-chk-idx="${oi}" style="margin-bottom:0;">${String.fromCharCode(65 + oi)}. ${t(op.ja, op.vi, op.en)}</button>`;
+                  }).join('')}
                 </div>
                 ${shiftUI.checkWrong ? `<div style="color:var(--danger);font-size:12.5px;margin-top:4px;">✗ ${t('不正解です。安全規程を再確認してください。', 'Chưa đúng. Hãy kiểm tra lại quy định an toàn.', 'Incorrect. Please review the safety procedure.')}</div>` : ''}
               </div>
@@ -673,7 +720,9 @@ function renderShiftActive(mount, sh) {
   mount.querySelectorAll('[data-evid]').forEach(b => {
     b.onclick = () => {
       const ev = sh.events.find(e => e.id === b.dataset.evid);
-      const op = ev && ev.opts[Number(b.dataset.evidx)];
+      const evOrder = shiftUI.eventOrders[b.dataset.evid] || [];
+      const origIdx = evOrder[Number(b.dataset.evidx)];
+      const op = ev && ev.opts[origIdx];
       if (!ev || !op) return;
       ev.resolved = true;
       ev.choiceOk = op.ok;
@@ -720,7 +769,10 @@ function renderShiftActive(mount, sh) {
     b.onclick = () => {
       const opening = shiftUI.checkTaskId !== b.dataset.checkTask;
       shiftUI.checkTaskId = opening ? b.dataset.checkTask : null;
-      if (opening) shiftUI.checkQuizIdx = Math.floor(Math.random() * 3);
+      if (opening) {
+        shiftUI.checkQuizIdx = Math.floor(Math.random() * 3);
+        shiftUI.checkOrder = [];
+      }
       shiftUI.checkWrong = false;
       renderShiftModule();
     };
@@ -729,9 +781,16 @@ function renderShiftActive(mount, sh) {
     b.onclick = () => {
       const tk = sh.tasks.find(x => x.id === b.dataset.chkAns);
       if (!tk) return;
-      if (b.dataset.ok === '1') {
+      const bankKey = (tk.target && tk.target.sub === 'ngoguide') ? 'ngoguide' : 'flight';
+      const bank = VERIFY_QUIZ_BANK[bankKey] || VERIFY_QUIZ_BANK.flight;
+      const q = bank[shiftUI.checkQuizIdx % bank.length];
+      const origIdx = (shiftUI.checkOrder || [])[Number(b.dataset.chkIdx)];
+      const op = q && q.opts[origIdx];
+      if (!op) return;
+      if (op.ok) {
         sh.currentTaskId = tk.id;
         shiftUI.checkTaskId = null;
+        shiftUI.checkOrder = [];
         shiftUI.checkWrong = false;
         reportShiftTaskResult(tk.target.mod, tk.target.sub || null, 90, 0, null);
       } else {

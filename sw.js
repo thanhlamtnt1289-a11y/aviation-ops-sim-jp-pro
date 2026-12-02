@@ -1,5 +1,5 @@
 // Aviation Ops Sim JP Pro — Offline-First Service Worker (PWA)
-const CACHE_NAME = 'aviation-ops-sim-jp-pro-v43';
+const CACHE_NAME = 'aviation-ops-sim-jp-pro-v44';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ const CORE_ASSETS = [
   './src/three3d/envLighting.js',
   './src/three3d/aircraft_3d_models.js',
   './src/three3d/crewBuilder3D.js',
+  './src/three3d/spotLayout.js',
   './src/three3d/AirportScene3D.js',
   './src/three3d/TurnaroundScene3D.js',
   './src/modules/dashboard.js',

@@ -15,9 +15,9 @@ Dự án: **Aviation Ops Sim JP Pro** — app mô phỏng đào tạo nghiệp v
 1. Đọc `CLAUDE_COWORK_BRIEF.md` (kiến trúc, hệ tọa độ 3D, quy chuẩn) và đặc tả task `docs/tasks/<ID>.md` **trước khi sửa bất cứ thứ gì**.
 2. Tạo nhánh mới từ `main`: `agent/<ID>-<mo-ta-ngan>` (ví dụ `agent/T01-tg2-questions`). **Không bao giờ commit thẳng vào `main`.**
 3. Chỉ sửa đúng các file mà đặc tả cho phép (mục "Phạm vi file"). Cần sửa thêm file khác → ghi lý do trong PR.
-4. Chạy kiểm tra trước khi mở PR:
+4. Chạy kiểm tra trước khi mở PR (**không mở PR khi `scripts/check_all.sh` chưa PASS; dán kết quả vào mô tả PR**):
    ```bash
-   node --check <mỗi file .js đã sửa>
+   bash scripts/check_all.sh
    python3 scripts/build_singlefile.py
    ```
 5. Mở Pull Request vào `main`, tiêu đề `[<ID>] <tên task>`, mô tả theo mẫu trong `docs/tasks/README.md` (có checklist và ảnh chụp nếu đổi giao diện).

@@ -26,7 +26,7 @@ export const ALL_QUESTIONS = [...BANK_TG1, ...BANK_S2, ...BANK_TG2, ...BANK_NGO]
 
 const UNIFIED_TOPICS = {
   all: { ja: `全分野 (${ALL_QUESTIONS.length}問)`, vi: `Tất cả (${ALL_QUESTIONS.length} câu)`, en: `All Topics (${ALL_QUESTIONS.length} Qs)` },
-  ngo_driving: { ja: '🚗 NGOセントレア車両運転講習 (50問)', vi: '🚗 Bằng lái Sân đỗ NGO Centrair (50 câu)', en: '🚗 NGO Centrair Airside Driving (50 Qs)' },
+  ngo_driving: { ja: `🚗 NGOセントレア車両運転講習 (${BANK_NGO.length}問)`, vi: `🚗 Bằng lái Sân đỗ NGO Centrair (${BANK_NGO.length} câu)`, en: `🚗 NGO Centrair Airside Driving (${BANK_NGO.length} Qs)` },
   stage_tg1: { ja: '① 特定技能1号', vi: '① Kỹ năng đặc định số 1', en: '① SSW (i)' },
   stage_tg2: { ja: '④ 特定技能2号（総合）', vi: '④ Kỹ năng đặc định số 2 (tổng hợp)', en: '④ SSW (ii) (all topics)' },
   s2_ramp: { ja: '2号テキスト：ランプ・イン／アウト（誘導）', vi: 'Số 2 (giáo trình): Dẫn tàu vào/ra (Ramp in/out)', en: 'SSW-2 textbook: Ramp In/Out' },
@@ -145,7 +145,13 @@ function getFilteredQuestions() {
 
 function startTimedExam(pool, count, minutes, examType) {
   stopQuizTimer();
-  const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(count, pool.length));
+  // T08 L6: Unbiased Fisher-Yates shuffle
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  const shuffled = copy.slice(0, Math.min(count, copy.length));
   quizState.mode = 'exam';
   quizState.examType = examType;
   quizState.examActive = true;
@@ -222,13 +228,13 @@ export function renderQuizModule() {
               <span class="badge badge-warn">PASS ≥ 80%</span>
             </div>
             <p class="ja" style="font-size:13px;color:var(--text-secondary);margin-top:0;">
-              ${t('公式教材（J01〜J08）準拠の50問からランダム出題。制限速度・パス色・ERA・PBB危険区域・サービスレーン・ILS・指向信号灯・COC連絡先を完全網羅。',
-                  'Ra đề ngẫu nhiên từ 50 câu chuẩn giáo trình chính thức Centrair (J01–J08): tốc độ 40/30/15/10, 5 màu thẻ Pass, ERA, PBB, Service Lane, ILS, Light Gun & COC.',
-                  'Randomized from 50 official Chubu Centrair (J01–J08) questions covering speed limits, 5 pass colors, ERA, PBB danger zone, Service Lanes, ILS, Light Gun & COC.')}
+              ${t(`公式教材（J01〜J08）50問＋NGO現場運用補足（${BANK_NGO.length - 50}問）の計${BANK_NGO.length}問からランダム出題。制限速度・パス色・ERA・PBB危険区域・サービスレーン・ILS・指向信号灯・COC連絡先を網羅。`,
+                  `Ra đề ngẫu nhiên từ ${BANK_NGO.length} câu (50 câu giáo trình chính thức Centrair J01–J08 + ${BANK_NGO.length - 50} câu vận hành thực tế NGO): tốc độ 40/30/15/10, 5 màu thẻ Pass, ERA, PBB, Service Lane, ILS, Light Gun & COC.`,
+                  `Randomized from ${BANK_NGO.length} questions (50 official Chubu Centrair J01–J08 + ${BANK_NGO.length - 50} NGO field ops) covering speed limits, pass colors, ERA, PBB danger zone, Service Lanes, ILS, Light Gun & COC.`)}
             </p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
               <button class="btn btn-primary" id="qz-start-ngo-30">🚗 ${t('NGO運転 30問模試（25分）', 'Thi thử Bằng lái NGO 30 câu (25 phút)', 'NGO Driving 30-Q Exam (25 min)')}</button>
-              <button class="btn" id="qz-start-ngo-50">🏆 ${t('NGO運転 全50問完全模試（40分）', 'Thi toàn bộ 50 câu NGO (40 phút)', 'Full 50-Q NGO Exam (40 min)')}</button>
+              <button class="btn" id="qz-start-ngo-50">🏆 ${t(`NGO運転 全${BANK_NGO.length}問完全模試（40分）`, `Thi toàn bộ ${BANK_NGO.length} câu NGO (40 phút)`, `Full ${BANK_NGO.length}-Q NGO Exam (40 min)`)}</button>
             </div>
           </div>
           <div class="card">
@@ -502,7 +508,7 @@ export function renderQuizModule() {
   const n30 = document.getElementById('qz-start-ngo-30');
   if (n30) n30.onclick = () => startTimedExam(BANK_NGO, 30, 25, 'ngo');
   const n50 = document.getElementById('qz-start-ngo-50');
-  if (n50) n50.onclick = () => startTimedExam(BANK_NGO, 50, 40, 'ngo');
+  if (n50) n50.onclick = () => startTimedExam(BANK_NGO, BANK_NGO.length, 40, 'ngo');
   const backMenu = document.getElementById('qz-back-menu');
   if (backMenu) backMenu.onclick = () => { quizState.examActive = false; quizState.examFinished = false; renderQuizModule(); };
   const fin = document.getElementById('qz-finish-exam');

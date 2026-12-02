@@ -25,7 +25,8 @@ export const ULD_SIM_SPECS = {
     maxH: 163,
     tareKg: 110,
     maxGrossKg: 5102,
-    floorLimitKgM2: 1460,
+    floorLimitKgM2: 1465,
+    deckLimitId: 'WB_LD',
     dimsLabel: '318×244×163 cm (125×96×64 in)',
     acLabel: 'B777 / B787 / B767ER / A350 Lower Deck',
     noteJa: 'ロアデッキ96×125in主力パレット（最大5,102kg）。下部片側/上部機体曲面のコンター制限（高さ163cm）を厳守。',
@@ -48,7 +49,8 @@ export const ULD_SIM_SPECS = {
     maxH: 244,
     tareKg: 110,
     maxGrossKg: 6803,
-    floorLimitKgM2: 1950,
+    floorLimitKgM2: 1953,
+    deckLimitId: 'WB_MD_HEAVY',
     dimsLabel: '318×244×244 cm (125×96×96 in)',
     acLabel: 'B767F / B777F Freighter Main Deck',
     noteJa: '貨物専用機メインデッキ仕様PMC（最大6,803kg＝15,000lbs、高さ244cm、上部テーパー）。',
@@ -69,7 +71,8 @@ export const ULD_SIM_SPECS = {
     maxH: 163,
     tareKg: 100,
     maxGrossKg: 3175,
-    floorLimitKgM2: 1460,
+    floorLimitKgM2: 1465,
+    deckLimitId: 'WB_LD',
     dimsLabel: '318×153×163 cm (125×60.4×64 in)',
     acLabel: 'B787 / A380 (3,175kg) · B777 (2,449kg)',
     noteJa: 'ハーフ幅（153cm）パレット。幅が狭いため左右の偏荷重と長尺物のタイダウン固縛に特に注意！',
@@ -90,7 +93,8 @@ export const ULD_SIM_SPECS = {
     maxH: 299,
     tareKg: 500,
     maxGrossKg: 11339,
-    floorLimitKgM2: 1950,
+    floorLimitKgM2: 1953,
+    deckLimitId: 'WB_MD_HEAVY',
     dimsLabel: '606×244×299 cm (238.5×96×118 in)',
     acLabel: 'B777F / B747F Main Deck (Max 11,339 kg)',
     noteJa: '超大型20フィートパレット（自重500kg・最大11,339kg）。高さ195cmから上部胴体曲面に沿って299cmへ絞るコンター厳守！',
@@ -112,7 +116,8 @@ export const ULD_SIM_SPECS = {
     maxH: 163,
     tareKg: 100,
     maxGrossKg: 4676,
-    floorLimitKgM2: 1460,
+    floorLimitKgM2: 1465,
+    deckLimitId: 'WB_LD',
     dimsLabel: '318×224×163 cm (125×88×64 in)',
     acLabel: 'B777 / B787 Lower Deck (Max 4,676 kg)',
     noteJa: '標準88×125インチパレット（自重100kg、最大4,676kg）。',
@@ -135,7 +140,8 @@ export const ULD_SIM_SPECS = {
     extH: 163,
     tareKg: 71,
     maxGrossKg: 1587,
-    floorLimitKgM2: 980,
+    floorLimitKgM2: 976,
+    deckLimitId: 'WB_LD',
     dimsLabel: '底156×153 / 上幅200 × 高163 cm (Max 1,587 kg)',
     acLabel: 'B777 / B787 / B767 / A350 Lower Deck',
     noteJa: '標準LD-3コンテナ（自重71kg・最大1,587kg）。手積み中心で隙間なくレンガ積みし、最後にドア「クローズ・アンド・ロック」！',
@@ -157,7 +163,8 @@ export const ULD_SIM_SPECS = {
     extH: 114,
     tareKg: 95,
     maxGrossKg: 1134,
-    floorLimitKgM2: 980,
+    floorLimitKgM2: 976,
+    deckLimitId: 'NB_LD',
     dimsLabel: '底156×153 / 上幅241 × 低高114 cm (Max 1,134 kg)',
     acLabel: 'A320 (Max 7) / A321 (Max 10) Narrowbody',
     noteJa: 'A320/A321専用の低床コンテナ（外寸高さ114cm・内寸高さ約106cm・最大総重量1,134kg＝2,500lbs）。高さオーバー厳禁！',
@@ -256,6 +263,13 @@ export const AIRCRAFT_FLOOR_LIMITS = {
     en: 'Freighter Main Deck Heavy Zone (B777F): 1,953 kg/m² (400 lb/ft²)'
   }
 };
+
+// Effective floor limit = min(ULD deck limit, aircraft compartment floor limit) (T08 M2)
+export function getEffectiveFloorLimit(uld) {
+  if (!uld) return AIRCRAFT_FLOOR_LIMITS.WB_LD.limitKgM2;
+  const deck = AIRCRAFT_FLOOR_LIMITS[uld.deckLimitId];
+  return deck ? Math.min(uld.floorLimitKgM2, deck.limitKgM2) : uld.floorLimitKgM2;
+}
 
 // Shoring / Spreader sizes based on IATA ULDR §7 Load Spreading & Japan air cargo warehouse timber/plywood stock.
 // Self-weight estimated at ~600 kg/m³ structural spruce/plywood (training estimate — verify against carrier stock).
@@ -384,33 +398,45 @@ export const STRAP_TYPES = {
     ratedLbf: 2000, ratedKg: 907, ratedDaN: 890,
     wtKg: 0.8, colorTag: '#38BDF8', colorName: 'Blue',
     source: 'TSO-C172 / Ancra 2,000 lbf light webbing strap (training ref.)',
-    ja: '軽量タイダウンストラップ 2,000 lbf (907 kgf / 890 daN · 青タグ · 0.8kg)',
-    vi: 'Dây đai nhẹ 2.000 lbf (907 kgf / 890 daN · Nhãn xanh · 0,8 kg)',
-    en: 'Light Webbing Strap 2,000 lbf (907 kgf / 890 daN · Blue · 0.8 kg)'
+    shortJa: '2,000 lbf · 軽量 (907 kgf)',
+    shortVi: '2.000 lbf · Nhẹ (907 kgf)',
+    shortEn: '2,000 lbf · Light (907 kgf)',
+    ja: '軽量タイダウンストラップ 2,000 lbf (907 kgf / 890 daN · 0.8kg)',
+    vi: 'Dây đai nhẹ 2.000 lbf (907 kgf / 890 daN · 0,8 kg)',
+    en: 'Light Webbing Strap 2,000 lbf (907 kgf / 890 daN · 0.8 kg)'
   },
   WEB_5000: {
     id: 'WEB_5000',
     ratedLbf: 5000, ratedKg: 2268, ratedDaN: 2224,
     wtKg: 1.4, colorTag: '#FACC15', colorName: 'Yellow',
-    source: 'NAS 3610 / MS22000 / TSO-C172 standard 5,000 lbf aviation cargo strap',
-    ja: '標準航空貨物ストラップ 5,000 lbf (2,268 kgf / 2,224 daN · 黄タグ · 1.4kg)',
-    vi: 'Dây đai hàng không chuẩn 5.000 lbf (2.268 kgf / 2.224 daN · Nhãn vàng · 1,4 kg)',
-    en: 'Standard Aviation Strap 5,000 lbf (2,268 kgf / 2,224 daN · Yellow · 1.4 kg)'
+    source: 'FAA TSO-C172 standard 5,000 lbf aviation cargo strap',
+    shortJa: '5,000 lbf · 標準 (2,268 kgf)',
+    shortVi: '5.000 lbf · Chuẩn (2.268 kgf)',
+    shortEn: '5,000 lbf · Std (2,268 kgf)',
+    ja: '標準航空貨物ストラップ 5,000 lbf (2,268 kgf / 2,224 daN · 1.4kg)',
+    vi: 'Dây đai hàng không chuẩn 5.000 lbf (2.268 kgf / 2.224 daN · 1,4 kg)',
+    en: 'Standard Aviation Strap 5,000 lbf (2,268 kgf / 2,224 daN · 1.4 kg)'
   },
   WEB_10000: {
     id: 'WEB_10000',
     ratedLbf: 10000, ratedKg: 4536, ratedDaN: 4448,
     wtKg: 2.4, colorTag: '#EF4444', colorName: 'Red',
-    source: 'TSO-C172 / NAS 3610 heavy-duty 10,000 lbf freighter cargo strap',
-    ja: '重荷重ストラップ 10,000 lbf (4,536 kgf / 4,448 daN · 赤タグ · 2.4kg)',
-    vi: 'Dây đai hạng nặng 10.000 lbf (4.536 kgf / 4.448 daN · Nhãn đỏ · 2,4 kg)',
-    en: 'Heavy-Duty Cargo Strap 10,000 lbf (4,536 kgf / 4,448 daN · Red · 2.4 kg)'
+    source: 'FAA TSO-C172 heavy-duty 10,000 lbf freighter cargo strap',
+    shortJa: '10,000 lbf · 重荷重 (4,536 kgf)',
+    shortVi: '10.000 lbf · Nặng (4.536 kgf)',
+    shortEn: '10,000 lbf · Heavy (4,536 kgf)',
+    ja: '重荷重ストラップ 10,000 lbf (4,536 kgf / 4,448 daN · 2.4kg)',
+    vi: 'Dây đai hạng nặng 10.000 lbf (4.536 kgf / 4.448 daN · 2,4 kg)',
+    en: 'Heavy-Duty Cargo Strap 10,000 lbf (4,536 kgf / 4,448 daN · 2.4 kg)'
   },
   CHAIN_20000: {
     id: 'CHAIN_20000',
     ratedLbf: 20000, ratedKg: 9072, ratedDaN: 8896,
     wtKg: 12.0, colorTag: '#94A3B8', colorName: 'Steel',
     source: 'Boeing 747F/777F WBM 20,000 lbf steel tie-down chain & turnbuckle (training ref.)',
+    shortJa: '20,000 lbf · チェーン (9,072 kgf)',
+    shortVi: '20.000 lbf · Xích thép (9.072 kgf)',
+    shortEn: '20,000 lbf · Chain (9,072 kgf)',
     ja: '重量物用スチールチェーン 20,000 lbf (9,072 kgf / 8,896 daN · 12kg)',
     vi: 'Xích thép tăng đơ 20.000 lbf (9.072 kgf / 8.896 daN · 12 kg)',
     en: 'Heavy Steel Chain 20,000 lbf (9,072 kgf / 8,896 daN · 12 kg)'
@@ -421,6 +447,9 @@ export const STRAP_TYPES = {
     wtKg: 16.0, colorTag: '#F97316', colorName: 'Orange',
     netOnly: true,
     source: 'TSO-C90d / NAS 3610 ULD cargo net (insufficient alone for heavy ≥150 kg tie-down)',
+    shortJa: 'ULDネットのみ (単体固縛不可)',
+    shortVi: 'Chỉ lưới ULD (Không đủ ≥150 kg)',
+    shortEn: 'ULD Net Only (No heavy tie-down)',
     ja: 'ULD標準ネットのみ (TSO-C90d · 16kg) — ※150kg以上の重量物単体固縛は不可',
     vi: 'Chỉ dùng lưới ULD (TSO-C90d · 16 kg) — ⚠ Không đủ giữ kiện nặng ≥ 150 kg',
     en: 'ULD Cargo Net Only (TSO-C90d · 16 kg) — ⚠ Insufficient alone for ≥150 kg heavy cargo'
@@ -913,7 +942,7 @@ export function analyzeUldBuild(state = uldSimState) {
           cargoLCm: it.lCm,
           cargoWCm: it.wCm,
           spreaderId: sp.id,
-          floorLimitKgM2: uld.floorLimitKgM2,
+          floorLimitKgM2: getEffectiveFloorLimit(uld),
           uldUsableLCm: uld.usableL,
           uldUsableWCm: uld.usableW
         });
@@ -1029,13 +1058,14 @@ export function analyzeUldBuild(state = uldSimState) {
       en: `${overhangCount} item(s) protrude outside the ULD contour gauge (-${overhangCount * 22}pt)`
     });
   }
-  const floorExceeded = heavyWithoutSpreader > 0 || maxPeakFloorKgM2 > uld.floorLimitKgM2;
+  const effFloorLimit = getEffectiveFloorLimit(uld);
+  const floorExceeded = heavyWithoutSpreader > 0 || maxPeakFloorKgM2 > effFloorLimit;
   if (floorExceeded) {
     score -= 25;
     deductions.push({
-      ja: `床面強度違反 (FAIL): 最大面圧 ${maxPeakFloorKgM2} kg/m² > 上限 ${uld.floorLimitKgM2} kg/m²（適切なサイズのスプレッダーが必要です）(-25pt)`,
-      vi: `Vi phạm tải sàn (FAIL): Áp lực sàn ${maxPeakFloorKgM2} kg/m² > giới hạn ${uld.floorLimitKgM2} kg/m² (Cần chọn Spreader kích thước lớn hơn!) (-25đ)`,
-      en: `Floor load limit exceeded (FAIL): Peak ${maxPeakFloorKgM2} kg/m² > limit ${uld.floorLimitKgM2} kg/m² (Select a larger spreader board!) (-25pt)`
+      ja: `床面強度違反 (FAIL): 最大面圧 ${maxPeakFloorKgM2} kg/m² > 上限 ${effFloorLimit} kg/m²（適切なサイズのスプレッダーが必要です）(-25pt)`,
+      vi: `Vi phạm tải sàn (FAIL): Áp lực sàn ${maxPeakFloorKgM2} kg/m² > giới hạn ${effFloorLimit} kg/m² (Cần chọn Spreader kích thước lớn hơn!) (-25đ)`,
+      en: `Floor load limit exceeded (FAIL): Peak ${maxPeakFloorKgM2} kg/m² > limit ${effFloorLimit} kg/m² (Select a larger spreader board!) (-25pt)`
     });
   }
   if (maxEccPct > 18) {
@@ -1920,7 +1950,7 @@ function placeSelectedAt(xCm, zCm) {
       cargoLCm: dims.lCm,
       cargoWCm: dims.wCm,
       spreaderId: spObj.id,
-      floorLimitKgM2: uld.floorLimitKgM2,
+      floorLimitKgM2: getEffectiveFloorLimit(uld),
       uldUsableLCm: uld.usableL,
       uldUsableWCm: uld.usableW
     });
@@ -2176,7 +2206,8 @@ export function renderUldBuildupUI() {
     const dotTop = Math.max(8, Math.min(92, 50 + (rep.cgZCm / Math.max(1, uld.usableW * 0.5)) * 42));
     const cgOk = rep.maxEccPct <= 18;
     const wtOk = rep.grossKg <= uld.maxGrossKg;
-    const flOk = rep.maxPeakFloorKgM2 <= uld.floorLimitKgM2 && rep.heavyWithoutSpreader === 0;
+    const effFloorLimit = getEffectiveFloorLimit(uld);
+    const flOk = rep.maxPeakFloorKgM2 <= effFloorLimit && rep.heavyWithoutSpreader === 0;
 
     telEl.innerHTML = `
       <div class="uld-kpi-strip">
@@ -2191,7 +2222,7 @@ export function renderUldBuildupUI() {
         <div class="uld-kpi-box">
           <div style="font-size:11px;color:var(--text-muted);">${t('最大床面荷重 / 強度上限', 'Tải mặt sàn / Giới hạn', 'Floor Load / Limit')}</div>
           <div style="font-family:var(--font-mono);font-size:14px;font-weight:800;color:${flOk ? 'var(--ok)' : 'var(--danger)'};">
-            ${rep.maxPeakFloorKgM2} / ${uld.floorLimitKgM2} kg/m²
+            ${rep.maxPeakFloorKgM2} / ${effFloorLimit} kg/m²
           </div>
           <div style="font-size:10.5px;color:var(--text-secondary);">${t('補強板で面圧低減', 'Giảm áp nhờ Spreader', 'Reduced via Spreader')}</div>
         </div>
@@ -2309,7 +2340,7 @@ export function renderUldBuildupUI() {
               cargoLCm: Math.max(activeTpl.lCm, pal.lCm),
               cargoWCm: Math.max(activeTpl.wCm, pal.wCm),
               spreaderId: uldSimState.selectedSpreaderId,
-              floorLimitKgM2: uld.floorLimitKgM2,
+              floorLimitKgM2: getEffectiveFloorLimit(uld),
               uldUsableLCm: uld.usableL,
               uldUsableWCm: uld.usableW
             });
@@ -2462,21 +2493,26 @@ export function renderUldBuildupUI() {
                     <strong class="ja">🪢 ${t('ストラップ定格＆方向別固縛計算', 'Chọn dây Strap & Tính lực giữ theo hướng', 'Load-Rated Strap & Directional Restraint')}</strong>
                     ${stBadge}
                   </div>
-                  <div style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:6px;">
-                    <select id="uld-strap-sel" style="font-size:12px;">
-                      ${Object.values(STRAP_TYPES).map(st => `
-                        <option value="${st.id}" ${uldSimState.selectedStrapId === st.id ? 'selected' : ''}>
-                          ${t(st.ja, st.vi, st.en)}
-                        </option>
-                      `).join('')}
-                    </select>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <select id="uld-anchor-sel" style="flex:1;min-width:130px;font-size:12px;">
+                  <div class="uld-strap-controls">
+                    <div class="field" style="margin:0;">
+                      <select id="uld-strap-sel" class="uld-select">
+                        ${Object.values(STRAP_TYPES).map(st => `
+                          <option value="${st.id}" ${uldSimState.selectedStrapId === st.id ? 'selected' : ''}>
+                            ${t(st.shortJa, st.shortVi, st.shortEn)}
+                          </option>
+                        `).join('')}
+                      </select>
+                      <div class="uld-strap-detail">${t((STRAP_TYPES[uldSimState.selectedStrapId] || STRAP_TYPES.WEB_5000).ja, (STRAP_TYPES[uldSimState.selectedStrapId] || STRAP_TYPES.WEB_5000).vi, (STRAP_TYPES[uldSimState.selectedStrapId] || STRAP_TYPES.WEB_5000).en)}</div>
+                    </div>
+                    <div class="field" style="margin:0;">
+                      <select id="uld-anchor-sel" class="uld-select">
                         <option value="SEAT_TRACK" ${uldSimState.strapAnchor === 'SEAT_TRACK' ? 'selected' : ''}>${t('固定点: シートトラック (Seat Track)', 'Điểm neo: Ray Seat Track', 'Anchor: Seat Track')}</option>
                         <option value="PALLET_RING" ${uldSimState.strapAnchor === 'PALLET_RING' ? 'selected' : ''}>${t('固定点: パレット外周リング', 'Điểm neo: Khuyên viền mâm', 'Anchor: Pallet Edge Ring')}</option>
                         <option value="MAIN_DECK_RING" ${uldSimState.strapAnchor === 'MAIN_DECK_RING' ? 'selected' : ''}>${t('固定点: 機体床タイダウンリング', 'Điểm neo: Khoen sàn Main Deck', 'Anchor: Main-Deck Floor Ring')}</option>
                       </select>
-                      <select id="uld-angle-sel" style="min-width:140px;font-size:12px;">
+                    </div>
+                    <div class="field" style="margin:0;">
+                      <select id="uld-angle-sel" class="uld-select">
                         <option value="30" ${uldSimState.strapAngleDeg === 30 ? 'selected' : ''}>∠30° (cos 0.87 / sin 0.50)</option>
                         <option value="45" ${uldSimState.strapAngleDeg === 45 ? 'selected' : ''}>∠45° (cos 0.71 / sin 0.71)</option>
                         <option value="60" ${uldSimState.strapAngleDeg === 60 ? 'selected' : ''}>∠60° (cos 0.50 / sin 0.87)</option>

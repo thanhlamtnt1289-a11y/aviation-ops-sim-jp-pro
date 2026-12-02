@@ -22,7 +22,7 @@ import {
   createArticulatedCrew3D,
   animateCrewSignal
 } from './crewBuilder3D.js';
-import { computeWingHuggingEraPolyline, isInsideEra } from './TurnaroundScene3D.js';
+import { computeWingHuggingEraPolyline, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions } from './spotLayout.js';
 import { buildGse, buildTurnaroundGseMesh } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
 
@@ -923,15 +923,10 @@ export class AirportScene3D {
       addEraSeg(worldPts[0][0], worldPts[0][1], worldPts[0][0] + 2.0, worldPts[0][1], 0.48, eraRedMat, 0.11);
       addEraSeg(worldPts[lastEraIdx][0], worldPts[lastEraIdx][1], worldPts[lastEraIdx][0] - 2.0, worldPts[lastEraIdx][1], 0.48, eraRedMat, 0.11);
 
-      const bodyW = fuseR + 6.8;
-      const wingW = halfSpan + 3.0;
-      // Only forward-of-wing ESA staging bays (STRICTLY ahead of wing leading edge for ALL aircraft including A320,
-      // strictly south of the Head-of-Stand GSE Spine Road south edge z = 43.5, and zero rear ESA!).
-      const fwdEsaZMin = Math.max(ecz + halfL * 0.745, sp.cz + 11.0);
-      const fwdEsaZMax = Math.min(ecz + halfL + 11.5, 42.5);
-      addDashedBox(sp.cx - (wingW - 0.5), fwdEsaZMin, sp.cx - (bodyW + 1.8), fwdEsaZMax);
-      // Port (+X) forward ESA (tug & water truck): forward of PBB zone and forward of parked wings
-      addDashedBox(sp.cx + (bodyW + 3.0), Math.min(ecz + halfL - 1.0, 30.0), sp.cx + (wingW - 0.5), fwdEsaZMax);
+      // Only forward-of-wing ESA staging bays (shared pure formula in spotLayout.js)
+      const [stbdEsa, portEsa] = computeSpotEsaBoxes(sp);
+      addDashedBox(stbdEsa.minX, stbdEsa.minZ, stbdEsa.maxX, stbdEsa.maxZ);
+      addDashedBox(portEsa.minX, portEsa.minZ, portEsa.maxX, portEsa.maxZ);
     });
 
     // Helper for painted stand badges, lead-in lines & aligned Open-Back Red ERA across T1, Pier, T2, Remote & Cargo!
@@ -1809,27 +1804,20 @@ export class AirportScene3D {
       doorL1: { x: X0 + r + 0.25, z: W('doorL1'), h: ap.doorL1.y * s - 1.25 },
       cargoSill: ap.cargoFwd.y * s
     };
-    // Standby positions strictly inside forward-of-wing ESA boxes with >= 1.2m Box3 clearance between every pair
-    // AND every rear bumper at z >= 21.5 (strictly ahead of A320 wing leading edge z<=15.8 & B77W wing z<=5.8,
-    // and clear of the z=47.4 GSE spine road):
-    // Front -X ESA: x in [-45.8, -21.2], z in [21.0, 42.5]
-    //   Col 1 (inner, yaw=PI/2): gpu, catering, loader, belt, lav
-    //   Col 2 (mid, yaw=0): dollyTrain (len 15.3m -> z in [21.8, 37.2])
-    //   Col 3 (outer, yaw=0): beltTractor (len 15.3m -> z in [21.8, 37.2])
-    //   Top-left (yaw=PI/2): fuel/hydrant above the two dolly trains
-    // Front +X ESA: x in [2.4, 25.8], z in [30.0, 42.5] (tug + water)
-    L.gpuStandby = { x: X0 - 16.0, z: 40.0 };
-    L.catStandby = { x: X0 - 16.0, z: 35.8 };
-    L.loaderStandby = { x: X0 - 16.0, z: 31.0 };
-    L.beltStandby = { x: X0 - 16.5, z: 26.6 };
-    L.lavStandby = { x: X0 - 16.0, z: 22.8 };
-    L.dollyStandby = { x: X0 - 24.0, z: 29.5 };
-    L.beltTractorStandby = { x: X0 - 29.5, z: 29.5 };
-    L.fuelStandby = { x: X0 - 27.0, z: 40.2 };
+    // Standby positions from shared spotLayout.js (T08 H3: >= 1.2m pairwise Box3 gap, inside ESA, >= 1.2m from GSE Spine Road z=43.5)
+    const sb = computeSpot7StandbyPositions(X0);
+    L.gpuStandby = { x: sb.gpu.x, z: sb.gpu.z };
+    L.catStandby = { x: sb.catering.x, z: sb.catering.z };
+    L.loaderStandby = { x: sb.loader.x, z: sb.loader.z };
+    L.beltStandby = { x: sb.belt.x, z: sb.belt.z };
+    L.lavStandby = { x: sb.lav.x, z: sb.lav.z };
+    L.dollyStandby = { x: sb.dollyTrain.x, z: sb.dollyTrain.z };
+    L.beltTractorStandby = { x: sb.beltTractor.x, z: sb.beltTractor.z };
+    L.fuelStandby = { x: sb.hydrant.x, z: sb.hydrant.z };
     L.dolly = { x: L.loader.x - 6.8, z: L.loader.z - 0.5 };
     L.beltTractor = { x: L.belt.x - 6.2, z: L.belt.z - 0.6 };
-    L.tugStandby = { x: X0 + 20.5, z: 36.2 };
-    L.waterStandby = { x: X0 + 31.0, z: 36.2 };
+    L.tugStandby = { x: sb.tug.x, z: sb.tug.z };
+    L.waterStandby = { x: sb.water.x, z: sb.water.z };
     this.spot7Layout = L;
 
     // Type-specific nose-wheel stop bar (yellow "T") on the Spot 7 lead-in line — the marshaller drill target

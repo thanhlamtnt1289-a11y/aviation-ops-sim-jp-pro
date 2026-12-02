@@ -813,7 +813,7 @@ export const NGO_DRIVING_QUIZ = [
     expEn: 'Service Lanes allow drivers to cross aircraft paths to remote stands (#200–500) without ATC radio, strictly under self-responsibility and vehicle-only rules.'
   },
   {
-    id: 'NGO35', topic: 'ngo_driving', visual: 'ngo_blast_100m',
+    id: 'NGO35', topic: 'ngo_driving', src: 'J03-6', visual: 'ngo_blast_100m',
     qJa: 'サービスレーン入口の前方航空機優先標識で停止中、航空機が通過した後どれくらい離れてから横断すべきですか？',
     qVi: 'Khi dừng trước biển ưu tiên tàu bay ở đầu Service Lane, sau khi máy bay chạy qua phải đợi cách ít nhất bao xa mới được băng qua?',
     qEn: 'After an aircraft passes in front of a Service Lane stop line, what minimum distance must you wait behind it before crossing?',
@@ -1021,7 +1021,7 @@ export const NGO_DRIVING_QUIZ = [
     expEn: 'Article 14 prohibits abandoning vehicles, equipment, or items on the apron. Always return GSE to designated white-lined parking bays.'
   },
   {
-    id: 'NGO51', topic: 'ngo_driving',
+    id: 'NGO51', topic: 'ngo_driving', src: 'NGO現場運用（Lâm確認）',
     qJa: 'NGO現場運用における手荷物バルクカートの最大牽引台数と連結ルールとして正しいものはどれですか？',
     qVi: 'Theo vận hành thực tế tại sân bay NGO, số xe bulk hành lý kéo tối đa và cách ghép đoàn đúng là gì?',
     qEn: 'Under NGO field operations, what is the maximum number of bulk baggage carts and their coupling rule?',
@@ -1049,7 +1049,7 @@ export const NGO_DRIVING_QUIZ = [
     expEn: 'NGO field operations (confirmed 2026-12-01): Bulk carts are limited to 6 units max, arranged as two continuous 3-cart groups (3+3) at max 15 km/h.'
   },
   {
-    id: 'NGO52', topic: 'ngo_driving',
+    id: 'NGO52', topic: 'ngo_driving', src: 'NGO現場運用（Lâm確認）',
     qJa: 'NGO現場運用における96"パレットドーリー（PMC/PAG）の最大牽引台数（空車・実車）の正しい組み合わせは？',
     qVi: 'Theo vận hành thực tế tại NGO, giới hạn kéo tối đa của Dolly 96" (PMC/PAG) khi rỗng và khi có hàng là bao nhiêu?',
     qEn: 'Under NGO field operations, what is the maximum towing limit for 96" (PMC/PAG) pallet dollies when empty vs. loaded?',

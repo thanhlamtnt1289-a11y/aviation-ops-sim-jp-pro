@@ -209,60 +209,247 @@ export function loadWbScenario(scId, useSolution = false) {
   recalcAndRenderWb();
 }
 
-// T06c #3: Build a flight-specific unbalanced LIR/LMC load from shift rotation's real rot.load
-// so learner MUST actively redistribute pax/cargo to pass CG envelope (never auto-PASS on click).
-export function loadWbFromShiftFlight(flightInfo) {
+// Standard checked baggage weight per piece (training estimate / 訓練用目安: 14 kg/pc)
+export const SHIFT_STD_BAG_KG = 14;
+
+function packHoldsDirectional(profile, totalBagKg, totalCargoKg, order) {
+  const holds = {};
+  profile.holds.forEach(h => { holds[h.id] = { bag: 0, cargo: 0 }; });
+  let remBag = Math.max(0, Math.round(totalBagKg));
+  let remCargo = Math.max(0, Math.round(totalCargoKg));
+  for (const h of order) {
+    const cap = Math.max(0, h.maxWeight || 0);
+    const putBag = Math.min(cap, remBag);
+    remBag -= putBag;
+    const putCargo = Math.min(cap - putBag, remCargo);
+    remCargo -= putCargo;
+    holds[h.id] = { bag: putBag, cargo: putCargo };
+  }
+  return holds;
+}
+
+function packPaxDirectional(profile, totalPax, order) {
+  const pax = {};
+  profile.paxZones.forEach(z => { pax[z.id] = 0; });
+  let rem = Math.max(0, Math.round(totalPax));
+  for (const z of order) {
+    const put = Math.min(z.maxPax || 0, rem);
+    pax[z.id] = put;
+    rem -= put;
+  }
+  return pax;
+}
+
+function evalWbInput(inp, profile) {
+  return calculateWeightAndBalance({
+    dow: profile.dow,
+    dowArm: profile.dowArm,
+    stdPaxWt: 75,
+    pax: inp.pax,
+    holds: inp.holds,
+    ulds: inp.ulds,
+    fuel: inp.fuel
+  }, profile);
+}
+
+// Pure solver: redistributes ONLY existing pax & hold mass (conserving exact ZFW/totals) to find a PASS layout
+export function findShiftWbSolution(baseInp, profile) {
+  const totalPax = profile.paxZones.reduce((s, z) => s + (baseInp.pax[z.id] || 0), 0);
+  const totalBag = profile.holds.reduce((s, h) => s + ((baseInp.holds[h.id] && baseInp.holds[h.id].bag) || 0), 0);
+  const totalCargo = profile.holds.reduce((s, h) => s + ((baseInp.holds[h.id] && baseInp.holds[h.id].cargo) || 0), 0);
+  const targetArm = profile.lemac + profile.mac * 0.28;
+
+  const tryFuelScales = [1.0, 0.75, 0.55, 0.4];
+  for (const fScale of tryFuelScales) {
+    const fuel = {
+      block: Math.round(baseInp.fuel.block * fScale),
+      taxi: baseInp.fuel.taxi,
+      trip: Math.round(baseInp.fuel.trip * fScale)
+    };
+    const ulds = {};
+    profile.uldPositions.forEach(pos => { ulds[pos.id] = 0; });
+
+    // Start proportional across pax zones & holds sorted by proximity to targetArm
+    const paxByCenter = [...profile.paxZones].sort((a, b) => Math.abs(a.arm - targetArm) - Math.abs(b.arm - targetArm));
+    const holdsByCenter = [...profile.holds].sort((a, b) => Math.abs(a.arm - targetArm) - Math.abs(b.arm - targetArm));
+
+    const cand = {
+      pax: packPaxDirectional(profile, totalPax, paxByCenter),
+      holds: packHoldsDirectional(profile, totalBag, totalCargo, holdsByCenter),
+      ulds,
+      fuel
+    };
+
+    // Iteratively shift pax/holds fwd or aft to steer CG straight into the middle of the MAC envelope
+    for (let iter = 0; iter < 40; iter++) {
+      const res = evalWbInput(cand, profile);
+      if (res.status === 'PASS') return { solved: true, input: cand, res };
+      const zfwMac = res.zfwMac;
+      const towMac = res.towMac;
+      const envMid = (res.zfwLimits.fwdMac + res.zfwLimits.aftMac) * 0.5;
+      const tooAft = (zfwMac > envMid) || (towMac > envMid);
+
+      // Move 1 step of cargo/bag or pax toward fwd (if tooAft) or aft (if tooFwd)
+      const holdsSorted = [...profile.holds].sort((a, b) => a.arm - b.arm);
+      const srcH = tooAft ? holdsSorted[holdsSorted.length - 1] : holdsSorted[0];
+      const dstH = tooAft ? holdsSorted[0] : holdsSorted[holdsSorted.length - 1];
+      let moved = false;
+      for (let si = holdsSorted.length - 1; si >= 0 && !moved; si--) {
+        const sIdx = tooAft ? si : (holdsSorted.length - 1 - si);
+        const sh = holdsSorted[sIdx];
+        const sObj = cand.holds[sh.id];
+        if ((sObj.bag + sObj.cargo) <= 0) continue;
+        for (let di = 0; di < holdsSorted.length && !moved; di++) {
+          const dIdx = tooAft ? di : (holdsSorted.length - 1 - di);
+          if (dIdx === sIdx) continue;
+          const dh = holdsSorted[dIdx];
+          if ((tooAft && dh.arm >= sh.arm) || (!tooAft && dh.arm <= sh.arm)) continue;
+          const dObj = cand.holds[dh.id];
+          const free = (dh.maxWeight || 0) - (dObj.bag + dObj.cargo);
+          if (free < 20) continue;
+          const step = Math.min(free, 250);
+          if (sObj.cargo > 0) {
+            const mv = Math.min(sObj.cargo, step);
+            sObj.cargo -= mv; dObj.cargo += mv; moved = true;
+          } else if (sObj.bag > 0) {
+            const mv = Math.min(sObj.bag, step);
+            sObj.bag -= mv; dObj.bag += mv; moved = true;
+          }
+        }
+      }
+      if (!moved && profile.paxZones.length >= 2) {
+        const zs = [...profile.paxZones].sort((a, b) => a.arm - b.arm);
+        const sz = tooAft ? zs[zs.length - 1] : zs[0];
+        const dz = tooAft ? zs[0] : zs[zs.length - 1];
+        const mv = Math.min(cand.pax[sz.id] || 0, Math.max(0, (dz.maxPax || 0) - (cand.pax[dz.id] || 0)), 8);
+        if (mv > 0) {
+          cand.pax[sz.id] -= mv; cand.pax[dz.id] += mv; moved = true;
+        }
+      }
+      if (!moved && srcH && dstH) break;
+    }
+  }
+  return { solved: false, input: baseInp, res: evalWbInput(baseInp, profile) };
+}
+
+// T08 H1: Pure builder for shift-flight W&B load (conserves exact bag+cargo mass, zero NaN, guaranteed FAIL & solvable)
+export function buildShiftWbInput(flightInfo) {
   const acId = (flightInfo && AIRCRAFT_PROFILES[flightInfo.acType]) ? flightInfo.acType : 'A320';
   const p = AIRCRAFT_PROFILES[acId];
+  const base = makeBalancedDefaultInput(p);
+  const ulds = {};
+  p.uldPositions.forEach(pos => { ulds[pos.id] = 0; });
+
+  const ld = (flightInfo && flightInfo.load) || { pax: 150, bagPcs: 110, cargoKg: 1200, uld: [] };
+  const totalPax = Math.min(p.paxZones.reduce((s, z) => s + (z.maxPax || 0), 0), Math.max(0, Math.round(ld.pax || 0)));
+  const maxHoldCap = p.holds.reduce((s, h) => s + (h.maxWeight || 0), 0);
+  let totalBagKg = Math.max(0, Math.round((ld.bagPcs || 0) * SHIFT_STD_BAG_KG));
+  let totalCargoKg = Math.max(0, Math.round(ld.cargoKg || 0));
+  if (totalBagKg + totalCargoKg > maxHoldCap && (totalBagKg + totalCargoKg) > 0) {
+    const ratio = maxHoldCap / (totalBagKg + totalCargoKg);
+    totalBagKg = Math.floor(totalBagKg * ratio);
+    totalCargoKg = Math.max(0, maxHoldCap - totalBagKg);
+  }
+
+  const paxAsc = [...p.paxZones].sort((a, b) => a.arm - b.arm);
+  const paxDesc = [...paxAsc].reverse();
+  const holdsAsc = [...p.holds].sort((a, b) => a.arm - b.arm);
+  const holdsDesc = [...holdsAsc].reverse();
+
+  // Candidate 1: aft-heavy; Candidate 2: fwd-heavy (shift-only, NEVER adds phantom weight)
+  const aftInp = {
+    pax: packPaxDirectional(p, totalPax, paxDesc),
+    holds: packHoldsDirectional(p, totalBagKg, totalCargoKg, holdsDesc),
+    ulds,
+    fuel: { ...base.fuel }
+  };
+  const fwdInp = {
+    pax: packPaxDirectional(p, totalPax, paxAsc),
+    holds: packHoldsDirectional(p, totalBagKg, totalCargoKg, holdsAsc),
+    ulds: { ...ulds },
+    fuel: { ...base.fuel }
+  };
+
+  // Pick a FAIL starting state that is verified solvable with exact same total mass!
+  let chosen = aftInp;
+  let res = evalWbInput(chosen, p);
+  if (res.status === 'PASS') {
+    const fwdRes = evalWbInput(fwdInp, p);
+    if (fwdRes.status !== 'PASS') {
+      chosen = fwdInp;
+      res = fwdRes;
+    } else if (holdsDesc.length >= 2 && (totalBagKg + totalCargoKg) > 0) {
+      // High-load narrowbody where max aft & fwd CG both fit: concentrate all flight deadload into aftmost hold
+      // (real LIR hold-overload error; conserves 100% exact flight mass, learner redistributes across holds to PASS)
+      const overInp = {
+        pax: { ...aftInp.pax },
+        holds: {},
+        ulds: { ...ulds },
+        fuel: { ...base.fuel }
+      };
+      p.holds.forEach(h => { overInp.holds[h.id] = { bag: 0, cargo: 0 }; });
+      overInp.holds[holdsDesc[0].id] = { bag: totalBagKg, cargo: totalCargoKg };
+      const overRes = evalWbInput(overInp, p);
+      if (overRes.status !== 'PASS') {
+        chosen = overInp;
+        res = overRes;
+      } else if (paxDesc.length >= 2 && totalPax > 0) {
+        // Light-cargo flight where even aftmost hold is within limit: shift 12 pax from fwd zone to aft zone
+        // (conserves 100% exact totalPax & ZFW; learner re-balances pax/holds to PASS)
+        const mv = Math.min(overInp.pax[paxAsc[0].id] || 0, 12);
+        if (mv > 0) {
+          overInp.pax[paxAsc[0].id] -= mv;
+          overInp.pax[paxDesc[0].id] += mv;
+          chosen = overInp;
+          res = evalWbInput(overInp, p);
+        }
+      }
+    }
+  }
+  const sol = findShiftWbSolution(chosen, p);
+  if (sol.solved && sol.input.fuel.block !== chosen.fuel.block) {
+    // Align fuel with solvable fuel envelope while keeping CG unbalanced
+    chosen.fuel = { ...sol.input.fuel };
+    res = evalWbInput(chosen, p);
+    if (res.status === 'PASS') {
+      fwdInp.fuel = { ...sol.input.fuel };
+      if (evalWbInput(fwdInp, p).status !== 'PASS') {
+        chosen = fwdInp;
+        res = evalWbInput(chosen, p);
+      }
+    }
+  }
+  return { acId, profile: p, input: chosen, initialRes: res, solution: sol, expectedBagKg: totalBagKg, expectedCargoKg: totalCargoKg };
+}
+
+// Pure trilingual briefing message builder for shift W&B flights (T08 R1 — tested by check_wb_shift.mjs)
+export function buildShiftWbMessage(built, flightInfo = {}) {
+  const acId = (built && built.acId) || (flightInfo && flightInfo.acType) || '';
+  const paxObj = (built && built.input && built.input.pax) || {};
+  const totalPax = Object.values(paxObj).reduce((s, v) => s + (Number(v) || 0), 0);
+  const ld = (flightInfo && flightInfo.load) || {};
+  const bagPcs = Number(ld.bagPcs) || 0;
+  const cargoKg = Number(ld.cargoKg) || 0;
+  const fltNo = (flightInfo && (flightInfo.flightNo || flightInfo.fltNo)) || '';
+  return {
+    ja: `📋 <strong>シフト任務 ${fltNo} (${acId})</strong>：旅客 ${totalPax}名・手荷物 ${bagPcs}個・貨物 ${cargoKg}kg。初期搭載は重心（CG）が不均衡です。貨物室・客室配分を調整してPASSさせてください。`,
+    vi: `📋 <strong>Nhiệm vụ ca ${fltNo} (${acId})</strong>: ${totalPax} khách · ${bagPcs} kiện hành lý · ${cargoKg} kg hàng. Tải ban đầu đang lệch CG — hãy tự phân bổ lại LIR/LMC rồi bấm Kiểm tra để đạt PASS!`,
+    en: `📋 <strong>Shift Flight ${fltNo} (${acId})</strong>: ${totalPax} pax · ${bagPcs} bags · ${cargoKg} kg cargo. Initial load is out of CG trim — rebalance holds/cabin and Verify to PASS.`
+  };
+}
+
+// T06c #3 + T08 H1/R1: Build a flight-specific unbalanced LIR/LMC load from shift rotation's real rot.load
+// so learner MUST actively redistribute pax/cargo to pass CG envelope (never auto-PASS on click).
+export function loadWbFromShiftFlight(flightInfo) {
+  const built = buildShiftWbInput(flightInfo);
+  const { acId, profile: p, input: inp } = built;
   wbState.aircraftId = acId;
   wbState.dow = p.dow;
   wbState.dowArm = p.dowArm;
   wbState.stdPaxWt = 75;
   wbState.simError = { unreportedAftKg: 0, unreportedFwdKg: 0 };
   wbState.activeFaultPreset = 'normal';
-
-  const inp = makeBalancedDefaultInput(p);
-  const ld = (flightInfo && flightInfo.load) || { pax: 150, bagPcs: 110, cargoKg: 1200, uld: [] };
-  const totalPax = ld.pax || 0;
-  const totalCargo = Math.round((ld.bagPcs || 0) * 14 + (ld.cargoKg || 0));
-
-  // Intentionally pack pax & cargo aft-heavy so initial CG violates AFT limit until learner balances it
-  if (p.paxZones && p.paxZones.length) {
-    let rem = totalPax;
-    for (let i = p.paxZones.length - 1; i >= 0; i--) {
-      const z = p.paxZones[i];
-      const put = i === 0 ? Math.min(z.maxPax, rem) : Math.min(z.maxPax, Math.round(rem * 0.72));
-      inp.pax[z.id] = put;
-      rem = Math.max(0, rem - put);
-    }
-  }
-  if (p.holds && p.holds.length) {
-    p.holds.forEach(h => { inp.holds[h.id] = 0; });
-    let remKg = Math.max(1800, totalCargo);
-    for (let i = p.holds.length - 1; i >= 0; i--) {
-      const h = p.holds[i];
-      const put = Math.min(h.maxKg, remKg);
-      inp.holds[h.id] = put;
-      remKg = Math.max(0, remKg - put);
-    }
-  }
-
   wbState.input = inp;
-  // Guarantee initial state is FAIL (unbalanced) so learner must adjust LIR/LMC
-  let check = calculateWeightAndBalance(getCurrentWbInputKg(), p);
-  if (check.status === 'PASS' && p.holds && p.holds.length >= 2) {
-    const fwd = p.holds[0];
-    const aft = p.holds[p.holds.length - 1];
-    inp.holds[fwd.id] = 0;
-    inp.holds[aft.id] = Math.min(aft.maxKg, (inp.holds[aft.id] || 0) + Math.round(aft.maxKg * 0.65));
-    if (p.paxZones && p.paxZones.length >= 2) {
-      const fz = p.paxZones[0];
-      const az = p.paxZones[p.paxZones.length - 1];
-      const mv = Math.min(inp.pax[fz.id] || 0, Math.max(0, az.maxPax - (inp.pax[az.id] || 0)));
-      inp.pax[fz.id] = (inp.pax[fz.id] || 0) - mv;
-      inp.pax[az.id] = (inp.pax[az.id] || 0) + mv;
-    }
-  }
 
   const acSel = document.getElementById('wb-aircraft');
   if (acSel) acSel.value = acId;
@@ -272,13 +459,10 @@ export function loadWbFromShiftFlight(flightInfo) {
 
   const solBox = document.getElementById('wb-solution-box');
   if (solBox) {
+    const msg = buildShiftWbMessage(built, flightInfo);
     solBox.style.display = 'block';
     solBox.className = 'alert alert-warn';
-    solBox.innerHTML = t(
-      `📋 <strong>シフト任務 ${flightInfo.flightNo || ''} (${acId})</strong>：旅客 ${totalPax}名・手荷物 ${ld.bagPcs || 0}個・貨物 ${ld.cargoKg || 0}kg。初期搭載は重心（CG）が不均衡です。貨物室・客室配分を調整してPASSさせてください。`,
-      `📋 <strong>Nhiệm vụ ca ${flightInfo.flightNo || ''} (${acId})</strong>: ${totalPax} khách · ${ld.bagPcs || 0} kiện hành lý · ${ld.cargoKg || 0} kg hàng. Tải ban đầu đang lệch CG — hãy tự phân bổ lại LIR/LMC rồi bấm Kiểm tra để đạt PASS!`,
-      `📋 <strong>Shift Flight ${flightInfo.flightNo || ''} (${acId})</strong>: ${totalPax} pax · ${ld.bagPcs || 0} bags · ${ld.cargoKg || 0} kg cargo. Initial load is out of CG trim — rebalance holds/cabin and Verify to PASS.`
-    );
+    solBox.innerHTML = t(msg.ja, msg.vi, msg.en);
   }
 }
 
