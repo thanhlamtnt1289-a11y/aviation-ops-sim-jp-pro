@@ -25,7 +25,8 @@ export const ULD_SIM_SPECS = {
     maxH: 163,
     tareKg: 110,
     maxGrossKg: 5102,
-    floorLimitKgM2: 1460,
+    floorLimitKgM2: 1465,
+    deckLimitId: 'WB_LD',
     dimsLabel: '318×244×163 cm (125×96×64 in)',
     acLabel: 'B777 / B787 / B767ER / A350 Lower Deck',
     noteJa: 'ロアデッキ96×125in主力パレット（最大5,102kg）。下部片側/上部機体曲面のコンター制限（高さ163cm）を厳守。',
@@ -48,7 +49,8 @@ export const ULD_SIM_SPECS = {
     maxH: 244,
     tareKg: 110,
     maxGrossKg: 6803,
-    floorLimitKgM2: 1950,
+    floorLimitKgM2: 1953,
+    deckLimitId: 'WB_MD_HEAVY',
     dimsLabel: '318×244×244 cm (125×96×96 in)',
     acLabel: 'B767F / B777F Freighter Main Deck',
     noteJa: '貨物専用機メインデッキ仕様PMC（最大6,803kg＝15,000lbs、高さ244cm、上部テーパー）。',
@@ -69,7 +71,8 @@ export const ULD_SIM_SPECS = {
     maxH: 163,
     tareKg: 100,
     maxGrossKg: 3175,
-    floorLimitKgM2: 1460,
+    floorLimitKgM2: 1465,
+    deckLimitId: 'WB_LD',
     dimsLabel: '318×153×163 cm (125×60.4×64 in)',
     acLabel: 'B787 / A380 (3,175kg) · B777 (2,449kg)',
     noteJa: 'ハーフ幅（153cm）パレット。幅が狭いため左右の偏荷重と長尺物のタイダウン固縛に特に注意！',
@@ -90,7 +93,8 @@ export const ULD_SIM_SPECS = {
     maxH: 299,
     tareKg: 500,
     maxGrossKg: 11339,
-    floorLimitKgM2: 1950,
+    floorLimitKgM2: 1953,
+    deckLimitId: 'WB_MD_HEAVY',
     dimsLabel: '606×244×299 cm (238.5×96×118 in)',
     acLabel: 'B777F / B747F Main Deck (Max 11,339 kg)',
     noteJa: '超大型20フィートパレット（自重500kg・最大11,339kg）。高さ195cmから上部胴体曲面に沿って299cmへ絞るコンター厳守！',
@@ -112,7 +116,8 @@ export const ULD_SIM_SPECS = {
     maxH: 163,
     tareKg: 100,
     maxGrossKg: 4676,
-    floorLimitKgM2: 1460,
+    floorLimitKgM2: 1465,
+    deckLimitId: 'WB_LD',
     dimsLabel: '318×224×163 cm (125×88×64 in)',
     acLabel: 'B777 / B787 Lower Deck (Max 4,676 kg)',
     noteJa: '標準88×125インチパレット（自重100kg、最大4,676kg）。',
@@ -135,7 +140,8 @@ export const ULD_SIM_SPECS = {
     extH: 163,
     tareKg: 71,
     maxGrossKg: 1587,
-    floorLimitKgM2: 980,
+    floorLimitKgM2: 976,
+    deckLimitId: 'WB_LD',
     dimsLabel: '底156×153 / 上幅200 × 高163 cm (Max 1,587 kg)',
     acLabel: 'B777 / B787 / B767 / A350 Lower Deck',
     noteJa: '標準LD-3コンテナ（自重71kg・最大1,587kg）。手積み中心で隙間なくレンガ積みし、最後にドア「クローズ・アンド・ロック」！',
@@ -157,7 +163,8 @@ export const ULD_SIM_SPECS = {
     extH: 114,
     tareKg: 95,
     maxGrossKg: 1134,
-    floorLimitKgM2: 980,
+    floorLimitKgM2: 976,
+    deckLimitId: 'NB_LD',
     dimsLabel: '底156×153 / 上幅241 × 低高114 cm (Max 1,134 kg)',
     acLabel: 'A320 (Max 7) / A321 (Max 10) Narrowbody',
     noteJa: 'A320/A321専用の低床コンテナ（外寸高さ114cm・内寸高さ約106cm・最大総重量1,134kg＝2,500lbs）。高さオーバー厳禁！',
@@ -256,6 +263,13 @@ export const AIRCRAFT_FLOOR_LIMITS = {
     en: 'Freighter Main Deck Heavy Zone (B777F): 1,953 kg/m² (400 lb/ft²)'
   }
 };
+
+// Effective floor limit = min(ULD deck limit, aircraft compartment floor limit) (T08 M2)
+export function getEffectiveFloorLimit(uld) {
+  if (!uld) return AIRCRAFT_FLOOR_LIMITS.WB_LD.limitKgM2;
+  const deck = AIRCRAFT_FLOOR_LIMITS[uld.deckLimitId];
+  return deck ? Math.min(uld.floorLimitKgM2, deck.limitKgM2) : uld.floorLimitKgM2;
+}
 
 // Shoring / Spreader sizes based on IATA ULDR §7 Load Spreading & Japan air cargo warehouse timber/plywood stock.
 // Self-weight estimated at ~600 kg/m³ structural spruce/plywood (training estimate — verify against carrier stock).
@@ -928,7 +942,7 @@ export function analyzeUldBuild(state = uldSimState) {
           cargoLCm: it.lCm,
           cargoWCm: it.wCm,
           spreaderId: sp.id,
-          floorLimitKgM2: uld.floorLimitKgM2,
+          floorLimitKgM2: getEffectiveFloorLimit(uld),
           uldUsableLCm: uld.usableL,
           uldUsableWCm: uld.usableW
         });
@@ -1044,13 +1058,14 @@ export function analyzeUldBuild(state = uldSimState) {
       en: `${overhangCount} item(s) protrude outside the ULD contour gauge (-${overhangCount * 22}pt)`
     });
   }
-  const floorExceeded = heavyWithoutSpreader > 0 || maxPeakFloorKgM2 > uld.floorLimitKgM2;
+  const effFloorLimit = getEffectiveFloorLimit(uld);
+  const floorExceeded = heavyWithoutSpreader > 0 || maxPeakFloorKgM2 > effFloorLimit;
   if (floorExceeded) {
     score -= 25;
     deductions.push({
-      ja: `床面強度違反 (FAIL): 最大面圧 ${maxPeakFloorKgM2} kg/m² > 上限 ${uld.floorLimitKgM2} kg/m²（適切なサイズのスプレッダーが必要です）(-25pt)`,
-      vi: `Vi phạm tải sàn (FAIL): Áp lực sàn ${maxPeakFloorKgM2} kg/m² > giới hạn ${uld.floorLimitKgM2} kg/m² (Cần chọn Spreader kích thước lớn hơn!) (-25đ)`,
-      en: `Floor load limit exceeded (FAIL): Peak ${maxPeakFloorKgM2} kg/m² > limit ${uld.floorLimitKgM2} kg/m² (Select a larger spreader board!) (-25pt)`
+      ja: `床面強度違反 (FAIL): 最大面圧 ${maxPeakFloorKgM2} kg/m² > 上限 ${effFloorLimit} kg/m²（適切なサイズのスプレッダーが必要です）(-25pt)`,
+      vi: `Vi phạm tải sàn (FAIL): Áp lực sàn ${maxPeakFloorKgM2} kg/m² > giới hạn ${effFloorLimit} kg/m² (Cần chọn Spreader kích thước lớn hơn!) (-25đ)`,
+      en: `Floor load limit exceeded (FAIL): Peak ${maxPeakFloorKgM2} kg/m² > limit ${effFloorLimit} kg/m² (Select a larger spreader board!) (-25pt)`
     });
   }
   if (maxEccPct > 18) {
@@ -1935,7 +1950,7 @@ function placeSelectedAt(xCm, zCm) {
       cargoLCm: dims.lCm,
       cargoWCm: dims.wCm,
       spreaderId: spObj.id,
-      floorLimitKgM2: uld.floorLimitKgM2,
+      floorLimitKgM2: getEffectiveFloorLimit(uld),
       uldUsableLCm: uld.usableL,
       uldUsableWCm: uld.usableW
     });
@@ -2191,7 +2206,8 @@ export function renderUldBuildupUI() {
     const dotTop = Math.max(8, Math.min(92, 50 + (rep.cgZCm / Math.max(1, uld.usableW * 0.5)) * 42));
     const cgOk = rep.maxEccPct <= 18;
     const wtOk = rep.grossKg <= uld.maxGrossKg;
-    const flOk = rep.maxPeakFloorKgM2 <= uld.floorLimitKgM2 && rep.heavyWithoutSpreader === 0;
+    const effFloorLimit = getEffectiveFloorLimit(uld);
+    const flOk = rep.maxPeakFloorKgM2 <= effFloorLimit && rep.heavyWithoutSpreader === 0;
 
     telEl.innerHTML = `
       <div class="uld-kpi-strip">
@@ -2206,7 +2222,7 @@ export function renderUldBuildupUI() {
         <div class="uld-kpi-box">
           <div style="font-size:11px;color:var(--text-muted);">${t('最大床面荷重 / 強度上限', 'Tải mặt sàn / Giới hạn', 'Floor Load / Limit')}</div>
           <div style="font-family:var(--font-mono);font-size:14px;font-weight:800;color:${flOk ? 'var(--ok)' : 'var(--danger)'};">
-            ${rep.maxPeakFloorKgM2} / ${uld.floorLimitKgM2} kg/m²
+            ${rep.maxPeakFloorKgM2} / ${effFloorLimit} kg/m²
           </div>
           <div style="font-size:10.5px;color:var(--text-secondary);">${t('補強板で面圧低減', 'Giảm áp nhờ Spreader', 'Reduced via Spreader')}</div>
         </div>
@@ -2324,7 +2340,7 @@ export function renderUldBuildupUI() {
               cargoLCm: Math.max(activeTpl.lCm, pal.lCm),
               cargoWCm: Math.max(activeTpl.wCm, pal.wCm),
               spreaderId: uldSimState.selectedSpreaderId,
-              floorLimitKgM2: uld.floorLimitKgM2,
+              floorLimitKgM2: getEffectiveFloorLimit(uld),
               uldUsableLCm: uld.usableL,
               uldUsableWCm: uld.usableW
             });

@@ -1116,9 +1116,9 @@ export const QUIZ_BANK = [
       expVi: 'Nổ phao trượt thoát hiểm ngoài ý muốn có thể hất văng nhân viên gây tử vong và làm hủy chuyến bay — luôn kiểm tra kỹ chế độ Disarmed trước khi chạm tay nắm cửa!',
       expEn: 'Inadvertent slide deployment can fatally injure ramp staff and ground the aircraft; always confirm Disarmed status before opening.' },
     { id: 'Q111', topic: 'cargo',
-      qJa: '底面90×80cm（0.72m²）・質量1,150kgのプレス金型をPMC（床面強度上限980kg/m²）へ直置きした場合の床面圧と対策は？',
-      qVi: 'Đặt trực tiếp khuôn thép 1.150 kg có đáy 90×80 cm (0,72 m²) lên mâm PMC (giới hạn sàn 980 kg/m²) sẽ gây áp lực bao nhiêu và cần xử lý thế nào?',
-      qEn: 'A 1,150 kg press die with a 90×80 cm (0.72 m²) base is placed directly on a PMC (980 kg/m² limit). What is its floor pressure and required action?',
+      qJa: '底面90×80cm（0.72m²）・質量1,150kgのプレス金型をワイドボディ下部貨物室PMC（訓練基準上限 976 kg/m²＝200 lb/ft²）へ直置きした場合の床面圧と対策は？',
+      qVi: 'Đặt trực tiếp khuôn thép 1.150 kg có đáy 90×80 cm (0,72 m²) lên mâm PMC khoang dưới thân rộng (giới hạn sàn tập huấn 976 kg/m² = 200 lb/ft²) sẽ gây áp lực bao nhiêu và cần xử lý thế nào?',
+      qEn: 'A 1,150 kg press die with a 90×80 cm (0.72 m²) base is placed directly on a widebody lower-deck PMC (976 kg/m² / 200 lb/ft² training ref. limit). What is its floor pressure and required action?',
       optsJa: [
         '約1,597kg/m²で上限超過のため補強板スプレッダーが必須',
         '約828kg/m²で許容範囲内のためスプレッダーなしで搭載可能',
@@ -1138,9 +1138,9 @@ export const QUIZ_BANK = [
         'About 1,150 kg/m² — acceptable if total ULD gross is legal'
       ],
       ans: 0,
-      expJa: '1,150 ÷ 0.72 = 1,597.2 kg/m² > 980 kg/m²。総重量が上限内でも床面圧（面積荷重）を超えると機体床を損傷するため、スプレッダーで接地面積を拡大します。',
-      expVi: '1.150 ÷ 0,72 = 1.597,2 kg/m² > 980 kg/m². Dù tổng khối lượng chưa quá Max Gross, vượt áp lực mặt sàn vẫn làm biến dạng sàn tàu bay nên bắt buộc dùng Spreader.',
-      expEn: '1,150 ÷ 0.72 = 1,597.2 kg/m² > 980 kg/m². Area floor load limits must be met independently of ULD max gross weight using a spreader board.' },
+      expJa: '1,150 ÷ 0.72 = 1,597.2 kg/m² > 976 kg/m²（200 lb/ft²、Boeing WBM / IATA ULDR 訓練基準値）。総重量が上限内でも床面圧を超えると機体床を損傷するため、スプレッダーで接地面積を拡大します。',
+      expVi: '1.150 ÷ 0,72 = 1.597,2 kg/m² > 976 kg/m² (200 lb/ft², giá trị tập huấn theo Boeing WBM / IATA ULDR). Dù chưa quá Max Gross, vượt áp lực mặt sàn vẫn gây hỏng sàn tàu bay nên bắt buộc dùng Spreader.',
+      expEn: '1,150 ÷ 0.72 = 1,597.2 kg/m² > 976 kg/m² (200 lb/ft², Boeing WBM / IATA ULDR training ref.). Area floor load limits must be met independently of ULD max gross weight using a spreader board.' },
     { id: 'Q112', topic: 'cargo',
       qJa: 'スプレッダー（補強板）を使用して床面圧を計算する際、分子（総質量）に含めるべき正しい項目は？',
       qVi: 'Khi tính áp lực mặt sàn có sử dụng tấm phân tải Spreader, tử số (tổng khối lượng) phải bao gồm những thành phần nào?',
@@ -1173,26 +1173,26 @@ export const QUIZ_BANK = [
       qEn: 'If a 1,150 kg die rests on a 150×120 cm spreader (1.80 m², 28 kg self-weight), what is the resulting floor pressure?',
       optsJa: [
         '約 639 kg/m²（スプレッダー自重28kgを除外して算出した面圧）',
-        '約 980 kg/m²（ワイドボディ下部貨物室の標準上限と完全一致）',
+        '約 976 kg/m²（ワイドボディ下部貨物室の標準上限と完全一致）',
         '約 654 kg/m²（総質量 1,178 kg ÷ 1.80 m²）',
         '約 1,178 kg/m²（面積1.80m²で割らず総重量をそのまま表示）'
       ],
       optsVi: [
         'Khoảng 639 kg/m² (bỏ qua 28 kg tự trọng của tấm phân tải)',
-        'Khoảng 980 kg/m² (bằng đúng giới hạn sàn khoang dưới thân rộng)',
+        'Khoảng 976 kg/m² (bằng đúng giới hạn sàn khoang dưới thân rộng)',
         'Khoảng 654 kg/m² (lấy tổng 1.178 kg chia cho 1,80 m²)',
         'Khoảng 1.178 kg/m² (lấy tổng khối lượng mà không chia diện tích)'
       ],
       optsEn: [
         'About 639 kg/m² (excluding the 28 kg spreader board self-weight)',
-        'About 980 kg/m² (matching the widebody lower-deck floor limit)',
+        'About 976 kg/m² (matching the widebody lower-deck floor limit)',
         'About 654 kg/m² (total 1,178 kg divided by 1.80 m² area)',
         'About 1,178 kg/m² (total mass without dividing by contact area)'
       ],
       ans: 2,
-      expJa: '(1,150 + 28) ÷ 1.80 = 654.4 kg/m²となり、PMC下部貨物室の上限980kg/m²（ワイドボディ基準976kg/m²）を安全にクリアします。',
-      expVi: '(1.150 + 28) ÷ 1,80 = 654,4 kg/m², đạt chuẩn an toàn dưới giới hạn 980 kg/m² của PMC (và 976 kg/m² của khoang dưới thân rộng).',
-      expEn: '(1,150 + 28) ÷ 1.80 = 654.4 kg/m², safely below the 980 kg/m² PMC limit and 976 kg/m² widebody lower-deck limit.' },
+      expJa: '(1,150 + 28) ÷ 1.80 = 654.4 kg/m²となり、ワイドボディ下部貨物室の上限 976 kg/m²（200 lb/ft²・訓練基準値）を安全にクリアします。',
+      expVi: '(1.150 + 28) ÷ 1,80 = 654,4 kg/m², đạt chuẩn an toàn dưới giới hạn 976 kg/m² (200 lb/ft², giá trị tập huấn) của khoang dưới thân rộng.',
+      expEn: '(1,150 + 28) ÷ 1.80 = 654.4 kg/m², safely below the 976 kg/m² (200 lb/ft², training ref.) widebody lower-deck floor limit.' },
     { id: 'Q114', topic: 'cargo',
       qJa: '244×150cmの特大スプレッダーを選んだが、使用するULDの有効床面幅が140cmしかない場合の正しい対応は？',
       qVi: 'Bạn chọn tấm Spreader cỡ đại 244×150 cm nhưng bề rộng hữu dụng của ULD chỉ có 140 cm. Cách xử lý đúng là gì?',
