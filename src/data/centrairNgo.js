@@ -813,7 +813,7 @@ export const NGO_DRIVING_QUIZ = [
     expEn: 'Service Lanes allow drivers to cross aircraft paths to remote stands (#200–500) without ATC radio, strictly under self-responsibility and vehicle-only rules.'
   },
   {
-    id: 'NGO35', topic: 'ngo_driving', visual: 'ngo_blast_100m',
+    id: 'NGO35', topic: 'ngo_driving', src: 'J03-6', visual: 'ngo_blast_100m',
     qJa: 'サービスレーン入口の前方航空機優先標識で停止中、航空機が通過した後どれくらい離れてから横断すべきですか？',
     qVi: 'Khi dừng trước biển ưu tiên tàu bay ở đầu Service Lane, sau khi máy bay chạy qua phải đợi cách ít nhất bao xa mới được băng qua?',
     qEn: 'After an aircraft passes in front of a Service Lane stop line, what minimum distance must you wait behind it before crossing?',
