@@ -465,3 +465,38 @@ traffic peak: 30 sim-min, 1800 samples · avg moving vehicles 46.4, moving aircr
 ✓ NGO traffic OK
 === ALL CHECKS PASSED ===
 ```
+
+## 15. Claude review — vòng 3 (PR #27 @ `57a18c7`)
+
+**Kết luận: đạt khung 30 phút, nhưng chạy lâu thì sân bay ĐÓNG BĂNG. Chưa duyệt.**
+
+### Claude đo (Node, seed 1)
+
+- **Đạt:**
+  - `check_all.sh` 12/12;
+  - peak 30 phút: 46,4 xe, 5,0 máy bay đang chạy, 10 chuyến đến, 7 chuyến đi;
+  - normal 30 phút: PASS;
+  - kết quả Node và jsc khớp nhau.
+- **Lỗi khi chạy lâu** (app thật chạy liên tục, không dừng ở phút 30):
+  - **normal, mô phỏng 6 giờ:** từ khoảng **phút 60**, có 4 máy bay kẹt ở `hold` và **không còn gì chuyển động đến hết 6 giờ**. Mọi số đo từ phút 60 đến phút 330 đều đứng yên: 0 máy bay đang chạy, 0 chuyến đến, 0 chuyến đi.
+  - **peak 60 phút:** sau phút 30, **18 xe** (stairs, belt, loader, catering, pushback…) kẹt ở `wait` vĩnh viễn; trung bình máy bay đang chạy tụt còn 3,7.
+  - **normal 120 phút:** 4 máy bay (AC_A6, A8, A9, A10) đứng `hold` khoảng 76 phút; chỉ 7 chuyến đến.
+
+  Tức là sim mới được chỉnh để qua đúng khung 30 phút của checker; sau đó vẫn kẹt cứng.
+
+### Phải sửa
+
+- **S9. Sân bay chạy mãi, không đóng băng.**
+  - Hết lịch `DAY1` thì tiếp tục `DAY2 → DAY3 → DAY1…` (lặp vòng ngày), giữ đúng mật độ `level`.
+  - Phải tìm và sửa **gốc** của việc kẹt ở `hold`. Rất có thể là vòng chờ khóa chéo giữa hàng chờ holding point, đặt chỗ một chiều và đường băng. Phải có cơ chế phát hiện vòng chờ và gỡ:
+    - máy bay chờ đường băng không được giữ khóa đoạn taxilane phía sau;
+    - quá thời hạn thì nhả khóa và xếp lại hàng.
+  - Xe: không xe nào chờ quá 5 phút ở **bất kỳ** thời điểm nào của phiên. Xe xong việc phải về bãi rồi biến mất, không đứng chờ chỗ đỗ.
+- **Cổng mới:**
+  - `check_ngo_traffic.mjs` (Claude đã cập nhật) kiểm tra thêm **mọi cửa sổ 30 phút** (bắt đầu từ phút 10, trượt 15 phút): mỗi cửa sổ phải có ≥ một nửa định mức chuyến đến và chuyến đi. Sân bay đóng băng sẽ bị bắt ngay. Claude đã chạy trên PR này: normal 120 phút báo `airport froze … between minute 55 and 85`.
+  - `check_all.sh` bước `[12/12]` đổi thành **`check_ngo_traffic.mjs 120 peak`** (Node khoảng 40 s).
+  - Trong PR, dán thêm output của `180 peak` và `180 normal` (cả hai PASS).
+
+## 16. Báo cáo vòng 4 của Antigravity
+
+_(Antigravity điền.)_

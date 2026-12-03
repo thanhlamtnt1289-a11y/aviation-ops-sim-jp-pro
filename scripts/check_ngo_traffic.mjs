@@ -6,7 +6,8 @@
 // state for vehicles: 'drive'|'wait'|'servicing'|'parked'
 // T11 round 2 (lifecycle, after Claude's review of PR #27): in MIN sim-minutes the airport must actually WORK —
 //   • arrivals complete  landing → … → parked on a stand, departures complete  parked → pushback → … → takeoff
-//     (peak ≥ 4 + 4, normal ≥ 2 + 2 per 30 min, scaled by MIN)
+//     (peak ≥ 4 + 4, normal ≥ 2 + 2 per 30 min, scaled by MIN) — and the airport never freezes: EVERY 30-min window
+//     (after the first 10 min) has ≥ half of that (round 3: Claude found a permanent freeze after ~60 min)
 //   • no deadlock: no aircraft stopped in taxi/hold > 6 min, no vehicle in 'wait' > 5 min
 //   • no teleport: an agent moves ≤ max(speed)·dt + 0.5 m per step; aircraft appear only in 'landing' and vanish only
 //     after 'takeoff'; vehicles appear / vanish only standing still in a dolly pool or at a road end
@@ -63,6 +64,7 @@ const NEED = LEVEL === 'peak' ? 4 : LEVEL === 'normal' ? 2 : 0;
 const roadEnds = NGO_ROADS.flatMap(r => r.cl);
 const nearRoadEnd = (x, z) => roadEnds.some(([ex, ez]) => Math.hypot(x - ex, z - ez) < 6);
 const inPool = (x, z) => NGO_DOLLY_POOLS.some(p => inBox(x, z, p, 0.5));
+const EV = { arr: [], dep: [] };
 const L = { prev: new Map(), seq: new Map(), stopT: new Map(), waitT: new Map(), parkT: new Map(), pushT: new Map(), svc: new Map(), arrived: new Set() };
 const angDiff = (a, b) => { const d = Math.abs(((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d; };
 function lifeStep(t, A) {
@@ -81,7 +83,9 @@ function lifeStep(t, A) {
         if (Math.min(fw, bw) > 25 * Math.PI / 180) bad('side' + a.kind + a.type + a.state, `${a.kind} ${a.type} (${a.state}) moves ${(Math.min(fw, bw) * 57.3).toFixed(0)}° off its yaw — sliding sideways`); }
     }
     // state sequence
-    const sq = L.seq.get(a.id) || []; if (sq[sq.length - 1] !== a.state) { sq.push(a.state); L.seq.set(a.id, sq); }
+    const sq = L.seq.get(a.id) || []; if (sq[sq.length - 1] !== a.state) { sq.push(a.state); L.seq.set(a.id, sq);
+      if (a.kind === 'aircraft' && a.state === 'parked' && sq.includes('landing')) EV.arr.push(t);
+      if (a.kind === 'aircraft' && a.state === 'takeoff' && sq.includes('pushback')) EV.dep.push(t); }
     if (a.kind === 'aircraft') {
       const stopped = a.speed < 0.3 && (a.state === 'taxi' || a.state === 'hold');
       if (stopped) { const t0 = L.stopT.get(a.id) ?? t; L.stopT.set(a.id, t0); if (t - t0 > 360) bad('dead' + a.id, `aircraft ${a.id} stopped in ${a.state} for > 6 min (deadlock)`); } else L.stopT.delete(a.id);
@@ -151,6 +155,13 @@ const arrivals = seqs.filter(([, sq]) => hasOrder(sq, 'landing', 'rollout', 'tax
 const departures = seqs.filter(([, sq]) => hasOrder(sq, 'parked', 'pushback', 'taxi', 'takeoff')).length;
 if (NEED && arrivals < scaleN(NEED)) bad('arr', `only ${arrivals} complete arrival(s) landing → rollout → taxi → parked in ${MIN} min (need ≥ ${scaleN(NEED)})`);
 if (NEED && departures < scaleN(NEED)) bad('dep', `only ${departures} complete departure(s) parked → pushback → taxi → takeoff in ${MIN} min (need ≥ ${scaleN(NEED)})`);
+if (NEED && MIN >= 40) {                 // liveness in every 30-min window (no freeze later in the run)
+  const half = Math.ceil(NEED / 2);
+  for (let w0 = 600; w0 + 1800 <= MIN * 60 + 1e-6; w0 += 900) {
+    const na = EV.arr.filter(t => t >= w0 && t < w0 + 1800).length, nd = EV.dep.filter(t => t >= w0 && t < w0 + 1800).length;
+    if (na < half || nd < half) bad('freeze' + w0, `airport froze: only ${na} arrival(s) / ${nd} departure(s) between minute ${w0 / 60} and ${(w0 + 1800) / 60} (need ≥ ${half} each)`);
+  }
+}
 for (const [id, pk] of L.parkT) {
   const m = L.svc.get(pk.stand); if (!m) { bad('nosvc' + pk.stand, `stand ${pk.stand}: arrival ${id} parked but no service vehicle came`); continue; }
   const vs = [...m.values()].filter(v => v.last >= pk.t);
