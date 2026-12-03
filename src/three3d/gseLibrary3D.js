@@ -237,8 +237,8 @@ function makeKit(g) {
         kit.box(0.03, h * 0.44, d * 0.7, blk, s * so, h * 0.68, 0.04, cg);
         kit.box(0.03, h * 0.36, d * 0.6, GSE_MAT.glass(), s * (so + 0.012), h * 0.69, 0.04, cg);
         // mirror on an arm
-        kit.box(0.26, 0.03, 0.03, blk, s * (so + 0.12), h * 0.72, d / 2 - 0.08, cg);
-        kit.box(0.05, 0.26, 0.16, GSE_MAT.mirror(), s * (so + 0.26), h * 0.7, d / 2 - 0.08, cg);
+        kit.box(0.14, 0.03, 0.03, blk, s * (so + 0.06), h * 0.72, d / 2 - 0.08, cg);
+        kit.box(0.05, 0.24, 0.14, GSE_MAT.mirror(), s * (so + 0.13), h * 0.7, d / 2 - 0.08, cg);
         // amber side marker
         kit.box(0.02, 0.06, 0.12, GSE_MAT.marker(), s * (so + 0.006), 0.42, d / 2 - 0.14, cg);
         // door logo + fleet number decal
@@ -585,16 +585,25 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
     g.userData.fuelHookups = fuelHookups;
     g.userData.dockDeckY = Math.max(1.6, wingY - 1.25);
   } else if (kind === 'gpu') {
-    // Mobile GPU (AC 115V / 400Hz)
-    k.chassis(1.7, 3.1, 0.5);
-    k.rbox(1.72, 1.15, 3.05, M.color(GSE_PALETTE.gpuYellow, 0.2, 0.42), 0, 1.15, 0, 0.1);
-    k.box(1.74, 0.14, 3.07, M.accent(), 0, 0.68, 0);
-    for (let i = -3; i <= 3; i++) k.box(0.02, 0.5, 0.06, M.chassis(), 0.87, 1.2, i * 0.35); // louvres
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), mat('basic', 0x22c55e));
-    led.position.set(0, 1.78, 1.1);
+    // Mobile GPU (AC 115V / 400Hz) — 3.2 × 1.7 × 1.7 m (T12 M)
+    k.chassis(1.66, 2.35, 0.42, -0.35);
+    k.rbox(1.68, 1.02, 2.32, M.color(GSE_PALETTE.gpuYellow, 0.2, 0.42), 0, 1.02, -0.35, 0.08);
+    k.box(1.70, 0.14, 2.34, M.accent(), 0, 0.62, -0.35);
+    // Side cooling louvres & control panel
+    for (let i = -2; i <= 2; i++) k.box(0.03, 0.44, 0.06, M.chassis(), 0.85, 1.08, -0.35 + i * 0.34);
+    k.box(0.04, 0.42, 0.65, M.chassis(), -0.85, 1.06, 0.2);
+    // Coiled orange power cable on side rack
+    [-0.2, -0.55].forEach(cz => {
+      const coil = k.cyl(0.24, 0.24, 0.12, M.color(0xf97316, 0.15, 0.65), -0.82, 0.96, cz, g, 12);
+      coil.rotation.z = Math.PI / 2;
+    });
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), mat('basic', 0x22c55e));
+    led.position.set(0, 1.58, 0.55);
     g.add(led);
-    k.beacon(0, 1.74, -1.0);
-    k.box(0.08, 0.08, 0.9, M.chassis(), 0, 0.5, 1.95); // tow bar
+    k.beacon(0, 1.54, -1.1);
+    // Front tow bar + hitch eye (z = +0.80 .. +1.68 -> total L = 3.20 m)
+    k.box(0.08, 0.08, 0.82, M.chassis(), 0, 0.42, 1.22);
+    k.cyl(0.09, 0.09, 0.08, M.safety(), 0, 0.42, 1.60, g, 10);
     const cableGrp = new THREE.Group();
     cableGrp.visible = false;
     const c1 = k.box(0.1, 0.1, 3.1, M.color(0xf97316, 0.1, 0.7), 0, 0.18, 2.25, cableGrp);
@@ -602,7 +611,7 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
     const c2 = k.box(0.1, 1.35, 0.1, M.color(0xf97316, 0.1, 0.7), 0, 0.92, 3.65, cableGrp);
     c2.rotation.x = 0.15;
     g.add(cableGrp);
-    k.wheels(0.86, [-1.0, 1.0], 0.32, 0.22);
+    k.wheels(0.76, [-1.05, 0.35], 0.28, 0.18);
     g.userData.cableGrp = cableGrp;
     g.userData.led = led;
   } else if (kind === 'lav' || kind === 'water') {
@@ -667,16 +676,32 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
     g.add(tt);
     g.userData.tt = tt;
   } else if (kind === 'uld_dolly') {
-    // ULD dolly (コンテナドーリー) with roller deck + side stops
-    const code = extra.uldCode || 'AKE';
+    // ULD dolly (コンテナドーリー) — T12 M: AKE 3.2×1.7×0.5 m, PMC 3.6×2.6×0.5 m (roller deck + side stops + 1.5 m drawbar + 4 wheels)
+    const code = extra.type || extra.uldCode || 'AKE';
     const isPallet = code === 'PMC' || code === 'PAG';
-    const dw = isPallet ? 2.6 : 2.2, dl = isPallet ? 3.4 : 2.0;
-    k.box(dw, 0.12, dl, M.steel(), 0, 0.52, 0);
-    k.box(dw + 0.04, 0.16, dl + 0.04, M.chassis(), 0, 0.4, 0);
-    [-1, 1].forEach(s => k.box(0.06, 0.18, dl, M.safety(), s * dw / 2, 0.65, 0));
-    k.box(0.08, 0.08, 1.2, M.chassis(), 0, 0.42, dl / 2 + 0.6); // drawbar
-    k.wheels(dw / 2 - 0.15, [-dl / 2 + 0.35, dl / 2 - 0.35], 0.22, 0.14);
-    g.userData.uld = k.uld(code, g, 0, 0.58, 0);
+    const dw = isPallet ? 2.6 : 1.7;
+    const dl = isPallet ? 2.1 : 1.7; // deck + 1.5 m drawbar = 3.6 m (PMC) / 3.2 m (AKE)
+    const deckY = 0.44;
+    k.box(dw - 0.06, 0.10, dl, M.chassis(), 0, deckY - 0.08, -0.75);
+    k.box(dw - 0.10, 0.05, dl - 0.08, M.steel(), 0, deckY, -0.75);
+    // Steel rollers across the deck
+    for (let rz = -dl * 0.4; rz <= dl * 0.4; rz += 0.38) {
+      const rol = k.cyl(0.032, 0.032, dw - 0.22, M.steel(), 0, deckY + 0.035, -0.75 + rz, g, 8);
+      rol.rotation.z = Math.PI / 2;
+    }
+    // Safety-yellow side stops & end stops (flush at 0.50 m)
+    [-1, 1].forEach(s => k.box(0.06, 0.08, dl, M.safety(), s * (dw * 0.5 - 0.03), deckY + 0.02, -0.75));
+    k.box(dw - 0.06, 0.08, 0.06, M.safety(), 0, deckY + 0.02, -0.75 - dl * 0.5 + 0.03);
+    // 1.5 m A-frame drawbar + hitch ring at +Z
+    const dbStartZ = -0.75 + dl * 0.5;
+    k.box(0.08, 0.07, 1.46, M.chassis(), 0, 0.36, dbStartZ + 0.73);
+    k.cyl(0.07, 0.07, 0.06, M.safety(), 0, 0.36, dbStartZ + 1.46, g, 10);
+    // Rear pintle hitch for 3+3 coupling
+    k.box(0.14, 0.08, 0.12, M.chassis(), 0, 0.36, -0.75 - dl * 0.5 - 0.04);
+    k.wheels(dw * 0.5 - 0.16, [-0.75 - dl * 0.34, -0.75 + dl * 0.34], 0.19, 0.13);
+    if (extra.uldCode || extra.loaded) {
+      g.userData.uld = k.uld(code, g, 0, deckY + 0.06, -0.75);
+    }
   } else if (kind === 'tug') {
     // Conventional pushback tractor (トーイングトラクター) + towbar
     k.chassis(3.0, 5.8, 0.5);
@@ -697,27 +722,62 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
     g.userData.towbar = towbar;
     g.userData.beacon = beacon;
   } else if (kind === 'ramp_bus') {
-    // Apron bus (ランプバス) — low-floor, glass sides, same fleet livery
+    // Apron bus (ランプバス) — T12 M: 13.5 × 3.0 × 3.0 m low-floor, large glass, 3 double doors per side, beacon
     const accent = extra.accent ? M.color(extra.accent, 0.25, 0.38) : M.accent();
-    k.chassis(2.7, 11.6, 0.4);
-    k.rbox(2.85, 2.7, 11.8, M.body(), 0, 1.75, 0, 0.3);
-    k.box(2.88, 1.05, 10.6, M.glass(), 0, 2.15, 0);
-    k.box(2.9, 0.42, 11.82, accent, 0, 0.62, 0);
-    [-1, 1].forEach(s => [-3.2, 0.4, 3.6].forEach(dz => k.box(0.05, 2.1, 1.3, M.color(0x334155, 0.3, 0.5), s * 1.44, 1.35, dz)));
-    k.beacon(0, 3.12, 4.2);
-    k.wheels(1.24, [-4.2, 4.2], 0.48, 0.32);
+    k.chassis(2.86, 13.2, 0.34);
+    k.rbox(2.96, 2.38, 13.46, M.body(), 0, 1.56, 0, 0.22);
+    // Large panoramic side windows + front/rear windshields
+    k.box(2.99, 1.05, 11.8, M.glass(), 0, 1.98, 0);
+    k.box(2.58, 1.25, 0.06, M.glass(), 0, 1.92, 6.72);
+    k.box(2.48, 0.95, 0.06, M.glass(), 0, 2.02, -6.72);
+    // Handling livery belt stripe
+    k.box(3.0, 0.38, 13.48, accent, 0, 0.64, 0);
+    // 3 double doors on BOTH sides (6 double doors total)
+    [-1, 1].forEach(s => [-3.8, 0.0, 3.8].forEach(dz => {
+      k.box(0.04, 2.05, 1.48, M.chassis(), s * 1.485, 1.38, dz);
+      k.box(0.05, 1.85, 0.64, M.glass(), s * 1.49, 1.42, dz - 0.35);
+      k.box(0.05, 1.85, 0.64, M.glass(), s * 1.49, 1.42, dz + 0.35);
+    }));
+    // Roof HVAC pods + amber beacon (total H = 3.00 m)
+    k.rbox(1.9, 0.22, 2.8, M.bodyShade(), 0, 2.84, -1.2, 0.06);
+    k.rbox(1.9, 0.22, 2.2, M.bodyShade(), 0, 2.84, 2.6, 0.06);
+    k.beacon(0, 2.78, 5.2);
+    // Headlamps & taillamps
+    [-1.08, 1.08].forEach(x => {
+      k.box(0.32, 0.16, 0.06, M.headLamp(), x, 0.72, 6.73);
+      k.box(0.32, 0.18, 0.06, M.tailLamp(), x, 0.82, -6.73);
+    });
+    k.wheels(1.34, [-4.3, 4.3], 0.44, 0.28);
   } else if (kind === 'patrol_suv') {
-    // Airport operations patrol car (黄パト)
-    k.chassis(1.95, 4.6, 0.42);
-    k.rbox(2.0, 0.85, 4.6, M.color(0xfacc15, 0.3, 0.35), 0, 0.85, 0, 0.18);
-    k.rbox(1.86, 0.72, 2.5, M.color(0xfde047, 0.3, 0.35), 0, 1.6, -0.2, 0.18);
-    k.box(1.88, 0.5, 2.3, M.glass(), 0, 1.62, -0.2);
-    k.box(2.02, 0.16, 4.62, M.body(), 0, 0.86, 0);
-    const bar = new THREE.Mesh(boxGeo(1.3, 0.2, 0.36), mat('basic', GSE_PALETTE.beacon));
-    bar.position.set(0, 2.08, -0.1);
+    // Airport operations patrol / follow-me SUV (黄パト) — T12 M: 4.7 × 1.8 × 1.9 m
+    k.chassis(1.72, 4.55, 0.38);
+    k.rbox(1.78, 0.74, 4.66, M.color(0xfacc15, 0.25, 0.35), 0, 0.78, 0, 0.14);
+    k.rbox(1.66, 0.62, 2.55, M.color(0xfde047, 0.25, 0.35), 0, 1.40, -0.25, 0.14);
+    k.box(1.69, 0.44, 2.25, M.glass(), 0, 1.42, -0.25);
+    k.box(1.54, 0.46, 0.06, M.glass(), 0, 1.40, 1.02);
+    k.box(1.80, 0.16, 4.68, M.body(), 0, 0.78, 0);
+    // Front grille + bumpers + lamps
+    k.box(1.2, 0.26, 0.08, M.chassis(), 0, 0.68, 2.33);
+    [-0.64, 0.64].forEach(x => {
+      k.box(0.24, 0.14, 0.06, M.headLamp(), x, 0.76, 2.33);
+      k.box(0.24, 0.14, 0.06, M.tailLamp(), x, 0.78, -2.33);
+    });
+    // Amber roof lightbar + FOLLOW ME / PATROL LED board (total H = 1.90 m)
+    const bar = new THREE.Mesh(boxGeo(1.18, 0.14, 0.28), mat('lamp', GSE_PALETTE.beacon, { opacity: 1.6 }));
+    bar.position.set(0, 1.79, 0.05);
     g.add(bar);
     g.userData.beacon = bar;
-    k.wheels(0.92, [-1.45, 1.45], 0.36, 0.24);
+    const fmTex = canvasTex('followme_sign', 256, 64, (x, w, h) => {
+      x.fillStyle = '#0f172a'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#facc15'; x.font = '800 32px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('FOLLOW ME', w / 2, h / 2);
+    });
+    k.box(1.06, 0.20, 0.08, M.chassis(), 0, 1.80, -0.52);
+    if (fmTex) {
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.18), mat('tex', 0xffffff, { map: fmTex }));
+      pl.position.set(0, 1.80, -0.57); pl.rotation.y = Math.PI; g.add(pl);
+    }
+    k.wheels(0.80, [-1.42, 1.42], 0.34, 0.22);
   } else if (kind === 'deice') {
     // De-icing truck (デアイシング車) with boom basket
     k.chassis(2.6, 7.4, 0.6);
@@ -742,28 +802,166 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
     g.userData.basket = basket;
     k.wheels(1.2, [-2.4, 2.3], 0.5, 0.34);
   } else if (kind === 'forklift') {
-    // Warehouse forklift (フォークリフト)
-    k.rbox(1.2, 1.0, 2.3, M.color(0xf59e0b, 0.25, 0.4), 0, 0.85, 0, 0.12);
-    k.box(1.22, 0.3, 0.6, M.chassis(), 0, 0.75, -1.0); // counterweight
-    [-0.5, 0.5].forEach(x => k.box(0.06, 2.1, 0.06, M.chassis(), x, 1.6, 0.55)); // overhead guard
-    k.box(1.1, 0.06, 1.2, M.chassis(), 0, 2.65, 0.0);
-    [-0.32, 0.32].forEach(x => k.box(0.1, 2.6, 0.1, M.chassis(), x, 1.3, 1.25)); // mast
-    [-0.3, 0.3].forEach(x => k.box(0.12, 0.05, 1.2, M.steel(), x, 0.2, 1.9)); // forks
-    k.beacon(0, 2.68, -0.4);
-    k.wheels(0.5, [-0.75, 0.75], 0.3, 0.2);
+    // Warehouse forklift (フォークリフト) — T12 M: 3.4 × 1.2 × 2.3 m
+    k.rbox(1.18, 0.78, 2.1, M.color(0xf59e0b, 0.25, 0.4), 0, 0.66, -0.55, 0.1);
+    k.rbox(1.20, 0.62, 0.56, M.chassis(), 0, 0.68, -1.42, 0.08); // heavy counterweight
+    // Operator seat + steering column + 4-post overhead guard (ROPS, H = 2.15 m)
+    k.box(0.46, 0.12, 0.44, M.rubber(), 0, 1.12, -0.78);
+    k.box(0.46, 0.44, 0.10, M.rubber(), 0, 1.38, -0.96);
+    [[-0.48, -1.02], [0.48, -1.02], [-0.48, 0.18], [0.48, 0.18]].forEach(([x, z]) => {
+      k.box(0.055, 1.15, 0.055, M.chassis(), x, 1.56, z);
+    });
+    k.box(1.06, 0.06, 1.28, M.chassis(), 0, 2.14, -0.42);
+    k.beacon(0, 2.16, -0.82); // total H = 2.30 m
+    // Dual-stage lifting mast + backrest carriage + 2 steel forks (z = +0.58 .. +1.68 -> total L = 3.40 m)
+    [-0.28, 0.28].forEach(x => k.box(0.09, 2.10, 0.11, M.chassis(), x, 1.18, 0.56));
+    k.box(0.68, 0.10, 0.08, M.chassis(), 0, 2.18, 0.56);
+    k.box(0.92, 0.46, 0.07, M.safety(), 0, 0.44, 0.65);
+    [-0.28, 0.28].forEach(x => k.box(0.11, 0.05, 1.05, M.steel(), x, 0.16, 1.18));
+    k.wheels(0.49, [-1.15, 0.22], 0.27, 0.18);
   } else if (kind === 'cargo_truck') {
-    // 10t box truck at warehouse truck dock (10トン車)
-    k.chassis(2.45, 11.8, 0.7);
-    k.cab(2.45, 2.1, 2.3, 0, 0.9, 4.6, { beacon: false });
-    k.rbox(2.5, 2.6, 8.6, M.bodyShade(), 0, 2.25, -1.4, 0.06);
-    k.box(2.52, 0.18, 8.62, M.accent(), 0, 1.05, -1.4);
-    k.wheels(1.12, [-4.4, -3.2, 3.9], 0.5, 0.34);
+    // 4t box cargo truck (4トン車) — T12 M: 7.5 × 2.2 × 3.2 m (cab + box + dual rear wheels + rear door)
+    k.chassis(2.04, 7.35, 0.62);
+    k.cab(1.84, 1.85, 1.85, 0, 0.80, 2.75, { beacon: false });
+    // Insulated cargo box (5.15 × 2.20 × 2.28 -> top at y = 3.20 m)
+    k.rbox(2.18, 2.28, 5.18, M.bodyShade(), 0, 2.06, -1.06, 0.05);
+    k.box(2.20, 0.18, 5.20, M.accent(), 0, 1.12, -1.06);
+    // Rear double cargo door frame + locking bars + rear bumper
+    k.box(2.02, 2.06, 0.05, M.steel(), 0, 2.04, -3.66);
+    [-0.08, 0.08].forEach(x => k.box(0.03, 2.0, 0.06, M.chassis(), x, 2.04, -3.68));
+    k.box(2.08, 0.18, 0.16, M.chassis(), 0, 0.56, -3.68);
+    // Side underrun guards
+    [-1.00, 1.00].forEach(x => k.box(0.05, 0.24, 2.6, M.chassis(), x, 0.48, 0.1));
+    // Front single wheels + dual rear wheels
+    k.wheels(0.95, [2.45], 0.42, 0.24);
+    k.wheels(0.84, [-2.25], 0.42, 0.20);
+    k.wheels(1.01, [-2.25], 0.42, 0.20);
+  } else if (kind === 'semi') {
+    // Articulated cargo semi-truck (tractor + air-cargo semi-trailer) — T12 M: 16.5 × 2.5 × 3.7 m (<= 3.8 m tunnel/PBB limit!)
+    // Tractor unit at +Z (z = +3.1 .. +8.25)
+    k.chassis(2.32, 5.1, 0.68, 5.65);
+    k.cab(2.16, 2.32, 2.35, 0, 0.92, 7.05, { beacon: false });
+    k.box(2.16, 0.55, 1.1, M.body(), 0, 3.36, 6.75); // aero roof deflector (top 3.635 m <= 3.8 m!)
+    // Fifth-wheel coupler + kingpin
+    k.cyl(0.55, 0.55, 0.14, M.chassis(), 0, 1.02, 4.15, g, 12);
+    // Semi-trailer (z = -8.25 .. +4.55 -> length 12.8 m, total vehicle L = 16.5 m, W = 2.50 m, H = 3.70 m <= 3.8 m!)
+    k.chassis(2.38, 12.6, 0.88, -1.85);
+    k.rbox(2.48, 2.62, 12.76, M.bodyShade(), 0, 2.39, -1.85, 0.06);
+    k.box(2.50, 0.24, 12.78, M.accent(), 0, 1.32, -1.85);
+    // Rear double doors + bumper + taillamps
+    k.box(2.32, 2.40, 0.05, M.steel(), 0, 2.38, -8.24);
+    [-0.1, 0.1].forEach(x => k.box(0.035, 2.32, 0.06, M.chassis(), x, 2.38, -8.26));
+    k.box(2.34, 0.20, 0.18, M.chassis(), 0, 0.58, -8.24);
+    [-0.95, 0.95].forEach(x => k.box(0.32, 0.16, 0.06, M.tailLamp(), x, 0.82, -8.26));
+    // Retracted landing gear + side underrun guards
+    [-0.92, 0.92].forEach(x => {
+      k.box(0.14, 0.72, 0.14, M.chassis(), x, 0.56, 2.2);
+      k.box(0.05, 0.26, 6.2, M.chassis(), x * 1.24, 0.52, -1.2);
+    });
+    // Tractor steer+drive axles & tandem trailer axles (keeps tris <= 2,600!)
+    k.wheels(1.10, [6.75, 4.15], 0.46, 0.28);
+    k.wheels(1.10, [-5.45, -6.75], 0.46, 0.28);
   }
   return g;
 }
 
 // Backwards-compatible alias (TurnaroundScene3D & AirportScene3D import this name)
 export const buildTurnaroundGseMesh = buildGse;
+
+// T12 G1: Mapping from T11 ngoTraffic vehicle types -> real buildGse() kinds
+export const TRAFFIC_GSE_KIND = {
+  bus:         'ramp_bus',
+  tug:         'tractor',
+  dolly:       'uld_dolly',
+  fuel:        'fuel',
+  catering:    'catering',
+  loader:      'highloader',
+  belt:        'belt',
+  stairs:      'stairs',
+  water:       'water',
+  lav:         'lav',
+  patrol:      'patrol_suv',
+  pushback:    'tug',
+  cargo_truck: 'cargo_truck'
+};
+
+// T12 G1 & G2: Merge all visible meshes of buildGse(kind, 2.8, extra) into ONE vertex-colored BufferGeometry
+// for 1-draw-call InstancedMesh rendering (exact bbox, >= 100% triangles, vertexColors: true).
+const _instGeoCache = new Map();
+export function buildGseInstancedGeometry(kind, extra = {}) {
+  const key = `${kind}|${extra.type || ''}|${extra.uldCode || ''}|${extra.loaded ? 1 : 0}|${extra.accent || ''}`;
+  if (_instGeoCache.has(key)) return _instGeoCache.get(key);
+
+  const root = buildGse(kind, 2.8, extra);
+  root.updateMatrixWorld(true);
+
+  const chunks = [];
+  let totalVerts = 0;
+  const tmpM = new THREE.Matrix4();
+  const worldM = new THREE.Matrix4();
+
+  const pushGeo = (srcGeo, matrix, matObj) => {
+    if (!srcGeo || !srcGeo.attributes || !srcGeo.attributes.position) return;
+    const g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+    g.applyMatrix4(matrix);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const posArr = g.attributes.position.array;
+    const nrmArr = g.attributes.normal.array;
+    const vCount = g.attributes.position.count;
+    const m0 = Array.isArray(matObj) ? matObj[0] : matObj;
+    const c = (m0 && m0.color) ? m0.color : new THREE.Color(0xdbe4ef);
+    const colArr = new Float32Array(vCount * 3);
+    for (let i = 0; i < vCount; i++) {
+      colArr[i * 3] = c.r;
+      colArr[i * 3 + 1] = c.g;
+      colArr[i * 3 + 2] = c.b;
+    }
+    chunks.push({ pos: posArr, nrm: nrmArr, col: colArr, count: vCount });
+    totalVerts += vCount;
+    g.dispose();
+  };
+
+  root.traverseVisible(o => {
+    if (!o.isMesh) return;
+    if (o.isInstancedMesh) {
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, tmpM);
+        worldM.multiplyMatrices(o.matrixWorld, tmpM);
+        pushGeo(o.geometry, worldM, o.material);
+      }
+    } else {
+      pushGeo(o.geometry, o.matrixWorld, o.material);
+    }
+  });
+
+  const pos = new Float32Array(totalVerts * 3);
+  const nrm = new Float32Array(totalVerts * 3);
+  const col = new Float32Array(totalVerts * 3);
+  let off = 0;
+  for (const ch of chunks) {
+    pos.set(ch.pos, off * 3);
+    nrm.set(ch.nrm, off * 3);
+    col.set(ch.col, off * 3);
+    off += ch.count;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.46,
+    metalness: 0.22
+  });
+
+  const result = { geometry, material };
+  _instGeoCache.set(key, result);
+  return result;
+}
 
 // Animate amber beacons on any GSE built by this library
 export function animateGseBeacons(root, timeSec) {

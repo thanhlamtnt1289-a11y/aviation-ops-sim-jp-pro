@@ -1,6 +1,7 @@
 // Pure shared ERA / ESA / Standby GSE layout geometry (zero Three.js / DOM dependencies)
 // Imported by AirportScene3D.js, TurnaroundScene3D.js, and scripts/check_era_standby.mjs (T08 H3 / M4 + T09 B2–B4).
 import { NGO_STANDS, NGO_FRAME, NGO_AC_CODES, ngoStand, ngoStandEraBox } from '../data/ngoLayout.js';
+import { NGO_DOLLY_POOLS } from '../data/ngoOpsLayout.js';
 
 export function spotHeadingYaw(heading = '+z') {
   if (heading === '+x') return Math.PI / 2;
@@ -196,14 +197,61 @@ export function computeSpotStandbyPositions(spot) {
   return {};
 }
 
-// Static worldDollies initial staging positions (T09: outside ALL 99 AIP stand ERAs, roads, buildings & OFZs)
-export const INITIAL_WORLD_DOLLIES = [
-  { id: 'D_BULK', type: 'bulk', count: 3, x: -58,  z: 24, heading: 0, coupled: false },
-  { id: 'D_AKE',  type: 'ake',  count: 3, x: -68,  z: 24, heading: 0, coupled: false },
-  { id: 'D_AKH',  type: 'akh',  count: 2, x: -78,  z: 24, heading: 0, coupled: false },
-  { id: 'D_PMC',  type: 'pmc',  count: 2, x: -378, z: 26, heading: 0, coupled: false },
-  { id: 'D_SEMI', type: 'semi', count: 1, x: -392, z: 26, heading: Math.PI, coupled: false }
-];
+// T12 D1: Generate all parked 3-dolly trains directly from NGO_DOLLY_POOLS (replaces hardcoded INITIAL_WORLD_DOLLIES!)
+// Each pool holds `cap` trains of 3 coupled dollies along the pool axis, 2 m gap between trains,
+// drawbar facing the access road; AKE/PMC alternating (PICT1 cargo pool mainly PMC).
+export function generatePoolDollies() {
+  const out = [];
+  const trainLen = 11.4; // 3 dollies × ~3.8 m pitch
+  const gap = 2.0;       // 2 m gap between trains (T12 D1)
+  const stride = trainLen + gap;
+  for (const pool of NGO_DOLLY_POOLS) {
+    const isCargo = pool.id === 'PICT1';
+    const cx = (pool.x1 + pool.x2) * 0.5;
+    const cz = (pool.z1 + pool.z2) * 0.5;
+    const cap = pool.cap || 6;
+    if (pool.axis === 'z') {
+      // Heading +PI/2 (+z): drawbar faces North access road (z2)
+      const startZ = pool.z2 - 6.0;
+      for (let i = 0; i < cap; i++) {
+        const z = startZ - i * stride;
+        if (z - trainLen < pool.z1 + 1.0) break;
+        const type = isCargo ? (i % 4 === 3 ? 'ake' : 'pmc') : (i % 2 === 0 ? 'ake' : 'pmc');
+        out.push({
+          id: `${pool.id}_T${i + 1}`,
+          poolId: pool.id,
+          type,
+          count: 3,
+          x: Math.round(cx * 10) / 10,
+          z: Math.round(z * 10) / 10,
+          heading: Math.PI / 2,
+          coupled: false
+        });
+      }
+    } else {
+      // axis === 'x' (PICT1 cargo ULD pool): heading Math.PI (-x), drawbar faces West toward R4
+      const startX = pool.x1 + 14.0;
+      for (let i = 0; i < cap; i++) {
+        const x = startX + i * (stride + 2.0);
+        if (x + trainLen > pool.x2 - 2.0) break;
+        const type = isCargo ? (i % 4 === 3 ? 'ake' : 'pmc') : (i % 2 === 0 ? 'ake' : 'pmc');
+        out.push({
+          id: `${pool.id}_T${i + 1}`,
+          poolId: pool.id,
+          type,
+          count: 3,
+          x: Math.round(x * 10) / 10,
+          z: Math.round(cz * 10) / 10,
+          heading: Math.PI,
+          coupled: false
+        });
+      }
+    }
+  }
+  return out;
+}
+
+export const INITIAL_WORLD_DOLLIES = generatePoolDollies();
 
 // All 99 NGO AIP stand ERA polygons derived directly from NGO_STANDS (T09 A8 / M4)
 export function getAllPaintedStandPolygons(interactiveSpots = []) {

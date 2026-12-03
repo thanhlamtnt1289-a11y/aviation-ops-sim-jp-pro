@@ -1,12 +1,13 @@
 // Module G: Three.js PBR 5-Airport Simulator + Direct 3D Raycasting + 10 POVs + GSE Drive + 100pt 3D Exam
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
-import { INITIAL_WORLD_DOLLIES } from '../three3d/spotLayout.js';
+import { INITIAL_WORLD_DOLLIES, generatePoolDollies, computeSpotStandbyPositions } from '../three3d/spotLayout.js';
 import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, ngoSegBox, ngoStand } from '../data/ngoLayout.js';
 import { NGO_DOLLY_POOLS, NGO_GSE_QUICK_POINTS } from '../data/ngoOpsLayout.js';
 import { NGO_WORLD_BOUNDS, NGO_STATIC_AC_COLLIDERS, NGO_RWY_EXTENTS, _makeAcBox } from '../data/ngoDriveWorld.js';
 import {
   NGO_CARGO_DISTRICT,
   A3D_AIRPORTS,
+  A3D_SPOTS,
   A3D_FACILITIES,
   A3D_FLIGHT_PHASES,
   A3D_MISSIONS,
@@ -72,6 +73,10 @@ export const a3d = {
   coupledDolly: null,     // { id, type, count } when coupled in 3D world
   nearbyDolly: null,
   worldDollies: INITIAL_WORLD_DOLLIES.map(d => ({ ...d })),
+  driveJoyX: 0,
+  driveJoyY: 0,
+  driveGear: 'D',
+  quickPlaceOpen: false,
   yubikoshi: { timer: 0, dir: 'fwd', labelJa: '', labelVi: '', labelEn: '', lastStopKey: '', lastRevAt: 0 },
   ngoDriveScenario: 'SC1', // 'SC1' | 'SC2' | 'SC3' | 'SC4' | 'SC5' (Reverse Trailer Bay Parking)
   ngoScenarioTime: 0,
@@ -403,7 +408,7 @@ export function setA3dViewpoint(vpId, fromManualOrbit = false) {
   a3d.camMode = vpId;
   if (!fromManualOrbit) a3d.prevCamMode = null;
   const fh = document.getElementById('a3d-free-hud');
-  if (fh) fh.style.display = vpId === 'free' ? 'flex' : 'none';
+  if (fh) fh.style.display = (vpId === 'free' || (a3d.subtab === 'drive' && a3d.ui.pad !== false)) ? 'flex' : 'none';
   document.querySelectorAll('[data-vp]').forEach(b => b.classList.toggle('btn-primary', b.dataset.vp === vpId));
   document.querySelectorAll('[data-ocvp]').forEach(b => b.classList.toggle('on', b.dataset.ocvp === vpId));
   const retBtn = document.getElementById('a3d-return-vp');
@@ -490,17 +495,8 @@ export function startDollySweepMission(dollyType = 'bulk') {
     collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0,
     pool: { ...NGO_DEFAULT_POOL }, done: false, score: 100
   };
-  // 8 empty dollies parked strictly outside ALL ERAs and ALL aircraft taxi-in / wing-sweep corridors!
-  a3d.worldDollies = [
-    { id: 'SW_1', type: dt, count: 1, x: -96,  z: 34, heading: 0, coupled: false },
-    { id: 'SW_2', type: dt, count: 1, x: -108, z: 34, heading: 0, coupled: false },
-    { id: 'SW_3', type: dt, count: 1, x: -96,  z: 22, heading: 0, coupled: false },
-    { id: 'SW_4', type: dt, count: 1, x: -108, z: 22, heading: 0, coupled: false },
-    { id: 'SW_5', type: dt, count: 1, x: 34,   z: 36, heading: Math.PI, coupled: false },
-    { id: 'SW_6', type: dt, count: 1, x: 48,   z: 36, heading: Math.PI, coupled: false },
-    { id: 'SW_7', type: dt, count: 1, x: 145,  z: 34, heading: Math.PI, coupled: false },
-    { id: 'SW_8', type: dt, count: 1, x: 160,  z: 34, heading: Math.PI, coupled: false }
-  ];
+  // T12 D1: Generate sweep dollies directly from NGO_DOLLY_POOLS (no hardcoded SW_1..SW_8!)
+  a3d.worldDollies = generatePoolDollies().map((d, idx) => (idx < 8 ? { ...d, type: dt } : d));
   const sweepMax = getEffectiveMaxTow(dt, 'empty');
   const bulkGrpNoteJa = dt === 'bulk' ? '（3台グループ単位で回収・最大3+3）' : '';
   const bulkGrpNoteVi = dt === 'bulk' ? ' (gom theo nhóm 3 xe, tối đa 3+3)' : '';
@@ -514,7 +510,66 @@ export function startDollySweepMission(dollyType = 'bulk') {
   renderAirport3dUI();
 }
 
-export function toggleCoupleDolly() {
+// T12 Q1–Q3: Quick-place player GSE (with 0.3 s fade, 10 m × 5 busy shift along road, brings entire towed train!)
+export function quickPlacePlayerGse(targetX, targetZ, targetYaw, labelText = '') {
+  if (a3d.subtab !== 'drive') return false;
+  const fx = Math.cos(targetYaw), fz = Math.sin(targetYaw);
+  const liveCols = (scene3d && typeof scene3d.getDynamicColliders === 'function') ? scene3d.getDynamicColliders() : [];
+  const isBusyAt = (px, pz) => {
+    if (liveCols.some(c => Math.hypot(c.x - px, c.z - pz) < 4.5)) return true;
+    if ((a3d.worldDollies || []).some(wd => !wd.coupled && Math.hypot(wd.x - px, wd.z - pz) < 4.5)) return true;
+    return false;
+  };
+  let placeX = targetX, placeZ = targetZ, placed = false;
+  for (let attempt = 0; attempt <= 5; attempt++) {
+    const cx = targetX + fx * attempt * 10;
+    const cz = targetZ + fz * attempt * 10;
+    if (!isBusyAt(cx, cz)) {
+      placeX = cx;
+      placeZ = cz;
+      placed = true;
+      break;
+    }
+  }
+  if (!placed) {
+    a3dAudio.playBeep(320, 0.25);
+    logA3d('warn',
+      '⚠ その場所は使用中です（最大50mずらしても空きなし）。別の地点を選んでください。',
+      '⚠ Chỗ đang bận (đã thử dời tối đa 50 m dọc đường). Hãy chọn điểm khác!',
+      '⚠ Spot is busy (tried shifting up to 50 m along road). Please choose another point!'
+    );
+    return false;
+  }
+
+  // 0.3 s fade overlay transition (Q2)
+  const fadeEl = document.getElementById('a3d-fade-overlay');
+  if (fadeEl) {
+    fadeEl.classList.add('active');
+    setTimeout(() => fadeEl.classList.remove('active'), 300);
+  }
+
+  a3d.veh.x = placeX;
+  a3d.veh.z = placeZ;
+  a3d.veh.heading = targetYaw;
+  a3d.veh.speed = 0;
+  a3d.veh.steerAngle = 0;
+  // Q3: If towing a train, line all towed carts straight behind tractor along targetYaw!
+  a3d.prevHitch = null;
+  a3d.dollyChain = null;
+  a3d.trailerHeadings = [targetYaw, targetYaw, targetYaw, targetYaw, targetYaw, targetYaw];
+  a3d.quickPlaceOpen = false;
+  if (a3d.camMode === 'free') a3d.camMode = 'chase';
+  a3dAudio.playChirp();
+  logA3d('ok',
+    `📍 GSEをクイック配置しました: ${labelText || `(${placeX.toFixed(0)}, ${placeZ.toFixed(0)})`}`,
+    `📍 Đã đặt nhanh GSE tới: ${labelText || `(${placeX.toFixed(0)}, ${placeZ.toFixed(0)})`}`,
+    `📍 Quick-placed GSE at: ${labelText || `(${placeX.toFixed(0)}, ${placeZ.toFixed(0)})`}`
+  );
+  renderAirport3dUI();
+  return true;
+}
+
+export function toggleCoupleDolly(forceUncouple = false) {
   if (a3d.subtab !== 'drive') return;
   const kmh = Math.abs(a3d.veh.speed || 0) * 3.6;
   if (kmh > 3.5) {
@@ -523,9 +578,9 @@ export function toggleCoupleDolly() {
     return;
   }
 
-  // T07 Part C3: Dolly Sweep — deposit at Dolly Pool OR chain-append another empty dolly to rear of train!
+  // T07 Part C3: Dolly Sweep — deposit at Dolly Pool
   const sw = a3d.dollySweep;
-  if (sw && sw.active && !sw.done && a3d.coupledDolly) {
+  if (!forceUncouple && sw && sw.active && !sw.done && a3d.coupledDolly) {
     const inPool = Math.hypot(a3d.veh.x - sw.pool.x, a3d.veh.z - sw.pool.z) <= sw.pool.r;
     if (inPool) {
       const cnt = a3d.coupledDolly.count || 1;
@@ -559,104 +614,132 @@ export function toggleCoupleDolly() {
       renderAirport3dUI();
       return;
     }
-    // Check if there is an uncoupled sweep dolly near the rear of our current train to append (+1)
+  }
+
+  // T12 D3 & D4: When already towing, check if backing rear tail up to another uncoupled train (3+3 = 6, max NGO_TRAFFIC_RULES.maxTowedCarts!)
+  if (!forceUncouple && a3d.coupledDolly) {
     const tail = (a3d.cartPoses && a3d.cartPoses.length) ? a3d.cartPoses[a3d.cartPoses.length - 1] : a3d.veh;
-    const nearTail = (a3d.worldDollies || []).find(wd => !wd.coupled && Math.hypot((tail.rx ?? tail.x) - wd.x, (tail.rz ?? tail.z) - wd.z) < 7.5);
+    const tx = tail.rx ?? tail.x, tz = tail.rz ?? tail.z;
+    const nearTail = (a3d.worldDollies || []).find(wd => {
+      if (wd.coupled) return false;
+      const hx = wd.x + Math.cos(wd.heading) * 2.2;
+      const hz = wd.z + Math.sin(wd.heading) * 2.2;
+      return Math.hypot(tx - hx, tz - hz) <= 4.5 || Math.hypot(tx - wd.x, tz - wd.z) <= 6.5;
+    });
     if (nearTail) {
-      const maxT = getEffectiveMaxTow(a3d.coupledDolly.type, a3d.dollyLoad);
-      if ((a3d.coupledDolly.count || 1) >= maxT) {
-        sw.overLimit += 1;
+      const hardMax = NGO_TRAFFIC_RULES.maxTowedCarts || 6;
+      const addCnt = nearTail.count || 1;
+      const curCnt = a3d.coupledDolly.count || 1;
+      if (curCnt + addCnt > hardMax) {
+        if (sw && sw.active) sw.overLimit += 1;
         a3dAudio.playBeep(260, 0.35);
-        const isLoadedPmc = a3d.coupledDolly.type === 'pmc' && a3d.dollyLoad === 'loaded';
         logA3d('danger',
-          isLoadedPmc
-            ? '🚨 重大違反：実車96" PMCドーリーは1台のみ牽引可能！2台目の連結は厳禁です'
-            : `🚨 牽引台数上限超過（最大 ${maxT}台）！先にドーリープールへ返却してください`,
-          isLoadedPmc
-            ? '🚨 Lỗi nặng: Dolly 96" PMC có hàng chỉ được kéo tối đa 1 toa! Cấm móc thêm toa thứ 2'
-            : `🚨 Vượt giới hạn kéo tối đa (${maxT} toa)! Phải đưa về Bãi Dolly trước khi gom thêm`,
-          isLoadedPmc
-            ? '🚨 Severe Violation: Loaded 96" PMC dolly is capped at 1 unit! Coupling a 2nd loaded PMC is prohibited'
-            : `🚨 Max tow limit (${maxT} units) exceeded! Deposit at Dolly Pool before collecting more`
+          `🚨 最大牽引台数上限超過（現在 ${curCnt}台 + ${addCnt}台 > 上限 ${hardMax}台）！これ以上連結できません`,
+          `🚨 Vượt giới hạn tối đa ${hardMax} toa (đang kéo ${curCnt} + ${addCnt} > ${hardMax})! Không thể nối thêm`,
+          `🚨 Max tow limit exceeded (${curCnt} + ${addCnt} > max ${hardMax} carts)! Cannot couple more`
         );
-        if (isLoadedPmc && typeof window !== 'undefined' && window.__reportShiftTaskResult) {
-          window.__reportShiftTaskResult('airport3d', 'drive', null, 1, {
-            ja: '実車96" PMCの2台連結違反',
-            vi: 'Vi phạm kéo quá 1 dolly 96" PMC có hàng',
-            en: 'Coupled >1 loaded 96" PMC dolly'
-          });
-        }
         return;
       }
       nearTail.coupled = true;
-      a3d.coupledDolly.count = (a3d.coupledDolly.count || 1) + 1;
+      a3d.coupledDolly.count = curCnt + addCnt;
+      a3d.coupledDolly.groups = a3d.coupledDolly.groups || [{ id: a3d.coupledDolly.id, count: curCnt, type: a3d.coupledDolly.type }];
+      a3d.coupledDolly.groups.push({ id: nearTail.id, count: addCnt, type: nearTail.type });
+      a3d.dollyCount = a3d.coupledDolly.count;
       a3d.dollyChain = null;
       a3dAudio.playChirp();
-      const grpTag = (a3d.coupledDolly.type === 'bulk' && a3d.coupledDolly.count > 3)
-        ? t(` [グループA: 1–3 · グループB: 4–${a3d.coupledDolly.count}]`, ` [Nhóm A: 1–3 · Nhóm B: 4–${a3d.coupledDolly.count}]`, ` [Group A: 1–3 · Group B: 4–${a3d.coupledDolly.count}]`)
-        : '';
       logA3d('ok',
-        `🔗 追加連結！現在 ${a3d.coupledDolly.count}/${maxT}台 牽引中${grpTag}`,
-        `🔗 Đã móc thêm vào đuôi đoàn! Đang kéo ${a3d.coupledDolly.count}/${maxT} toa${grpTag}`,
-        `🔗 Appended dolly! Now towing ${a3d.coupledDolly.count}/${maxT} units${grpTag}`
+        `🔗 3+3 追加連結完了！現在 🧳 ${a3d.coupledDolly.count}/${hardMax}台 牽引中（制限15km/h）`,
+        `🔗 Đã nối thêm đoàn +${addCnt} toa! Đang kéo 🧳 ${a3d.coupledDolly.count}/${hardMax} toa (Giới hạn 15 km/h)`,
+        `🔗 Coupled +${addCnt} cart train! Now towing 🧳 ${a3d.coupledDolly.count}/${hardMax} (15 km/h max)`
       );
+      renderAirport3dUI();
       return;
     }
   }
 
+  // T12 D5: Uncouple — if towing > 3 carts (e.g. 6), detach the LAST 3 carts cleanly in place (stationary, zero drift!); else detach all!
   if (a3d.coupledDolly) {
-    // Uncouple at current pose
-    const pose0 = (a3d.cartPoses && a3d.cartPoses[0]) ? a3d.cartPoses[0] : {
-      x: a3d.veh.x - Math.cos(a3d.veh.heading) * 4.0,
-      z: a3d.veh.z - Math.sin(a3d.veh.heading) * 4.0,
+    const curCnt = a3d.coupledDolly.count || 1;
+    const groups = a3d.coupledDolly.groups || [{ id: a3d.coupledDolly.id, count: curCnt, type: a3d.coupledDolly.type }];
+    const dropGroup = groups.pop();
+    const dropCnt = (curCnt > 3 && dropGroup) ? dropGroup.count : curCnt;
+    const remainCnt = Math.max(0, curCnt - dropCnt);
+    const dropIdx = remainCnt;
+    const dropPose = (a3d.cartPoses && a3d.cartPoses[dropIdx]) ? a3d.cartPoses[dropIdx] : {
+      x: a3d.veh.x - Math.cos(a3d.veh.heading) * (4.0 + dropIdx * 3.5),
+      z: a3d.veh.z - Math.sin(a3d.veh.heading) * (4.0 + dropIdx * 3.5),
       heading: a3d.veh.heading
     };
-    const wd = a3d.worldDollies.find(d => d.id === a3d.coupledDolly.id);
+    const wdId = dropGroup ? dropGroup.id : a3d.coupledDolly.id;
+    const wd = a3d.worldDollies.find(d => d.id === wdId);
     if (wd) {
       wd.coupled = false;
-      wd.x = pose0.x;
-      wd.z = pose0.z;
-      wd.heading = pose0.heading;
+      wd.count = dropCnt;
+      wd.x = dropPose.x;
+      wd.z = dropPose.z;
+      wd.heading = dropPose.heading;
     }
     const info = DOLLY_TYPES[a3d.coupledDolly.type] || DOLLY_TYPES.ake;
-    a3d.coupledDolly = null;
-    a3d.cartPoses = [];
-    if (a3d.ngoVehMode === 'towing') a3d.ngoVehMode = 'standard';
-    a3dAudio.playChirp();
-    logA3d(
-      'ok',
-      `⛓‍💥 ドーリー切離し完了 (${info.nameJa})・輪止め確認！`,
-      `⛓‍💥 Đã tháo đoàn Dolly (${info.nameVi}) — nhớ kiểm tra chèn bánh!`,
-      `⛓‍💥 Uncoupled Dolly train (${info.nameEn}) — verify wheel chocks!`
-    );
+    if (remainCnt > 0) {
+      a3d.coupledDolly.count = remainCnt;
+      a3d.coupledDolly.groups = groups;
+      a3d.dollyCount = remainCnt;
+      a3d.dollyChain = null;
+      a3dAudio.playChirp();
+      logA3d('ok',
+        `⛓‍💥 後方 ${dropCnt}台を切離し完了（残り 🧳 ${remainCnt}/6台 牽引中）・輪止め確認！`,
+        `⛓‍💥 Đã tháo ${dropCnt} toa cuối đứng yên tại chỗ (còn 🧳 ${remainCnt}/6 toa đang kéo) — kiểm tra chèn bánh!`,
+        `⛓‍💥 Detached rear ${dropCnt} carts cleanly (${remainCnt}/6 still coupled) — verify chocks!`
+      );
+    } else {
+      a3d.coupledDolly = null;
+      a3d.cartPoses = [];
+      a3d.dollyChain = null;
+      if (a3d.ngoVehMode === 'towing') a3d.ngoVehMode = 'standard';
+      a3dAudio.playChirp();
+      logA3d('ok',
+        `⛓‍💥 ドーリー切離し完了 (${info.nameJa} ×${dropCnt})・輪止め確認！`,
+        `⛓‍💥 Đã tháo đoàn Dolly (${info.nameVi} ×${dropCnt}) — nhớ kiểm tra chèn bánh!`,
+        `⛓‍💥 Uncoupled Dolly train (${info.nameEn} ×${dropCnt}) — verify wheel chocks!`
+      );
+    }
     renderAirport3dUI();
     return;
   }
+
+  // T12 D2: Couple whole train of 3 when tug rear hitch is near front drawbar
   const near = a3d.nearbyDolly;
   if (!near) {
     a3dAudio.playBeep(420, 0.16);
     logA3d(
       'info',
-      '🔗 青/緑のリングがあるドーリー付近（9.5m以内）へ移動して [C] を押してください。',
-      '🔗 Hãy lái xe TT lại gần đoàn Dolly có vòng tròn sáng (≤ 9,5m) rồi bấm [C] để móc nối!',
-      '🔗 Drive within 9.5m of a highlighted Dolly train on the apron and press [C] to couple!'
+      '🔗 青/緑のリングがあるドーリー付近へ後退して [C] または「連結/切離」を押してください。',
+      '🔗 Hãy lùi đuôi xe TT sát móc đầu đoàn Dolly có vòng xanh rồi bấm [C] hoặc "Nối/Tháo"!',
+      '🔗 Back your tug hitch close to a highlighted Dolly train drawbar and press [C] or Couple!'
     );
     return;
   }
   near.coupled = true;
-  a3d.coupledDolly = { id: near.id, type: near.type, count: near.count };
+  const cnt = Math.min(NGO_TRAFFIC_RULES.maxTowedCarts || 6, near.count || 3);
+  a3d.coupledDolly = {
+    id: near.id,
+    type: near.type,
+    count: cnt,
+    groups: [{ id: near.id, count: cnt, type: near.type }]
+  };
   a3d.dollyType = near.type;
-  a3d.dollyCount = near.count;
+  a3d.dollyCount = cnt;
   a3d.ngoVehMode = near.type === 'semi' ? 'backing' : 'towing';
   a3d.prevHitch = null;
+  a3d.dollyChain = null;
   a3d.trailerHeadings = [near.heading, near.heading, near.heading, near.heading, near.heading, near.heading];
   triggerYubikoshi('rev', 'silent');
   const info = DOLLY_TYPES[near.type] || DOLLY_TYPES.ake;
   logA3d(
     'ok',
-    `🔗 連結完了: ${info.nameJa} ×${near.count}（牽引時 制限15km/h・指差呼称ヨシ！）`,
-    `🔗 Đã móc nối thành công: ${info.nameVi} ×${near.count} (Giới hạn 15 km/h · Đã 指差呼称!)`,
-    `🔗 Coupled: ${info.nameEn} ×${near.count} (15 km/h towing limit · Point & Call OK!)`
+    `🔗 連結完了: ${info.nameJa} 🧳 ${cnt}/6台（牽引時 制限15km/h・指差呼称ヨシ！）`,
+    `🔗 Đã nối cả đoàn: ${info.nameVi} 🧳 ${cnt}/6 toa (Giới hạn 15 km/h · Đã 指差呼称!)`,
+    `🔗 Coupled train: ${info.nameEn} 🧳 ${cnt}/6 carts (15 km/h towing limit · Point & Call OK!)`
   );
   renderAirport3dUI();
 }
@@ -868,22 +951,43 @@ function stepPhysics(dt, now) {
   const accelScale = Math.pow(massRatio, 0.52);
   const brakeScale = Math.pow(massRatio, 0.42);
 
-  const targetSteer = (a3d.keys.left ? -0.52 : 0) + (a3d.keys.right ? 0.52 : 0);
+  // T12 J1/J3/J4: Proportional touch joystick + keyboard steering & throttle + NGO_TRAFFIC_RULES speed cap (30 / 15 / 10 km/h)
+  const joyX = Math.abs(a3d.driveJoyX || 0) > 0.06 ? a3d.driveJoyX : 0;
+  const joyY = Math.abs(a3d.driveJoyY || 0) > 0.06 ? a3d.driveJoyY : 0;
+  const keySteer = (a3d.keys.left ? -0.52 : 0) + (a3d.keys.right ? 0.52 : 0);
+  const targetSteer = Math.max(-0.52, Math.min(0.52, keySteer + joyX * 0.52));
   v.steerAngle = (v.steerAngle || 0) + (targetSteer - (v.steerAngle || 0)) * Math.min(1, dt * 11);
 
+  // J4: Speed cap by distance to nearest aircraft (10 km/h <15 m, 15 km/h <35 m or towing, 30 km/h on GSE lanes)
+  let nearestAcDist = Math.hypot(v.x - liveAc.x, v.z - liveAc.z);
+  for (let i = 0; i < NGO_STATIC_AC_COLLIDERS.length; i++) {
+    const c = NGO_STATIC_AC_COLLIDERS[i];
+    const d = Math.hypot(v.x - (c.x1 + c.x2) * 0.5, v.z - (c.z1 + c.z2) * 0.5);
+    if (d < nearestAcDist) nearestAcDist = d;
+  }
+  const rulesKmh = NGO_TRAFFIC_RULES.speedKmh || { gseLanes: 30, towingCarts: 15 };
+  const capKmh = nearestAcDist < 15 ? 10 : ((isTowingActive || nearestAcDist < 35) ? (rulesKmh.towingCarts || 15) : (rulesKmh.gseLanes || 30));
+  const maxFwdMs = isBackMode ? Math.min(7.5, capKmh / 3.6) : (capKmh / 3.6);
+  const maxRevMs = isBackMode ? -3.4 : -4.5;
+
+  // Throttle input: keyboard OR joystick (gear 'R' flips upward push into reverse!)
+  const joyThrottle = joyY !== 0 ? (a3d.driveGear === 'R' ? -Math.abs(joyY) : -joyY) : 0;
   const prevSpeed = v.speed;
   if (a3d.incidentLock) {
     // Mandatory Ramp Incident Lock: tractor must remain completely stationary until 4-step procedure completes!
     v.speed = 0;
   } else if (a3d.keys.brake) {
     v.speed = Math.abs(v.speed) < 0.35 ? 0 : v.speed - Math.sign(v.speed) * (20 * brakeScale) * dt;
-  } else if (a3d.keys.up) {
-    v.speed = Math.min(isBackMode ? 7.5 : 12.2, v.speed + (8.8 * accelScale) * dt);
-  } else if (a3d.keys.down) {
-    v.speed = Math.max(isBackMode ? -3.4 : -4.5, v.speed - (7.6 * accelScale) * dt);
+  } else if (a3d.keys.up || joyThrottle > 0.05) {
+    const mag = a3d.keys.up ? 1.0 : joyThrottle;
+    v.speed = Math.min(maxFwdMs, v.speed + (8.8 * accelScale * mag) * dt);
+  } else if (a3d.keys.down || joyThrottle < -0.05) {
+    const mag = a3d.keys.down ? 1.0 : -joyThrottle;
+    v.speed = Math.max(maxRevMs, v.speed - (7.6 * accelScale * mag) * dt);
   } else {
     v.speed = Math.abs(v.speed) < 0.15 ? 0 : v.speed - Math.sign(v.speed) * (5.2 * brakeScale) * dt;
   }
+  if (v.speed > maxFwdMs) v.speed = Math.max(maxFwdMs, v.speed - 8.0 * dt);
 
   // Auto-trigger 指差呼称 (Yubisasikoshou) when initiating Reverse from stop, OR stopping cleanly at a Stop Line!
   if (a3d.keys.down && prevSpeed >= -0.05 && Math.abs(prevSpeed) < 0.5 && now - (a3d.yubikoshi.lastRevAt || 0) > 4500) {
@@ -1045,13 +1149,22 @@ function stepPhysics(dt, now) {
     const curHx0 = v.x - Math.cos(v.heading) * hitchArm;
     const curHz0 = v.z - Math.sin(v.heading) * hitchArm;
 
-    // Detect nearby uncoupled World Dolly for interactive Coupling [C]
+    // Detect nearby uncoupled World Dolly for interactive Coupling [C] — both initial couple (tug hitch) AND 3+3 tail couple!
     let nearest = null, bestDist = 9.5;
-    if (!a3d.coupledDolly && !isBacking) {
-      for (const wd of (a3d.worldDollies || [])) {
-        if (wd.coupled) continue;
-        const d = Math.hypot(curHx0 - wd.x, curHz0 - wd.z);
-        if (d < bestDist) { bestDist = d; nearest = wd; }
+    if (!isBacking) {
+      const refPt = (a3d.coupledDolly && a3d.cartPoses && a3d.cartPoses.length)
+        ? { x: a3d.cartPoses[a3d.cartPoses.length - 1].rx ?? a3d.cartPoses[a3d.cartPoses.length - 1].x, z: a3d.cartPoses[a3d.cartPoses.length - 1].rz ?? a3d.cartPoses[a3d.cartPoses.length - 1].z }
+        : { x: curHx0, z: curHz0 };
+      const maxLim = NGO_TRAFFIC_RULES.maxTowedCarts || 6;
+      const canAppend = !a3d.coupledDolly || (a3d.coupledDolly.count || 0) < maxLim;
+      if (canAppend) {
+        for (const wd of (a3d.worldDollies || [])) {
+          if (wd.coupled) continue;
+          const hx = wd.x + Math.cos(wd.heading) * 2.2;
+          const hz = wd.z + Math.sin(wd.heading) * 2.2;
+          const d = Math.min(Math.hypot(refPt.x - wd.x, refPt.z - wd.z), Math.hypot(refPt.x - hx, refPt.z - hz));
+          if (d < bestDist) { bestDist = d; nearest = wd; }
+        }
       }
     }
     a3d.nearbyDolly = nearest;
@@ -1344,9 +1457,11 @@ function stepPhysics(dt, now) {
     hudZone.className = `hud-pill ${!ev.allowed || ev.speeding || inPushbackDanger || inServiceBlastDanger ? 'danger' : 'ok'}`;
   }
   if (hudSpd) {
+    const towTag = (isTowingActive && numUnits > 0) ? `🧳 ${numUnits}/${NGO_TRAFFIC_RULES.maxTowedCarts || 6} · ` : '';
+    const effLim = Math.min(ev.speedLimit, capKmh);
     const massTag = (a3d.totalMassKg || 3400) > 3500 ? ` · ${(a3d.totalMassKg / 1000).toFixed(1)}t` : '';
     const swayTag = (a3d.swayIntensity || 0) > 0.55 ? ` · ⚠SWAY` : '';
-    hudSpd.textContent = `${kmh.toFixed(0)} / ${ev.speedLimit} km/h${massTag}${swayTag}`;
+    hudSpd.textContent = `${towTag}${kmh.toFixed(0)} / ${effLim} km/h${massTag}${swayTag}`;
     hudSpd.className = `hud-pill ${(a3d.swayIntensity || 0) > 0.55 ? 'danger' : ''}`;
   }
   if (hudScr) hudScr.textContent = `SCORE ${a3d.score}/100`;
@@ -1616,7 +1731,9 @@ function ocBtn(id, icon, label, active = false, extraCls = '') {
   return `<button class="a3d-oc-btn ${active ? 'on' : ''} ${extraCls}" id="${id}"><span class="a3d-oc-ic">${icon}</span><span class="a3d-oc-lb">${label}</span></button>`;
 }
 function renderOnStageControls(isFlight, isDrive) {
-  const open = a3d.ui.oc !== false;
+  // T12 G4: Collapse on-stage rail while driving with touch joystick so controls never overlap (user can still tap handle to expand)
+  const driveJoyActive = isDrive && a3d.ui.pad !== false && a3d.camMode !== 'free';
+  const open = driveJoyActive ? (a3d.ui.oc === true) : (a3d.ui.oc !== false);
   const items = [
     ocBtn('a3d-oc-full', a3d.expanded ? '✕' : '⛶', a3d.expanded ? t('戻る', 'Thu nhỏ', 'Exit') : t('全画面', 'Phóng to', 'Full'), a3d.expanded),
     ocBtn('a3d-oc-views', '🎥', t('視点', 'Góc nhìn', 'View'), a3d.ui.ocPop === 'views'),
@@ -1709,7 +1826,7 @@ function wireOnStageControls() {
     a3d.ui.pad = a3d.ui.pad === false;
     saveOcPrefs();
     pd.classList.toggle('on', a3d.ui.pad !== false);
-    const dp = $('a3d-drive-pad'); if (dp) dp.style.display = a3d.ui.pad !== false ? '' : 'none';
+    const dp = $('a3d-free-hud'); if (dp && a3d.camMode !== 'free') dp.style.display = a3d.ui.pad !== false ? 'flex' : 'none';
   };
   const pl = $('a3d-oc-play'); if (pl) pl.onclick = () => {
     const b = $('a3d-flight-play'); if (b) b.click();
@@ -2011,20 +2128,45 @@ export function renderAirport3dUI() {
               </div>
               <button class="btn btn-sm btn-primary" id="a3d-return-vp" style="display:${a3d.camMode === 'orbit' && a3d.prevCamMode && a3d.prevCamMode !== 'orbit' ? 'inline-flex' : 'none'};pointer-events:auto;margin-left:6px;">↺ ${t('元の視点へ', 'Về góc đã chọn', 'Back to view')}</button>
             </div>
-            ${isDrive && a3d.ui.pad !== false ? `
-              <div class="drive-pad a3d-pad-dock" id="a3d-drive-pad">
-                <div></div><button class="drive-key" data-k="up" aria-label="${t('前進', 'Tiến', 'Forward')}">▲</button><button class="drive-key drive-brake" data-k="brake" aria-label="${t('ブレーキ', 'Phanh', 'Brake')}">■</button>
-                <button class="drive-key" data-k="left" aria-label="${t('左', 'Trái', 'Left')}">◀</button><button class="drive-key" data-k="down" aria-label="${t('後退', 'Lùi', 'Reverse')}">▼</button><button class="drive-key" data-k="right" aria-label="${t('右', 'Phải', 'Right')}">▶</button>
+            <div id="a3d-fade-overlay" class="a3d-fade-overlay"></div>
+            ${a3d.quickPlaceOpen && isDrive ? `
+              <div class="a3d-quickplace-pop" id="a3d-quickplace-pop">
+                <div class="a3d-qp-head">
+                  <span>📍 ${t('GSEクイック配置', 'Đặt nhanh GSE', 'Quick-Place GSE')}</span>
+                  <button class="btn btn-sm" id="a3d-qp-close" style="min-width:36px;min-height:36px;">✕</button>
+                </div>
+                <div class="a3d-qp-list">
+                  <button class="a3d-qp-item a3d-qp-spot" data-qp="spot_standby">
+                    <strong>🅿 ${t('現在のスポット待機位置', 'Vị trí chờ của Spot đang chơi', 'Current Spot Standby')}</strong>
+                    <span>ESA / Standby (${a3d.activeSpotId || 'Spot 7'})</span>
+                  </button>
+                  ${NGO_GSE_QUICK_POINTS.map(p => `
+                    <button class="a3d-qp-item" data-qp="${p.id}">
+                      <strong>${p.label[appState.lang] || p.label.vi || p.label.en}</strong>
+                      <span>${p.id} · (${p.x}, ${p.z})</span>
+                    </button>
+                  `).join('')}
+                </div>
               </div>
             ` : ''}
             ${renderOnStageControls(isFlight, isDrive)}
-            <div class="a3d-free-hud" id="a3d-free-hud" style="display:${a3d.camMode === 'free' ? 'flex' : 'none'};">
-              <div class="a3d-free-joy" id="a3d-free-joy" aria-label="${t('移動ジョイスティック', 'Joystick di chuyển', 'Move Joystick')}"><div class="a3d-free-knob" id="a3d-free-knob"></div></div>
-              <div class="a3d-free-btns">
-                <button class="btn btn-sm" id="a3d-free-mode-btn" title="${t('徒歩/ドローン切替 (F)', 'Đổi Đi bộ / Drone (F)', 'Toggle Walk / Drone (F)')}">${a3d.freeCam.mode === 'walk' ? '🚶' : '🚁'}</button>
-                <button class="btn btn-sm" id="a3d-free-up" aria-label="Up">▲</button>
-                <button class="btn btn-sm" id="a3d-free-dn" aria-label="Down">▼</button>
-              </div>
+            <div class="a3d-free-hud ${isDrive && a3d.camMode !== 'free' ? 'a3d-drive-joy-hud' : ''}" id="a3d-free-hud" style="display:${(a3d.camMode === 'free' || (isDrive && a3d.ui.pad !== false)) ? 'flex' : 'none'};">
+              <div class="a3d-free-joy" id="a3d-free-joy" aria-label="${isDrive && a3d.camMode !== 'free' ? t('運転ジョイスティック', 'Joystick lái xe', 'Drive Joystick') : t('移動ジョイスティック', 'Joystick di chuyển', 'Move Joystick')}"><div class="a3d-free-knob" id="a3d-free-knob"></div></div>
+              ${a3d.camMode === 'free' ? `
+                <div class="a3d-free-btns">
+                  <button class="btn btn-sm" id="a3d-free-mode-btn" title="${t('徒歩/ドローン切替 (F)', 'Đổi Đi bộ / Drone (F)', 'Toggle Walk / Drone (F)')}">${a3d.freeCam.mode === 'walk' ? '🚶' : '🚁'}</button>
+                  <button class="btn btn-sm" id="a3d-free-up" aria-label="Up">▲</button>
+                  <button class="btn btn-sm" id="a3d-free-dn" aria-label="Down">▼</button>
+                </div>
+              ` : `
+                <div class="a3d-drv-btns" id="a3d-drv-btns">
+                  <button class="a3d-drv-btn a3d-drv-brake" id="a3d-drv-brake" aria-label="${t('ブレーキ', 'Phanh', 'Brake')}">🛑<span>${t('ブレーキ', 'Phanh', 'Brake')}</span></button>
+                  <button class="a3d-drv-btn ${a3d.driveGear === 'R' ? 'a3d-drv-rev' : ''}" id="a3d-drv-gear" aria-label="${t('ギア R/D', 'Số R/D', 'Gear R/D')}">⚙️<span>${a3d.driveGear === 'R' ? 'R' : 'D'}</span></button>
+                  <button class="a3d-drv-btn ${a3d.coupledDolly ? 'a3d-drv-active' : ''}" id="a3d-drv-couple" title="${t('長押しで後方3台切離', 'Nhấn giữ để tháo 3 toa cuối', 'Hold to detach last 3')}">🔗<span>${a3d.coupledDolly ? `${a3d.coupledDolly.count}/6` : t('連結/切離', 'Nối/Tháo', 'Couple')}</span></button>
+                  <button class="a3d-drv-btn" id="a3d-drv-quick">📍<span>${t('配置', 'Đặt nhanh', 'Quick')}</span></button>
+                  <button class="a3d-drv-btn" id="a3d-drv-cam">🎥<span>${t('視点', 'Camera', 'Cam')}</span></button>
+                </div>
+              `}
             </div>
           </div>
 
@@ -2494,10 +2636,12 @@ export function renderAirport3dUI() {
     a3d.cam.dist = Math.max(8, Math.min(maxDist, a3d.cam.dist * factor));
   };
 
-  // Wire Free-move touch joystick + Walk/Drone & Up/Down buttons
+  // T12 J1–J3: Shared touch/mouse joystick for BOTH Free-cam AND GSE Driving (multi-touch via touch.identifier!)
   const fJoy = document.getElementById('a3d-free-joy');
   const fKnob = document.getElementById('a3d-free-knob');
   if (fJoy && fKnob) {
+    let activeTouchId = null;
+    let mouseDrag = false;
     const setJoy = (cx, cy) => {
       const r = fJoy.getBoundingClientRect();
       const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
@@ -2506,15 +2650,115 @@ export function renderAirport3dUI() {
       const nx = dist > maxR ? (dx / dist) * maxR : dx;
       const ny = dist > maxR ? (dy / dist) * maxR : dy;
       fKnob.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`;
-      a3d.freeCam.joyX = nx / maxR;
-      a3d.freeCam.joyY = ny / maxR;
+      if (a3d.camMode === 'free') {
+        a3d.freeCam.joyX = nx / maxR;
+        a3d.freeCam.joyY = ny / maxR;
+      } else {
+        a3d.driveJoyX = nx / maxR;
+        a3d.driveJoyY = ny / maxR;
+      }
     };
-    const resetJoy = () => { fKnob.style.transform = 'translate(0,0)'; a3d.freeCam.joyX = 0; a3d.freeCam.joyY = 0; };
-    fJoy.ontouchstart = e => { e.stopPropagation(); e.preventDefault(); setJoy(e.touches[0].clientX, e.touches[0].clientY); };
-    fJoy.ontouchmove = e => { e.stopPropagation(); e.preventDefault(); setJoy(e.touches[0].clientX, e.touches[0].clientY); };
-    fJoy.ontouchend = resetJoy;
+    const resetJoy = () => {
+      activeTouchId = null;
+      mouseDrag = false;
+      fKnob.style.transform = 'translate(0,0)';
+      a3d.freeCam.joyX = 0;
+      a3d.freeCam.joyY = 0;
+      a3d.driveJoyX = 0;
+      a3d.driveJoyY = 0;
+    };
+    fJoy.ontouchstart = e => {
+      e.stopPropagation(); e.preventDefault();
+      if (activeTouchId === null && e.changedTouches.length) {
+        const tch = e.changedTouches[0];
+        activeTouchId = tch.identifier;
+        setJoy(tch.clientX, tch.clientY);
+      }
+    };
+    fJoy.ontouchmove = e => {
+      e.stopPropagation(); e.preventDefault();
+      for (let i = 0; i < e.touches.length; i++) {
+        if (e.touches[i].identifier === activeTouchId) {
+          setJoy(e.touches[i].clientX, e.touches[i].clientY);
+          break;
+        }
+      }
+    };
+    fJoy.ontouchend = e => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) { resetJoy(); break; }
+      }
+    };
     fJoy.ontouchcancel = resetJoy;
+    fJoy.onmousedown = e => { e.stopPropagation(); e.preventDefault(); mouseDrag = true; setJoy(e.clientX, e.clientY); };
+    window.addEventListener('mousemove', e => { if (mouseDrag) setJoy(e.clientX, e.clientY); });
+    window.addEventListener('mouseup', () => { if (mouseDrag) resetJoy(); });
   }
+
+  // T12 J1/J3/D5/Q1: Right-side touch drive buttons (Brake, Gear R/D, Couple/Long-press Uncouple 3, Quick-Place, Camera)
+  const drvBrake = document.getElementById('a3d-drv-brake');
+  if (drvBrake) {
+    const onB = e => { e.stopPropagation(); e.preventDefault(); a3d.keys.brake = true; drvBrake.classList.add('pressed'); };
+    const offB = e => { e.stopPropagation(); a3d.keys.brake = false; drvBrake.classList.remove('pressed'); };
+    drvBrake.ontouchstart = onB; drvBrake.ontouchend = offB; drvBrake.ontouchcancel = offB;
+    drvBrake.onmousedown = onB; drvBrake.onmouseup = offB; drvBrake.onmouseleave = offB;
+  }
+  const drvGear = document.getElementById('a3d-drv-gear');
+  if (drvGear) drvGear.onclick = e => {
+    e.stopPropagation();
+    a3d.driveGear = a3d.driveGear === 'R' ? 'D' : 'R';
+    if (a3d.driveGear === 'R') triggerYubikoshi('rev');
+    renderAirport3dUI();
+  };
+  const drvCouple = document.getElementById('a3d-drv-couple');
+  if (drvCouple) {
+    let holdTimer = null, didLong = false;
+    const startHold = e => {
+      e.stopPropagation();
+      didLong = false;
+      holdTimer = setTimeout(() => {
+        didLong = true;
+        toggleCoupleDolly(true); // D5: long-press detaches last 3 carts cleanly!
+      }, 550);
+    };
+    const endHold = e => {
+      e.stopPropagation();
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (!didLong) toggleCoupleDolly(false);
+    };
+    drvCouple.ontouchstart = startHold; drvCouple.ontouchend = endHold; drvCouple.ontouchcancel = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+    drvCouple.onmousedown = startHold; drvCouple.onmouseup = endHold;
+  }
+  const drvQuick = document.getElementById('a3d-drv-quick');
+  if (drvQuick) drvQuick.onclick = e => {
+    e.stopPropagation();
+    a3d.quickPlaceOpen = !a3d.quickPlaceOpen;
+    renderAirport3dUI();
+  };
+  const drvCam = document.getElementById('a3d-drv-cam');
+  if (drvCam) drvCam.onclick = e => {
+    e.stopPropagation();
+    const order = ['chase', 'cab', 'top'];
+    const nxt = order[(order.indexOf(a3d.camMode) + 1) % order.length];
+    a3d.camMode = nxt;
+    renderAirport3dUI();
+  };
+  const qpClose = document.getElementById('a3d-qp-close');
+  if (qpClose) qpClose.onclick = () => { a3d.quickPlaceOpen = false; renderAirport3dUI(); };
+  mount.querySelectorAll('[data-qp]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.qp;
+      if (id === 'spot_standby') {
+        const sp = A3D_SPOTS.find(s => s.id === a3d.activeSpotId) || A3D_SPOTS[0];
+        const sb = computeSpotStandbyPositions(sp);
+        const slot = sb.dollyTrain || sb.tug || Object.values(sb)[0];
+        if (slot) quickPlacePlayerGse(slot.x, slot.z, slot.yaw || 0, `${sp.id} Standby`);
+      } else {
+        const pt = NGO_GSE_QUICK_POINTS.find(p => p.id === id);
+        if (pt) quickPlacePlayerGse(pt.x, pt.z, pt.yaw, pt.label[appState.lang] || pt.label.vi || pt.id);
+      }
+    };
+  });
   const fMode = document.getElementById('a3d-free-mode-btn');
   if (fMode) fMode.onclick = () => {
     a3d.freeCam.mode = a3d.freeCam.mode === 'walk' ? 'drone' : 'walk';
