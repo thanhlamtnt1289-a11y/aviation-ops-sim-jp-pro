@@ -7,7 +7,14 @@
 import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, ngoStand, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
 import { NGO_DOLLY_POOLS, NGO_RAPID_EXITS, NGO_CROSSOVERS, distToSeg } from '../src/data/ngoOpsLayout.js';
 import { createNgoTraffic } from '../src/sim/ngoTraffic.js';
-const MIN = +(process.argv[2] || 30), DT = 0.25, LEVEL = process.argv[3] || 'peak';
+// runtime shim: Node ≥ 20 or Apple JavaScriptCore (jsc -m), so scripts/check_all.sh works on a Mac without node
+const RT = globalThis.process?.versions?.node ? 'node' : 'jsc';
+const _fs = RT === 'node' ? await import('node:fs') : null;
+const readText = p => { try { return _fs ? _fs.readFileSync(p, 'utf8') : globalThis.readFile(p); } catch { return null; } };
+const ARGS = RT === 'node' ? process.argv.slice(2) : [...(globalThis.scriptArgs || globalThis.arguments || [])];
+const log = (...a) => (globalThis.console?.log ?? globalThis.print)(...a);
+const fail = msg => { (globalThis.console?.error ?? globalThis.print)(msg); if (RT === 'node') process.exit(1); throw new Error('CHECK FAILED'); };
+const MIN = +(ARGS[0] || 30), DT = 0.25, LEVEL = ARGS[1] || 'peak';
 const inBox = (x, z, b, pad = 0) => x >= b.x1 - pad && x <= b.x2 + pad && z >= b.z1 - pad && z <= b.z2 + pad;
 const pave = [...NGO_TAXIWAYS.map(t => ngoSegBox(t))];
 const onAircraftPavement = (x, z) => pave.some(b => inBox(x, z, b, 1)) ||
@@ -75,6 +82,6 @@ if (LEVEL === 'peak') {
   if (avgA < 4) bad('busyA', `peak traffic too thin: ${avgA.toFixed(1)} moving aircraft on average (need ≥ 4)`);
   if (avgP < 25) bad('busyP', `peak too few parked aircraft: ${avgP.toFixed(1)} (need ≥ 25)`);
 }
-console.log(`traffic ${LEVEL}: ${MIN} sim-min, ${samples} samples · avg moving vehicles ${avgV.toFixed(1)}, moving aircraft ${avgA.toFixed(1)}, parked ${avgP.toFixed(1)}, max on runway ${maxRwy}`);
-if (errs.size) { console.error(`✗ ${errs.size} distinct problem(s):\n  - ` + [...errs.values()].slice(0, 40).map(e => `${e.msg} (×${e.n})`).join('\n  - ')); process.exit(1); }
-console.log('✓ NGO traffic OK');
+log(`traffic ${LEVEL}: ${MIN} sim-min, ${samples} samples · avg moving vehicles ${avgV.toFixed(1)}, moving aircraft ${avgA.toFixed(1)}, parked ${avgP.toFixed(1)}, max on runway ${maxRwy}`);
+if (errs.size) fail(`✗ ${errs.size} distinct problem(s):\n  - ` + [...errs.values()].slice(0, 40).map(e => `${e.msg} (×${e.n})`).join('\n  - '));
+log('✓ NGO traffic OK');

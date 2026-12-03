@@ -1,6 +1,13 @@
 // T10–T12 gate — operations layout (dolly pools, GSE quick points, road graph). Run: node scripts/check_ngo_ops.mjs
 import { NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
 import { NGO_DOLLY_POOLS, NGO_GSE_QUICK_POINTS, buildNgoRoadGraph } from '../src/data/ngoOpsLayout.js';
+// runtime shim: Node ≥ 20 or Apple JavaScriptCore (jsc -m), so scripts/check_all.sh works on a Mac without node
+const RT = globalThis.process?.versions?.node ? 'node' : 'jsc';
+const _fs = RT === 'node' ? await import('node:fs') : null;
+const readText = p => { try { return _fs ? _fs.readFileSync(p, 'utf8') : globalThis.readFile(p); } catch { return null; } };
+const ARGS = RT === 'node' ? process.argv.slice(2) : [...(globalThis.scriptArgs || globalThis.arguments || [])];
+const log = (...a) => (globalThis.console?.log ?? globalThis.print)(...a);
+const fail = msg => { (globalThis.console?.error ?? globalThis.print)(msg); if (RT === 'node') process.exit(1); throw new Error('CHECK FAILED'); };
 const errs = [];
 const ov = (a, b) => Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)) * Math.max(0, Math.min(a.z2, b.z2) - Math.max(a.z1, b.z1));
 const ofz = f => ngoSegBox(f, (f.ofz ?? f.width / 2) - f.width / 2);
@@ -25,6 +32,6 @@ const seen = new Set([start.k]); const q = [start];
 while (q.length) { const n = q.pop(); for (const e of n.edges) if (!seen.has(e.to)) { seen.add(e.to); q.push(g.get(e.to)); } }
 const lonely = [...g.values()].filter(n => !seen.has(n.k));
 if (lonely.length) errs.push(`${lonely.length} road-graph nodes unreachable from R1 (e.g. ${lonely.slice(0, 3).map(n => n.k).join(' ; ')})`);
-console.log(`ops layout: ${NGO_DOLLY_POOLS.length} dolly pools, ${NGO_GSE_QUICK_POINTS.length} quick points, road graph ${g.size} nodes / ${[...g.values()].reduce((s, n) => s + n.edges.length, 0) / 2} edges`);
-if (errs.length) { console.error('✗ ' + errs.length + ' problem(s):\n  - ' + errs.join('\n  - ')); process.exit(1); }
-console.log('✓ NGO ops layout OK');
+log(`ops layout: ${NGO_DOLLY_POOLS.length} dolly pools, ${NGO_GSE_QUICK_POINTS.length} quick points, road graph ${g.size} nodes / ${[...g.values()].reduce((s, n) => s + n.edges.length, 0) / 2} edges`);
+if (errs.length) fail('✗ ' + errs.length + ' problem(s):\n  - ' + errs.join('\n  - '));
+log('✓ NGO ops layout OK');
