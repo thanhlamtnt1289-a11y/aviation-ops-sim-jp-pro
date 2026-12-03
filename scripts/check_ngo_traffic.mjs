@@ -4,6 +4,15 @@
 //              stand?: '7' (stand it is parked at / servicing), towing?: n carts, coupledTo?: id, lane?: road id }]
 // state for aircraft: 'parked'|'pushback'|'taxi'|'hold'|'takeoff'|'landing'|'rollout'
 // state for vehicles: 'drive'|'wait'|'servicing'|'parked'
+// T11 round 2 (lifecycle, after Claude's review of PR #27): in MIN sim-minutes the airport must actually WORK —
+//   • arrivals complete  landing → … → parked on a stand, departures complete  parked → pushback → … → takeoff
+//     (peak ≥ 4 + 4, normal ≥ 2 + 2 per 30 min, scaled by MIN)
+//   • no deadlock: no aircraft stopped in taxi/hold > 6 min, no vehicle in 'wait' > 5 min
+//   • no teleport: an agent moves ≤ max(speed)·dt + 0.5 m per step; aircraft appear only in 'landing' and vanish only
+//     after 'takeoff'; vehicles appear / vanish only standing still in a dolly pool or at a road end
+//   • nothing slides sideways: moving agents travel within 25° of their yaw (or yaw + 180° when reversing / pushback)
+//   • turnaround order on every stand that receives an arrival: service vehicles start ≥ 30 s after the aircraft parks,
+//     the pushback tug is the last to arrive, and every other service vehicle has left before the pushback starts
 import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, ngoStand, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
 import { NGO_DOLLY_POOLS, NGO_RAPID_EXITS, NGO_CROSSOVERS, distToSeg } from '../src/data/ngoOpsLayout.js';
 import { createNgoTraffic } from '../src/sim/ngoTraffic.js';
@@ -31,11 +40,52 @@ const sepAxisOverlap = (P, Q, buf = 0) => { for (const poly of [P, Q]) for (let 
   const pr = p => p.map(([x, z]) => (x * nx + z * nz) / L); const a = pr(P), b = pr(Q);
   if (Math.max(...a) + buf < Math.min(...b) || Math.max(...b) + buf < Math.min(...a)) return false; } return true; };
 const errs = new Map(); const bad = (k, msg) => { if (!errs.has(k)) errs.set(k, { n: 0, msg }); errs.get(k).n++; };
+const scaleN = n => Math.max(1, Math.round(n * MIN / 30));
+const NEED = LEVEL === 'peak' ? 4 : LEVEL === 'normal' ? 2 : 0;
+const roadEnds = NGO_ROADS.flatMap(r => r.cl);
+const nearRoadEnd = (x, z) => roadEnds.some(([ex, ez]) => Math.hypot(x - ex, z - ez) < 6);
+const inPool = (x, z) => NGO_DOLLY_POOLS.some(p => inBox(x, z, p, 0.5));
+const L = { prev: new Map(), seq: new Map(), stopT: new Map(), waitT: new Map(), parkT: new Map(), pushT: new Map(), svc: new Map(), arrived: new Set() };
+const angDiff = (a, b) => { const d = Math.abs(((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d; };
+function lifeStep(t, A) {
+  const cur = new Map(A.map(a => [a.id, a]));
+  for (const a of A) {
+    const p = L.prev.get(a.id);
+    // spawn rules
+    if (!p && t > DT * 1.5) {
+      if (a.kind === 'aircraft' && a.state !== 'landing') bad('spawnA' + a.id, `aircraft ${a.id} appeared in state '${a.state}' (only 'landing' aircraft may appear)`);
+      if (a.kind === 'vehicle' && !(a.speed < 0.3 && (inPool(a.x, a.z) || nearRoadEnd(a.x, a.z)))) bad('spawnV' + a.id, `vehicle ${a.id} (${a.type}) appeared at (${a.x.toFixed(0)}, ${a.z.toFixed(0)}) — only standing still in a dolly pool or at a road end`);
+    }
+    if (p) {
+      const d = Math.hypot(a.x - p.x, a.z - p.z), allow = Math.max(a.speed, p.speed) * DT + 0.5;
+      if (d > allow) bad('jump' + a.kind + a.type + p.state + a.state, `${a.kind} ${a.type} ${p.state}→${a.state} jumped ${d.toFixed(1)} m in one step (max ${allow.toFixed(1)})`);
+      if (d > 0.3 && a.speed > 1) { const mv = Math.atan2(a.z - p.z, a.x - p.x), fw = angDiff(mv, a.yaw), bw = angDiff(mv, a.yaw + Math.PI);
+        if (Math.min(fw, bw) > 25 * Math.PI / 180) bad('side' + a.kind + a.type + a.state, `${a.kind} ${a.type} (${a.state}) moves ${(Math.min(fw, bw) * 57.3).toFixed(0)}° off its yaw — sliding sideways`); }
+    }
+    // state sequence
+    const sq = L.seq.get(a.id) || []; if (sq[sq.length - 1] !== a.state) { sq.push(a.state); L.seq.set(a.id, sq); }
+    if (a.kind === 'aircraft') {
+      const stopped = a.speed < 0.3 && (a.state === 'taxi' || a.state === 'hold');
+      if (stopped) { const t0 = L.stopT.get(a.id) ?? t; L.stopT.set(a.id, t0); if (t - t0 > 360) bad('dead' + a.id, `aircraft ${a.id} stopped in ${a.state} for > 6 min (deadlock)`); } else L.stopT.delete(a.id);
+      if (a.state === 'parked' && a.stand && sq.includes('landing') && !L.parkT.has(a.id)) { L.parkT.set(a.id, { t, stand: a.stand }); L.arrived.add(a.stand); }
+      if (a.state === 'pushback' && a.stand && !L.pushT.has(a.stand)) L.pushT.set(a.stand, t);
+    } else {
+      if (a.state === 'wait') { const t0 = L.waitT.get(a.id) ?? t; L.waitT.set(a.id, t0); if (t - t0 > 300) bad('vdead' + a.id, `vehicle ${a.id} (${a.type}) waiting > 5 min (deadlock)`); } else L.waitT.delete(a.id);
+      if (a.state === 'servicing' && a.stand) { const k = a.stand; const m = L.svc.get(k) || new Map(); if (!m.has(a.id)) m.set(a.id, { type: a.type, first: t, last: t }); else m.get(a.id).last = t; L.svc.set(k, m); }
+    }
+  }
+  for (const [id, p] of L.prev) if (!cur.has(id)) {
+    if (p.kind === 'aircraft' && p.state !== 'takeoff') bad('vanA' + id, `aircraft ${id} vanished in state '${p.state}' (only after 'takeoff')`);
+    if (p.kind === 'vehicle' && !(p.speed < 0.3 && (inPool(p.x, p.z) || nearRoadEnd(p.x, p.z)))) bad('vanV' + id, `vehicle ${id} (${p.type}) vanished at (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`);
+  }
+  L.prev = cur;
+}
 const sim = createNgoTraffic({ seed: 1, level: LEVEL });
 let samples = 0, sumMovingVeh = 0, sumMovingAc = 0, sumParkedAc = 0, maxRwy = 0;
 const runwayBox = ngoSegBox(NGO_TAXIWAYS.find(t => t.kind === 'runway'));
 for (let t = 0; t < MIN * 60; t += DT) {
-  sim.step(DT); if (Math.round(t / DT) % 4) continue; samples++;
+  sim.step(DT); lifeStep(t, sim.agents());
+  if (Math.round(t / DT) % 4) continue; samples++;
   const A = sim.agents(); const ac = A.filter(a => a.kind === 'aircraft'), veh = A.filter(a => a.kind === 'vehicle');
   const occupied = new Set(ac.filter(a => a.state === 'parked' && a.stand).map(a => a.stand));
   sumMovingVeh += veh.filter(v => v.speed > 0.3).length; sumMovingAc += ac.filter(a => a.speed > 0.3).length; sumParkedAc += occupied.size;
@@ -77,11 +127,27 @@ for (let t = 0; t < MIN * 60; t += DT) {
 }
 const avgV = sumMovingVeh / samples, avgA = sumMovingAc / samples, avgP = sumParkedAc / samples;
 if (maxRwy > 1) bad('rwy', `runway occupied by ${maxRwy} aircraft at once`);
+const seqs = [...L.seq.entries()].filter(([id]) => true);
+const hasOrder = (sq, ...st) => { let i = 0; for (const x of sq) if (x === st[i]) i++; return i === st.length; };
+const arrivals = seqs.filter(([, sq]) => hasOrder(sq, 'landing', 'rollout', 'taxi', 'parked')).length;
+const departures = seqs.filter(([, sq]) => hasOrder(sq, 'parked', 'pushback', 'taxi', 'takeoff')).length;
+if (NEED && arrivals < scaleN(NEED)) bad('arr', `only ${arrivals} complete arrival(s) landing → rollout → taxi → parked in ${MIN} min (need ≥ ${scaleN(NEED)})`);
+if (NEED && departures < scaleN(NEED)) bad('dep', `only ${departures} complete departure(s) parked → pushback → taxi → takeoff in ${MIN} min (need ≥ ${scaleN(NEED)})`);
+for (const [id, pk] of L.parkT) {
+  const m = L.svc.get(pk.stand); if (!m) { bad('nosvc' + pk.stand, `stand ${pk.stand}: arrival ${id} parked but no service vehicle came`); continue; }
+  const vs = [...m.values()].filter(v => v.last >= pk.t);
+  if (vs.length < 4) bad('fewsvc' + pk.stand, `stand ${pk.stand}: only ${vs.length} service vehicle(s) for arrival ${id} (need ≥ 4)`);
+  for (const v of vs) if (v.first < pk.t + 30) bad('early' + pk.stand + v.type, `stand ${pk.stand}: ${v.type} started servicing ${(v.first - pk.t).toFixed(0)} s after the aircraft parked (≥ 30 s: chocks / beacon off first)`);
+  const tug = vs.filter(v => v.type === 'pushback'), others = vs.filter(v => v.type !== 'pushback');
+  if (tug.length && others.length && Math.min(...tug.map(v => v.first)) < Math.max(...others.map(v => v.first))) bad('tugfirst' + pk.stand, `stand ${pk.stand}: pushback tug arrived before the other service vehicles`);
+  const tp = L.pushT.get(pk.stand);
+  if (tp !== undefined && tp > pk.t) for (const v of others) if (v.last >= tp) bad('late' + pk.stand + v.type, `stand ${pk.stand}: ${v.type} still servicing when the pushback started`);
+}
 if (LEVEL === 'peak') {
   if (avgV < 25) bad('busyV', `peak traffic too thin: ${avgV.toFixed(1)} moving vehicles on average (need ≥ 25)`);
   if (avgA < 4) bad('busyA', `peak traffic too thin: ${avgA.toFixed(1)} moving aircraft on average (need ≥ 4)`);
   if (avgP < 25) bad('busyP', `peak too few parked aircraft: ${avgP.toFixed(1)} (need ≥ 25)`);
 }
-log(`traffic ${LEVEL}: ${MIN} sim-min, ${samples} samples · avg moving vehicles ${avgV.toFixed(1)}, moving aircraft ${avgA.toFixed(1)}, parked ${avgP.toFixed(1)}, max on runway ${maxRwy}`);
-if (errs.size) fail(`✗ ${errs.size} distinct problem(s):\n  - ` + [...errs.values()].slice(0, 40).map(e => `${e.msg} (×${e.n})`).join('\n  - '));
+log(`traffic ${LEVEL}: ${MIN} sim-min, ${samples} samples · avg moving vehicles ${avgV.toFixed(1)}, moving aircraft ${avgA.toFixed(1)}, parked ${avgP.toFixed(1)}, max on runway ${maxRwy} · arrivals ${arrivals}, departures ${departures}`);
+if (errs.size) fail(`✗ ${errs.size} distinct problem(s):\n  - ` + [...errs.values()].slice(0, 80).map(e => `${e.msg} (×${e.n})`).join('\n  - '));
 log('✓ NGO traffic OK');

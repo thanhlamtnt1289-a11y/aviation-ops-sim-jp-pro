@@ -245,3 +245,74 @@ traffic peak: 30 sim-min, 1800 samples · avg moving vehicles 26.2, moving aircr
 ✓ NGO traffic OK
 === ALL CHECKS PASSED ===
 ```
+
+## 11. Claude review — vòng 1 (PR #27 @ `1f17ddf`)
+
+**Kết luận: CHƯA DUYỆT. Sân bay đang bị KẸT CỨNG, chỉ trông có vẻ đông.** Checker cũ của Claude chỉ đo an toàn và mật độ, chưa đo vòng đời, nên không bắt được. Đó là lỗ hổng phía Claude, nay đã bổ sung.
+
+### Claude đo (Node, seed 1)
+
+- **Không có chuyến nào hoàn tất trong 60 phút mô phỏng.** 0 chuyến đến đỗ vào stand, 0 chuyến đẩy lùi rồi cất cánh, không lần nào ở trạng thái `pushback`. 34 máy bay đỗ **không bao giờ** rời stand.
+- **Chỉ 2 máy bay chạy vòng** (AC_M1, AC_M2): `takeoff` xong **dịch chuyển tức thời 3.098 m** về đầu đường băng để `landing` lại. Hai máy bay này không bao giờ vào stand.
+- **9 máy bay kẹt vĩnh viễn ở `hold`** (AC_M3 → M11), đứng yên 30–60 phút. Đây là kẹt cứng (deadlock), không phải "chờ nhau".
+- **Khoảng 20 xe kẹt ở `wait`** suốt 15–22 phút. Con số "≥ 25 xe đang chạy" chỉ là các xe còn lại chạy vòng.
+- **Xe trượt ngang và nhảy cóc ở góc cua:** ở giao lộ, xe nhảy 2,7–5,1 m trong 0,25 s và di chuyển lệch 50–88° so với hướng thân xe. Lý do: điểm lệch làn đổi đột ngột khi rẽ. Một số máy bay cũng trượt ngang 30–88° khi rẽ.
+- **Peak trên Node chỉ 24,2 xe đang chạy (< 25 → FAIL).** Trên `jsc` ra 26,2, tức kết quả phụ thuộc runtime và sát ngưỡng.
+- **Phần đạt:**
+  - không vượt tốc độ, không vượt số toa, không chồng OBB;
+  - mỗi lần chỉ 1 máy bay trên đường băng;
+  - `step()` 0,32 ms cho 91 agent;
+  - HUD `?diag=1` chạy đúng (Claude chụp: hiện `fps · dc · tri · ctx · ag` và nút Sao chép);
+  - N1–N4 đã làm.
+
+### Phải sửa
+
+- **S1. Vòng đời máy bay đầy đủ (mục 2, M2) theo lịch bay `getScheduleDay('DAY1')`.**
+  - Máy bay **đến** xuất hiện ở trạng thái `landing` (trên trục đường băng, ngoài ngưỡng), rồi đi qua `rollout → exit → taxi → parked`, đúng stand của lịch, ra vào bằng lead-in.
+  - Máy bay **đi**: `parked → pushback` (có xe kéo) `→ taxi → hold → takeoff`, rồi **biến mất** sau khi cất cánh. Không quay vòng, không dịch chuyển.
+  - Máy bay đang đỗ lúc bắt đầu mô phỏng phải rời stand theo giờ đi trong lịch.
+- **S2. Không kẹt cứng.**
+  - Đặt chỗ đường lăn theo đoạn / nút: máy bay chỉ vào đoạn tiếp theo khi đoạn đó trống. Ưu tiên theo thứ tự đến. Có cơ chế phá vòng chờ (đợi quá X giây thì nhường hoặc đổi đường).
+  - Hàng chờ ở holding point **tối đa 3 máy bay**. Nếu đông hơn, máy bay chờ ở stand: chậm giờ đẩy lùi (gate hold), như ATC thật.
+  - Xe: chờ ở giao lộ có thời hạn, có đường vòng. Xe đã xong việc thì về bãi / gara và biến mất ở đó.
+- **S3. Chuyển động mượt.**
+  - Rẽ theo cung tròn (xe: bán kính ≥ 6 m; máy bay: theo M1). Đổi làn khi rẽ phải nội suy dần.
+  - Hướng thân (`yaw`) luôn trùng hướng chạy (±25°); chạy lùi thì là yaw + 180°.
+  - Không bước nào được đi xa hơn `tốc độ × dt + 0,5 m`.
+- **S4. Phục vụ quay đầu đúng thứ tự (mục 4) cho mọi chuyến đến**, theo đúng các quy tắc checker đo:
+  - xe bắt đầu phục vụ ≥ 30 s sau khi máy bay đỗ (chèn bánh, tắt beacon);
+  - mỗi chuyến có ≥ 4 xe phục vụ;
+  - xe kéo đẩy lùi đến **cuối cùng**;
+  - mọi xe khác rời đi **trước** khi đẩy lùi.
+
+  Xe xuất phát và về ở bãi dolly / gara (cuối đường).
+- **S5. Mật độ peak có biên an toàn:** ≥ 28 xe đang chạy trên **cả Node lẫn jsc**, không chỉ vừa sát 25.
+
+### Checker cập nhật (Claude viết, đặt sẵn trong thư mục repo)
+
+`scripts/check_ngo_traffic.mjs` thêm phần vòng đời:
+
+- **Chuyến hoàn tất:** peak ≥ 4 chuyến đến và ≥ 4 chuyến đi trong 30 phút; normal ≥ 2 + 2.
+- **Kẹt cứng:** máy bay đứng yên ở `taxi` / `hold` quá 6 phút, hoặc xe ở `wait` quá 5 phút, là lỗi.
+- **Không dịch chuyển tức thời:**
+  - máy bay chỉ được xuất hiện ở `landing` và biến mất sau `takeoff`;
+  - xe chỉ được xuất hiện / biến mất khi đứng yên trong bãi dolly hoặc ở cuối đường.
+- **Không trượt ngang** (±25°).
+- **Thứ tự phục vụ quay đầu**, như S4.
+
+Trên PR hiện tại, checker báo đúng các lỗi ở trên:
+
+- peak: 68 nhóm lỗi;
+- normal: 47 nhóm lỗi.
+
+Claude đã chạy thử với một sim giả đơn giản và không có báo sai.
+
+**Không** sửa checker. Thấy quy tắc nào vô lý so với thực tế thì ghi "Câu hỏi cho Claude".
+
+### Ghi chú cho T12 (không chặn)
+
+Ở góc nhìn mặc định, Sân bay 3D có khoảng 5.400–6.100 draw calls. Bản main cũng vậy, nên đây không phải lỗi của T11, nhưng là con số rất cao cho iPhone. Claude sẽ đưa mục giảm draw calls vào T12.
+
+## 12. Báo cáo vòng 2 của Antigravity
+
+_(Antigravity điền.)_
