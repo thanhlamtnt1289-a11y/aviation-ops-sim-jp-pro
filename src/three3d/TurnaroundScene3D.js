@@ -964,18 +964,32 @@ export class TurnaroundScene3D {
       }
     }
 
-    // LIVE AMBIENT AIRSIDE & TAXIWAY TRAFFIC + PARKED NEIGHBOR FLEET!
+    // LIVE AMBIENT AIRSIDE & TAXIWAY TRAFFIC + PARKED NEIGHBOR FLEET (T10 R8: exact shared parkedFleetXYZ on NGO!)
     this.ambientTraffic = [];
-    const nonActiveSpots = g.spotsXYZ.filter(s => !this.activeSpot || s.id !== this.activeSpot.id);
-    nonActiveSpots.filter((_, i) => i % 2 === 1).slice(0, 5).forEach((sp, idx) => {
-      const profKey = sp.terminal === 'CARGO' ? 'B77F' : (sp.widebodyCapable !== false && idx % 2 === 0 ? 'B788' : 'B738');
-      const prof = AIRCRAFT_PROFILES[profKey] || AIRCRAFT_PROFILES.B738;
-      const liv = idx % 2 === 0 ? 'ANA' : 'JAL';
-      const parked = createFleetAircraft3D(prof.id || 'A320', liv, prof.visual3d);
-      parked.position.set(sp.pos.x, 0.30, sp.pos.z);
-      parked.rotation.y = sp.rotY;
-      this.airportGroup.add(parked);
-    });
+    if (g.parkedFleetXYZ && g.parkedFleetXYZ.length) {
+      const activeStandNo = this.activeSpot ? String(this.activeSpot.standNo || this.activeSpot.id.replace(/^S0?/, '')) : '';
+      g.parkedFleetXYZ.forEach(pf => {
+        if (String(pf.no) === activeStandNo) return;
+        const prof = AIRCRAFT_PROFILES[pf.prof] || AIRCRAFT_PROFILES.A320;
+        const spec = AIRCRAFT_3D_SPECS[pf.prof] || AIRCRAFT_3D_SPECS.A320;
+        const parked = createFleetAircraft3D(pf.prof, pf.liveryId, prof.visual3d);
+        const ctr = ngoAircraftCenterXYZ(pf, (spec && spec.lengthM) || 37.6);
+        parked.position.set(ctr.x, 0.30, ctr.z);
+        parked.rotation.y = pf.rotY;
+        this.airportGroup.add(parked);
+      });
+    } else {
+      const nonActiveSpots = g.spotsXYZ.filter(s => !this.activeSpot || s.id !== this.activeSpot.id);
+      nonActiveSpots.filter((_, i) => i % 2 === 1).slice(0, 5).forEach((sp, idx) => {
+        const profKey = sp.terminal === 'CARGO' ? 'B77F' : 'B738';
+        const prof = AIRCRAFT_PROFILES[profKey] || AIRCRAFT_PROFILES.B738;
+        const liv = idx % 2 === 0 ? 'ANA' : 'JAL';
+        const parked = createFleetAircraft3D(prof.id || 'A320', liv, prof.visual3d);
+        parked.position.set(sp.pos.x, 0.30, sp.pos.z);
+        parked.rotation.y = sp.rotY;
+        this.airportGroup.add(parked);
+      });
+    }
 
     if (g.taxiwaysXYZ && g.taxiwaysXYZ.length > 0 && g.taxiwaysXYZ[0].pointsXYZ.length >= 2) {
       const twyJet = createFleetAircraft3D('A320', 'ANA');

@@ -386,3 +386,55 @@ ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
 ✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
 === ALL CHECKS PASSED ===
 ```
+
+## 11. Báo cáo vòng 4 của Antigravity (R8 + R9)
+
+### Đã sửa
+
+- **Commit file Claude cập nhật (`29d35d9`):** `scripts/check_parked_fleet.mjs` (không sửa bất kỳ checker nào).
+- **R8 — Đồng bộ đội máy bay đỗ giữa 2 cảnh 3D:**
+  - `src/three3d/spotLayout.js`: thêm `export function ngoParkedAircraftCenter(st, lengthM)` trả về tâm `[x, z]` trong khung cảnh NGO sao cho mũi dừng đúng `checkpoint + NGO_FRAME.noseAheadOfCheckpoint` (6 m).
+  - `src/three3d/AirportScene3D.js`: đặt toàn bộ 10 máy bay `NGO_DEMO_PARKED` bằng `ngoParkedAircraftCenter(st, acSpec.lengthM)` (thay vì đặt tâm ở `st.x, st.z`).
+  - `src/data/airport_geo_data.js`: thêm `parkedFleet` và `parkedFleetXYZ` trong `convertAirportToCartesian('NGO')` phản ánh đúng 10 máy bay của `NGO_DEMO_PARKED` (`no`, `prof`, `liveryId`, `pos`, `headingDeg`, `rotY`).
+  - `src/three3d/TurnaroundScene3D.js`: vẽ đúng đội bay `g.parkedFleetXYZ` đặt bằng `ngoAircraftCenterXYZ()`, bỏ hẳn phần đoán `B788/B738` theo `idx`.
+- **R9 — Thống nhất mũi dừng + 6 m & 1 bộ vạch ERA cho Spot 6 / 7 / 14:**
+  - `src/data/airports.js`: xóa toàn bộ offset ERA riêng (`eraCz`, `eraLocalZ`, `rearLocalZ`, `eraHalfL`) khỏi `A3D_SPOTS`.
+  - `src/three3d/spotLayout.js`: thống nhất `getSpotEraPolygon(sp) === ngoStandMarkings(st).era` (cùng 1 công thức vạch sơn cho cả 99 stand); cập nhật `computeSpotEsaBoxes(sp)` tính từ `NGO_AC_CODES[st.maxCode]` và mũi ERA `noseAheadOfCheckpoint + eraMargin + 0.5` để giữ nguyên toàn bộ GSE standby nằm gọn trong ESA (0 vi phạm `check_era_standby.mjs`).
+  - `src/three3d/AirportScene3D.js`: đặt Spot 6 (`B738`) và Spot 14 (`B788`) cùng PBB/loader theo `ngoParkedAircraftCenter()`; đặt Spot 7 bằng `ngoParkedAircraftCenter(st7, spec.lengthM * s)` (`this.acRefOff = spot7CenterZ - st7.z`, bỏ hẳn `acRefOff = refNG - ...`), tự động dịch đồng bộ PBB, chèn bánh, GSE, SC1/SC3, bài Marshaller và camera theo tâm mới.
+- **Cổng chất lượng & Offline:** Thêm `[11/11] check_parked_fleet.mjs` vào `scripts/check_all.sh`, bump `sw.js` → `v49`, rebuild `offline-singlefile.html` (`5153.0 KB`, 39 UTF-8 ES modules).
+
+### Output nguyên văn `bash scripts/check_all.sh` (11/11 PASS trên `jsc`)
+
+```text
+=== check_all.sh (runtime: jsc) ===
+[1/11] Syntax check: src/**/*.js + sw.js
+  [OK] 37 JS files passed syntax check.
+[2/11] ERA / ESA / 3-spot standby check
+  [OK  ] Spot 6  (6 GSE, hdg +z) | minGap=2.72m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 7  (10 GSE, hdg +z) | minGap=1.19m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 14 (6 GSE, hdg +x) | minGap=3.14m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+Checked 3 interactive spots, 5 static worldDollies & 10 parked aircraft against 99 AIP stands. Total violations: 0
+[3/11] Schedule & shift role integrity check
+[OK] DAY1: 23 rotations checked across 8 spots
+[OK] DAY2: 20 rotations checked across 7 spots
+[OK] DAY3: 19 rotations checked across 8 spots
+Checked 62 rotations across 3 days and 8 roles. Errors: 0
+[4/11] W&B shift flight-load check
+check_wb_shift: checked=62 rotations, failures=0
+[5/11] NGO real apron layout check (full mode: data + 3D scene)
+✓ NGO layout OK — data + 3D scene
+[6/11] NGO ops layout check (dolly pools, quick points, road graph)
+ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
+✓ NGO ops layout OK
+[7/11] Stale pre-T09 coordinate check
+✓ no stale pre-T09 coordinates
+[8/11] Turnaround geo vs 3D airport sync check
+✓ turnaround map NGO matches the 3D airport (13 spots, 25 buildings)
+[9/11] Drive world bounds & road-lane collider check
+✓ drive world OK — bounds x -1929…1930, z -890…742; 40 colliders, all road lanes clear
+[10/11] Shared 99-stand markings check (3D Airport vs Turnaround)
+✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
+[11/11] Parked fleet & interactive spot stop-bar check (R8/R9)
+✓ parked fleet OK — 10 parked + 3 interactive aircraft at the stop bar, one paint per stand, same fleet in both scenes
+=== ALL CHECKS PASSED ===
+```

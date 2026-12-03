@@ -4,7 +4,7 @@
 // through its true compass Runway Axis Frame so zero runways ever skew across taxiways/terminals.
 import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStand } from './ngoLayout.js';
 import { NGO_RAPID_EXITS, NGO_CROSSOVERS } from './ngoOpsLayout.js';
-import { A3D_SPOTS } from './airports.js';
+import { A3D_SPOTS, NGO_DEMO_PARKED } from './airports.js';
 import { ngoStandMarkings } from '../three3d/spotLayout.js';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -233,10 +233,9 @@ export const AIRPORT_GEO_DATA = {
         entryDA: st.heading === '+x' ? 35 : (st.heading === '-x' ? -35 : 0)
       });
     }),
-    // T10 R6: All 99 NGO stand markings computed from shared ngoStandMarkings() (identical to 3D Airport scene)
+    // T10 R6 + R9: All 99 NGO stand markings computed from shared ngoStandMarkings() (identical to 3D Airport scene)
     standMarkings: NGO_STANDS.map(st => {
-      const isp = A3D_SPOTS.find(s => String(s.ngoNo) === st.no) || null;
-      const mk = ngoStandMarkings(st, isp);
+      const mk = ngoStandMarkings(st);
       const toGeo = ([x, z]) => {
         const [r, a] = _ngoPt(x, z);
         return fNGO.pt(r, a);
@@ -247,6 +246,22 @@ export const AIRPORT_GEO_DATA = {
         era: (mk.era || []).map(toGeo),
         lead: mk.lead ? mk.lead.map(toGeo) : null,
         stopBar: mk.stopBar ? mk.stopBar.map(toGeo) : null
+      };
+    }),
+    // T10 R8: Unified NGO parked fleet mirroring NGO_DEMO_PARKED (same stands & aircraft in both 3D scenes)
+    parkedFleet: NGO_DEMO_PARKED.map(cfg => {
+      const st = ngoStand(cfg.no);
+      const [rightM, alongM] = _ngoPt(st.x, st.z);
+      const hdg = st.heading === '+z' ? 90 : (st.heading === '-z' ? 270 : (st.heading === '+x' ? 0 : 180));
+      const pt = fNGO.pt(rightM, alongM);
+      return {
+        no: cfg.no,
+        prof: cfg.prof,
+        liveryId: cfg.liveryId,
+        lat: pt.lat,
+        lon: pt.lon,
+        alt: pt.alt,
+        headingDeg: (NGO_FRAME.trueBearing + hdg + 360) % 360
       };
     })
   },
@@ -580,6 +595,11 @@ export function convertAirportToCartesian(airportCode) {
       era: (m.era || []).map(toXYZ),
       lead: m.lead ? m.lead.map(toXYZ) : null,
       stopBar: m.stopBar ? m.stopBar.map(toXYZ) : null
+    })),
+    parkedFleetXYZ: (ap.parkedFleet || []).map(p => ({
+      ...p,
+      pos: toXYZ(p),
+      rotY: Math.PI - p.headingDeg * DEG_TO_RAD
     }))
   };
 }

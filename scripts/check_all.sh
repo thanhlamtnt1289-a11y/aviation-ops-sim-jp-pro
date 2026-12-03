@@ -27,7 +27,7 @@ run_mjs() {
   fi
 }
 
-echo "[1/10] Syntax check: src/**/*.js + sw.js"
+echo "[1/11] Syntax check: src/**/*.js + sw.js"
 JS_COUNT=0
 while IFS= read -r -d '' f; do
   JS_COUNT=$((JS_COUNT + 1))
@@ -39,16 +39,16 @@ while IFS= read -r -d '' f; do
 done < <(find src -name '*.js' -print0; printf 'sw.js\0')
 echo "  [OK] $JS_COUNT JS files passed syntax check."
 
-echo "[2/10] ERA / ESA / 3-spot standby check"
+echo "[2/11] ERA / ESA / 3-spot standby check"
 run_mjs scripts/check_era_standby.mjs
 
-echo "[3/10] Schedule & shift role integrity check"
+echo "[3/11] Schedule & shift role integrity check"
 run_mjs scripts/check_schedule.mjs
 
-echo "[4/10] W&B shift flight-load check"
+echo "[4/11] W&B shift flight-load check"
 run_mjs scripts/check_wb_shift.mjs
 
-echo "[5/10] NGO real apron layout check (full mode: data + 3D scene)"
+echo "[5/11] NGO real apron layout check (full mode: data + 3D scene)"
 if [ "$RUNTIME" = "node" ]; then
   node scripts/check_ngo_layout.mjs
 else
@@ -82,19 +82,22 @@ else
   "
 fi
 
-echo "[6/10] NGO ops layout check (dolly pools, quick points, road graph)"
+echo "[6/11] NGO ops layout check (dolly pools, quick points, road graph)"
 run_mjs scripts/check_ngo_ops.mjs
 
-echo "[7/10] Stale pre-T09 coordinate check"
+echo "[7/11] Stale pre-T09 coordinate check"
 run_mjs scripts/check_stale_frame.mjs
 
-echo "[8/10] Turnaround geo vs 3D airport sync check"
+echo "[8/11] Turnaround geo vs 3D airport sync check"
 run_mjs scripts/check_turnaround_geo.mjs
 
-echo "[9/10] Drive world bounds & road-lane collider check"
+echo "[9/11] Drive world bounds & road-lane collider check"
 run_mjs scripts/check_drive_world.mjs
 
-echo "[10/10] Shared 99-stand markings check (3D Airport vs Turnaround)"
+echo "[10/11] Shared 99-stand markings check (3D Airport vs Turnaround)"
 run_mjs scripts/check_stand_markings.mjs
+
+echo "[11/11] Parked fleet & interactive spot stop-bar check (R8/R9)"
+run_mjs scripts/check_parked_fleet.mjs
 
 echo "=== ALL CHECKS PASSED ==="

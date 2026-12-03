@@ -34,7 +34,7 @@ import {
   createArticulatedCrew3D,
   animateCrewSignal
 } from './crewBuilder3D.js';
-import { ngoStandMarkings, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
+import { ngoStandMarkings, ngoParkedAircraftCenter, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
 import { buildGse, buildTurnaroundGseMesh } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
 
@@ -1281,28 +1281,30 @@ export class AirportScene3D {
   }
 
   initDynamicActors() {
-    // 1. Primary Interactive Neighbor Stands from AIP NGO_STANDS: Spot 6 (JAL B738) & Spot 14 (ANA B788 on Centre Pier South Face!)
+    // 1. Primary Interactive Neighbor Stands from AIP NGO_STANDS (T10 R8/R9: nose = checkpoint + 6 m via ngoParkedAircraftCenter)
     const st6 = ngoStand('6') || { x: 54.9, z: 4.2, heading: '+z' };
     const st7 = ngoStand('7') || { x: -10, z: 10, heading: '+z' };
     const st14 = ngoStand('14') || { x: -286.2, z: -310.2, heading: '+x' };
 
+    const [s6x, s6z] = ngoParkedAircraftCenter(st6, AIRCRAFT_3D_SPECS.B738.lengthM);
     this.spot6Ac = createFleetAircraft3D('B738', 'JAL');
-    this.spot6Ac.position.set(st6.x, 0, st6.z);
+    this.spot6Ac.position.set(s6x, 0, s6z);
     this.spot6Ac.rotation.y = spotHeadingYaw(st6.heading);
     this.dynamicGroup.add(this.spot6Ac);
 
+    const [s14x, s14z] = ngoParkedAircraftCenter(st14, AIRCRAFT_3D_SPECS.B788.lengthM);
     this.spot14Ac = createFleetAircraft3D('B788', 'ANA');
-    this.spot14Ac.position.set(st14.x, 0, st14.z);
+    this.spot14Ac.position.set(s14x, 0, s14z);
     this.spot14Ac.rotation.y = spotHeadingYaw(st14.heading);
     this.dynamicGroup.add(this.spot14Ac);
 
-    this.spot6Pbb = this.createPbbMesh(st6.x + 24, st6.x + 2.1, st6.z + 11.5, 3.6);
+    this.spot6Pbb = this.createPbbMesh(st6.x + 24, s6x + 2.1, s6z + 11.5, 3.6);
     this.dynamicGroup.add(this.spot6Pbb);
 
     // Spot 14 PBB: extends from Centre Pier South Face rotunda (-264.2, -322.2) to Port L1 door of B788 (heading +x → port = -z)
     const pbb14 = new THREE.Group();
     const p14Start = new THREE.Vector3(st14.x + 22.0, 4.4, st14.z - 12.0);
-    const p14End = new THREE.Vector3(st14.x + 10.5, 4.4, st14.z - 2.6);
+    const p14End = new THREE.Vector3(s14x + 12.5, 4.4, s14z - 2.6);
     const p14Len = p14Start.distanceTo(p14End);
     const p14Tun = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.1, p14Len), new THREE.MeshStandardMaterial({ color: 0xeef2f7, roughness: 0.42 }));
     p14Tun.position.copy(p14Start).lerp(p14End, 0.5);
@@ -1313,23 +1315,25 @@ export class AirportScene3D {
     this.spot14Pbb2 = new THREE.Group();
     this.dynamicGroup.add(this.spot14Pbb1, this.spot14Pbb2);
 
-    // Spot 14 Starboard (+Z world for heading +x) High-Lift Loaders
+    // Spot 14 Starboard (+Z world for heading +x) High-Lift Loaders (aligned with shifted B788 doors)
     const b14a = createGseMesh('lowloader', { wide: true, uldType: 'AKE', deckY: 2.4 });
-    b14a.position.set(st14.x + 8.0, 0, st14.z + 9.0); b14a.rotation.y = 0;
+    b14a.position.set(s14x + 8.0, 0, s14z + 9.0); b14a.rotation.y = 0;
     const b14b = createGseMesh('lowloader', { wide: true, uldType: 'PMC', deckY: 2.4 });
-    b14b.position.set(st14.x - 14.0, 0, st14.z + 9.0); b14b.rotation.y = 0;
+    b14b.position.set(s14x - 14.0, 0, s14z + 9.0); b14b.rotation.y = 0;
     this.dynamicGroup.add(b14a, b14b);
     this.spot14Gse = [b14a, b14b];
 
-    // 1B. Scale-Authentic Parked Fleet Positioned Directly on AIP Stands via shared NGO_DEMO_PARKED (T09 R3)
+    // 1B. Scale-Authentic Parked Fleet Positioned Directly on AIP Stands via shared NGO_DEMO_PARKED (T09 R3 + T10 R8)
     this.parkedFleetGroup = new THREE.Group();
     if (!this.compact) {
       NGO_DEMO_PARKED.forEach(cfg => {
         const st = ngoStand(cfg.no);
         if (!st) return;
         const p = AIRCRAFT_PROFILES[cfg.prof] || AIRCRAFT_PROFILES.A320;
+        const acSpec = AIRCRAFT_3D_SPECS[cfg.prof] || AIRCRAFT_3D_SPECS.A320;
         const ac = createFleetAircraft3D(cfg.prof, cfg.liveryId, p.visual3d);
-        ac.position.set(st.x, 0, st.z);
+        const [px, pz] = ngoParkedAircraftCenter(st, acSpec.lengthM);
+        ac.position.set(px, 0, pz);
         ac.rotation.y = spotHeadingYaw(st.heading);
         this.parkedFleetGroup.add(ac);
       });
@@ -1881,11 +1885,10 @@ export class AirportScene3D {
     const s = Math.min(1, (28.75 - 6.0 - NGO_STAND7_X) / (spec.wingspanM * 0.5));
     this.activeAc.scale.setScalar(s);
     this.activeAcScale = s;
-    // Stop-bar logic: the flight pose is the A320's reference point; every other type is shifted along its
-    // own axis so its NOSE GEAR stops on the same yellow T (longer jets extend aft toward the taxilane,
-    // exactly like real type-specific stop bars) and follows the lead-in line with its nose gear.
-    const refNG = (AIRCRAFT_3D_SPECS.A320 || spec).attachPoints.noseGear.z;
-    this.acRefOff = refNG - spec.attachPoints.noseGear.z * s;
+    // T10 R9: Stop-bar rule unified with all 99 stands: nose = checkpoint + NGO_FRAME.noseAheadOfCheckpoint (6 m)
+    const st7 = ngoStand('7') || { x: NGO_STAND7_X, z: 10, heading: '+z' };
+    const [, spot7CenterZ] = ngoParkedAircraftCenter(st7, spec.lengthM * s);
+    this.acRefOff = spot7CenterZ - st7.z;
     this.activeBlastZone = createJetBlastHazardZone3D(spec);
     this.activeBlastZone.visible = false;
     this.activeAc.add(this.activeBlastZone);

@@ -1,6 +1,6 @@
 // Pure shared ERA / ESA / Standby GSE layout geometry (zero Three.js / DOM dependencies)
 // Imported by AirportScene3D.js, TurnaroundScene3D.js, and scripts/check_era_standby.mjs (T08 H3 / M4 + T09 B2–B4).
-import { NGO_STANDS, NGO_FRAME, NGO_AC_CODES, ngoStandEraBox } from '../data/ngoLayout.js';
+import { NGO_STANDS, NGO_FRAME, NGO_AC_CODES, ngoStand, ngoStandEraBox } from '../data/ngoLayout.js';
 
 export function spotHeadingYaw(heading = '+z') {
   if (heading === '+x') return Math.PI / 2;
@@ -43,23 +43,21 @@ export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fus
   ];
 }
 
-// World-space ERA polygon for any interactive spot (supports '+z', '+x', '-x', '-z' via spotLocalToWorld)
-// Heading '+z' on Spot 7 produces the EXACT same coordinates as before T09 (diff = 0).
+// T10 R8: Scene-frame [x, z] center of a parked aircraft on NGO stand `st` so nose = checkpoint + noseAheadOfCheckpoint (6 m)
+export function ngoParkedAircraftCenter(st, lengthM) {
+  const shift = NGO_FRAME.noseAheadOfCheckpoint - lengthM * 0.5;
+  return spotLocalToWorld({ cx: st.x, cz: st.z, heading: st.heading }, 0, shift);
+}
+
+// World-space ERA polygon for any interactive spot — T10 R9: identical to ngoStandMarkings(stand).era (one paint for every stand)
 export function getSpotEraPolygon(spot) {
+  const st = spot && spot.ngoNo ? ngoStand(spot.ngoNo) : null;
+  if (st) return ngoStandMarkings(st).era;
   const halfSpan = spot.wingHalf || 18;
-  const halfL = spot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
+  const halfL = halfSpan > 20 ? 23.0 : 18.5;
   const fuseR = halfSpan > 20 ? 2.6 : 1.9;
-  const localEcz = spot.eraLocalZ !== undefined
-    ? spot.eraLocalZ
-    : ((spot.eraCz ?? spot.cz) - spot.cz);
-  const rearLocalZ = spot.rearLocalZ !== undefined
-    ? (spot.rearLocalZ - localEcz)
-    : (-32.8 - (spot.eraCz ?? spot.cz));
-  const leadOverride = localEcz < 0 && spot.heading !== '+x'
-    ? { root: 10.5 - localEcz, tip: 4.5 - localEcz }
-    : null;
-  const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, rearLocalZ, leadOverride);
-  return localPts.map(([lx, lz]) => spotLocalToWorld(spot, lx, localEcz + lz));
+  const localPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, -32.8 - spot.cz, null);
+  return localPts.map(([lx, lz]) => spotLocalToWorld(spot, lx, lz));
 }
 
 export function isPointInPoly(x, z, poly) {
@@ -77,30 +75,13 @@ export function isInsideEra(x, z, spot) {
   return isPointInPoly(x, z, getSpotEraPolygon(spot));
 }
 
-// T10 R6: Single source of truth for stand ground paint (red ERA, yellow lead-in, stop bar, blue MARS)
+// T10 R6 + R9: Single source of truth for stand ground paint (red ERA, yellow lead-in, stop bar, blue MARS)
 // Shared by BOTH AirportScene3D.js and TurnaroundScene3D.js (via convertAirportToCartesian().standMarkingsXYZ).
-// Stand paint is strictly a property of the STAND (never resized by the currently selected aircraft).
-export function ngoStandMarkings(st, interactiveSpot = null) {
+// Every stand (including interactive 6 / 7 / 14) uses ONE unified rule derived strictly from NGO_STANDS.
+export function ngoStandMarkings(st) {
   const isMarsSec = Boolean(st.mars && /[A-Z]$/.test(st.no));
   const toW = (lx, lz) => spotLocalToWorld({ cx: st.x, cz: st.z, heading: st.heading }, lx, lz);
   const codeSpec = NGO_AC_CODES[st.maxCode] || NGO_AC_CODES.C;
-
-  if (interactiveSpot) {
-    const halfSpan = interactiveSpot.wingHalf || 18;
-    const halfL = interactiveSpot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
-    const localEcz = interactiveSpot.eraLocalZ !== undefined
-      ? interactiveSpot.eraLocalZ
-      : ((interactiveSpot.eraCz ?? interactiveSpot.cz) - interactiveSpot.cz);
-    const toI = (lx, lz) => spotLocalToWorld(interactiveSpot, lx, lz);
-    return {
-      no: st.no,
-      mars: false,
-      era: getSpotEraPolygon(interactiveSpot),
-      lead: [toI(0, -52), toI(0, Math.min(localEcz + halfL - 2, 22))],
-      stopBar: [toI(-3.6, localEcz + halfL - 3.5), toI(3.6, localEcz + halfL - 3.5)],
-      stopBarB: [toI(-2.8, localEcz + halfL - 5.5), toI(2.8, localEcz + halfL - 5.5)]
-    };
-  }
 
   if (isMarsSec) {
     return {
@@ -137,7 +118,7 @@ export function ngoStandMarkings(st, interactiveSpot = null) {
   };
 }
 
-// ESA staging bays for interactive spots (Spot 6, 7 forward-of-wing; Spot 14 pier side-of-stand — T09 B2–B4)
+// ESA staging bays for interactive spots (Spot 6, 7 forward-of-ERA; Spot 14 pier side-of-stand — T09 B2–B4 + T10 R9)
 export function computeSpotEsaBoxes(spot) {
   if (spot.heading === '+x') {
     // Pier South (Spot 14): GSE stage beside the stand between ERA nose (x=-277.2) and R2S (x=-259.4)
@@ -146,13 +127,13 @@ export function computeSpotEsaBoxes(spot) {
       { minX: spot.cx + 10.2, maxX: spot.cx + 25.4, minZ: spot.cz - 39.5, maxZ: spot.cz - 16.0 }  // Port/Pier-tip (-Z)
     ];
   }
-  const halfSpan = spot.wingHalf || 18;
-  const halfL = spot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
-  const ecz = spot.eraCz ?? spot.cz;
-  const fuseR = halfSpan > 20 ? 2.6 : 1.9;
+  const st = spot.ngoNo ? ngoStand(spot.ngoNo) : null;
+  const codeSpec = st ? (NGO_AC_CODES[st.maxCode] || NGO_AC_CODES.D) : NGO_AC_CODES.D;
+  const halfSpan = codeSpec.span * 0.5;
+  const fuseR = halfSpan > 22 ? 2.6 : 1.9;
   const bodyW = fuseR + 6.8;
   const wingW = halfSpan + 3.0;
-  const fwdEsaZMin = Math.max(ecz + halfL * 0.745, spot.cz + 11.0);
+  const fwdEsaZMin = spot.cz + NGO_FRAME.noseAheadOfCheckpoint + NGO_FRAME.eraMargin + 0.5;
   const fwdEsaZMax = 42.5;
   const stbd = {
     minX: spot.cx - (wingW - 0.5),
@@ -163,7 +144,7 @@ export function computeSpotEsaBoxes(spot) {
   const port = {
     minX: spot.cx + (bodyW + 3.0),
     maxX: spot.cx + (wingW - 0.5),
-    minZ: Math.min(ecz + halfL - 1.0, 30.0),
+    minZ: fwdEsaZMin,
     maxZ: fwdEsaZMax
   };
   return [stbd, port];
