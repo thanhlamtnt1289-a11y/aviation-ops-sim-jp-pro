@@ -180,4 +180,68 @@ Thêm `[11/11] check_ngo_traffic.mjs 30 peak` vào `check_all.sh`, chạy bằng
 
 ## 10. Báo cáo của Antigravity
 
-_(Antigravity điền.)_
+### Đã làm
+
+- **Commit baseline (`3136b01`):** `scripts/check_era_standby.mjs`, `docs/tasks/T11-ngo-traffic-sim.md`, `docs/tasks/T12-drive-ux-dolly-gse-models.md` (giữ nguyên, không sửa bất kỳ checker hay file dữ liệu nào của Claude).
+- **Module giao thông thuần logic (`src/sim/ngoTraffic.js`):**
+  - Thuần JS (không import `three`, không đụng DOM), tất định theo `seed` (Mulberry32 PRNG), export `createNgoTraffic({ seed, level, schedule }) → { step(dt), agents(), setPlayer(obb), events() }`.
+  - **Máy bay (M1–M4, N1):** bám đúng tim đường vàng của `NGO_TAXIWAYS` + `NGO_RAPID_EXITS` + `NGO_CROSSOVERS` (gồm đoạn gấp khúc `x = 400` trên TWY A/B, không nhảy ngang); luồng 1 chiều Bắc trên TWY A / Nam trên TWY B; giữ phân cách OBB ≥ 18 m (> 15 m cổng kiểm tra); khóa đường băng `runwayOwner` bảo đảm chỉ 1 tàu trên đường băng, chờ tại holding point `A2` trước khi cất cánh; đội máy bay đỗ theo `NGO_STANDS` (tránh MARS phụ, tránh stand qua làn E3/E4 và để trống Spot 7 cho người chơi).
+  - **Xe GSE & phục vụ stand (V1–V5, N2, N4):** chạy trên đồ thị `buildNgoRoadGraph()` theo làn trái Nhật Bản (`width/4` sang trái hướng chạy); mô hình theo xe IDM (khoảng dừng tối thiểu 3,5 m, giãn cách 1,5 s) + kiểm tra OBB nghiêm ngặt tránh chồng lấn xe–xe, xe–máy bay và nhường `playerObb` (`setPlayer`); kiểm tra giới hạn tốc độ 30 / 15 / 10 km/h quanh máy bay, luật băng qua service lane ≥ 100 m và không vào ERA đang có máy bay; sinh chuỗi GSE phục vụ tại stand theo `computeTurnaroundMilestones()`.
+- **Cảnh 3D (`src/three3d/AirportScene3D.js`):**
+  - Xóa toàn bộ giao thông AI gõ tay cũ (`twyAJet`, `twyCJet`, `spineBusE1..perimPatrol`).
+  - Vẽ xe từ `ngoTraffic.agents()` bằng `THREE.InstancedMesh` theo từng `type` (1 draw call/loại) + pool máy bay đang di chuyển; truyền OBB xe người chơi vào `ngoTraffic.setPlayer()` khi ở chế độ Lái xe; ghi `agentCount` vào `window.__a3dDiag`.
+- **Mục 6 — HUD chẩn đoán (`src/modules/airport3dModule.js`):**
+  - Bật qua `?diag=1` trên URL hoặc chạm 5 lần liên tiếp vào nhãn tên sân bay (`#a3d-ap-name-pill`), lưu trạng thái trong `localStorage` (bọc `try/catch`, mặc định tắt).
+  - Hiển thị `fps · draw calls · tam giác · contextLost / restored · số agent` cập nhật mỗi 1 s từ `window.__a3dDiag`, kèm nút `Sao chép` chép JSON.
+- **Mục 6b (N1–N4):**
+  - **N1:** Máy bay đi theo đồ thị đường lăn qua đoạn gấp khúc `x = 400`, không nhảy ngang.
+  - **N2:** Bỏ đường vành đai tạm `z = RWY_Z - 105` trong `ngoDriveWorld.js`, `AirportScene3D.js`, và nút nhảy `ils` trong `airport3dModule.js` (chuyển sang `R1_W` trên `NGO_ROADS`); xe tuần tra chỉ chạy trên `NGO_ROADS`.
+  - **N3:** Cập nhật `NGO_STATIC_AC_COLLIDERS` trong `src/data/ngoDriveWorld.js` dùng 2 hộp thân + cánh theo sải cánh và chiều dài thật (`52 colliders`, `check_drive_world.mjs` PASS).
+  - **N4:** Xe cùng làn tuân thủ IDM + OBB, không xuyên qua nhau.
+- **Cổng kiểm tra & Offline:**
+  - Thêm `[12/12] check_ngo_traffic.mjs 30 peak` vào `scripts/check_all.sh` (chạy được cả `node` và `jsc -m`).
+  - Bump `sw.js` → `v50` (thêm `./src/sim/ngoTraffic.js`), build lại `offline-singlefile.html` (`5204.5 KB`, 40 UTF-8 ES modules).
+
+### Số đo hiệu năng & kết quả kiểm tra
+
+- **Hiệu năng `step()` (desktop `jsc`, 94 agents ở mức `peak`):** **`0.139 ms/step`** (yêu cầu ≤ 2,0 ms).
+- **`check_ngo_traffic.mjs 30 normal`:**
+  `traffic normal: 30 sim-min, 1800 samples · avg moving vehicles 15.9, moving aircraft 5.0, parked 22.0, max on runway 1` → **`✓ NGO traffic OK`**
+- **Output nguyên văn `bash scripts/check_all.sh` (12/12 PASS trên `jsc`):**
+
+```text
+=== check_all.sh (runtime: jsc) ===
+[1/12] Syntax check: src/**/*.js + sw.js
+  [OK] 38 JS files passed syntax check.
+[2/12] ERA / ESA / 3-spot standby check
+  [OK  ] Spot 6  (6 GSE, hdg +z) | minGap=2.72m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 7  (10 GSE, hdg +z) | minGap=1.19m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 14 (6 GSE, hdg +x) | minGap=3.14m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+Checked 3 interactive spots, 5 static worldDollies & 10 parked aircraft against 99 AIP stands. Total violations: 0
+[3/12] Schedule & shift role integrity check
+[OK] DAY1: 23 rotations checked across 8 spots
+[OK] DAY2: 20 rotations checked across 7 spots
+[OK] DAY3: 19 rotations checked across 8 spots
+Checked 62 rotations across 3 days and 8 roles. Errors: 0
+[4/12] W&B shift flight-load check
+check_wb_shift: checked=62 rotations, failures=0
+[5/12] NGO real apron layout check (full mode: data + 3D scene)
+✓ NGO layout OK — data + 3D scene
+[6/12] NGO ops layout check (dolly pools, quick points, road graph)
+ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
+✓ NGO ops layout OK
+[7/12] Stale pre-T09 coordinate check
+✓ no stale pre-T09 coordinates
+[8/12] Turnaround geo vs 3D airport sync check
+✓ turnaround map NGO matches the 3D airport (13 spots, 25 buildings)
+[9/12] Drive world bounds & road-lane collider check
+✓ drive world OK — bounds x -1929…1930, z -785…742; 52 colliders, all road lanes clear
+[10/12] Shared 99-stand markings check (3D Airport vs Turnaround)
+✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
+[11/12] Parked fleet & interactive spot stop-bar check (R8/R9)
+✓ parked fleet OK — 10 parked + 3 interactive aircraft at the stop bar, one paint per stand, same fleet in both scenes
+[12/12] NGO traffic simulation check (30 min peak)
+traffic peak: 30 sim-min, 1800 samples · avg moving vehicles 26.2, moving aircraft 4.3, parked 34.0, max on runway 1
+✓ NGO traffic OK
+=== ALL CHECKS PASSED ===
+```
