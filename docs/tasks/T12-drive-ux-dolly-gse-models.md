@@ -80,6 +80,11 @@ Kích thước tham khảo (dài × rộng × cao, m; ±10 %):
   Thêm vào `check_all.sh`.
 - **M3.** Cập nhật ảnh `gse_lineup` (sau) trong PR.
 
+### P. Cầu ống lồng Spot 14 (chuyển từ review T10 vòng 4)
+
+- Cầu ống lồng (PBB) Spot 14 đang cập vào thân B787-8 ở điểm cố định `tâm máy bay + 12,5 m`, tức khoảng **10 m sau cửa L1**.
+- Sửa: tính điểm cập từ `attachPoints.doorL1` của máy bay, giống Spot 7 (`_computeSpot7Layout`), để cabin cầu ống lồng chạm đúng cửa L1.
+
 ## 3. Hiệu năng / WebGL
 
 - Không thêm texture atlas 2048² mới. T09 đã có 1 cái và nghi gây mất context trên iPhone.

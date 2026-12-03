@@ -35,6 +35,7 @@ import {
   animateCrewSignal
 } from './crewBuilder3D.js';
 import { ngoStandMarkings, ngoParkedAircraftCenter, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
+import { createNgoTraffic } from '../sim/ngoTraffic.js';
 import { buildGse, buildTurnaroundGseMesh } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
 
@@ -1449,43 +1450,66 @@ export class AirportScene3D {
     this.radarBar.position.set(330, 88.2, 175);
     this.dynamicGroup.add(this.radarBar);
 
-    // 3. SYNCHRONIZED MULTI-LANE AIRSIDE, FLIGHT & SKYWAY TRAFFIC ACTORS!
+    // 3. T11 PURE-LOGIC NGO TRAFFIC ENGINE (InstancedMesh vehicles by type + centerline aircraft pool + Skyway bridge!)
     this.trafficGroup = new THREE.Group();
     this.dynamicGroup.add(this.trafficGroup);
+    this.ngoTraffic = createNgoTraffic({ seed: 1, level: this.compact ? 'normal' : 'peak' });
+    this._trafficDummy = new THREE.Object3D();
+    this._trafficVehInst = {};
+    this._trafficAcPool = [];
+    this._lastTrafficT = 0;
+
     if (!this.compact) {
       const addT = (key, mesh) => {
         this.trafficGroup.add(mesh);
         this.trafficActors[key] = mesh;
         return mesh;
       };
-      // Airliner Traffic: A-TWY Widebody (JAL B788), C-TWY Narrowbody (ANA A320), & Ise Bay Parallel Approach Jet!
-      addT('twyAJet', createFleetAircraft3D('B788', 'JAL'));
-      addT('twyCJet', createFleetAircraft3D('A320', 'ANA'));
+      // Offshore Ise Bay visual pattern jet + Centrair Skyway Bridge Meitetsu μ-SKY & buses
       addT('bayJet', createFleetAircraft3D('B738', 'ANA'));
-
-      // 2.8km GSE Spine Road Multi-Lane Left-Hand Traffic (z = 52.6 Eastbound +X & z = 47.4 Westbound -X)
-      addT('spineBusE1', createGseMesh('ramp_bus', { accent: 0x1b4f9c }));
-      addT('spineBusE2', createGseMesh('ramp_bus', { accent: 0x0284c7 }));
-      addT('spineDollyE1', buildTurnaroundGseMesh('dolly_train', 1.0));
-      addT('spineDollyE2', buildTurnaroundGseMesh('dolly_train', 1.0, { uldCode: 'AKE' }));
-      addT('spineCatE', buildTurnaroundGseMesh('catering', 3.2));
-
-      addT('spineBusW1', createGseMesh('ramp_bus', { accent: 0xdc2626 }));
-      addT('spineFuelW', buildTurnaroundGseMesh('fuel', 2.5));
-      addT('spineDollyW1', buildTurnaroundGseMesh('dolly_train', 1.0, { uldCode: 'PMC' }));
-      addT('spineDollyW2', buildTurnaroundGseMesh('dolly_train', 1.0));
-
-      // Behind-Stand Road (z = -38) GSE Convoy — Obeys Spotter Hold during Spot 7 Pushback!
-      addT('behindDolly1', buildTurnaroundGseMesh('dolly_train', 1.0));
-      addT('behindTractor2', createGseMesh('tractor'));
-
-      // 8.5km West Seawall Perimeter Road Patrol SUV (黄パト z = -685, 40 km/h)
-      addT('perimPatrol', createGseMesh('patrol_suv'));
-
-      // Centrair Skyway Bridge & Meitetsu Airport Line 2000-Series "μ-SKY" 4-Car Express Train (x = 134, z = 280..2800)!
       addT('muSkyTrain', createGseMesh('musky_train'));
       addT('skywayBusIn', createGseMesh('ramp_bus', { accent: 0x0f766e }));
       addT('skywayBusOut', createGseMesh('ramp_bus', { accent: 0x1d4ed8 }));
+
+      // T11 Section 1 & 6: InstancedMesh per vehicle type (1 draw call per type, <= 150 agents!)
+      const vehPalette = {
+        bus:         { w: 2.5, h: 3.0, l: 11.0, col: 0x1d4ed8 },
+        tug:         { w: 1.7, h: 1.8, l: 3.4,  col: 0xf59e0b },
+        dolly:       { w: 1.8, h: 1.6, l: 3.1,  col: 0xdbe4ef },
+        fuel:        { w: 2.5, h: 2.8, l: 9.0,  col: 0xdc2626 },
+        catering:    { w: 2.4, h: 3.4, l: 8.5,  col: 0xf8fafc },
+        loader:      { w: 2.6, h: 2.2, l: 7.5,  col: 0x0284c7 },
+        belt:        { w: 2.1, h: 1.9, l: 7.2,  col: 0xeab308 },
+        stairs:      { w: 2.4, h: 3.6, l: 7.8,  col: 0x38bdf8 },
+        water:       { w: 2.1, h: 2.3, l: 6.2,  col: 0x0ea5e9 },
+        lav:         { w: 2.1, h: 2.3, l: 6.2,  col: 0x16a34a },
+        patrol:      { w: 1.9, h: 1.7, l: 4.8,  col: 0xfacc15 },
+        pushback:    { w: 2.9, h: 1.6, l: 7.4,  col: 0xea580c },
+        cargo_truck: { w: 2.4, h: 3.1, l: 8.4,  col: 0x64748b }
+      };
+      Object.entries(vehPalette).forEach(([vType, cfg]) => {
+        const geo = new THREE.BoxGeometry(cfg.w, cfg.h, cfg.l);
+        geo.translate(0, cfg.h * 0.5, 0);
+        const mat = new THREE.MeshStandardMaterial({ color: cfg.col, roughness: 0.45, metalness: 0.25 });
+        const inst = new THREE.InstancedMesh(geo, mat, 24);
+        inst.count = 0;
+        inst.frustumCulled = false;
+        this.trafficGroup.add(inst);
+        this._trafficVehInst[vType] = inst;
+      });
+
+      // Moving aircraft pool driven by ngoTraffic (TWY A/B centerlines + RWY 36 landings/takeoffs)
+      const acPoolSpec = [
+        ['B788', 'JAL'], ['B763', 'ANA'], ['A320', 'ANA'], ['B738', 'JAL'],
+        ['A321', 'ANA'], ['A320', 'JAL'], ['B738', 'ANA'], ['A320', 'ANA'],
+        ['B738', 'JAL'], ['A321', 'ANA'], ['A320', 'JAL']
+      ];
+      acPoolSpec.forEach(([prof, liv]) => {
+        const m = createFleetAircraft3D(prof, liv);
+        m.visible = false;
+        this.trafficGroup.add(m);
+        this._trafficAcPool.push(m);
+      });
     }
 
     // 4. Player Drivable Open-Cab TT + All Dolly Type Pools (AKE / AKH / PMC / Bulk) + Interactive World Dolly Staging!
@@ -2009,7 +2033,7 @@ export class AirportScene3D {
   }
 
   // =========================================================================
-  // SYNCHRONIZED MULTI-LANE AIRSIDE, TAXIWAY, PERIMETER & SKYWAY TRAFFIC
+  // T11 — PURE-LOGIC NGO TRAFFIC RENDERER (InstancedMesh vehicles + centerline aircraft)
   // =========================================================================
   _updateAirportTraffic(state, isFlight, flightPose, tSec) {
     if (this.compact || !this.trafficGroup) return;
@@ -2020,29 +2044,69 @@ export class AirportScene3D {
 
     const tr = this.trafficActors;
     const aiT = state.aiTime || tSec;
-    // Note: createDetailedAirliner3D faces +Z at rotY=0 -> +X (North) = Math.PI/2, -X (South) = -Math.PI/2
-    const activeCrossingA6 = isFlight && (state.flightPhaseIdx === 0 || state.flightPhaseIdx === 1);
-    const activeOnCTwy = isFlight && (state.flightPhaseIdx === 1 || state.flightPhaseIdx === 8);
+    const dt = this._lastTrafficT ? Math.max(0, Math.min(0.1, aiT - this._lastTrafficT)) : 0.016;
+    this._lastTrafficT = aiT;
 
-    // 1. TWY A (real ngoLayout.js centerline: z = -560 south of jog, -525 north of x = 400): JAL B788 Northbound
-    if (tr.twyAJet) {
-      let xA = -1550 + ((aiT * 13.5) % 3100);
-      if (activeCrossingA6 && xA > 20 && xA < 220) xA = 20;
-      const zA = xA >= 400 ? -525 : -560;
-      tr.twyAJet.position.set(xA, 0, zA);
-      tr.twyAJet.rotation.y = Math.PI / 2;
+    // 1. Step pure-logic NGO traffic sim (passing player vehicle OBB so AI vehicles yield — T11 V5)
+    if (this.ngoTraffic) {
+      if (state.subtab === 'drive' && state.veh) {
+        const v = state.veh;
+        const c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
+        const hl = 2.4, hw = 1.2;
+        this.ngoTraffic.setPlayer([
+          [v.x + hl * c - hw * s, v.z + hl * s + hw * c],
+          [v.x + hl * c + hw * s, v.z + hl * s - hw * c],
+          [v.x - hl * c + hw * s, v.z - hl * s - hw * c],
+          [v.x - hl * c - hw * s, v.z - hl * s + hw * c]
+        ]);
+      } else {
+        this.ngoTraffic.setPlayer(null);
+      }
+      if (dt > 0) this.ngoTraffic.step(dt);
+
+      const agents = this.ngoTraffic.agents();
+      const dummy = this._trafficDummy;
+      const counts = {};
+      Object.keys(this._trafficVehInst).forEach(k => { counts[k] = 0; });
+
+      let acIdx = 0;
+      for (let i = 0; i < agents.length; i++) {
+        const a = agents[i];
+        if (a.kind === 'vehicle') {
+          const inst = this._trafficVehInst[a.type] || this._trafficVehInst.bus;
+          const k = this._trafficVehInst[a.type] ? a.type : 'bus';
+          const idx = counts[k];
+          if (inst && idx < 24) {
+            dummy.position.set(a.x, 0, a.z);
+            // BoxGeometry faces +Z; sim yaw 0 = +X → rotY = PI/2 - yaw
+            dummy.rotation.set(0, Math.PI * 0.5 - a.yaw, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            inst.setMatrixAt(idx, dummy.matrix);
+            counts[k] = idx + 1;
+          }
+        } else if (a.kind === 'aircraft' && a.state !== 'parked') {
+          const mesh = this._trafficAcPool[acIdx++];
+          if (mesh) {
+            mesh.visible = true;
+            mesh.position.set(a.x, 0, a.z);
+            mesh.rotation.y = Math.PI * 0.5 - a.yaw;
+          }
+        }
+      }
+      Object.entries(this._trafficVehInst).forEach(([k, inst]) => {
+        inst.count = counts[k] || 0;
+        inst.instanceMatrix.needsUpdate = true;
+      });
+      for (let j = acIdx; j < this._trafficAcPool.length; j++) {
+        this._trafficAcPool[j].visible = false;
+      }
+      if (typeof window !== 'undefined' && window.__a3dDiag) {
+        window.__a3dDiag.agentCount = agents.length;
+      }
     }
 
-    // 2. Apron Taxiway (real ngoLayout.js centerline: z = -408 T1/remote, -352 cargo north of x = 400): ANA A320 Southbound
-    if (tr.twyCJet) {
-      let xC = 1400 - ((aiT * 11.2 + 540) % 2800);
-      if (activeOnCTwy && xC > -40 && xC < 310) xC = 310;
-      const zC = xC >= 400 ? -352 : -408;
-      tr.twyCJet.position.set(xC, 0, zC);
-      tr.twyCJet.rotation.y = -Math.PI / 2;
-    }
-
-    // 3. West Ise Bay Parallel Visual Pattern / Offshore Flight Corridor (z = -1,280m)
+    // 2. West Ise Bay Parallel Visual Pattern / Offshore Flight Corridor (z = -1,280m)
     if (tr.bayJet) {
       const cyc = (aiT * 52) % 4400;
       const bx = -2200 + cyc;
@@ -2050,57 +2114,7 @@ export class AirportScene3D {
       tr.bayJet.rotation.y = Math.PI / 2;
     }
 
-    // 4. R1 Head-of-Stand GSE Spine Road (real NGO_ROADS R1: x ∈ [-1240, 415], z = 52.6 +X / z = 47.4 -X — T10 B4)
-    //    createGseMesh & buildTurnaroundGseMesh have forward = +Z -> +X = Math.PI/2, -X = -Math.PI/2!
-    const setSpine = (mesh, x0, span, spd, zLane, dirSign, phaseOff = 0) => {
-      if (!mesh) return;
-      const d = ((aiT * spd + phaseOff) % span + span) % span;
-      const x = dirSign > 0 ? (x0 + d) : (x0 + span - d);
-      mesh.position.set(x, 0, zLane);
-      mesh.rotation.y = dirSign > 0 ? Math.PI / 2 : -Math.PI / 2;
-    };
-    setSpine(tr.spineBusE1,   -1220, 1620, 8.2, 52.6,  1, 0);
-    setSpine(tr.spineBusE2,   -1220, 1620, 8.2, 52.6,  1, 810);
-    setSpine(tr.spineDollyE1, -1180, 1560, 4.2, 52.6,  1, 240);  // 15 km/h towing limit!
-    setSpine(tr.spineDollyE2, -1180, 1560, 4.2, 52.6,  1, 1020);
-    setSpine(tr.spineCatE,    -1080, 1460, 7.4, 52.6,  1, 620);
-
-    setSpine(tr.spineBusW1,   -1220, 1620, 7.9, 47.4, -1, 410);
-    setSpine(tr.spineFuelW,   -1160, 1540, 6.8, 47.4, -1, 120);
-    setSpine(tr.spineDollyW1, -1180, 1560, 4.2, 47.4, -1, 520);
-    setSpine(tr.spineDollyW2, -1180, 1560, 4.2, 47.4, -1, 1280);
-
-    // 5. Real Spot-Rear Lanes R3S (z = -67.5, x ∈ [-1220, -380]) & R3N (z = -67.5, x ∈ [-80, 410]) — T10 B4
-    const pushbackBlocking = (isFlight && (state.flightPhaseIdx === 7 || state.flightPhaseIdx === 8)) ||
-      (state.subtab === 'drive' && state.spotterAlert && (state.spotterAlert.pushback || state.spotterAlert.service));
-    if (tr.behindDolly1) {
-      let xB = -1220 + ((aiT * 4.2) % 840);
-      tr.behindDolly1.position.set(xB, 0, -65.8);
-      tr.behindDolly1.rotation.y = Math.PI / 2;
-    }
-    if (tr.behindTractor2) {
-      let xB2 = 410 - ((aiT * 7.2) % 490);
-      if (pushbackBlocking && xB2 < 45 && xB2 > -50) xB2 = 45;
-      tr.behindTractor2.position.set(xB2, 0, -69.2);
-      tr.behindTractor2.rotation.y = -Math.PI / 2;
-    }
-
-    // 6. West Seawall Perimeter Road Patrol SUV (黄パト at z = NGO_FRAME.RWY_Z - 105, 38 km/h = 10.5 m/s; holds outside ILS Red Zone!)
-    if (tr.perimPatrol) {
-      let xP = -1880 + ((aiT * 10.5) % 3760);
-      if (state.ilsRedOn) {
-        if (xP > -1485 && xP < -1135) xP = -1485;
-        else if (xP > -275 && xP < -135) xP = -275;
-        else if (xP > 1125 && xP < 1465) xP = 1125;
-      }
-      tr.perimPatrol.position.set(xP, 0, NGO_FRAME.RWY_Z - 105);
-      tr.perimPatrol.rotation.y = Math.PI / 2;
-      if (tr.perimPatrol.userData.beacon) {
-        tr.perimPatrol.userData.beacon.visible = Math.floor(tSec * 5) % 2 === 0;
-      }
-    }
-
-    // 7. Centrair Skyway Bridge & Meitetsu 2000-Series "μ-SKY" 4-Car Express Train (z = 300 .. 2,780m!)
+    // 3. Centrair Skyway Bridge & Meitetsu 2000-Series "μ-SKY" 4-Car Express Train (z = 300 .. 2,780m!)
     const showBridge = (A3D_AIRPORTS[state.airportId] || A3D_AIRPORTS.NGO).bridge;
     if (tr.muSkyTrain) {
       tr.muSkyTrain.visible = Boolean(showBridge);

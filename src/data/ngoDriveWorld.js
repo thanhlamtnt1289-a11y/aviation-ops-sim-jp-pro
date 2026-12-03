@@ -27,9 +27,6 @@ export const NGO_WORLD_BOUNDS = (() => {
     expand(b.x1, b.z1);
     expand(b.x2, b.z2);
   }
-  // Include West Seawall Perimeter Road west of runway
-  expand(NGO_RWY_EXTENTS.x1, NGO_FRAME.RWY_Z - 105);
-  expand(NGO_RWY_EXTENTS.x2, NGO_FRAME.RWY_Z - 105);
   return {
     minX: Math.floor(minX - 50),
     maxX: Math.ceil(maxX + 50),
@@ -62,16 +59,38 @@ export function _makeAcBox(cx, cz, heading, lenM, name) {
   };
 }
 
+// T11 N3: Real wingspan + fuselage 2-box collider (fuselage + wing box) so engines & wingtips are solid too
+function _makeAcFullBoxes(cx, cz, heading, lenM, spanM, name) {
+  const fuse = _makeAcBox(cx, cz, heading, lenM, name);
+  if (!spanM || spanM <= 12) return [fuse];
+  const [fx, fz] = _headingVec(heading);
+  const wingCenterBack = NGO_FRAME.noseAheadOfCheckpoint - lenM * 0.48;
+  const wx = cx + fx * wingCenterBack;
+  const wz = cz + fz * wingCenterBack;
+  const halfSpan = spanM * 0.5;
+  const halfChord = Math.min(6.0, lenM * 0.12);
+  const wing = {
+    x1: wx - (Math.abs(fz) * halfSpan + Math.abs(fx) * halfChord),
+    x2: wx + (Math.abs(fz) * halfSpan + Math.abs(fx) * halfChord),
+    z1: wz - (Math.abs(fx) * halfSpan + Math.abs(fz) * halfChord),
+    z2: wz + (Math.abs(fx) * halfSpan + Math.abs(fz) * halfChord),
+    name: `${name} (Wing)`
+  };
+  return [fuse, wing];
+}
+
 export const NGO_STATIC_AC_COLLIDERS = [
-  ...A3D_SPOTS.filter(sp => sp.ngoNo !== '7').map(sp => {
+  ...A3D_SPOTS.filter(sp => sp.ngoNo !== '7').flatMap(sp => {
     const lenM = sp.fuseLen || (NGO_AC_CODES.D ? NGO_AC_CODES.D.len : 45);
-    return _makeAcBox(sp.cx, sp.cz, sp.heading, lenM, `Spot ${sp.ngoNo} Aircraft`);
+    const spanM = (sp.wingHalf ? sp.wingHalf * 2 : 36);
+    return _makeAcFullBoxes(sp.cx, sp.cz, sp.heading, lenM, spanM, `Spot ${sp.ngoNo} Aircraft`);
   }),
-  ...NGO_DEMO_PARKED.map(p => {
+  ...NGO_DEMO_PARKED.flatMap(p => {
     const st = ngoStand(p.no);
-    if (!st) return null;
+    if (!st) return [];
     const prof = AIRCRAFT_PROFILES[p.prof];
     const lenM = (prof && prof.lengthM) || (NGO_AC_CODES[st.maxCode] ? NGO_AC_CODES[st.maxCode].len : 42);
-    return _makeAcBox(st.x, st.z, st.heading, lenM, `Spot ${st.no} Aircraft`);
-  }).filter(Boolean)
+    const spanM = (prof && prof.wingspanM) || (NGO_AC_CODES[st.maxCode] ? NGO_AC_CODES[st.maxCode].span : 36);
+    return _makeAcFullBoxes(st.x, st.z, st.heading, lenM, spanM, `Spot ${st.no} Aircraft`);
+  })
 ];

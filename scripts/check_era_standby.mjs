@@ -13,7 +13,7 @@
  * Exit code 0 = PASS (0 violations), 1 = FAIL.
  */
 import { A3D_SPOTS, NGO_STAND7_X, NGO_DEMO_PARKED } from '../src/data/airports.js';
-import { NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_AC_CODES, ngoStand, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
+import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_AC_CODES, ngoStand, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
 import {
   isInsideEra,
   isPointInPoly,
@@ -115,11 +115,11 @@ for (const sp of A3D_SPOTS) {
 
   let sweepBadCount = 0;
   if (String(sp.ngoNo) === '7') {
-    const refNG = AIRCRAFT_3D_SPECS.A320.attachPoints.noseGear.z;
     const X0 = NGO_STAND7_X;
     for (const [acId, spec] of Object.entries(AIRCRAFT_3D_SPECS)) {
       const s = Math.min(1, (28.75 - 6.0 - X0) / (spec.wingspanM * 0.5));
-      const acRefOff = refNG - spec.attachPoints.noseGear.z * s;
+      // T10 R9: same rule as AirportScene3D — nose = checkpoint + NGO_FRAME.noseAheadOfCheckpoint (was: A320 reference point)
+      const acRefOff = NGO_FRAME.noseAheadOfCheckpoint - spec.lengthM * s * 0.5;
       const Z0 = 10 + acRefOff;
       const halfSpan = spec.wingspanM * 0.5 * s;
       const wingLeadZ = Z0 + spec.lengthM * 0.16 * s;

@@ -1991,12 +1991,19 @@ export function renderAirport3dUI() {
             <div class="raycast-toast" id="a3d-raycast-toast"></div>
             <div id="a3d-incident-overlay" class="a3d-incident-dock" style="display:none;"></div>
             <div class="hud-top">
-              <div class="hud-pill ok" id="a3d-hud-zone">THREE.JS</div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <div class="hud-pill" id="a3d-ap-name-pill" style="cursor:pointer;user-select:none;" title="${t('5回タップで診断HUD切替', 'Chạm 5 lần để bật/tắt HUD chẩn đoán', 'Tap 5× to toggle Diag HUD')}">${(A3D_AIRPORTS[a3d.airportId] || A3D_AIRPORTS.NGO).id}</div>
+                <div class="hud-pill ok" id="a3d-hud-zone">THREE.JS</div>
+              </div>
               <div class="a3d-hud-right" style="display:flex;gap:6px;">
                 <div class="hud-pill" id="a3d-hud-spd">0 km/h</div>
                 <div class="hud-pill a3d-hud-secondary" id="a3d-hud-score">0%</div>
                 <button class="a3d-hud-info-btn" id="a3d-hud-info-btn" aria-label="HUD Info">ⓘ</button>
               </div>
+            </div>
+            <div id="a3d-diag-hud" style="display:none;position:absolute;left:10px;bottom:10px;z-index:25;background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid rgba(148,163,184,0.35);border-radius:8px;padding:6px 9px;font-family:var(--font-mono);font-size:11px;line-height:1.45;pointer-events:auto;">
+              <span id="a3d-diag-text">fps -- · dc -- · tri -- · ctx 0/0 · ag --</span>
+              <button class="btn btn-sm" id="a3d-diag-copy" style="margin-left:8px;padding:2px 7px;font-size:10.5px;">${t('コピー', 'Sao chép', 'Copy')}</button>
             </div>
             <div class="hud-banner">
               <div class="hud-pill pro-only a3d-hud-secondary" id="a3d-vp-desc" style="font-family:var(--font-sans);font-size:11.5px;">
@@ -2192,6 +2199,59 @@ export function renderAirport3dUI() {
     const sb = document.getElementById('a3d-stage-box');
     if (sb) sb.classList.toggle('hud-info-open', a3d.ui.hudInfo);
   };
+  // T11 Section 6: Mobile Diagnostic HUD (?diag=1 or 5 consecutive taps on airport name label; default OFF)
+  const diagBox = document.getElementById('a3d-diag-hud');
+  const diagTxt = document.getElementById('a3d-diag-text');
+  const diagCopy = document.getElementById('a3d-diag-copy');
+  const apNamePill = document.getElementById('a3d-ap-name-pill');
+  const readDiagPref = () => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('diag') === '1') return true;
+      return localStorage.getItem('a3d_diag_hud') === '1';
+    } catch { return false; }
+  };
+  const writeDiagPref = on => {
+    try { localStorage.setItem('a3d_diag_hud', on ? '1' : '0'); } catch {}
+  };
+  const refreshDiagHud = () => {
+    if (!diagBox || !diagTxt) return;
+    const d = (typeof window !== 'undefined' && window.__a3dDiag) || {};
+    diagTxt.textContent = `${d.fps ?? '--'} fps · ${d.drawCalls ?? '--'} dc · ${d.triangles ?? '--'} tri · ctx ${d.contextLostCount ?? 0}/${d.contextRestoredCount ?? 0} · ${d.agentCount ?? '--'} ag`;
+  };
+  const setDiagOpen = on => {
+    if (!diagBox) return;
+    diagBox.style.display = on ? 'flex' : 'none';
+    diagBox.style.alignItems = 'center';
+    if (window._a3dDiagTimer) { clearInterval(window._a3dDiagTimer); window._a3dDiagTimer = null; }
+    if (on) {
+      refreshDiagHud();
+      window._a3dDiagTimer = setInterval(refreshDiagHud, 1000);
+    }
+  };
+  setDiagOpen(readDiagPref());
+  if (apNamePill) {
+    let tapCount = 0, tapLast = 0;
+    apNamePill.onclick = () => {
+      const nowMs = Date.now();
+      tapCount = (nowMs - tapLast < 2500) ? tapCount + 1 : 1;
+      tapLast = nowMs;
+      if (tapCount >= 5) {
+        tapCount = 0;
+        const nextOn = diagBox && diagBox.style.display === 'none';
+        writeDiagPref(nextOn);
+        setDiagOpen(nextOn);
+      }
+    };
+  }
+  if (diagCopy) {
+    diagCopy.onclick = () => {
+      const payload = JSON.stringify((typeof window !== 'undefined' && window.__a3dDiag) || {}, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(payload).then(() => { diagCopy.textContent = '✓'; setTimeout(() => { diagCopy.textContent = t('コピー', 'Sao chép', 'Copy'); }, 1200); }).catch(() => {});
+      }
+    };
+  }
   const landPanelBtn = document.getElementById('a3d-land-panel-btn');
   if (landPanelBtn) landPanelBtn.onclick = () => {
     a3d.ui.landSide = !a3d.ui.landSide;
@@ -2368,7 +2428,7 @@ export function renderAirport3dUI() {
         else if (dest === 'pier') { a3d.veh.x = -225; a3d.veh.z = -355.5; a3d.veh.heading = Math.PI; }
         else if (dest === 't2') { const p = qp('T2'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
         else if (dest === 'cargo') { const p = qp('CARGO'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
-        else if (dest === 'ils') { a3d.veh.x = -1100; a3d.veh.z = NGO_FRAME.RWY_Z - 105; a3d.veh.heading = Math.PI; a3d.ilsRedOn = true; }
+        else if (dest === 'ils') { const p = qp('R1_W'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; a3d.ilsRedOn = true; }
         a3d.trailerHeadings = [a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading];
         a3d.camMode = 'chase';
         renderAirport3dUI();
