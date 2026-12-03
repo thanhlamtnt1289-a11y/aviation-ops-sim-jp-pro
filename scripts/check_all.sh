@@ -106,7 +106,7 @@ run_mjs scripts/check_stand_markings.mjs
 echo "[11/12] Parked fleet & interactive spot stop-bar check (R8/R9)"
 run_mjs scripts/check_parked_fleet.mjs
 
-echo "[12/12] NGO traffic simulation check (30 min peak)"
-run_mjs scripts/check_ngo_traffic.mjs 30 peak
+echo "[12/12] NGO traffic simulation check (120 min peak)"
+run_mjs scripts/check_ngo_traffic.mjs 120 peak
 
 echo "=== ALL CHECKS PASSED ==="

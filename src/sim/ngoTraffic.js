@@ -415,7 +415,7 @@ function buildStadiumRoadLoop(x1, x2, zCenter, halfLaneOffset, horiz = true) {
 // 9 completely disjoint keep-left road corridors strictly inside NGO_ROADS (zero junction deadlocks!)
 // Narrower 7–8 m roads use compact vehicles (width <= 2.1 m) so opposite keep-left lanes never brush OBBs!
 const ROAM_CORRIDORS = [
-  { roadId: NGO_ROADS[0].id,  path: buildStadiumRoadLoop(-1252, 420, 52.2, 2.0, true),   cap: 16, wide: true },  // R1 terminal-side lanes (z=50.2/54.2), leaving z=45.2 clear for stand servicing!
+  { roadId: NGO_ROADS[0].id,  path: buildStadiumRoadLoop(-1252, 420, 53.0, 1.6, true),   cap: 16, wide: true },  // R1 terminal-side lanes (z=51.4/54.6), leaving 3.7 m gap to stand svc lane z=45.2!
   { roadId: NGO_ROADS[14].id, path: buildStadiumRoadLoop(440, 880, -182.6, 1.4, true),   cap: 5, wide: false },  // R4 west landside shuttle (z=-181.2/-184.0, clear of cargo svc lane z=-188.6!)
   { roadId: NGO_ROADS[4].id,  path: buildStadiumRoadLoop(-1245, -945, -67.5, 1.7, true), cap: 3, wide: false }, // R3S west of active T1-S stands
   { roadId: NGO_ROADS[3].id,  path: buildStadiumRoadLoop(-88, 330, -67.5, 1.7, true),   cap: 3, wide: false }, // R3N west of Stand 1
@@ -429,16 +429,34 @@ const ROAM_CORRIDORS = [
 // =====================================================================================
 // 4. MAIN FACTORY: createNgoTraffic({ seed, level, schedule })
 // =====================================================================================
+const SCHEDULE_DAY_IDS = ['DAY1', 'DAY2', 'DAY3'];
+
 export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null } = {}) {
   const rng = createRng(seed);
   const levelKey = (level === 'peak' || level === 'quiet') ? level : 'normal';
-  const daySchedule = schedule || getScheduleDay('DAY1');
+  // S9: Cycle DAY1 -> DAY2 -> DAY3 -> DAY1... indefinitely!
+  const scheduleDays = schedule ? [schedule] : SCHEDULE_DAY_IDS.map(d => getScheduleDay(d));
+  let schedDayIdx = 0;
+  let schedRotIdx = 0;
+  function nextScheduledRotation() {
+    const day = scheduleDays[schedDayIdx];
+    const rots = (day && day.rotations && day.rotations.length) ? day.rotations : [{ acType: 'A320' }];
+    const rot = rots[schedRotIdx % rots.length];
+    schedRotIdx++;
+    if (schedRotIdx >= rots.length) {
+      schedRotIdx = 0;
+      schedDayIdx = (schedDayIdx + 1) % scheduleDays.length;
+    }
+    return { dayId: SCHEDULE_DAY_IDS[schedDayIdx] || 'DAY1', rot };
+  }
   const eventLog = [];
   let simTime = 0;
   let playerObb = null;
   let runwayOwner = null;
+  let runwayLockTime = 0;
   let nextArrId = 1;
   let nextSvcId = 1;
+  let standPickCursor = 0;
 
   // Map stands for static parked fleet (avoiding active stands, Spot 7, MARS secondary, E3/E4 through-stands, and active crossovers!)
   const blockedCrossXs = [-46, 42, 352, -405, -791, -1091, 1380];
@@ -454,7 +472,6 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
   const aircraft = [];
   const occupiedStands = new Set();
   const reservedStands = new Set(); // stands reserved for an inbound arrival
-  const arrivedStands = new Set();  // stands that already received an arrival (1 arrival/stand prevents cross-turnaround tug/svc timestamp mixing)
 
   const fitTypeForCode = (maxCode, isCargo) => {
     if (isCargo && (maxCode === 'E' || maxCode === 'F')) return 'B77F';
@@ -510,8 +527,8 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
     const [cx, cz] = parkedCenter(st, spec.length);
     occupiedStands.add(st.no);
     const { pushPath, taxiPath } = buildDeparturePathForStand(st, spec.length);
-    const schedRot = daySchedule.rotations[idx % daySchedule.rotations.length];
-    const schedOffset = schedRot ? (idx * depInterval + 15) : (idx * depInterval + 15);
+    nextScheduledRotation();
+    const schedOffset = idx * depInterval + 15;
     aircraft.push({
       id: `AC_D${st.no}_${idx + 1}`,
       kind: 'aircraft',
@@ -529,12 +546,13 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       pushPath,
       taxiPath,
       pathDist: 0,
-      phase: 'parked'
+      phase: 'parked',
+      holdTimer: 0
     });
   });
 
   // Schedule periodic arrivals into free active stands (ensures >= 6 arrivals in 30m peak, >= 3 in normal!)
-  const arrInterval = levelKey === 'peak' ? 85 : (levelKey === 'normal' ? 210 : 600);
+  const arrInterval = levelKey === 'peak' ? 75 : (levelKey === 'normal' ? 210 : 600);
   let nextArrivalTime = 5;
 
   // ===================================================================================
@@ -597,13 +615,13 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
     if (!st) return;
     const milestones = computeTurnaroundMilestones(MIN_TURNAROUND_MIN[ac.type] || 35);
     const isCargo = ACTIVE_CARGO_STANDS.includes(st.no);
-    // Dedicated ONE-WAY Northbound (+x) apron-side service lane on BOTH R4 (z=-188.6) and R1 (z=45.2) — ZERO lane crossings!
+    // Dedicated ONE-WAY Northbound (+x) apron-side service lane on BOTH R4 (z=-188.6) and R1 (z=45.2) — ZERO lane crossings, ZERO diagonal swing into R1 roam lane (z=51.4)!
     const spawnPt = isCargo
       ? { x: 420, z: -188.6 }
-      : (st.x < -300 ? { x: -1260, z: 45.2 } : { x: -194.7, z: 43.5 });
+      : (st.x < -300 ? { x: -1260, z: 45.2 } : { x: -194.7, z: 45.2 });
     const exitPt = isCargo
       ? { x: 1720, z: -188.6 }
-      : (st.x < -300 ? { x: -255.4, z: 43.5 } : { x: 428, z: 45.2 });
+      : (st.x < -300 ? { x: -255.4, z: 45.2 } : { x: 428, z: 45.2 });
     turnaroundJobs.push({
       acId: ac.id,
       stand: st.no,
@@ -685,32 +703,61 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
   }
 
   // ===================================================================================
-  // STEP: AIRCRAFT LIFECYCLE (S1, S2, S3)
+  // STEP: AIRCRAFT LIFECYCLE (S1, S2, S3, S6, S9)
   // ===================================================================================
+  function isWingUpstreamBusy(st, excludeId) {
+    const isCargo = ACTIVE_CARGO_STANDS.includes(st.no);
+    const isNorth = ACTIVE_NORTH_STANDS.includes(st.no);
+    const laneZ = isCargo ? -352 : -111;
+    const entryX = isCargo ? 1380 : (isNorth ? 352 : -405);
+    return aircraft.some(o => {
+      if (o.id === excludeId || o.state === 'parked') return false;
+      // 1. Any non-parked aircraft near this stand's taxilane entry/exit
+      if (Math.hypot(o.x - st.x, o.z - laneZ) < 130) return true;
+      // 2. Any inbound aircraft on this wing's entry crossover heading toward the taxilane (prevents E6/Stand-19 deadlock!)
+      if (Math.abs(o.x - entryX) < 55 && o.z > -480 && o.z < laneZ + 30) return true;
+      // 3. Any aircraft upstream on the SAME one-way Southbound (-x) taxilane (x >= st.x - 90) so nobody catches up during pushback/turn!
+      if (Math.abs(o.z - laneZ) < 45 && o.x >= st.x - 90 && o.x <= entryX + 60) return true;
+      return false;
+    });
+  }
+
   function stepAircraft(dt) {
-    // 1. Release runway lock once owner vacates z > RWY_Z + 80 or vanished
+    // 1. Release runway lock once owner vacates z > RWY_Z + 80, vanished, or stale > 120 s
     if (runwayOwner) {
       const own = aircraft.find(a => a.id === runwayOwner);
-      if (!own || (own.z > RWY_Z + 80 && !['landing', 'rollout', 'takeoff'].includes(own.state))) {
+      if (!own || (own.z > RWY_Z + 80 && !['landing', 'rollout', 'takeoff'].includes(own.state)) || (simTime - runwayLockTime > 120 && own.z >= RWY_Z + 80)) {
         runwayOwner = null;
       }
     }
 
-    // 2. Spawn scheduled arrival when runway is free and an active stand is available
-    // Leave 380 s at the end of each 30-min block so every arriving aircraft completes its turnaround servicing (S8)!
-    if (simTime >= nextArrivalTime && (simTime % 1800) < 1420 && !runwayOwner) {
+    // 2. Spawn scheduled arrival when runway is free and an active stand is available (cycles DAY1 -> DAY2 -> DAY3 -> DAY1...)
+    // Leave 540 s at the end of each 30-min block so every arriving aircraft finishes taxi + turnaround servicing (S8)!
+    if (simTime >= nextArrivalTime && (simTime % 1800) < 1260 && !runwayOwner) {
       const rwyBusy = aircraft.some(a => a.state !== 'parked' && a.z < RWY_Z + 80);
-      const freeNo = activePool.find(no => !occupiedStands.has(no) && !reservedStands.has(no) && !arrivedStands.has(no));
+      // Round-robin stand selection so every stand is reused evenly over multi-hour runs (S9)
+      let freeNo = null;
+      for (let k = 0; k < activePool.length; k++) {
+        const cand = activePool[(standPickCursor + k) % activePool.length];
+        if (!occupiedStands.has(cand) && !reservedStands.has(cand)) {
+          freeNo = cand;
+          standPickCursor = (standPickCursor + k + 1) % activePool.length;
+          break;
+        }
+      }
       if (!rwyBusy && freeNo) {
         const st = ngoStand(freeNo);
-        const tKey = nextArrId % 2 === 0 ? 'B738' : 'A320';
+        const { rot } = nextScheduledRotation();
+        const tKey = (rot && rot.acType && AC_TYPES[rot.acType] && AC_TYPES[rot.acType].length <= 45)
+          ? rot.acType
+          : (nextArrId % 2 === 0 ? 'B738' : 'A320');
         const spec = AC_TYPES[tKey];
         const arrPath = buildArrivalPathForStand(st, spec.length);
         const s0 = samplePath(arrPath, 0);
         const id = `AC_A${nextArrId++}`;
         reservedStands.add(st.no);
-        arrivedStands.add(st.no);
         runwayOwner = id;
+        runwayLockTime = simTime;
         aircraft.push({
           id,
           kind: 'aircraft',
@@ -726,13 +773,14 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
           role: 'arrival',
           arrPath,
           pathDist: 0,
-          phase: 'arriving'
+          phase: 'arriving',
+          holdTimer: 0
         });
         nextArrivalTime = simTime + arrInterval;
       }
     }
 
-    // Count holding/departing queue (S2: max 3 aircraft at holding point; gate-hold excess at stand!)
+    // Count holding/departing queue (S2/S9: max 3 aircraft at holding point; gate-hold excess at stand!)
     const holdingCount = aircraft.filter(a => a.role === 'departure' && a.state === 'hold').length;
     const departingCount = aircraft.filter(a => a.role === 'departure' && a.phase !== 'parked').length;
 
@@ -744,17 +792,15 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
     for (const ac of aircraft) {
       if (ac.role === 'static') continue;
 
-      // Departure gate-hold logic (S2: max 3 at holding point, max 5 departing concurrently)
+      // Departure gate-hold logic (S2/S6/S9: max 3 at holding point, max 5 departing, wing upstream clear)
       if (ac.role === 'departure' && ac.phase === 'parked') {
         if (simTime >= ac.departAt && holdingCount < 3 && departingCount < 5) {
-          // Check taxilane behind stand is clear before starting pushback (M3 + S6)
           const st = ngoStand(ac.stand);
-          const laneZ = ACTIVE_CARGO_STANDS.includes(st.no) ? -352 : -111;
-          const laneBusy = aircraft.some(o => o.id !== ac.id && o.state !== 'parked' && Math.hypot(o.x - st.x, o.z - laneZ) < 110);
-          if (!laneBusy) {
+          if (st && !isWingUpstreamBusy(st, ac.id)) {
             ac.phase = 'pushback';
             ac.state = 'pushback';
             ac.pathDist = 0;
+            ac.holdTimer = 0;
             occupiedStands.delete(ac.stand);
           }
         }
@@ -773,7 +819,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       const curS = samplePath(path, ac.pathDist);
       let targetSpd = curS.maxSpd;
 
-      // Holding point before Runway 36 (A2)
+      // Holding point before Runway 36 (A2) — decoupled from upstream taxilanes (S9)
       if (curS.isHold && curS.segRem < 20) {
         const rwyBusy = (runwayOwner && runwayOwner !== ac.id) || aircraft.some(o => o.id !== ac.id && o.state !== 'parked' && o.z < RWY_Z + 80);
         if (rwyBusy) {
@@ -781,6 +827,20 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
           ac.state = 'hold';
         } else {
           runwayOwner = ac.id;
+          runwayLockTime = simTime;
+        }
+      }
+
+      // S9 T-junction yield box on TWY B (z=-484): hold 85 m before E4 (x=-791) or D5 (x=-46) if a departure is already merging down the crossover!
+      if (Math.abs(ac.z - (-484)) < 12 && Math.cos(ac.yaw) < -0.7) {
+        for (const jx of [-46, -791]) {
+          if (ac.x > jx + 65 && ac.x < jx + 115) {
+            const mergerPresent = aircraft.some(o => o.id !== ac.id && o.state !== 'parked' && Math.abs(o.x - jx) < 25 && o.z > -484 && o.z < -390);
+            if (mergerPresent) {
+              targetSpd = 0;
+              break;
+            }
+          }
         }
       }
 
@@ -798,6 +858,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
           ac.speed = 0;
           ac.state = 'parked';
           ac.phase = 'parked';
+          ac.holdTimer = 0;
           reservedStands.delete(ac.stand);
           occupiedStands.add(ac.stand);
           scheduleTurnaroundForArrival(ac);
@@ -810,6 +871,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
           ac.phase = 'taxi';
           ac.state = 'taxi';
           ac.pathDist = 0;
+          ac.holdTimer = 0;
           continue;
         } else {
           // Completed takeoff → vanish cleanly!
@@ -827,9 +889,11 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
         if (rwyBusy) {
           ac.speed = 0;
           ac.state = 'hold';
+          ac.holdTimer = (ac.holdTimer || 0) + dt;
           continue;
         }
         runwayOwner = ac.id;
+        runwayLockTime = simTime;
       }
 
       // Compute exact motion yaw (reverse = yaw + PI during pushback so nose stays forward!)
@@ -837,15 +901,26 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       const moveD = Math.hypot(dx, dz);
       const nextYaw = moveD > 0.02 ? (nextS.rev ? Math.atan2(dz, dx) + Math.PI : Math.atan2(dz, dx)) : ac.yaw;
 
-      // Enforce 15 m+ OBB separation (if pulling AWAY from `other`, use 15.2 m instead of 19 m so lead aircraft never gets pinned by follower!)
+      // Enforce 15 m+ OBB separation + S9 lead-aircraft & mutual-hold deadlock breaker (never violates 15 m!)
       const candObb = makeObb(nextS.x, nextS.z, nextYaw, ac.length, ac.width);
+      const acRem = path.totalLen - ac.pathDist;
       let blocked = false;
       for (const other of aircraft) {
         if (other.id === ac.id) continue;
         const curD = Math.hypot(ac.x - other.x, ac.z - other.z);
         const nextD = Math.hypot(nextS.x - other.x, nextS.z - other.z);
         if (nextD > 140) continue;
-        const buf = (nextD > curD + 0.02) ? 15.2 : 19.0;
+        // Lead-aircraft check: if `ac` is physically ahead of `other`'s nose, `ac` should never be pinned by trailing `other` while turning!
+        const aheadOfOther = other.state !== 'parked' && ((ac.x - other.x) * Math.cos(other.yaw) + (ac.z - other.z) * Math.sin(other.yaw) > 10);
+        let buf = (nextD > curD + 0.02 || aheadOfOther) ? 15.2 : 19.0;
+        // S9: If two non-parked aircraft are mutually stopped > 15 s, give priority to the one closer to finishing its route!
+        if ((ac.holdTimer || 0) > 15 && other.state !== 'parked' && other.speed < 0.3) {
+          const oPath = other.role === 'arrival' ? other.arrPath : (other.phase === 'pushback' ? other.pushPath : other.taxiPath);
+          const oRem = oPath ? (oPath.totalLen - other.pathDist) : Infinity;
+          if (acRem < oRem - 1 || (Math.abs(acRem - oRem) <= 1 && ac.id < other.id)) {
+            buf = 15.2;
+          }
+        }
         if (obbOverlap(candObb, acObbs.get(other.id), buf)) {
           blocked = true;
           break;
@@ -855,6 +930,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       if (blocked) {
         ac.speed = Math.max(0, ac.speed - 5.0 * dt);
         if (ac.state === 'taxi') ac.state = 'hold';
+        ac.holdTimer = (ac.holdTimer || 0) + dt;
       } else {
         ac.pathDist = nextDist;
         ac.x = nextS.x;
@@ -862,6 +938,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
         ac.yaw = nextYaw;
         ac.speed = candSpd;
         ac.state = (curS.isHold && candSpd < 0.3) ? 'hold' : nextS.state;
+        ac.holdTimer = candSpd < 0.3 ? (ac.holdTimer || 0) + dt : 0;
         acObbs.set(ac.id, candObb);
       }
     }
@@ -874,12 +951,17 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
   }
 
   // ===================================================================================
-  // STEP: TURNAROUND SERVICING DISPATCHER (S4) & VEHICLES (S2, S3, S5)
+  // STEP: TURNAROUND SERVICING DISPATCHER (S4) & VEHICLES (S2, S3, S5, S9)
   // ===================================================================================
   function stepTurnaroundJobs() {
-    for (const job of turnaroundJobs) {
+    for (let j = turnaroundJobs.length - 1; j >= 0; j--) {
+      const job = turnaroundJobs[j];
+      if (job.converted) {
+        turnaroundJobs.splice(j, 1);
+        continue;
+      }
       const elapsed = simTime - job.parkedAt;
-      // Dispatch the 5 ordered service vehicles starting at parkedAt + 36s (>= 30s!) when spawnPt is clear
+      // Dispatch the 5 ordered service vehicles starting at parkedAt + 32s (>= 30s!) when spawnPt is clear
       for (let i = 0; i < SVC_SEQUENCE.length; i++) {
         const cfg = SVC_SEQUENCE[i];
         if (!job.dispatched.has(cfg.type) && elapsed >= cfg.delay) {
@@ -904,6 +986,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
           ac.pushPath = pushPath;
           ac.taxiPath = taxiPath;
           ac.pathDist = 0;
+          ac.holdTimer = 0;
         }
       }
     }
@@ -931,10 +1014,10 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
         v.state = 'servicing';
         v.workTimer += dt;
         if (v.workTimer >= v.workDur) {
-          // Wait inside the stand until the adjacent road lane (and nearby exiting vehicles) are clear within 26 m
+          // Wait inside the stand until the adjacent one-way (+x) service lane is clear 60 m upstream & 26 m downstream
           const laneZ = v.svcJob.isCargo ? -188.6 : 45.2;
           const laneBusy = vehicles.some(o => o.id !== v.id && (
-            (Math.abs(o.z - laneZ) < 10 && Math.abs(o.x - v.x) < 26) ||
+            (Math.abs(o.z - laneZ) < 10 && o.x >= v.x - 60 && o.x <= v.x + 26) ||
             (o.role === 'service' && o.stand === v.stand && o.svcPhase === 'to_base')
           ));
           if (!laneBusy) {
