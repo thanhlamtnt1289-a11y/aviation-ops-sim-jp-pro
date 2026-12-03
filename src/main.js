@@ -245,7 +245,9 @@ const navActions = {
 
 function setHash(h) {
   try {
-    if (window.location.hash !== h) history.replaceState(null, '', h);
+    const curQ = (window.location.hash || '').includes('?') ? '?' + window.location.hash.split('?')[1] : '';
+    const nextH = (curQ && !h.includes('?')) ? (h + curQ) : h;
+    if (window.location.hash !== nextH) history.replaceState(null, '', nextH);
   } catch (e) {}
 }
 
@@ -331,7 +333,7 @@ function renderActiveModule() {
 }
 
 function applyHashRoute() {
-  const raw = (window.location.hash || '').replace(/^#/, '');
+  const raw = (window.location.hash || '').replace(/^#/, '').split('?')[0];
   if (!raw) return false;
   const [seg, arg] = raw.split('/');
   if (seg === 'wb') {

@@ -2095,6 +2095,9 @@ export function renderAirport3dUI() {
               <div class="a3d-set"><span>${t('音', 'Âm thanh', 'Sound')}</span>
                 <button class="btn btn-sm ${a3d.soundOn ? 'btn-primary' : ''}" id="a3d-toggle-sound">${a3d.soundOn ? '🔊' : '🔇'}</button>
               </div>
+              <div class="a3d-set"><span>${t('診断HUD', 'Số đo FPS', 'Diag HUD')}</span>
+                <button class="btn btn-sm" id="a3d-toggle-diag" aria-label="${t('診断HUD切替', 'Bật/tắt Số đo FPS', 'Toggle Diag HUD')}">OFF</button>
+              </div>
             </div>
           </div>
 
@@ -2109,7 +2112,7 @@ export function renderAirport3dUI() {
             <div id="a3d-incident-overlay" class="a3d-incident-dock" style="display:none;"></div>
             <div class="hud-top">
               <div style="display:flex;gap:6px;align-items:center;">
-                <div class="hud-pill" id="a3d-ap-name-pill" style="cursor:pointer;user-select:none;" title="${t('5回タップで診断HUD切替', 'Chạm 5 lần để bật/tắt HUD chẩn đoán', 'Tap 5× to toggle Diag HUD')}">${(A3D_AIRPORTS[a3d.airportId] || A3D_AIRPORTS.NGO).id}</div>
+                <div class="hud-pill" id="a3d-ap-name-pill" style="cursor:pointer;user-select:none;pointer-events:auto;" title="${t('5回タップで診断HUD切替', 'Chạm 5 lần để bật/tắt HUD chẩn đoán', 'Tap 5× to toggle Diag HUD')}">${(A3D_AIRPORTS[a3d.airportId] || A3D_AIRPORTS.NGO).id}</div>
                 <div class="hud-pill ok" id="a3d-hud-zone">THREE.JS</div>
               </div>
               <div class="a3d-hud-right" style="display:flex;gap:6px;">
@@ -2345,11 +2348,16 @@ export function renderAirport3dUI() {
   const diagBox = document.getElementById('a3d-diag-hud');
   const diagTxt = document.getElementById('a3d-diag-text');
   const diagCopy = document.getElementById('a3d-diag-copy');
+  const diagToggleBtn = document.getElementById('a3d-toggle-diag');
   const apNamePill = document.getElementById('a3d-ap-name-pill');
   const readDiagPref = () => {
     try {
+      // T13 F0: Support diag=1 in BOTH location.search (?diag=1#3d) AND location.hash (#3d?diag=1)!
       const sp = new URLSearchParams(window.location.search);
       if (sp.get('diag') === '1') return true;
+      const hash = window.location.hash || '';
+      const qIdx = hash.indexOf('?');
+      if (qIdx >= 0 && new URLSearchParams(hash.slice(qIdx + 1)).get('diag') === '1') return true;
       return localStorage.getItem('a3d_diag_hud') === '1';
     } catch { return false; }
   };
@@ -2362,6 +2370,10 @@ export function renderAirport3dUI() {
     diagTxt.textContent = `${d.fps ?? '--'} fps · ${d.drawCalls ?? '--'} dc · ${d.triangles ?? '--'} tri · ctx ${d.contextLostCount ?? 0}/${d.contextRestoredCount ?? 0} · ${d.agentCount ?? '--'} ag`;
   };
   const setDiagOpen = on => {
+    if (diagToggleBtn) {
+      diagToggleBtn.textContent = on ? 'ON' : 'OFF';
+      diagToggleBtn.classList.toggle('btn-primary', on);
+    }
     if (!diagBox) return;
     diagBox.style.display = on ? 'flex' : 'none';
     diagBox.style.alignItems = 'center';
@@ -2372,6 +2384,13 @@ export function renderAirport3dUI() {
     }
   };
   setDiagOpen(readDiagPref());
+  if (diagToggleBtn) {
+    diagToggleBtn.onclick = () => {
+      const nextOn = diagBox ? diagBox.style.display === 'none' : !readDiagPref();
+      writeDiagPref(nextOn);
+      setDiagOpen(nextOn);
+    };
+  }
   if (apNamePill) {
     let tapCount = 0, tapLast = 0;
     apNamePill.onclick = () => {

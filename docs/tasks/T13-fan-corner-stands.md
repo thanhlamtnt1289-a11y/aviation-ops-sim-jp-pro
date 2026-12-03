@@ -93,6 +93,15 @@ Claude đã thử một **bản mẫu** sửa đúng (mục 2, F1–F2): các ch
 - **F4 (`src/sim/ngoTraffic.js`):**
   - Dùng `ngoStandFwd(st)` và `standYawSim(st) = atan2(fz, fx)` cho `parkedCenter`, máy bay đỗ tĩnh, khởi tạo departures, lúc arrival đỗ vào stand, lead-in chéo vào taxilane, pushback dọc `-fwd`, và hệ local xoay cho vị trí xe phục vụ `buildServicePath`.
 
+- **F0 — Sửa nút bật số đo FPS trên iPhone (`src/modules/airport3dModule.js`, `src/main.js`):**
+  - Bật `pointer-events: auto` cho `#a3d-ap-name-pill` (trước đây bị `.hud-top { pointer-events: none }` chặn chạm).
+  - `readDiagPref()` đọc `diag=1` từ **cả** `window.location.search` lẫn `window.location.hash` (`#3d?diag=1`), đồng thời sửa `applyHashRoute()` & `setHash()` trong `src/main.js` để giữ nguyên hậu tố `?diag=1` khi định tuyến hash.
+  - Thêm dòng `診断HUD / Số đo FPS / Diag HUD` (`#a3d-toggle-diag`, ON/OFF, lưu vào `localStorage` `a3d_diag_hud`) ngay cạnh dòng `音 / Âm thanh` trong bảng Cài đặt của Sân bay 3D (dùng được ngay trên PWA màn hình chính).
+  - Kiểm tra thật trên Chrome giả lập iPhone ngang `844×390`:
+    - `elementFromPoint` tại nhãn `NGO` trả về `a3d-ap-name-pill` (không lọt xuống canvas); chạm 5 lần → HUD hiện (`flex`), nút Cài đặt tự đổi thành `ON`;
+    - bấm nút Cài đặt → HUD ẩn (`none`) / hiện (`flex`);
+    - mở `#3d?diag=1` (sau khi xóa `localStorage`) → giữ nguyên `hash = "#3d?diag=1"`, HUD hiện ngay (`flex`), nút `ON`.
+
 - **F5:** Không thêm bước mới vào `scripts/check_all.sh`; không sửa `src/data/ngoLayout.js` hay bất kỳ `scripts/check_*.mjs` nào.
 
 ### 2. Kiểm chứng góc xoay Stand 8 & Stand 18 (`jsc`)
