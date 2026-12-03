@@ -733,23 +733,55 @@ export class TurnaroundScene3D {
       polygonOffsetFactor: -5,
       polygonOffsetUnits: -5
     });
+    const blackEdgeMat = new THREE.MeshBasicMaterial({
+      color: 0x0f172a,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+    const redBoundMat = new THREE.MeshBasicMaterial({
+      color: 0xef233c,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5
+    });
     for (const tw of g.taxiwaysXYZ) {
+      const isTaxilane = tw.kind === 'taxilane';
       for (let i = 0; i < tw.pointsXYZ.length - 1; i++) {
         const a = tw.pointsXYZ[i], b = tw.pointsXYZ[i + 1];
         const len = Math.hypot(b.x - a.x, b.z - a.z);
-        const seg = new THREE.Mesh(new THREE.PlaneGeometry(tw.widthM, len + tw.widthM * 0.4), twyMat);
-        seg.rotation.x = -Math.PI / 2;
+        if (len < 0.1) continue;
         const rot = Math.atan2(b.x - a.x, b.z - a.z);
         const twGrp = new THREE.Group();
-        twGrp.position.set((a.x + b.x) * 0.5, 0.22, (a.z + b.z) * 0.5);
+        twGrp.position.set((a.x + b.x) * 0.5, isTaxilane ? 0.32 : 0.22, (a.z + b.z) * 0.5);
         twGrp.rotation.y = rot;
-        seg.receiveShadow = true;
-        seg.renderOrder = 2;
-        twGrp.add(seg);
-
-        const line = new THREE.Mesh(new THREE.PlaneGeometry(0.7, len), yellowMat);
+        if (!isTaxilane) {
+          const seg = new THREE.Mesh(new THREE.PlaneGeometry(tw.widthM, len + tw.widthM * 0.4), twyMat);
+          seg.rotation.x = -Math.PI / 2;
+          seg.receiveShadow = true;
+          seg.renderOrder = 2;
+          twGrp.add(seg);
+        } else {
+          // Solid red boundary lines on both sides of concrete taxilanes (T09 R1 / T10 A4)
+          [-tw.widthM * 0.5, tw.widthM * 0.5].forEach(ox => {
+            const rb = new THREE.Mesh(new THREE.PlaneGeometry(0.42, len), redBoundMat);
+            rb.rotation.x = -Math.PI / 2;
+            rb.position.set(ox, 0.06, 0);
+            rb.renderOrder = 5;
+            twGrp.add(rb);
+          });
+        }
+        // T10 C1: Yellow 0.15 m centerline with 0.15 m black border on each side (0.45 m total black backing)
+        const blk = new THREE.Mesh(new THREE.PlaneGeometry(0.45, len), blackEdgeMat);
+        blk.rotation.x = -Math.PI / 2;
+        blk.position.y = 0.07;
+        blk.renderOrder = 5;
+        twGrp.add(blk);
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(0.15, len), yellowMat);
         line.rotation.x = -Math.PI / 2;
-        line.position.y = 0.08;
+        line.position.y = 0.09;
         line.renderOrder = 6;
         twGrp.add(line);
         this.airportGroup.add(twGrp);
@@ -785,25 +817,34 @@ export class TurnaroundScene3D {
       polygonOffsetFactor: -6,
       polygonOffsetUnits: -6
     });
-    for (let i = 0; i < g.gseServiceRoadXYZ.length - 1; i++) {
-      const a = g.gseServiceRoadXYZ[i], b = g.gseServiceRoadXYZ[i + 1];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      const rot = Math.atan2(b.x - a.x, b.z - a.z);
-      const rdGrp = new THREE.Group();
-      rdGrp.position.set((a.x + b.x) * 0.5, 0.48, (a.z + b.z) * 0.5);
-      rdGrp.rotation.y = rot;
-      const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(12, len + 10), roadMat);
-      rMesh.rotation.x = -Math.PI / 2;
-      rMesh.receiveShadow = true;
-      rMesh.renderOrder = 5;
-      rdGrp.add(rMesh);
+    // GSE SERVICE ROADS (T10 A4/C2: use full NGO gseRoadsXYZ when present, else legacy gseServiceRoadXYZ)
+    const roadList = (g.gseRoadsXYZ && g.gseRoadsXYZ.length)
+      ? g.gseRoadsXYZ
+      : [{ widthM: 12, pointsXYZ: g.gseServiceRoadXYZ }];
+    for (const rd of roadList) {
+      const pts = rd.pointsXYZ || [];
+      const rw = rd.widthM || 12;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        if (len < 0.1) continue;
+        const rot = Math.atan2(b.x - a.x, b.z - a.z);
+        const rdGrp = new THREE.Group();
+        rdGrp.position.set((a.x + b.x) * 0.5, 0.42, (a.z + b.z) * 0.5);
+        rdGrp.rotation.y = rot;
+        const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(rw, len), roadMat);
+        rMesh.rotation.x = -Math.PI / 2;
+        rMesh.receiveShadow = true;
+        rMesh.renderOrder = 4;
+        rdGrp.add(rMesh);
 
-      const cl = new THREE.Mesh(new THREE.PlaneGeometry(0.45, len), whiteMat);
-      cl.rotation.x = -Math.PI / 2;
-      cl.position.y = 0.05;
-      cl.renderOrder = 6;
-      rdGrp.add(cl);
-      this.airportGroup.add(rdGrp);
+        const cl = new THREE.Mesh(new THREE.PlaneGeometry(0.32, len), whiteMat);
+        cl.rotation.x = -Math.PI / 2;
+        cl.position.y = 0.05;
+        cl.renderOrder = 6;
+        rdGrp.add(cl);
+        this.airportGroup.add(rdGrp);
+      }
     }
 
     // TERMINALS
