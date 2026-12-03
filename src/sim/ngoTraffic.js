@@ -17,6 +17,7 @@ import {
   NGO_BUILDINGS,
   NGO_TRAFFIC_RULES,
   ngoStand,
+  ngoStandFwd,
   ngoStandEraBox,
   ngoSegBox
 } from '../data/ngoLayout.js';
@@ -132,8 +133,13 @@ const _roadGraph = buildNgoRoadGraph(); // keep reference for graph connectivity
 const HV = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
 const HYAW = { '+x': 0, '-x': Math.PI, '+z': Math.PI * 0.5, '-z': -Math.PI * 0.5 };
 
+function standYawSim(st) {
+  const [fx, fz] = ngoStandFwd(st);
+  return Math.atan2(fz, fx);
+}
+
 function parkedCenter(st, lengthM) {
-  const [hx, hz] = HV[st.heading] || [0, 1];
+  const [hx, hz] = ngoStandFwd(st);
   const shift = NGO_FRAME.noseAheadOfCheckpoint - lengthM * 0.5;
   return [st.x + hx * shift, st.z + hz * shift];
 }
@@ -295,10 +301,12 @@ function buildArrivalPathForStand(st, acLen) {
     pts.push({ x: 400, z: -525, state: 'taxi', maxSpd: 5.0 });
   }
   const twyAZ = crossX >= 400 ? -525 : -560;
+  const [fx, fz] = ngoStandFwd(st);
+  const leadJoinX = Math.abs(fz) > 0.1 ? st.x + (-111 - st.z) * (fx / fz) : st.x;
   pts.push({ x: crossX, z: twyAZ, state: 'taxi', maxSpd: 5.0 });
   pts.push({ x: crossX, z: -408, state: 'taxi', maxSpd: 5.0 });
   pts.push({ x: crossX, z: -111, state: 'taxi', maxSpd: 5.0 });
-  pts.push({ x: st.x, z: -111, state: 'taxi', maxSpd: 4.5 });
+  pts.push({ x: leadJoinX, z: -111, state: 'taxi', maxSpd: 4.5 });
   pts.push({ x: px, z: pz, state: 'taxi', maxSpd: 2.0, noFillet: true });
   return buildCompiledPath(pts, 6.5, false);
 }
@@ -309,12 +317,15 @@ function buildDeparturePathForStand(st, acLen) {
   const isCargo = ACTIVE_CARGO_STANDS.includes(st.no);
   const a2 = _exitById.A2;
   const a10 = _exitById.A10;
+  const [fx, fz] = ngoStandFwd(st);
   const [px, pz] = parkedCenter(st, acLen);
   const eraBox = STAND_ERA_MAP.get(st.no);
-  const pushZ = Math.max(eraBox.z1 + 2.0, pz - 16.0);
+  const pushDist = st.fan ? 16.0 : Math.min(16.0, Math.max(4.0, pz - (eraBox.z1 + 2.0)));
+  const pushX = px - fx * pushDist;
+  const pushZ = pz - fz * pushDist;
   const pushPts = [
     { x: px, z: pz, state: 'pushback', maxSpd: 1.5, rev: true, noFillet: true },
-    { x: px, z: pushZ, state: 'pushback', maxSpd: 1.5, rev: true, noFillet: true }
+    { x: pushX, z: pushZ, state: 'pushback', maxSpd: 1.5, rev: true, noFillet: true }
   ];
   const holdT = (-620 - a2.b[1]) / (a2.a[1] - a2.b[1]);
   const holdX = a2.b[0] + (a2.a[0] - a2.b[0]) * holdT;
@@ -502,7 +513,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       type: spec.type,
       x: cx,
       z: cz,
-      yaw: HYAW[st.heading] ?? Math.PI * 0.5,
+      yaw: standYawSim(st),
       length: spec.length,
       width: spec.width,
       speed: 0,
@@ -535,7 +546,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       type: spec.type,
       x: cx,
       z: cz,
-      yaw: HYAW[st.heading] ?? Math.PI * 0.5,
+      yaw: standYawSim(st),
       length: spec.length,
       width: spec.width,
       speed: 0,
@@ -641,7 +652,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
 
   // Build smooth continuous ONE-WAY apron-side path (never crosses opposite lane -> 0 deadlocks!)
   function buildServicePath(pt, st, latOff, fwdOff, isExit = false, isCargo = false) {
-    const [hx, hz] = HV[st.heading] || [0, 1];
+    const [hx, hz] = ngoStandFwd(st);
     const [rx, rz] = [-hz, hx];
     const slotX = st.x + hx * fwdOff + rx * latOff;
     const slotZ = isCargo ? Math.min(-198, st.z + hz * fwdOff + rz * latOff) : Math.min(34, st.z + hz * fwdOff + rz * latOff);
@@ -854,7 +865,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
           const endS = samplePath(path, path.totalLen);
           ac.x = endS.x;
           ac.z = endS.z;
-          ac.yaw = HYAW[ngoStand(ac.stand).heading] ?? Math.PI * 0.5;
+          ac.yaw = standYawSim(ngoStand(ac.stand));
           ac.speed = 0;
           ac.state = 'parked';
           ac.phase = 'parked';

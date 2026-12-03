@@ -34,7 +34,7 @@ import {
   createArticulatedCrew3D,
   animateCrewSignal
 } from './crewBuilder3D.js';
-import { ngoStandMarkings, ngoParkedAircraftCenter, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
+import { ngoStandMarkings, ngoParkedAircraftCenter, ngoStandYaw, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
 import { createNgoTraffic } from '../sim/ngoTraffic.js';
 import { buildGse, buildTurnaroundGseMesh, TRAFFIC_GSE_KIND, buildGseInstancedGeometry } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
@@ -1159,8 +1159,8 @@ export class AirportScene3D {
     const atlasCols = 10, atlasRows = 10;
 
     NGO_STANDS.forEach((st, idx) => {
-      const rotY = spotHeadingYaw(st.heading);
-      const toW = (lx, lz) => spotLocalToWorld({ cx: st.x, cz: st.z, heading: st.heading }, lx, lz);
+      const rotY = ngoStandYaw(st);
+      const toW = (lx, lz) => spotLocalToWorld({ cx: st.x, cz: st.z, yaw: rotY }, lx, lz);
 
       // Stand number plate in 10x10 texture atlas (1 single draw call for all 99 stands!)
       const col = idx % atlasCols, row = Math.floor(idx / atlasCols);
@@ -1371,13 +1371,13 @@ export class AirportScene3D {
     const [s6x, s6z] = ngoParkedAircraftCenter(st6, AIRCRAFT_3D_SPECS.B738.lengthM);
     this.spot6Ac = createFleetAircraft3D('B738', 'JAL');
     this.spot6Ac.position.set(s6x, 0, s6z);
-    this.spot6Ac.rotation.y = spotHeadingYaw(st6.heading);
+    this.spot6Ac.rotation.y = ngoStandYaw(st6);
     this.dynamicGroup.add(this.spot6Ac);
 
     const [s14x, s14z] = ngoParkedAircraftCenter(st14, AIRCRAFT_3D_SPECS.B788.lengthM);
     this.spot14Ac = createFleetAircraft3D('B788', 'ANA');
     this.spot14Ac.position.set(s14x, 0, s14z);
-    this.spot14Ac.rotation.y = spotHeadingYaw(st14.heading);
+    this.spot14Ac.rotation.y = ngoStandYaw(st14);
     this.dynamicGroup.add(this.spot14Ac);
 
     this.spot6Pbb = this.createPbbMesh(st6.x + 24, s6x + 2.1, s6z + 11.5, 3.6);
@@ -1428,7 +1428,7 @@ export class AirportScene3D {
         const ac = createFleetAircraft3D(cfg.prof, cfg.liveryId, p.visual3d);
         const [px, pz] = ngoParkedAircraftCenter(st, acSpec.lengthM);
         ac.position.set(px, 0, pz);
-        ac.rotation.y = spotHeadingYaw(st.heading);
+        ac.rotation.y = ngoStandYaw(st);
         // T12 Section 3 & G3: Distant parked aircraft disable shadow casting & merge static procedural geometry
         const near7 = Math.hypot(px - (-10), pz - 10) < 300;
         ac.traverse(o => { if (o.isMesh) o.castShadow = near7; });

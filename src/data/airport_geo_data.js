@@ -221,7 +221,10 @@ export const AIRPORT_GEO_DATA = {
     spots: ['5', '6', '7', '8', '10', '14', '15', '18', '71', '74', '203', '302', '105'].map(no => {
       const st = ngoStand(no) || NGO_STANDS[0];
       const [rightM, alongM] = _ngoPt(st.x, st.z);
-      const hdg = st.heading === '+z' ? 90 : (st.heading === '-z' ? 270 : (st.heading === '+x' ? 0 : 180));
+      const hdg = typeof st.headingDeg === 'number'
+        ? st.headingDeg
+        : (st.heading === '+z' ? 90 : (st.heading === '-z' ? 270 : (st.heading === '+x' ? 0 : 180)));
+      const hRad = hdg * Math.PI / 180;
       const term = st.group.startsWith('T2') ? 'T2' : (st.group === 'CARGO' ? 'CARGO' : (st.group.startsWith('REMOTE') ? 'REMOTE' : 'T1'));
       const grpLbl = _ngoGroupLabel[st.group] || st.group;
       return fNGO.spot(`S${String(no).padStart(2, '0')}`, `Stand ${no} · ${grpLbl}`, rightM, alongM, hdg, {
@@ -229,8 +232,8 @@ export const AIRPORT_GEO_DATA = {
         hasPbb: term === 'T1',
         maxCode: st.maxCode,
         standNo: st.no,
-        entryDR: st.heading === '+z' ? 35 : (st.heading === '-z' ? -35 : 0),
-        entryDA: st.heading === '+x' ? 35 : (st.heading === '-x' ? -35 : 0)
+        entryDR: Math.round(Math.sin(hRad) * 35),
+        entryDA: Math.round(Math.cos(hRad) * 35)
       });
     }),
     // T10 R6 + R9: All 99 NGO stand markings computed from shared ngoStandMarkings() (identical to 3D Airport scene)
@@ -252,7 +255,9 @@ export const AIRPORT_GEO_DATA = {
     parkedFleet: NGO_DEMO_PARKED.map(cfg => {
       const st = ngoStand(cfg.no);
       const [rightM, alongM] = _ngoPt(st.x, st.z);
-      const hdg = st.heading === '+z' ? 90 : (st.heading === '-z' ? 270 : (st.heading === '+x' ? 0 : 180));
+      const hdg = typeof st.headingDeg === 'number'
+        ? st.headingDeg
+        : (st.heading === '+z' ? 90 : (st.heading === '-z' ? 270 : (st.heading === '+x' ? 0 : 180)));
       const pt = fNGO.pt(rightM, alongM);
       return {
         no: cfg.no,
