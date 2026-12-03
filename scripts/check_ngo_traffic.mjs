@@ -26,11 +26,29 @@ const fail = msg => { (globalThis.console?.error ?? globalThis.print)(msg); if (
 const MIN = +(ARGS[0] || 30), DT = 0.25, LEVEL = ARGS[1] || 'peak';
 const inBox = (x, z, b, pad = 0) => x >= b.x1 - pad && x <= b.x2 + pad && z >= b.z1 - pad && z <= b.z2 + pad;
 const pave = [...NGO_TAXIWAYS.map(t => ngoSegBox(t))];
-const onAircraftPavement = (x, z) => pave.some(b => inBox(x, z, b, 1)) ||
+const onAircraftPavement = (x, z) => pave.some(b => inBox(x, z, b, 1)) || LEADIN.some(e => distToSeg(x, z, e.a, e.b) <= 12.5) ||
   NGO_RAPID_EXITS.some(e => distToSeg(x, z, e.a, e.b) <= e.width / 2 + 1) || NGO_CROSSOVERS.some(e => distToSeg(x, z, e.a, e.b) <= e.width / 2 + 1);
 // aircraft taxi ON the yellow centre line (not keep-left like cars): every centre line an aircraft may follow
-const CL = [...NGO_TAXIWAYS.filter(t => t.kind !== 'runway').map(t => ({ a: t.cl[0], b: t.cl[1] })), ...NGO_RAPID_EXITS, ...NGO_CROSSOVERS].map(e => ({ a: e.a, b: e.b }));
-const clDist = (x, z) => Math.min(...CL.map(e => distToSeg(x, z, e.a, e.b)));
+// T11 round 2 (Antigravity's question, PR #27): every stand's LEAD-IN — from the stand checkpoint straight back (−heading)
+// to the first taxilane / taxiway centre line it meets — is aircraft pavement and a centre line to follow.
+const HVEC = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
+const twyCl = NGO_TAXIWAYS.filter(t => t.kind !== 'runway');
+const LEADIN = NGO_STANDS.map(st => {
+  const [hx, hz] = HVEC[st.heading]; let best = null;
+  for (const t of twyCl) {
+    const [[ax, az], [bx, bz]] = t.cl;
+    if (hx === 0 && az === bz && st.x >= Math.min(ax, bx) - 1 && st.x <= Math.max(ax, bx) + 1) { const d = (az - st.z) * -hz; if (d > 0 && (!best || d < best.d)) best = { d, end: [st.x, az] }; }
+    if (hz === 0 && ax === bx && st.z >= Math.min(az, bz) - 1 && st.z <= Math.max(az, bz) + 1) { const d = (ax - st.x) * -hx; if (d > 0 && (!best || d < best.d)) best = { d, end: [ax, st.z] }; }
+  }
+  return best && best.d < 260 ? { no: st.no, a: [st.x + hx * NGO_FRAME.noseAheadOfCheckpoint, st.z + hz * NGO_FRAME.noseAheadOfCheckpoint], b: best.end } : null;
+}).filter(Boolean);
+const CL = [...twyCl.map(t => ({ a: t.cl[0], b: t.cl[1] })), ...NGO_RAPID_EXITS, ...NGO_CROSSOVERS, ...LEADIN].map(e => ({ a: e.a, b: e.b }));
+// painted junction fillets: within 45 m of a point where two centre lines meet, a curve may cut the corner (≤ 13 m off either line)
+const segX = (p, q) => { const [[x1, z1], [x2, z2]] = [p.a, p.b], [[x3, z3], [x4, z4]] = [q.a, q.b], d = (x1 - x2) * (z3 - z4) - (z1 - z2) * (x3 - x4); if (Math.abs(d) < 1e-9) return null;
+  const t = ((x1 - x3) * (z3 - z4) - (z1 - z3) * (x3 - x4)) / d, u = -((x1 - x2) * (z1 - z3) - (z1 - z2) * (x1 - x3)) / d; return t >= -0.02 && t <= 1.02 && u >= -0.02 && u <= 1.02 ? [x1 + t * (x2 - x1), z1 + t * (z2 - z1)] : null; };
+const JUNC = []; for (let i = 0; i < CL.length; i++) for (let j = i + 1; j < CL.length; j++) { const p = segX(CL[i], CL[j]); if (p) JUNC.push(p); }
+const clDistRaw = (x, z) => Math.min(...CL.map(e => distToSeg(x, z, e.a, e.b)));
+const clDist = (x, z) => { const d = clDistRaw(x, z); return JUNC.some(([jx, jz]) => Math.hypot(x - jx, z - jz) < 45) ? Math.max(0, d - 10.5) : d; };
 const roads = NGO_ROADS.map(r => ({ ...r, box: ngoSegBox(r) }));
 const crossings = roads.filter(r => r.kind === 'crossing');
 const obb = a => { const c = Math.cos(a.yaw), s = Math.sin(a.yaw), hl = a.length / 2, hw = a.width / 2;
@@ -95,7 +113,7 @@ for (let t = 0; t < MIN * 60; t += DT) {
     else if (!['landing', 'takeoff'].includes(a.state) || a.z > NGO_FRAME.RWY_Z + 40)
       if (!onAircraftPavement(a.x, a.z) && !(a.stand && inBox(a.x, a.z, ngoStandEraBox(ngoStand(a.stand)), 2))) bad('acOff' + a.id, `aircraft ${a.id} (${a.state}) left taxiway/taxilane pavement at (${a.x.toFixed(0)}, ${a.z.toFixed(0)})`);
     if (['taxi', 'hold'].includes(a.state) && !(a.stand && inBox(a.x, a.z, ngoStandEraBox(ngoStand(a.stand)), 30)) && clDist(a.x, a.z) > 2.5)
-      bad('acCl' + a.id, `aircraft ${a.id} taxiing ${clDist(a.x, a.z).toFixed(1)} m off the yellow centre line (max 2.5 m)`);
+      bad('acCl' + a.id, `aircraft ${a.id} taxiing ${clDistRaw(a.x, a.z).toFixed(1)} m off the yellow centre line (max 2.5 m; 13 m inside a junction fillet)`);
   }
   for (let i = 0; i < ac.length; i++) for (let j = i + 1; j < ac.length; j++) {
     const a = ac[i], b = ac[j]; if (a.state === 'parked' && b.state === 'parked') continue;

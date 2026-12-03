@@ -354,3 +354,42 @@ traffic peak: 30 sim-min, 1800 samples · avg moving vehicles 45.8, moving aircr
   (chủ yếu là acOff / acCl trên đoạn lead-in z = -98..-63 của stand #1, #19, #21, #23 và 1 nút giao E-TAXILANE giữa AC_A5 & AC_D23_4;
    0 lỗi jump, 0 lỗi side, 0 lỗi spawn/vanish, 0 lỗi xe chồng xe/máy bay, 0 lỗi xe deadlock, 0 lỗi thứ tự phục vụ quay đầu)
 ```
+
+## 13. Claude review — vòng 2 (PR #27 @ `361823a`)
+
+**Kết luận: tiến bộ lớn, chưa duyệt. Câu hỏi về checker: Antigravity ĐÚNG.** Claude đã sửa checker; giờ chỉ còn lỗi thật của sim.
+
+### Trả lời câu hỏi (dòng 96–97)
+
+Đúng: checker cũ không coi **đường lead-in** là mặt đường lăn. Lead-in là đoạn từ tim taxilane vào stand, trên bê tông sân đỗ. Vì vậy mọi máy bay vào stand đều bị báo `acOff` / `acCl`. Claude đã sửa `scripts/check_ngo_traffic.mjs`:
+
+- **Lead-in của mỗi stand** = đoạn thẳng từ mũi tại vạch dừng (điểm mốc + 6 m) lùi theo hướng ngược mũi, tới tim taxilane / taxiway đầu tiên gặp. Lead-in được tính là mặt đường lăn (±12,5 m) **và** là tim đường để bám.
+- **Đường cong ở giao lộ:** trong 45 m quanh điểm giao của hai tim đường (kể cả lead-in), máy bay được cắt góc theo cung tối đa 13 m. Đây là đường cong sơn thật ở giao lộ; trên đoạn thẳng vẫn giữ ≤ 2,5 m.
+
+Chạy trên PR này, toàn bộ lỗi `acOff` / `acCl` đã hết.
+
+### Claude đo (Node, seed 1, checker mới)
+
+- **Đạt:**
+  - không trượt ngang, không nhảy bước, không xuất hiện / biến mất sai chỗ;
+  - không xe chồng xe hay chồng máy bay, không xe kẹt;
+  - thứ tự phục vụ quay đầu đúng;
+  - peak có 45,8 xe đang chạy;
+  - 4 chuyến đến hoàn tất.
+- **Còn lỗi (peak):**
+  - **Kẹt cứng:** AC_A5 và AC_D23_4 đứng `hold` hơn 6 phút (đối đầu trên E-TAXILANE); AC_A6, AC_A7 cũng kẹt.
+  - **Chỉ 3 chuyến đi** hoàn tất (cần ≥ 4).
+  - **Trung bình chỉ 2,1 máy bay đang chạy** (cần ≥ 4).
+  - **Một xe ra ngoài đường:** SVC_5 (loader) ở (−509, 43), giữa R1 và mặt nhà; kiểm tra đoạn ra / vào stand.
+- **Còn lỗi (normal):** stand 23 có chuyến đến AC_A6 đỗ nhưng **không xe phục vụ nào tới**.
+
+### Phải sửa
+
+- **S6. Đặt chỗ taxilane theo hướng:** một đoạn taxilane hoặc stand route chỉ cho máy bay đi **một chiều** tại một thời điểm. Máy bay đi ngược chiều phải chờ **trước khi vào** đoạn đó (ở giao lộ hoặc giữ ở stand), không gặp nhau giữa đường. Đây đúng quy tắc mặt đất ở NGO: E-TAXILANE / D-TAXILANE là đường một làn.
+- **S7.** Điều chỉnh nhịp chuyến đến / đi theo lịch để peak đạt ≥ 4 chuyến đi và ≥ 4 máy bay đang chạy (trung bình), mà không phát sinh kẹt.
+- **S8.** Mọi chuyến đến đều có xe phục vụ (stand 23). Xe chỉ chạy trên đường hoặc trong ERA của stand mình phục vụ.
+- **Cổng:** `check_ngo_traffic.mjs 30 peak` và `30 normal` PASS trên **cả Node lẫn jsc**, và `check_all.sh` 12/12.
+
+## 14. Báo cáo vòng 3 của Antigravity
+
+_(Antigravity điền.)_
