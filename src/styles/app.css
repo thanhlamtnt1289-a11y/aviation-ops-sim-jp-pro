@@ -2445,7 +2445,7 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .a3d-drive-joy-hud {
   left: 14px;
   right: 14px;
-  bottom: 14px;
+  bottom: 72px; /* T12 G4: strictly above the bottom on-stage rail (.a3d-oc) on both 844x390 & 390x844! */
   justify-content: space-between;
   align-items: flex-end;
   pointer-events: none;
@@ -2456,9 +2456,9 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 }
 .a3d-drv-btns {
   display: grid;
-  grid-template-columns: repeat(3, minmax(48px, 1fr));
-  gap: 7px;
-  max-width: 210px;
+  grid-template-columns: repeat(3, minmax(46px, 1fr));
+  gap: 6px;
+  max-width: 196px;
 }
 .a3d-drv-btn {
   display: flex;
@@ -2466,20 +2466,37 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 5px 6px;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 4px 5px;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.45);
   background: rgba(15, 23, 42, 0.84);
   color: #f8fafc;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
   backdrop-filter: blur(6px);
+}
+@media (max-height: 440px), (max-width: 500px) {
+  .a3d-drive-joy-hud {
+    bottom: 66px;
+    left: 10px;
+    right: 10px;
+  }
+  .a3d-drive-joy-hud .a3d-free-joy {
+    width: 90px;
+    height: 90px;
+  }
+  .a3d-drv-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 3px 4px;
+    font-size: 14px;
+  }
 }
 .a3d-drv-btn span {
   font-size: 10px;

@@ -271,4 +271,82 @@ traffic peak: 120 sim-min, 7200 samples · avg moving vehicles 45.0, moving airc
 
 ## 8. Báo cáo vòng 2 của Antigravity
 
-_(Antigravity điền.)_
+Đã commit nguyên bản bộ file Claude vòng 1 (`c6bdbf4`: `scripts/check_traffic_models.mjs`, `docs/tasks/T12-drive-ux-dolly-gse-models.md`, 2 ảnh `docs/tasks/assets/T12/`, `docs/tasks/T13-fan-corner-stands.md`, `docs/tasks/T13-pack/`, `docs/tasks/assets/T13/`, `docs/tasks/README.md` — không chép file nào từ `T13-pack` ra ngoài, không sửa checker) và hoàn thành đủ **G1–G4** (+ bump `sw.js` `v53 → v54`, rebuild `offline-singlefile.html`, thêm bước `[14/14]` vào `scripts/check_all.sh`).
+
+### 1. Tổng hợp thay đổi G1–G4
+
+- **G1 (`src/three3d/gseLibrary3D.js`, `src/three3d/AirportScene3D.js`):**
+  - Export `TRAFFIC_GSE_KIND` ánh xạ đủ 13 loại xe giao thông T11 sang `buildGse()` thật (`bus→ramp_bus`, `tug→tractor`, `dolly→uld_dolly`, `fuel→fuel`, `catering→catering`, `loader→highloader`, `belt→belt`, `stairs→stairs`, `water→water`, `lav→lav`, `patrol→patrol_suv`, `pushback→tug`, `cargo_truck→cargo_truck`).
+  - Export `buildGseInstancedGeometry(kind, extra)` gộp toàn bộ mesh hiển thị của `buildGse(kind, 2.8, extra)` thành 1 `BufferGeometry` duy nhất kèm vertex color (`material.vertexColors = true`) cho `InstancedMesh` (1 draw call/loại xe, khớp bbox ±0 % và 100 % số tam giác).
+  - Xóa hoàn toàn `vehPalette` hộp màu trong `AirportScene3D.js`; xe `tug` đang kéo toa (`a.towing > 0`) ghi vết đường chạy (`_trafficTugTrails`) và vẽ đủ số dolly nối theo sau bằng `this._trafficVehInst.dolly`.
+
+- **G2 (`src/three3d/AirportScene3D.js`):**
+  - Toàn bộ dolly ở 7 bãi `NGO_DOLLY_POOLS` trong phạm vi `≤ 400 m` vẽ bằng `buildGseInstancedGeometry('uld_dolly', { type: 'AKE' | 'PMC', loaded: true })` (model thật có ULD, con lăn, chặn bên, càng kéo, 4 bánh = 2 `InstancedMesh`); chỉ khi camera xa `> 400 m` mới dùng 1 `InstancedMesh` đơn giản.
+
+- **G3 — Draw calls ≤ 1.500 ở mọi chế độ (đo THẬT bằng Chrome trên Mac với `?diag=1#3d`):**
+  - Gộp `skywayBusIn` / `skywayBusOut` / `muSkyTrain` / `spot14Gse`, tắt `castShadow` cho máy bay giao thông & máy bay đỗ xa (`> 300 m`) + gộp máy bay procedural đỗ xa, bổ sung Distance LOD ẩn chi tiết GSE nhỏ ở Spot 7/14 khi camera cách `> 450–500 m`.
+  - Bảng số đo **THẬT** lấy từ `window.__a3dDiag` và thanh HUD `?diag=1#3d` trên Google Chrome (macOS):
+
+| Chế độ | `main` (trước T12) | PR #28 vòng 1 | **PR #28 vòng 2 (đo thật Chrome)** | Tam giác | FPS | Mục tiêu |
+|---|---|---|---|---|---|---|
+| **Mặc định (`flight follow`)** | 5.243 | 1.790 | **1.417 – 1.445** ✓ | 330.541 – 335.637 | 60 | ≤ 1.500 |
+| **Toàn cảnh (`top`)** | 5.091 | 1.563 | **1.420 – 1.425** ✓ | 329.616 – 335.429 | 60 | ≤ 1.500 |
+| **Tháp (`tower`)** | 1.533 | 1.430 | **1.312** ✓ | 213.533 | 60 | ≤ 1.500 |
+| **Spot 7 (`ops3d`)** | 499 | 511 | **447** ✓ | 139.606 | 60 | ≤ 1.500 |
+
+- **G4 — Không đè thanh điều khiển dưới khi lái bằng joystick (`src/modules/airport3dModule.js`, `src/styles/app.css`):**
+  - Thu gọn mặc định thanh `.a3d-oc` khi đang lái bằng joystick (`isDrive && pad !== false && camMode !== 'free'`), đồng thời nâng `.a3d-drive-joy-hud` lên `bottom: 66–72px` và sửa lỗi `setA3dViewpoint()` ẩn nhầm `#a3d-free-hud` khi đang ở chế độ lái xe.
+  - Đo thực tế bằng Chrome DevTools emulation:
+    - **iPhone ngang `844×390`:** `overlaps = []` (**0 px chồng lấp**), `joySize = 90 px`, `minBtnSize = 44 px`, `maxBtnBottom = 395 < ocTop = 403`.
+    - **iPhone dọc `390×844`:** `overlaps = []` (**0 px chồng lấp**), `joySize = 90 px`, `minBtnSize = 44 px`, `maxBtnBottom = 725 < ocTop = 727`.
+
+### 2. Kết quả kiểm chứng `bash scripts/check_all.sh` (14/14 PASS trên `jsc`)
+
+```text
+=== check_all.sh (runtime: jsc) ===
+[1/14] Syntax check: src/**/*.js + sw.js
+  [OK] 38 JS files passed syntax check.
+[2/14] ERA / ESA / 3-spot standby check
+  [OK  ] Spot 6  (6 GSE, hdg +z) | minGap=2.72m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 7  (10 GSE, hdg +z) | minGap=1.19m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 14 (6 GSE, hdg +x) | minGap=3.14m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+Checked 3 interactive spots, 50 static worldDollies & 10 parked aircraft against 99 AIP stands. Total violations: 0
+[3/14] Schedule & shift role integrity check
+[OK] DAY1: 23 rotations checked across 8 spots
+[OK] DAY2: 20 rotations checked across 7 spots
+[OK] DAY3: 19 rotations checked across 8 spots
+Checked 62 rotations across 3 days and 8 roles. Errors: 0
+[4/14] W&B shift flight-load check
+check_wb_shift: checked=62 rotations, failures=0
+[5/14] NGO real apron layout check (full mode: data + 3D scene)
+✓ NGO layout OK — data + 3D scene
+[6/14] NGO ops layout check (dolly pools, quick points, road graph)
+ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
+✓ NGO ops layout OK
+[7/14] Stale pre-T09 coordinate check
+✓ no stale pre-T09 coordinates
+[8/14] Turnaround geo vs 3D airport sync check
+✓ turnaround map NGO matches the 3D airport (13 spots, 25 buildings)
+[9/14] Drive world bounds & road-lane collider check
+✓ drive world OK — bounds x -1929…1930, z -785…742; 52 colliders, all road lanes clear
+[10/14] Shared 99-stand markings check (3D Airport vs Turnaround)
+✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
+[11/14] Parked fleet & interactive spot stop-bar check (R8/R9)
+✓ parked fleet OK — 10 parked + 3 interactive aircraft at the stop bar, one paint per stand, same fleet in both scenes
+[12/14] NGO traffic simulation check (120 min peak)
+traffic peak: 120 sim-min, 7200 samples · avg moving vehicles 45.0, moving aircraft 4.1, parked 32.3, max on runway 1 · arrivals 31, departures 30
+✓ NGO traffic OK
+[13/14] GSE 3D model dimensions, mesh & triangle check (T12 M2)
+  [OK  ] ramp_bus         L=13.52 W=3.22 H=3.03 (maxY=3.01) | meshes=56 tris=1712
+  [OK  ] patrol_suv       L=4.83 W=1.95 H=1.90 (maxY=1.90) | meshes=37 tris=1244
+  [OK  ] forklift         L=3.40 W=1.30 H=2.38 (maxY=2.39) | meshes=29 tris=1212
+  [OK  ] cargo_truck      L=7.63 W=2.39 H=3.23 (maxY=3.23) | meshes=63 tris=1956
+  [OK  ] gpu              L=3.36 W=1.78 H=1.76 (maxY=1.77) | meshes=36 tris=1320
+  [OK  ] semi             L=16.67 W=2.71 H=3.73 (maxY=3.74) | meshes=86 tris=2492
+  [OK  ] uld_dolly (AKE)  L=3.33 W=1.70 H=0.51 (maxY=0.51) | meshes=24 tris= 844
+  [OK  ] uld_dolly (PMC)  L=3.73 W=2.60 H=0.51 (maxY=0.51) | meshes=25 tris= 876
+✓ GSE models OK — 8 models checked (all ±10% bbox, >=6 meshes, <=3000 tris, semi <=3.8m)
+[14/14] Traffic & dolly-pool real GSE model check (T12 G1/G2)
+✓ traffic models OK — 11 sim vehicle types + pool dollies drawn as real GSE models (bus, tug, fuel, catering, loader, belt, stairs, water, lav, patrol, cargo_truck)
+=== ALL CHECKS PASSED ===
+```

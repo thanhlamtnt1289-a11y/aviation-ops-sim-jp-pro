@@ -408,7 +408,7 @@ export function setA3dViewpoint(vpId, fromManualOrbit = false) {
   a3d.camMode = vpId;
   if (!fromManualOrbit) a3d.prevCamMode = null;
   const fh = document.getElementById('a3d-free-hud');
-  if (fh) fh.style.display = vpId === 'free' ? 'flex' : 'none';
+  if (fh) fh.style.display = (vpId === 'free' || (a3d.subtab === 'drive' && a3d.ui.pad !== false)) ? 'flex' : 'none';
   document.querySelectorAll('[data-vp]').forEach(b => b.classList.toggle('btn-primary', b.dataset.vp === vpId));
   document.querySelectorAll('[data-ocvp]').forEach(b => b.classList.toggle('on', b.dataset.ocvp === vpId));
   const retBtn = document.getElementById('a3d-return-vp');
@@ -1731,7 +1731,9 @@ function ocBtn(id, icon, label, active = false, extraCls = '') {
   return `<button class="a3d-oc-btn ${active ? 'on' : ''} ${extraCls}" id="${id}"><span class="a3d-oc-ic">${icon}</span><span class="a3d-oc-lb">${label}</span></button>`;
 }
 function renderOnStageControls(isFlight, isDrive) {
-  const open = a3d.ui.oc !== false;
+  // T12 G4: Collapse on-stage rail while driving with touch joystick so controls never overlap (user can still tap handle to expand)
+  const driveJoyActive = isDrive && a3d.ui.pad !== false && a3d.camMode !== 'free';
+  const open = driveJoyActive ? (a3d.ui.oc === true) : (a3d.ui.oc !== false);
   const items = [
     ocBtn('a3d-oc-full', a3d.expanded ? '✕' : '⛶', a3d.expanded ? t('戻る', 'Thu nhỏ', 'Exit') : t('全画面', 'Phóng to', 'Full'), a3d.expanded),
     ocBtn('a3d-oc-views', '🎥', t('視点', 'Góc nhìn', 'View'), a3d.ui.ocPop === 'views'),
@@ -1824,7 +1826,7 @@ function wireOnStageControls() {
     a3d.ui.pad = a3d.ui.pad === false;
     saveOcPrefs();
     pd.classList.toggle('on', a3d.ui.pad !== false);
-    const dp = $('a3d-drive-pad'); if (dp) dp.style.display = a3d.ui.pad !== false ? '' : 'none';
+    const dp = $('a3d-free-hud'); if (dp && a3d.camMode !== 'free') dp.style.display = a3d.ui.pad !== false ? 'flex' : 'none';
   };
   const pl = $('a3d-oc-play'); if (pl) pl.onclick = () => {
     const b = $('a3d-flight-play'); if (b) b.click();

@@ -868,6 +868,101 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
 // Backwards-compatible alias (TurnaroundScene3D & AirportScene3D import this name)
 export const buildTurnaroundGseMesh = buildGse;
 
+// T12 G1: Mapping from T11 ngoTraffic vehicle types -> real buildGse() kinds
+export const TRAFFIC_GSE_KIND = {
+  bus:         'ramp_bus',
+  tug:         'tractor',
+  dolly:       'uld_dolly',
+  fuel:        'fuel',
+  catering:    'catering',
+  loader:      'highloader',
+  belt:        'belt',
+  stairs:      'stairs',
+  water:       'water',
+  lav:         'lav',
+  patrol:      'patrol_suv',
+  pushback:    'tug',
+  cargo_truck: 'cargo_truck'
+};
+
+// T12 G1 & G2: Merge all visible meshes of buildGse(kind, 2.8, extra) into ONE vertex-colored BufferGeometry
+// for 1-draw-call InstancedMesh rendering (exact bbox, >= 100% triangles, vertexColors: true).
+const _instGeoCache = new Map();
+export function buildGseInstancedGeometry(kind, extra = {}) {
+  const key = `${kind}|${extra.type || ''}|${extra.uldCode || ''}|${extra.loaded ? 1 : 0}|${extra.accent || ''}`;
+  if (_instGeoCache.has(key)) return _instGeoCache.get(key);
+
+  const root = buildGse(kind, 2.8, extra);
+  root.updateMatrixWorld(true);
+
+  const chunks = [];
+  let totalVerts = 0;
+  const tmpM = new THREE.Matrix4();
+  const worldM = new THREE.Matrix4();
+
+  const pushGeo = (srcGeo, matrix, matObj) => {
+    if (!srcGeo || !srcGeo.attributes || !srcGeo.attributes.position) return;
+    const g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+    g.applyMatrix4(matrix);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const posArr = g.attributes.position.array;
+    const nrmArr = g.attributes.normal.array;
+    const vCount = g.attributes.position.count;
+    const m0 = Array.isArray(matObj) ? matObj[0] : matObj;
+    const c = (m0 && m0.color) ? m0.color : new THREE.Color(0xdbe4ef);
+    const colArr = new Float32Array(vCount * 3);
+    for (let i = 0; i < vCount; i++) {
+      colArr[i * 3] = c.r;
+      colArr[i * 3 + 1] = c.g;
+      colArr[i * 3 + 2] = c.b;
+    }
+    chunks.push({ pos: posArr, nrm: nrmArr, col: colArr, count: vCount });
+    totalVerts += vCount;
+    g.dispose();
+  };
+
+  root.traverseVisible(o => {
+    if (!o.isMesh) return;
+    if (o.isInstancedMesh) {
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, tmpM);
+        worldM.multiplyMatrices(o.matrixWorld, tmpM);
+        pushGeo(o.geometry, worldM, o.material);
+      }
+    } else {
+      pushGeo(o.geometry, o.matrixWorld, o.material);
+    }
+  });
+
+  const pos = new Float32Array(totalVerts * 3);
+  const nrm = new Float32Array(totalVerts * 3);
+  const col = new Float32Array(totalVerts * 3);
+  let off = 0;
+  for (const ch of chunks) {
+    pos.set(ch.pos, off * 3);
+    nrm.set(ch.nrm, off * 3);
+    col.set(ch.col, off * 3);
+    off += ch.count;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.46,
+    metalness: 0.22
+  });
+
+  const result = { geometry, material };
+  _instGeoCache.set(key, result);
+  return result;
+}
+
 // Animate amber beacons on any GSE built by this library
 export function animateGseBeacons(root, timeSec) {
   root.traverse(o => {
