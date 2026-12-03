@@ -19,7 +19,15 @@ fi
 
 echo "=== check_all.sh (runtime: $RUNTIME) ==="
 
-echo "[1/8] Syntax check: src/**/*.js + sw.js"
+run_mjs() {
+  if [ "$RUNTIME" = "node" ]; then
+    node "$1"
+  else
+    "$JSC" -m "$1"
+  fi
+}
+
+echo "[1/10] Syntax check: src/**/*.js + sw.js"
 JS_COUNT=0
 while IFS= read -r -d '' f; do
   JS_COUNT=$((JS_COUNT + 1))
@@ -31,28 +39,16 @@ while IFS= read -r -d '' f; do
 done < <(find src -name '*.js' -print0; printf 'sw.js\0')
 echo "  [OK] $JS_COUNT JS files passed syntax check."
 
-echo "[2/8] ERA / ESA / 3-spot standby check"
-if [ "$RUNTIME" = "node" ]; then
-  node scripts/check_era_standby.mjs
-else
-  "$JSC" -m scripts/check_era_standby.mjs
-fi
+echo "[2/10] ERA / ESA / 3-spot standby check"
+run_mjs scripts/check_era_standby.mjs
 
-echo "[3/8] Schedule & shift role integrity check"
-if [ "$RUNTIME" = "node" ]; then
-  node scripts/check_schedule.mjs
-else
-  "$JSC" -m scripts/check_schedule.mjs
-fi
+echo "[3/10] Schedule & shift role integrity check"
+run_mjs scripts/check_schedule.mjs
 
-echo "[4/8] W&B shift flight-load check"
-if [ "$RUNTIME" = "node" ]; then
-  node scripts/check_wb_shift.mjs
-else
-  "$JSC" -m scripts/check_wb_shift.mjs
-fi
+echo "[4/10] W&B shift flight-load check"
+run_mjs scripts/check_wb_shift.mjs
 
-echo "[5/8] NGO real apron layout check (full mode: data + 3D scene)"
+echo "[5/10] NGO real apron layout check (full mode: data + 3D scene)"
 if [ "$RUNTIME" = "node" ]; then
   node scripts/check_ngo_layout.mjs
 else
@@ -86,17 +82,19 @@ else
   "
 fi
 
-echo "[6/8] NGO ops layout check (dolly pools, quick points, road graph)"
-if [ "$RUNTIME" != "node" ]; then
-  echo "[FAIL] cần node (brew install node)" >&2
-  exit 1
-fi
-node scripts/check_ngo_ops.mjs
+echo "[6/10] NGO ops layout check (dolly pools, quick points, road graph)"
+run_mjs scripts/check_ngo_ops.mjs
 
-echo "[7/8] Stale pre-T09 coordinate check"
-node scripts/check_stale_frame.mjs
+echo "[7/10] Stale pre-T09 coordinate check"
+run_mjs scripts/check_stale_frame.mjs
 
-echo "[8/8] Turnaround geo vs 3D airport sync check"
-node scripts/check_turnaround_geo.mjs
+echo "[8/10] Turnaround geo vs 3D airport sync check"
+run_mjs scripts/check_turnaround_geo.mjs
+
+echo "[9/10] Drive world bounds & road-lane collider check"
+run_mjs scripts/check_drive_world.mjs
+
+echo "[10/10] Shared 99-stand markings check (3D Airport vs Turnaround)"
+run_mjs scripts/check_stand_markings.mjs
 
 echo "=== ALL CHECKS PASSED ==="

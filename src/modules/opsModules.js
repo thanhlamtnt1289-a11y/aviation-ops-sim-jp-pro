@@ -155,17 +155,31 @@ function renderTurnaroundControlsAndChecklist() {
     `;
   }
 
-  // 2. 3D Aircraft + Livery + Spot Toolbar
+  // 2. 3D Aircraft + Livery + Spot Toolbar (T10 R6: dim aircraft exceeding stand maxCode with trilingual note)
   const ctrlEl = document.getElementById('ta-3d-controls');
   if (ctrlEl) {
+    const activeSpotObj = geo.spots.find(s => s.id === taState.spotId) || geo.spots[0];
+    const spotMaxCode = activeSpotObj && activeSpotObj.maxCode;
+    const spotNoLbl = (activeSpotObj && activeSpotObj.standNo) || (activeSpotObj && activeSpotObj.id) || '';
+    const codeRank = { A: 1, B: 2, C: 3, D: 4, E: 5, F: 6 };
+    const acIcaoCode = (wingspanM) => (wingspanM <= 24 ? 'B' : wingspanM <= 36 ? 'C' : wingspanM <= 52 ? 'D' : wingspanM <= 65 ? 'E' : 'F');
+    const maxRank = spotMaxCode ? (codeRank[spotMaxCode] || 6) : 6;
+    const curAcCode = acIcaoCode(spec.wingspanM || 36);
+    const curOverMax = Boolean(spotMaxCode && (codeRank[curAcCode] || 3) > maxRank);
+    const maxNote = spotMaxCode
+      ? t(`Stand ${spotNoLbl}: 最大 Code ${spotMaxCode}`, `Stand ${spotNoLbl}: tối đa code ${spotMaxCode}`, `Stand ${spotNoLbl}: max Code ${spotMaxCode}`)
+      : '';
     ctrlEl.innerHTML = `
       <div class="ta-3d-toolbar">
         <div class="ta-tool-grp">
-          <span class="ta-tool-lbl">${t('機種 (3D実寸)', 'Tàu bay (Tỷ lệ thật)', 'Aircraft (1:1m)')}</span>
+          <span class="ta-tool-lbl">${t('機種 (3D実寸)', 'Tàu bay (Tỷ lệ thật)', 'Aircraft (1:1m)')}${maxNote ? ` <span style="font-size:11px;color:${curOverMax ? '#f87171' : 'var(--text-muted)'};">(${maxNote})</span>` : ''}</span>
           <div class="h-scroll-row" style="display:flex;gap:4px;flex-wrap:wrap;">
-            ${Object.values(AIRCRAFT_3D_SPECS).map(ac => `
-              <button class="btn btn-sm ${taState.aircraftType === ac.id ? 'btn-primary' : ''}" data-ta-ac="${ac.id}">${ac.shortName}</button>
-            `).join('')}
+            ${Object.values(AIRCRAFT_3D_SPECS).map(ac => {
+              const acCode = acIcaoCode(ac.wingspanM || 36);
+              const over = Boolean(spotMaxCode && (codeRank[acCode] || 3) > maxRank);
+              const tip = over ? `${maxNote} (${ac.shortName}: Code ${acCode})` : `${ac.shortName} (Code ${acCode})`;
+              return `<button class="btn btn-sm ${taState.aircraftType === ac.id ? 'btn-primary' : ''}" data-ta-ac="${ac.id}" title="${tip}" style="${over ? 'opacity:0.42;border-style:dashed;' : ''}">${ac.shortName}</button>`;
+            }).join('')}
           </div>
         </div>
         <div class="ta-tool-grp">

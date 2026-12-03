@@ -1,18 +1,17 @@
 // Module G: Three.js PBR 5-Airport Simulator + Direct 3D Raycasting + 10 POVs + GSE Drive + 100pt 3D Exam
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
 import { INITIAL_WORLD_DOLLIES } from '../three3d/spotLayout.js';
-import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, NGO_AC_CODES, ngoSegBox, ngoStand } from '../data/ngoLayout.js';
+import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, ngoSegBox, ngoStand } from '../data/ngoLayout.js';
 import { NGO_DOLLY_POOLS, NGO_GSE_QUICK_POINTS } from '../data/ngoOpsLayout.js';
+import { NGO_WORLD_BOUNDS, NGO_STATIC_AC_COLLIDERS, NGO_RWY_EXTENTS, _makeAcBox } from '../data/ngoDriveWorld.js';
 import {
   NGO_CARGO_DISTRICT,
-  NGO_DEMO_PARKED,
   A3D_AIRPORTS,
   A3D_FACILITIES,
   A3D_FLIGHT_PHASES,
   A3D_MISSIONS,
   A3D_OBSTACLES,
   A3D_RADIO_COMMS,
-  A3D_SPOTS,
   A3D_VIEWPOINTS,
   computeFlightCyclePose,
   evaluateAirportZone,
@@ -23,29 +22,6 @@ import { appState, bi, saveState, t } from '../core/state.js';
 import { wbState } from './wbModule.js';
 import { DOLLY_TYPES } from '../three3d/crewBuilder3D.js';
 
-// T10 B2: Dynamic NGO world bounds derived from ngoLayout.js (taxiways + roads + buildings + west perimeter + 50 m margin)
-const NGO_WORLD_BOUNDS = (() => {
-  let minX = NGO_FRAME.RWY_X - NGO_FRAME.RWY_LEN * 0.5;
-  let maxX = NGO_FRAME.RWY_X + NGO_FRAME.RWY_LEN * 0.5;
-  let minZ = NGO_FRAME.RWY_Z - 105; // West Seawall Perimeter Road
-  let maxZ = NGO_FRAME.RWY_Z;
-  for (const seg of [...NGO_TAXIWAYS, ...NGO_ROADS]) {
-    const [[ax, az], [bx, bz]] = seg.cl;
-    minX = Math.min(minX, ax, bx); maxX = Math.max(maxX, ax, bx);
-    minZ = Math.min(minZ, az, bz); maxZ = Math.max(maxZ, az, bz);
-  }
-  for (const b of NGO_BUILDINGS) {
-    minX = Math.min(minX, b.x1, b.x2); maxX = Math.max(maxX, b.x1, b.x2);
-    minZ = Math.min(minZ, b.z1, b.z2); maxZ = Math.max(maxZ, b.z1, b.z2);
-  }
-  return {
-    minX: Math.floor(minX - 50),
-    maxX: Math.ceil(maxX + 50),
-    minZ: Math.floor(minZ - 50),
-    maxZ: Math.ceil(maxZ + 50)
-  };
-})();
-
 // T10 B3: Default dolly pool derived from NGO_DOLLY_POOLS (P200W)
 const _ngoPrimaryPool = NGO_DOLLY_POOLS[0];
 const NGO_DEFAULT_POOL = {
@@ -53,43 +29,6 @@ const NGO_DEFAULT_POOL = {
   z: Math.round((_ngoPrimaryPool.z1 + _ngoPrimaryPool.z2) * 0.5),
   r: 18
 };
-
-// T10 B1: Parked aircraft fuselage colliders derived from NGO_DEMO_PARKED + A3D_SPOTS (zero hardcoded old coords)
-function _headingVec(h) {
-  if (h === '+x') return [1, 0];
-  if (h === '-x') return [-1, 0];
-  if (h === '+z') return [0, 1];
-  if (h === '-z') return [0, -1];
-  return [Math.cos(h || 0), Math.sin(h || 0)];
-}
-function _makeAcBox(cx, cz, heading, lenM, name) {
-  const [fx, fz] = _headingVec(heading);
-  const noseX = cx + fx * NGO_FRAME.noseAheadOfCheckpoint;
-  const noseZ = cz + fz * NGO_FRAME.noseAheadOfCheckpoint;
-  const tailX = cx + fx * (NGO_FRAME.noseAheadOfCheckpoint - lenM);
-  const tailZ = cz + fz * (NGO_FRAME.noseAheadOfCheckpoint - lenM);
-  const hw = 4.5;
-  return {
-    x1: Math.min(noseX, tailX) - (Math.abs(fz) * hw + 0.8),
-    x2: Math.max(noseX, tailX) + (Math.abs(fz) * hw + 0.8),
-    z1: Math.min(noseZ, tailZ) - (Math.abs(fx) * hw + 0.8),
-    z2: Math.max(noseZ, tailZ) + (Math.abs(fx) * hw + 0.8),
-    name
-  };
-}
-const NGO_STATIC_AC_COLLIDERS = [
-  ...A3D_SPOTS.filter(sp => sp.ngoNo !== '7').map(sp => {
-    const lenM = sp.fuseLen || (NGO_AC_CODES.D ? NGO_AC_CODES.D.len : 45);
-    return _makeAcBox(sp.cx, sp.cz, sp.heading, lenM, `Spot ${sp.ngoNo} Aircraft`);
-  }),
-  ...NGO_DEMO_PARKED.map(p => {
-    const st = ngoStand(p.no);
-    if (!st) return null;
-    const prof = AIRCRAFT_PROFILES[p.prof];
-    const lenM = (prof && prof.lengthM) || (NGO_AC_CODES[st.maxCode] ? NGO_AC_CODES[st.maxCode].len : 42);
-    return _makeAcBox(st.x, st.z, st.heading, lenM, `Spot ${st.no} Aircraft`);
-  }).filter(Boolean)
-];
 
 function makeInitialHandsOn() {
   return {
@@ -953,7 +892,7 @@ function stepPhysics(dt, now) {
   }
   const nearStopZone =
     NGO_TRAFFIC_RULES.aircraftAheadPrioritySigns.some(s => Math.hypot(v.x - s.at[0], v.z - s.at[1]) < 12) ||
-    (Math.abs(v.z - NGO_FRAME.RWY_Z) < 24 && Math.abs(Math.abs(v.x - NGO_FRAME.RWY_X) - NGO_FRAME.RWY_LEN * 0.5) < 40) ||
+    (Math.abs(v.z - NGO_RWY_EXTENTS.z) < 24 && (Math.abs(v.x - NGO_RWY_EXTENTS.x1) < 40 || Math.abs(v.x - NGO_RWY_EXTENTS.x2) < 40)) ||
     (Math.abs(v.z - 50) < 6 && Math.abs(v.x + 225) < 35);
   if (nearStopZone && Math.abs(v.speed) < 0.25) {
     const sk = `${Math.round(v.x / 10)}_${Math.round(v.z / 10)}`;

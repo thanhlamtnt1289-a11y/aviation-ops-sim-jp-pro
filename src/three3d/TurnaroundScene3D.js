@@ -1,8 +1,8 @@
 // Real-Geo 5-Airport Three.js 3D Engine + Authentic Textbook ERA/ESA/PBB Markings
 // + Realistic GSE Staging, 5m Brake-Check, Mechanical Lifts/Hoses/ULDs + Articulated 3D Ground Crew
 import * as THREE from 'three';
-import { computeWingHuggingEraPolyline, getSpotEraPolygon, isInsideEra } from './spotLayout.js';
-export { computeWingHuggingEraPolyline, getSpotEraPolygon, isInsideEra };
+import { getSpotEraPolygon, isInsideEra } from './spotLayout.js';
+export { getSpotEraPolygon, isInsideEra };
 import { convertAirportToCartesian } from '../data/airport_geo_data.js';
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
 import { createDetailedAirliner3D } from './aircraftBuilder3D.js';
@@ -238,55 +238,22 @@ function populateTextbookSpotMarkings(group, opts = {}) {
     drawDashed(x1, z2, x1, z1);
   };
 
-  // 1. Yellow Lead-In Line (導入線) + Multi-Aircraft Nose Stop Bars (B777 / B787 / A321·B737) + Pushback Limit Bar
-  const leadStartZ = -(halfL + 10);
-  const leadEndZ = halfL + 4.0;
-  addSeg(0, leadStartZ, 0, leadEndZ, 0.48, yellowLineMat, 0.01);
-  [halfL - 6.8, halfL - 5.2, halfL - 3.6].forEach((sz, idx) => {
-    addSeg(-3.2, sz, 3.2, sz, idx === 0 ? 0.45 : 0.32, yellowLineMat, 0.012);
-  });
-  // White Towbarless Pushback Limit T-bar on lead-in line (別添3 No.7)
-  addSeg(-1.8, -halfL * 0.35, 1.8, -halfL * 0.35, 0.28, whiteLineMat, 0.012);
+  // T10 R6: ERA, ABL & lead-in paint now come from shared g.standMarkingsXYZ (ngoStandMarkings).
+  // This helper draws ONLY active-spot operational overlays (compact forward ESA, PBB cross-hatch & placard),
+  // kept strictly within the stand envelope so nothing crosses a neighbour's ERA.
+  const bodyW = fuseR + 5.8;
+  const wingW = Math.min(halfSpan, 24.0);
+  const fwdEsaZMin = Math.max(halfL * 0.56, halfL * 0.42 + 3.0);
+  // Starboard-Forward ESA (ahead of right wing leading edge, outside red ERA, compact width)
+  addDashedRect(-(wingW + 1.5), fwdEsaZMin, -(bodyW + 2.0), halfL + 7.5, whiteLineMat);
+  // Port-Forward ESA (ahead of left wing & PBB zone, outside red ERA, compact width)
+  addDashedRect(bodyW + 2.0, halfL + 1.2, wingW + 1.5, halfL + 7.5, whiteLineMat);
 
-  // Red Apron Boundary Line (ABL / スポット誘導経路境界線) along rear taxilane edge
-  addSeg(-(halfSpan + 10), -(halfL + 6.5), (halfSpan + 10), -(halfL + 6.5), 0.55, redEraMat, 0.01);
-
-  // 2. Authentic Wing-Hugging Open-Back Bright Red ERA Polyline (12 segments, OPEN at rear!)
-  const eraPts = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR);
-  const fillShape = new THREE.Shape();
-  fillShape.moveTo(eraPts[0][0], -eraPts[0][1]);
-  for (let i = 1; i < eraPts.length; i++) fillShape.lineTo(eraPts[i][0], -eraPts[i][1]);
-  fillShape.closePath();
-  const fillMesh = new THREE.Mesh(new THREE.ShapeGeometry(fillShape), eraTintMat);
-  fillMesh.rotation.x = -Math.PI / 2;
-  fillMesh.position.y = 0.004;
-  fillMesh.renderOrder = 5;
-  group.add(fillMesh);
-
-  for (let i = 0; i < eraPts.length - 1; i++) {
-    const a = eraPts[i], b = eraPts[i + 1];
-    addSeg(a[0], a[1], b[0], b[1], 0.46, redEraMat, 0.014);
-  }
-  // Small outward terminal flare ticks at open rear ends (per textbook diagram!)
-  const lastIdx = eraPts.length - 1;
-  addSeg(eraPts[0][0], eraPts[0][1], eraPts[0][0] + 2.4, eraPts[0][1], 0.46, redEraMat, 0.014);
-  addSeg(eraPts[lastIdx][0], eraPts[lastIdx][1], eraPts[lastIdx][0] - 2.4, eraPts[lastIdx][1], 0.46, redEraMat, 0.014);
-
-  // 3. White-Dashed ESA (機材待機区域 — Equipment Staging Areas) STRICTLY FORWARD OF WINGS & OUTSIDE RED ERA!
-  // NEVER place rear ESA bays inside the wing-sweep / taxi-in corridor behind the wings.
-  const bodyW = fuseR + 6.8;
-  const wingW = halfSpan + 3.8;
-  const fwdEsaZMin = Math.max(halfL * 0.48, halfL * 0.36 + 3.5);
-  // Starboard-Forward ESA (ahead of right wing leading edge, outside red ERA)
-  addDashedRect(-(wingW + 10.0), fwdEsaZMin, -(bodyW + 2.5), halfL + 10.5, whiteLineMat);
-  // Port-Forward ESA (ahead of left wing & PBB zone, outside red ERA)
-  addDashedRect(bodyW + 2.5, halfL + 1.5, wingW + 6.0, halfL + 10.5, whiteLineMat);
-
-  // 4. Port (+X) PBB Red Cross-Hatched Movement Zone (PBB稼働区域) + White [ ] Standby Box (PBB待機位置)
+  // Port (+X) PBB Red Cross-Hatched Movement Zone (PBB稼働区域) + White [ ] Standby Box (PBB待機位置)
   if (hasPbb) {
     const pbbZ = halfL - 7.5;
     const xIn = fuseR + 2.2;
-    const xOut = bodyW + 13.5;
+    const xOut = Math.min(bodyW + 11.5, wingW + 1.0);
     addSeg(xIn, pbbZ - 4.5, xOut, pbbZ - 4.5, 0.30, redEraMat, 0.013);
     addSeg(xIn, pbbZ + 4.5, xOut, pbbZ + 4.5, 0.30, redEraMat, 0.013);
     addSeg(xIn, pbbZ - 4.5, xIn, pbbZ + 4.5, 0.30, redEraMat, 0.013);
@@ -299,13 +266,13 @@ function populateTextbookSpotMarkings(group, opts = {}) {
     addDashedRect(sbX - 2.2, pbbZ - 2.4, sbX + 2.2, pbbZ + 2.4, whiteLineMat, 1.4, 0.6, 0.32);
   }
 
-  // 5. Spot Number Placard ahead of Nose Apex
+  // Spot Number Placard ahead of Nose Apex
   const numPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(8.6, 5.4),
     new THREE.MeshBasicMaterial({ map: makeSpotNumberTexture(spotLabel), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -7 })
   );
   numPlane.rotation.x = -Math.PI / 2;
-  numPlane.position.set(0, 0.03, halfL + 11.8);
+  numPlane.position.set(0, 0.03, halfL + 10.2);
   numPlane.renderOrder = 7;
   group.add(numPlane);
 }
@@ -905,21 +872,85 @@ export class TurnaroundScene3D {
     this.radarDish = radar;
     this.airportGroup.add(towerGroup);
 
-    // ALL NON-ACTIVE STANDS PAINTED WITH AUTHENTIC WING-HUGGING OPEN-BACK ERA + ESA + PBB MARKINGS!
-    for (const sp of g.spotsXYZ) {
-      if (this.activeSpot && sp.id === this.activeSpot.id) continue; // Active spot gets tailored markings in spotOpsGroup!
-      const sg = new THREE.Group();
-      sg.position.set(sp.pos.x, 0.50, sp.pos.z);
-      sg.rotation.y = sp.rotY;
-      const isWb = sp.widebodyCapable !== false;
-      populateTextbookSpotMarkings(sg, {
-        halfL: isWb ? 33.5 : 22.0,
-        halfSpan: isWb ? 31.5 : 18.0,
-        fuseR: isWb ? 2.95 : 1.95,
-        hasPbb: sp.hasPbb !== false,
-        spotLabel: sp.id
-      });
-      this.airportGroup.add(sg);
+    // T10 R6: ALL 99 STAND MARKINGS FROM g.standMarkingsXYZ (batched into 4 merged BufferGeometries — identical to 3D Airport!)
+    if (g.standMarkingsXYZ && g.standMarkingsXYZ.length) {
+      const redQuads = [];
+      const blkQuads = [];
+      const yelQuads = [];
+      const bluQuads = [];
+      const pushQ = (arr, a, b, thick, y) => {
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        if (len < 0.05) return;
+        arr.push({ cx: (a.x + b.x) * 0.5, cz: (a.z + b.z) * 0.5, w: thick, d: len + thick * 0.3, rotY: Math.atan2(b.x - a.x, b.z - a.z), y });
+      };
+      const buildMerged = (quads, color, renderOrder, polyOff) => {
+        const n = quads.length;
+        if (!n) return;
+        const pos = new Float32Array(n * 12);
+        const idx = new (n * 4 > 65535 ? Uint32Array : Uint16Array)(n * 6);
+        for (let i = 0; i < n; i++) {
+          const q = quads[i], hw = q.w * 0.5, hd = q.d * 0.5;
+          const s = Math.sin(q.rotY), c = Math.cos(q.rotY);
+          const cs = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+          for (let k = 0; k < 4; k++) {
+            const [lx, lz] = cs[k], v = (i * 4 + k) * 3;
+            pos[v] = q.cx + lx * c + lz * s;
+            pos[v + 1] = q.y;
+            pos[v + 2] = q.cz - lx * s + lz * c;
+          }
+          const b = i * 4, o = i * 6;
+          idx[o] = b; idx[o + 1] = b + 2; idx[o + 2] = b + 1;
+          idx[o + 3] = b; idx[o + 4] = b + 3; idx[o + 5] = b + 2;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setIndex(new THREE.BufferAttribute(idx, 1));
+        const mat = new THREE.MeshBasicMaterial({ color, depthWrite: false, polygonOffset: true, polygonOffsetFactor: polyOff, polygonOffsetUnits: polyOff });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.renderOrder = renderOrder;
+        this.airportGroup.add(mesh);
+      };
+
+      for (const mk of g.standMarkingsXYZ) {
+        if (mk.mars) {
+          if (mk.lead && mk.lead.length === 2) pushQ(bluQuads, mk.lead[0], mk.lead[1], 0.36, 0.514);
+          if (mk.stopBar && mk.stopBar.length === 2) pushQ(bluQuads, mk.stopBar[0], mk.stopBar[1], 0.55, 0.516);
+          continue;
+        }
+        if (mk.lead && mk.lead.length === 2) {
+          pushQ(blkQuads, mk.lead[0], mk.lead[1], 0.52, 0.509);
+          pushQ(yelQuads, mk.lead[0], mk.lead[1], 0.22, 0.512);
+        }
+        if (mk.stopBar && mk.stopBar.length === 2) {
+          pushQ(yelQuads, mk.stopBar[0], mk.stopBar[1], 0.48, 0.514);
+        }
+        if (mk.era && mk.era.length >= 2) {
+          for (let i = 0; i < mk.era.length - 1; i++) {
+            pushQ(redQuads, mk.era[i], mk.era[i + 1], 0.42, 0.516);
+          }
+        }
+      }
+      buildMerged(blkQuads, 0x0f172a, 5, -5);
+      buildMerged(yelQuads, 0xfacc15, 6, -6);
+      buildMerged(bluQuads, 0x3b82f6, 6, -6);
+      buildMerged(redQuads, 0xef233c, 6, -7);
+    } else {
+      // Non-NGO airports (HND/NRT/KIX/CTS): compact operational markings per non-active stand
+      for (const sp of g.spotsXYZ) {
+        if (this.activeSpot && sp.id === this.activeSpot.id) continue;
+        const sg = new THREE.Group();
+        sg.position.set(sp.pos.x, 0.50, sp.pos.z);
+        sg.rotation.y = sp.rotY;
+        const isWb = sp.widebodyCapable !== false;
+        populateTextbookSpotMarkings(sg, {
+          halfL: isWb ? 33.5 : 22.0,
+          halfSpan: isWb ? 31.5 : 18.0,
+          fuseR: isWb ? 2.95 : 1.95,
+          hasPbb: sp.hasPbb !== false,
+          spotLabel: sp.id
+        });
+        this.airportGroup.add(sg);
+      }
     }
 
     // LIVE AMBIENT AIRSIDE & TAXIWAY TRAFFIC + PARKED NEIGHBOR FLEET!

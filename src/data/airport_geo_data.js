@@ -4,6 +4,8 @@
 // through its true compass Runway Axis Frame so zero runways ever skew across taxiways/terminals.
 import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStand } from './ngoLayout.js';
 import { NGO_RAPID_EXITS, NGO_CROSSOVERS } from './ngoOpsLayout.js';
+import { A3D_SPOTS } from './airports.js';
+import { ngoStandMarkings } from '../three3d/spotLayout.js';
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -203,23 +205,10 @@ export const AIRPORT_GEO_DATA = {
     ],
     terminals: NGO_BUILDINGS
       .filter(b => !/^ATC Tower|^Vehicle driving training/.test(b.id))
-      .flatMap((b, i) => {
-        const dx = b.x2 - b.x1, dz = b.z2 - b.z1;
-        const tidBase = b.id.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '') || `BLD-${i}`;
-        const h = _ngoBldHeight(b.id), col = _ngoBldColor(b.id);
-        const nX = dx > 220 ? Math.ceil(dx / 170) : 1;
-        const nZ = dz > 220 ? Math.ceil(dz / 170) : 1;
-        const out = [];
-        for (let ix = 0; ix < nX; ix++) {
-          for (let iz = 0; iz < nZ; iz++) {
-            const x1 = b.x1 + (dx * ix) / nX, x2 = b.x1 + (dx * (ix + 1)) / nX;
-            const z1 = b.z1 + (dz * iz) / nZ, z2 = b.z1 + (dz * (iz + 1)) / nZ;
-            const [rightM, alongM] = _ngoPt((x1 + x2) * 0.5, (z1 + z2) * 0.5);
-            const tid = (nX === 1 && nZ === 1) ? tidBase : `${tidBase}-${ix * nZ + iz + 1}`;
-            out.push(fNGO.terminal(tid, b.id, rightM, alongM, z2 - z1, x2 - x1, h, 0, col));
-          }
-        }
-        return out;
+      .map((b, i) => {
+        const [rightM, alongM] = _ngoPt((b.x1 + b.x2) * 0.5, (b.z1 + b.z2) * 0.5);
+        const tid = b.id.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '') || `BLD-${i}`;
+        return fNGO.terminal(tid, b.id, rightM, alongM, b.z2 - b.z1, b.x2 - b.x1, _ngoBldHeight(b.id), 0, _ngoBldColor(b.id));
       }),
     atcTower: { ...fNGO.pt(_ngoTwrPt[0], _ngoTwrPt[1]), alt: 4.6, heightM: 86.75 },
     gseServiceRoad: fNGO.poly([_ngoPt(-1260, 50), _ngoPt(428, 50)]),
@@ -238,9 +227,27 @@ export const AIRPORT_GEO_DATA = {
       return fNGO.spot(`S${String(no).padStart(2, '0')}`, `Stand ${no} · ${grpLbl}`, rightM, alongM, hdg, {
         terminal: term,
         hasPbb: term === 'T1',
+        maxCode: st.maxCode,
+        standNo: st.no,
         entryDR: st.heading === '+z' ? 35 : (st.heading === '-z' ? -35 : 0),
         entryDA: st.heading === '+x' ? 35 : (st.heading === '-x' ? -35 : 0)
       });
+    }),
+    // T10 R6: All 99 NGO stand markings computed from shared ngoStandMarkings() (identical to 3D Airport scene)
+    standMarkings: NGO_STANDS.map(st => {
+      const isp = A3D_SPOTS.find(s => String(s.ngoNo) === st.no) || null;
+      const mk = ngoStandMarkings(st, isp);
+      const toGeo = ([x, z]) => {
+        const [r, a] = _ngoPt(x, z);
+        return fNGO.pt(r, a);
+      };
+      return {
+        no: mk.no,
+        mars: mk.mars,
+        era: (mk.era || []).map(toGeo),
+        lead: mk.lead ? mk.lead.map(toGeo) : null,
+        stopBar: mk.stopBar ? mk.stopBar.map(toGeo) : null
+      };
     })
   },
 
@@ -566,6 +573,13 @@ export function convertAirportToCartesian(airportCode) {
       // Compass heading (0=North/-Z, 90=East/+X, 180=South/+Z, 270=West/-X)
       // -> Three.js Y rotation for aircraft whose nose points along local +Z:
       rotY: Math.PI - sp.headingDeg * DEG_TO_RAD
+    })),
+    standMarkingsXYZ: (ap.standMarkings || []).map(m => ({
+      no: m.no,
+      mars: m.mars,
+      era: (m.era || []).map(toXYZ),
+      lead: m.lead ? m.lead.map(toXYZ) : null,
+      stopBar: m.stopBar ? m.stopBar.map(toXYZ) : null
     }))
   };
 }

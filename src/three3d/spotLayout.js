@@ -77,6 +77,66 @@ export function isInsideEra(x, z, spot) {
   return isPointInPoly(x, z, getSpotEraPolygon(spot));
 }
 
+// T10 R6: Single source of truth for stand ground paint (red ERA, yellow lead-in, stop bar, blue MARS)
+// Shared by BOTH AirportScene3D.js and TurnaroundScene3D.js (via convertAirportToCartesian().standMarkingsXYZ).
+// Stand paint is strictly a property of the STAND (never resized by the currently selected aircraft).
+export function ngoStandMarkings(st, interactiveSpot = null) {
+  const isMarsSec = Boolean(st.mars && /[A-Z]$/.test(st.no));
+  const toW = (lx, lz) => spotLocalToWorld({ cx: st.x, cz: st.z, heading: st.heading }, lx, lz);
+  const codeSpec = NGO_AC_CODES[st.maxCode] || NGO_AC_CODES.C;
+
+  if (interactiveSpot) {
+    const halfSpan = interactiveSpot.wingHalf || 18;
+    const halfL = interactiveSpot.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
+    const localEcz = interactiveSpot.eraLocalZ !== undefined
+      ? interactiveSpot.eraLocalZ
+      : ((interactiveSpot.eraCz ?? interactiveSpot.cz) - interactiveSpot.cz);
+    const toI = (lx, lz) => spotLocalToWorld(interactiveSpot, lx, lz);
+    return {
+      no: st.no,
+      mars: false,
+      era: getSpotEraPolygon(interactiveSpot),
+      lead: [toI(0, -52), toI(0, Math.min(localEcz + halfL - 2, 22))],
+      stopBar: [toI(-3.6, localEcz + halfL - 3.5), toI(3.6, localEcz + halfL - 3.5)],
+      stopBarB: [toI(-2.8, localEcz + halfL - 5.5), toI(2.8, localEcz + halfL - 5.5)]
+    };
+  }
+
+  if (isMarsSec) {
+    return {
+      no: st.no,
+      mars: true,
+      era: [],
+      lead: [toW(0, -codeSpec.len * 0.65), toW(0, 2)],
+      stopBar: [toW(-4.0, 0), toW(4.0, 0)]
+    };
+  }
+
+  const box = ngoStandEraBox(st);
+  const leadBack = codeSpec.len + 18;
+  const halfSpan = codeSpec.span * 0.5;
+  const halfL = Math.max(6, (codeSpec.len - 6) * 0.5);
+  const noseLocalZ = NGO_FRAME.noseAheadOfCheckpoint + NGO_FRAME.eraMargin;
+  const tailLocalZ = NGO_FRAME.noseAheadOfCheckpoint - codeSpec.len - NGO_FRAME.eraMargin;
+  const centerLocalZ = (noseLocalZ + tailLocalZ) * 0.5;
+  const fuseR = halfSpan > 22 ? 2.6 : (halfSpan > 14 ? 1.9 : 1.2);
+  const rawLocal = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, tailLocalZ - centerLocalZ);
+  const era = rawLocal.map(([lx, lz]) => {
+    const [wx, wz] = toW(lx, centerLocalZ + lz);
+    return [
+      Math.max(box.x1, Math.min(box.x2, wx)),
+      Math.max(box.z1, Math.min(box.z2, wz))
+    ];
+  });
+  return {
+    no: st.no,
+    mars: false,
+    era,
+    lead: [toW(0, -leadBack), toW(0, NGO_FRAME.noseAheadOfCheckpoint)],
+    stopBar: [toW(-4.2, 0), toW(4.2, 0)]
+  };
+}
+
 // ESA staging bays for interactive spots (Spot 6, 7 forward-of-wing; Spot 14 pier side-of-stand — T09 B2–B4)
 export function computeSpotEsaBoxes(spot) {
   if (spot.heading === '+x') {

@@ -249,4 +249,56 @@ Vẫn **không** sửa các checker này; thấy sai thì hỏi.
 
 ## 7. Báo cáo vòng 2 của Antigravity
 
-_(Antigravity điền.)_
+### Đã sửa (R1–R6)
+
+- **Commit file Claude cập nhật (`dc16ce7`):** `docs/tasks/T10-turnaround-sync-stale-frame.md`, `docs/tasks/assets/T10/era_cross_lines.jpg`, `scripts/check_ngo_ops.mjs`, `scripts/check_ngo_traffic.mjs`, `scripts/check_stale_frame.mjs`, `scripts/check_turnaround_geo.mjs`, `scripts/check_drive_world.mjs`, `scripts/check_stand_markings.mjs`. Không sửa bất kỳ checker hay file dữ liệu nào của Claude.
+- **R1 + R2 (`src/data/ngoDriveWorld.js`, `src/modules/airport3dModule.js`):**
+  - Tách module dữ liệu thuần `src/data/ngoDriveWorld.js` (chỉ import từ `src/data/*`, không `three`, không DOM), export `NGO_WORLD_BOUNDS`, `NGO_STATIC_AC_COLLIDERS`, `_makeAcBox`, `NGO_RWY_EXTENTS`.
+  - Xóa hoàn toàn mọi tham chiếu `NGO_FRAME.RWY_LEN` (nguyên nhân gây `NaN`). Khởi tạo `minX/minZ = +Infinity`, `maxX/maxZ = -Infinity`, duyệt toàn bộ `NGO_TAXIWAYS` (gồm đường băng), `NGO_ROADS`, `NGO_STANDS`, `NGO_BUILDINGS` + đường vành đai Tây (`NGO_FRAME.RWY_Z - 105`) + lề 50 m (`x: -1929..1930, z: -890..742`).
+  - `airport3dModule.js` import lại từ `src/data/ngoDriveWorld.js` và dùng `NGO_RWY_EXTENTS` cho `nearStopZone`.
+- **R3 (`src/data/airport_geo_data.js`):**
+  - Bỏ chia nhỏ tòa nhà: mỗi mục `NGO_BUILDINGS` trả về đúng **1 khối** (`25 buildings`, khớp 1:1 dữ liệu).
+- **R4 (`scripts/check_all.sh`, `sw.js`, `offline-singlefile.html`):**
+  - Nâng `scripts/check_all.sh` lên **10 bước** (`[1/10]..[10/10]`), chạy thống nhất bằng `node` hoặc `"$JSC" -m` (đã xóa dòng `[FAIL] cần node`), bổ sung `[9/10] check_drive_world.mjs` và `[10/10] check_stand_markings.mjs`.
+  - Cập nhật `sw.js` (`CACHE_NAME = 'aviation-ops-sim-jp-pro-v47'`, thêm `./src/data/ngoDriveWorld.js`) và build lại `offline-singlefile.html` (`5148.2 KB`, 39 UTF-8 ES modules, đã kiểm tra có `ngoDriveWorld.js`).
+- **R5:** Đã mở **PR #26** (`agent/T10-turnaround-sync` → `main`) và cập nhật mô tả kèm nguyên văn output `check_all.sh` 10/10.
+- **R6 (`src/three3d/spotLayout.js`, `src/three3d/AirportScene3D.js`, `src/data/airport_geo_data.js`, `src/three3d/TurnaroundScene3D.js`, `src/modules/opsModules.js`):**
+  - Tạo hàm thuần `ngoStandMarkings(st, interactiveSpot = null)` trong `src/three3d/spotLayout.js` dùng chung cho cả 2 cảnh (stand 6/7/14 dùng `getSpotEraPolygon(spot)`, stand MARS phụ chỉ vạch xanh, các stand còn lại clamp chặt trong `ngoStandEraBox(st)`).
+  - `AirportScene3D.js` gọi trực tiếp `ngoStandMarkings()`, bỏ bản chép cũ.
+  - `convertAirportToCartesian('NGO')` trả thêm `standMarkingsXYZ` đủ **99 stand** (cùng phép biến đổi với `spotsXYZ`).
+  - `TurnaroundScene3D.js` vẽ toàn bộ `g.standMarkingsXYZ` gộp vào 4 `BufferGeometry` (đen/vàng/xanh/đỏ); xóa toàn bộ ERA / ABL `±(halfSpan + 10)` / `computeWingHuggingEraPolyline()` tự dựng cũ; giữ lại ESA gọn + PBB + hố tiện ích cho stand đang chơi.
+  - `opsModules.js`: làm mờ (`opacity: 0.42`) các loại máy bay có ICAO code lớn hơn `maxCode` của stand đang chọn, kèm chú thích 3 thứ tiếng (`Stand X: 最大 Code D` / `tối đa code D` / `max Code D`).
+
+### Output nguyên văn `bash scripts/check_all.sh` (10/10 PASS trên `jsc`)
+
+```text
+=== check_all.sh (runtime: jsc) ===
+[1/10] Syntax check: src/**/*.js + sw.js
+  [OK] 37 JS files passed syntax check.
+[2/10] ERA / ESA / 3-spot standby check
+  [OK  ] Spot 6  (6 GSE, hdg +z) | minGap=2.72m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 7  (10 GSE, hdg +z) | minGap=1.19m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 14 (6 GSE, hdg +x) | minGap=3.14m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+Checked 3 interactive spots, 5 static worldDollies & 10 parked aircraft against 99 AIP stands. Total violations: 0
+[3/10] Schedule & shift role integrity check
+[OK] DAY1: 23 rotations checked across 8 spots
+[OK] DAY2: 20 rotations checked across 7 spots
+[OK] DAY3: 19 rotations checked across 8 spots
+Checked 62 rotations across 3 days and 8 roles. Errors: 0
+[4/10] W&B shift flight-load check
+check_wb_shift: checked=62 rotations, failures=0
+[5/10] NGO real apron layout check (full mode: data + 3D scene)
+✓ NGO layout OK — data + 3D scene
+[6/10] NGO ops layout check (dolly pools, quick points, road graph)
+ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
+✓ NGO ops layout OK
+[7/10] Stale pre-T09 coordinate check
+✓ no stale pre-T09 coordinates
+[8/10] Turnaround geo vs 3D airport sync check
+✓ turnaround map NGO matches the 3D airport (13 spots, 25 buildings)
+[9/10] Drive world bounds & road-lane collider check
+✓ drive world OK — bounds x -1929…1930, z -890…742; 40 colliders, all road lanes clear
+[10/10] Shared 99-stand markings check (3D Airport vs Turnaround)
+✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
+=== ALL CHECKS PASSED ===
+```

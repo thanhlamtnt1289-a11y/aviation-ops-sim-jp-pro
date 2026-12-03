@@ -34,7 +34,7 @@ import {
   createArticulatedCrew3D,
   animateCrewSignal
 } from './crewBuilder3D.js';
-import { computeWingHuggingEraPolyline, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
+import { ngoStandMarkings, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
 import { buildGse, buildTurnaroundGseMesh } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
 
@@ -1023,22 +1023,17 @@ export class AirportScene3D {
 
     // 8A. Full Interactive Markings for Spot 6, Spot 7 & Spot 14 (supports heading +z / +x / -x via spotLocalToWorld)
     A3D_SPOTS.forEach(sp => {
-      const halfSpan = sp.wingHalf || 18;
-      const halfL = sp.eraHalfL || (halfSpan > 20 ? 23.0 : 18.5);
-      const localEcz = sp.eraLocalZ !== undefined ? sp.eraLocalZ : ((sp.eraCz ?? sp.cz) - sp.cz);
       const rotY = spotHeadingYaw(sp.heading);
       const toW = (lx, lz) => spotLocalToWorld(sp, lx, lz);
+      const st = ngoStand(sp.ngoNo) || { no: String(sp.ngoNo), x: sp.cx, z: sp.cz, heading: sp.heading, maxCode: 'E' };
+      const mk = ngoStandMarkings(st, sp);
 
       // Yellow lead-in (black-bordered for bright concrete) + stop bars + white NLG reference bar
-      const [l0x, l0z] = toW(0, -52);
-      const [l1x, l1z] = toW(0, Math.min(localEcz + halfL - 2, 22));
-      pushCenterline(l0x, l0z, l1x, l1z, 0.22, 0.088, 0.15);
-      const [sbA0x, sbA0z] = toW(-3.6, localEcz + halfL - 3.5);
-      const [sbA1x, sbA1z] = toW( 3.6, localEcz + halfL - 3.5);
-      pushSeg(yellowLineQuads, sbA0x, sbA0z, sbA1x, sbA1z, 0.45, 0.092, 0);
-      const [sbB0x, sbB0z] = toW(-2.8, localEcz + halfL - 5.5);
-      const [sbB1x, sbB1z] = toW( 2.8, localEcz + halfL - 5.5);
-      pushSeg(yellowLineQuads, sbB0x, sbB0z, sbB1x, sbB1z, 0.32, 0.092, 0);
+      pushCenterline(mk.lead[0][0], mk.lead[0][1], mk.lead[1][0], mk.lead[1][1], 0.22, 0.088, 0.15);
+      pushSeg(yellowLineQuads, mk.stopBar[0][0], mk.stopBar[0][1], mk.stopBar[1][0], mk.stopBar[1][1], 0.45, 0.092, 0);
+      if (mk.stopBarB) {
+        pushSeg(yellowLineQuads, mk.stopBarB[0][0], mk.stopBarB[0][1], mk.stopBarB[1][0], mk.stopBarB[1][1], 0.32, 0.092, 0);
+      }
       const [ng0x, ng0z] = toW(-1.7, -8.5);
       const [ng1x, ng1z] = toW( 1.7, -8.5);
       pushSeg(whiteLineQuads, ng0x, ng0z, ng1x, ng1z, 0.28, 0.092, 0);
@@ -1059,8 +1054,8 @@ export class AirportScene3D {
         bar.rotation.y = rotY + 0.62;
       }
 
-      // Wing-hugging Open-Back Red ERA Polygon (exact shared geometry from spotLayout.js)
-      const worldPts = getSpotEraPolygon(sp);
+      // Wing-hugging Open-Back Red ERA Polygon (exact shared geometry from ngoStandMarkings)
+      const worldPts = mk.era;
       const eShape = new THREE.Shape();
       eShape.moveTo(worldPts[0][0], -worldPts[0][1]);
       for (let i = 1; i < worldPts.length; i++) eShape.lineTo(worldPts[i][0], -worldPts[i][1]);
@@ -1080,7 +1075,7 @@ export class AirportScene3D {
       esaBoxes.forEach(eb => pushDashedBox(eb.minX, eb.minZ, eb.maxX, eb.maxZ));
     });
 
-    // 8B. ALL 99 AIP STANDS FROM NGO_STANDS (10x10 Stand Number Atlas + Merged Red ERAs + Yellow Lead-ins + Blue MARS — T09 A8)
+    // 8B. ALL 99 AIP STANDS FROM NGO_STANDS (10x10 Stand Number Atlas + Shared ngoStandMarkings() — T09 A8 + T10 R6)
     const standBadgeQuads = [];
     const atlasTex = makeStandNumberAtlasTexture(NGO_STANDS);
     const atlasCols = 10, atlasRows = 10;
@@ -1088,9 +1083,6 @@ export class AirportScene3D {
     NGO_STANDS.forEach((st, idx) => {
       const rotY = spotHeadingYaw(st.heading);
       const toW = (lx, lz) => spotLocalToWorld({ cx: st.x, cz: st.z, heading: st.heading }, lx, lz);
-      const isMarsSec = Boolean(st.mars && /[A-Z]$/.test(st.no));
-      const codeSpec = NGO_AC_CODES[st.maxCode] || NGO_AC_CODES.C;
-      const box = ngoStandEraBox(st);
 
       // Stand number plate in 10x10 texture atlas (1 single draw call for all 99 stands!)
       const col = idx % atlasCols, row = Math.floor(idx / atlasCols);
@@ -1102,43 +1094,19 @@ export class AirportScene3D {
 
       if (interactiveNos.has(st.no)) return; // Interactive stands already drew full ERA/lead-in above
 
-      if (isMarsSec) {
-        // MARS secondary stand: blue stop bar only, no red ERA (T09 A8)
-        const [s0x, s0z] = toW(-4.0, 0);
-        const [s1x, s1z] = toW( 4.0, 0);
-        pushSeg(blueLineQuads, s0x, s0z, s1x, s1z, 0.55, 0.105, 0);
-        const [l0x, l0z] = toW(0, -codeSpec.len * 0.65);
-        const [l1x, l1z] = toW(0, 2);
-        pushSeg(blueLineQuads, l0x, l0z, l1x, l1z, 0.36, 0.098, 0);
+      const mk = ngoStandMarkings(st);
+      if (mk.mars) {
+        // MARS secondary stand: blue stop bar + lead-in only, no red ERA (T09 A8)
+        pushSeg(blueLineQuads, mk.stopBar[0][0], mk.stopBar[0][1], mk.stopBar[1][0], mk.stopBar[1][1], 0.55, 0.105, 0);
+        pushSeg(blueLineQuads, mk.lead[0][0], mk.lead[0][1], mk.lead[1][0], mk.lead[1][1], 0.36, 0.098, 0);
         return;
       }
 
-      // Primary stand: black-bordered yellow lead-in + stop bar + wing-hugging red ERA clamped strictly inside ngoStandEraBox(st)
-      const leadBack = codeSpec.len + 18;
-      const [l0x, l0z] = toW(0, -leadBack);
-      const [l1x, l1z] = toW(0, NGO_FRAME.noseAheadOfCheckpoint);
-      pushCenterline(l0x, l0z, l1x, l1z, 0.22, 0.088, 0.15);
-      const [sb0x, sb0z] = toW(-4.2, 0);
-      const [sb1x, sb1z] = toW( 4.2, 0);
-      pushSeg(yellowLineQuads, sb0x, sb0z, sb1x, sb1z, 0.48, 0.092, 0);
-
-      // Fit wing-hugging ERA polyline strictly inside ngoStandEraBox(st)
-      const halfSpan = codeSpec.span * 0.5;
-      const halfL = Math.max(6, (codeSpec.len - 6) * 0.5);
-      const noseLocalZ = NGO_FRAME.noseAheadOfCheckpoint + NGO_FRAME.eraMargin; // nose apex = checkpoint + 6 + 3
-      const tailLocalZ = NGO_FRAME.noseAheadOfCheckpoint - codeSpec.len - NGO_FRAME.eraMargin;
-      const centerLocalZ = (noseLocalZ + tailLocalZ) * 0.5;
-      const fuseR = halfSpan > 22 ? 2.6 : (halfSpan > 14 ? 1.9 : 1.2);
-      const rawLocal = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, tailLocalZ - centerLocalZ);
-      const eraPts = rawLocal.map(([lx, lz]) => {
-        const [wx, wz] = toW(lx, centerLocalZ + lz);
-        return [
-          Math.max(box.x1, Math.min(box.x2, wx)),
-          Math.max(box.z1, Math.min(box.z2, wz))
-        ];
-      });
-      for (let i = 0; i < eraPts.length - 1; i++) {
-        pushSeg(redLineQuads, eraPts[i][0], eraPts[i][1], eraPts[i + 1][0], eraPts[i + 1][1], 0.40, 0.106, 0.15);
+      // Primary stand: black-bordered yellow lead-in + stop bar + wing-hugging red ERA from ngoStandMarkings()
+      pushCenterline(mk.lead[0][0], mk.lead[0][1], mk.lead[1][0], mk.lead[1][1], 0.22, 0.088, 0.15);
+      pushSeg(yellowLineQuads, mk.stopBar[0][0], mk.stopBar[0][1], mk.stopBar[1][0], mk.stopBar[1][1], 0.48, 0.092, 0);
+      for (let i = 0; i < mk.era.length - 1; i++) {
+        pushSeg(redLineQuads, mk.era[i][0], mk.era[i][1], mk.era[i + 1][0], mk.era[i + 1][1], 0.40, 0.106, 0.15);
       }
     });
 
