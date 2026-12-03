@@ -125,6 +125,19 @@ Mỗi stand có máy bay đến thì sinh **chuỗi phục vụ** theo mốc c�
 - `step()` của 150 agent ≤ 2 ms trên desktop. Ghi số đo vào PR.
 - `__a3dDiag()` trên iPhone trước / sau: `fps` không giảm quá 10 %, `contextLostCount = 0`.
 
+- **HUD chẩn đoán trên điện thoại** (Lâm không mở được console trên iPhone):
+  - Thêm `?diag=1` vào URL, **hoặc** chạm 5 lần liên tiếp vào nhãn tên sân bay trong Sân bay 3D, để bật/tắt một ô nhỏ ở góc màn hình.
+  - Ô này hiện: `fps · draw calls · tam giác · contextLost / restored · số agent`, cập nhật mỗi giây, lấy từ `window.__a3dDiag`.
+  - Nút `Sao chép` chép JSON của `__a3dDiag` để Lâm dán gửi Claude.
+  - Lựa chọn bật/tắt lưu trong `localStorage` (bọc `try/catch`). Mặc định **tắt**.
+
+## 6b. Việc chuyển từ review T10 (Claude ghi nhận vòng 1)
+
+- **N1.** Máy bay đi theo đồ thị đường lăn, kể cả đoạn gấp khúc TWY A / B / apron taxiway ở x = 400. **Không** nhảy ngang.
+- **N2.** Xe tuần tra chỉ chạy trên đường có trong `NGO_ROADS`. Bỏ đường vành đai tạm ở z = RWY_Z − 105 (nằm trong dải bảo hiểm đường băng); điểm nhảy `ils` chuyển về một điểm trên đường thật.
+- **N3.** OBB máy bay (cả đang đỗ lẫn đang lăn) dùng **sải cánh và chiều dài thật**, không chỉ thân ±4,5 m. Cập nhật luôn `NGO_STATIC_AC_COLLIDERS` trong `src/data/ngoDriveWorld.js`, và `check_drive_world.mjs` vẫn phải PASS.
+- **N4.** Xe cùng làn không được xuyên qua nhau (theo xe, mục V2).
+
 ## 7. Cổng kiểm tra
 
 - `node scripts/check_ngo_traffic.mjs 30 peak` → ✓
@@ -141,7 +154,7 @@ Checker kiểm tra:
 - xe–xe và xe–máy bay không chồng;
 - độ đông đúc.
 
-Thêm `[9/9] check_ngo_traffic.mjs 30 peak` vào `check_all.sh`. **Không** sửa checker; thấy checker sai thì ghi "Câu hỏi cho Claude".
+Thêm `[11/11] check_ngo_traffic.mjs 30 peak` vào `check_all.sh`, chạy bằng node hoặc `jsc -m` giống các bước khác. Tham số truyền cho jsc: `"$JSC" -m scripts/check_ngo_traffic.mjs -- 30 peak`. **Không** sửa checker; thấy checker sai thì ghi "Câu hỏi cho Claude".
 
 ## 8. Phạm vi file
 
@@ -155,7 +168,7 @@ Thêm `[9/9] check_ngo_traffic.mjs 30 peak` vào `check_all.sh`. **Không** sử
 
 ## 9. Nghiệm thu (đính kèm trong PR)
 
-1. `check_all.sh` → ALL CHECKS PASSED (9 bước), cùng output của 2 lệnh ở mục 7.
+1. `check_all.sh` → ALL CHECKS PASSED (11 bước), cùng output của 2 lệnh ở mục 7.
 2. Video 30–60 s ở góc tháp ATC giờ cao điểm. Phải thấy:
    - tàu hạ cánh rời exit;
    - tàu chờ ở holding point;

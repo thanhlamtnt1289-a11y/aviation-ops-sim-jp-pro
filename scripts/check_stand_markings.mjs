@@ -3,11 +3,14 @@
 //  1. convertAirportToCartesian('NGO').standMarkingsXYZ has one entry per NGO_STANDS (same order, same no)
 //  2. mapped back to the NGO scene frame, no red ERA segment of stand A enters the ERA box of any other stand B
 //     (MARS partners exempt) and, for non-interactive stands, every ERA vertex lies inside A's own ERA box
-//  3. TurnaroundScene3D draws g.standMarkingsXYZ, AirportScene3D uses ngoStandMarkings(), and neither scene keeps
+//  3. (R7) the turnaround aircraft is parked like the 3D airport: nose = checkpoint + NGO_FRAME.noseAheadOfCheckpoint, and every
+//     code envelope up to the stand's maxCode (nose → tail, ± span/2) stays inside the stand's ERA box
+//  4. TurnaroundScene3D draws g.standMarkingsXYZ, AirportScene3D uses ngoStandMarkings(), and neither scene keeps
 //     its own aircraft-sized ERA or the old per-stand "ABL ± (halfSpan + 10)" line
 // Run: node scripts/check_stand_markings.mjs  (or jsc -m)
-import { NGO_STANDS, NGO_INTERACTIVE_STANDS, ngoStandEraBox, ngoStand } from '../src/data/ngoLayout.js';
-import { convertAirportToCartesian } from '../src/data/airport_geo_data.js';
+import { NGO_FRAME, NGO_AC_CODES, NGO_STANDS, NGO_INTERACTIVE_STANDS, ngoStandEraBox, ngoStand } from '../src/data/ngoLayout.js';
+import * as GEO from '../src/data/airport_geo_data.js';
+const { convertAirportToCartesian } = GEO;
 // runtime shim: Node ≥ 20 or Apple JavaScriptCore (jsc -m), so scripts/check_all.sh works on a Mac without node
 const RT = globalThis.process?.versions?.node ? 'node' : 'jsc';
 const _fs = RT === 'node' ? await import('node:fs') : null;
@@ -50,10 +53,31 @@ for (const m of M) {
     for (let i = 0; i < P.length - 1; i++) if (segHitsBox(P[i], P[i + 1], box[o.no])) { errs.push(`stand ${m.no}: red ERA line crosses stand ${o.no}'s ERA`); break; }
   }
 }
+// R7 — aircraft placement on the turnaround spot (same rule as AirportScene3D / ngoStandEraBox)
+const RANK = { A: 1, B: 2, C: 3, D: 4, E: 5, F: 6 }, HV = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
+if (typeof GEO.ngoAircraftCenterXYZ !== 'function') errs.push('airport_geo_data.js does not export ngoAircraftCenterXYZ(spotXYZ, lengthM)');
+else for (const sp of g.spotsXYZ) {
+  const st = ngoStand(sp.id.replace(/^S0?/, '')); if (!st) continue;
+  const h = sp.headingDeg * Math.PI / 180, fw = [Math.sin(h), -Math.cos(h)], sd = [-fw[1], fw[0]], hv = HV[st.heading], b = box[st.no];
+  for (const [code, env] of Object.entries(NGO_AC_CODES)) {
+    if (RANK[code] > RANK[st.maxCode]) continue;
+    const c = GEO.ngoAircraftCenterXYZ(sp, env.len);
+    const [nx, nz] = back({ x: c.x + fw[0] * env.len / 2, z: c.z + fw[1] * env.len / 2 });
+    const ex = st.x + hv[0] * NGO_FRAME.noseAheadOfCheckpoint, ez = st.z + hv[1] * NGO_FRAME.noseAheadOfCheckpoint;
+    if (Math.hypot(nx - ex, nz - ez) > 0.5) { errs.push(`spot ${sp.id} code ${code}: nose ${Math.hypot(nx - ex, nz - ez).toFixed(1)} m off the stop position (checkpoint + ${NGO_FRAME.noseAheadOfCheckpoint} m)`); continue; }
+    let out = false;
+    for (let a = 0; a <= env.len && !out; a += 2) for (const s of [-env.span / 2, 0, env.span / 2]) {
+      const [x, z] = back({ x: c.x + fw[0] * (env.len / 2 - a) + sd[0] * s, z: c.z + fw[1] * (env.len / 2 - a) + sd[1] * s });
+      if (x < b.x1 - 0.5 || x > b.x2 + 0.5 || z < b.z1 - 0.5 || z > b.z2 + 0.5) { out = true; break; }
+    }
+    if (out) errs.push(`spot ${sp.id} code ${code}: aircraft envelope leaves stand ${st.no}'s ERA box`);
+  }
+}
 const ta = readText('src/three3d/TurnaroundScene3D.js') || '', as = readText('src/three3d/AirportScene3D.js') || '';
 if (!/standMarkingsXYZ/.test(ta)) errs.push('TurnaroundScene3D.js does not draw g.standMarkingsXYZ');
 if (/halfSpan\s*\+\s*10/.test(ta)) errs.push('TurnaroundScene3D.js still draws the per-stand ABL ± (halfSpan + 10)');
 if (/computeWingHuggingEraPolyline\s*\(/.test(ta)) errs.push('TurnaroundScene3D.js still builds its own ERA (must come from ngoStandMarkings via standMarkingsXYZ)');
 if (!/ngoStandMarkings\s*\(/.test(as)) errs.push('AirportScene3D.js does not use ngoStandMarkings() for the stand paint');
+if (!/ngoAircraftCenterXYZ\s*\(/.test(ta)) errs.push('TurnaroundScene3D.js does not place the aircraft / spot-ops group with ngoAircraftCenterXYZ()');
 if (errs.length) fail(`✗ ${errs.length} stand-marking problem(s):\n  - ` + errs.slice(0, 40).join('\n  - '));
 log(`✓ stand markings OK — ${M.length} stands, same paint in both scenes (affine residual ${resid.toFixed(2)} m)`);

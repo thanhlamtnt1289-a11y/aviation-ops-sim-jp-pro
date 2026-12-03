@@ -302,3 +302,44 @@ ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
 ✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
 === ALL CHECKS PASSED ===
 ```
+
+## 8. Claude review — vòng 2 (PR #26 @ `db03969`)
+
+**Kết luận: gần duyệt. Còn 1 mục R7 (nhỏ), sửa xong là merge.**
+
+### Đã đạt (Claude đo lại)
+
+- `check_all.sh` chạy bằng Node: **10/10 PASS**. Output `jsc` của Antigravity cũng 10/10, tức shim 2 runtime chạy được trên Mac. File của Claude giữ nguyên byte-by-byte.
+- **R1:** lái tug 2 s thì `veh.x` từ −48 sang −47,27, không còn `NaN`. Giới hạn bản đồ x −1929…1930, z −890…742.
+- **R3:** 25 khối nhà, khớp 1:1 với `NGO_BUILDINGS`.
+- **R6:** chụp từ trên xuống ở Stand 5 và 14: mỗi stand một ERA đúng cỡ stand, không còn vạch đỏ cắt chéo.
+- Sân bay 3D sau khi đổi sang `ngoStandMarkings()`: ảnh T1 từ trên xuống **giống hệt** vòng 1; draw calls 1364 (trước: 1363).
+
+### Phải sửa
+
+- **R7. Máy bay trên bản đồ Turnaround đỗ quá vạch dừng 16–31 m.**
+  - `TurnaroundScene3D.js` đặt **tâm** máy bay (và cả `spotOpsGroup`) đúng tại điểm mốc stand, nên **mũi** vượt vạch dừng nửa thân máy bay. Ví dụ B787-9 vượt ~25 m, mũi gần chạm đường R1 dưới PBB.
+  - Sân bay 3D và `ngoStandEraBox` dùng quy tắc: mũi = điểm mốc + `NGO_FRAME.noseAheadOfCheckpoint` (6 m).
+  - Thấy rõ trong ảnh vòng 2: mũi máy bay vượt hẳn đỉnh chữ V của ERA.
+  - **Sửa:**
+    - Thêm hàm thuần `export function ngoAircraftCenterXYZ(spotXYZ, lengthM)` vào `airport_geo_data.js`. Tâm = `pos + hướng mũi × (noseAheadOfCheckpoint − lengthM/2)`, hướng mũi lấy từ `headingDeg` (la bàn): `(sin h, −cos h)`.
+    - Với NGO, `spotOpsGroup.position` dùng hàm này. Máy bay, GSE, PBB, ESA, chèn bánh, hố tiện ích dịch **cùng nhau**; vạch sơn stand (`standMarkingsXYZ`) đứng yên. Camera preset "Cận cảnh sân đỗ" nhìn vào tâm mới. Sân bay khác giữ nguyên.
+    - Đổi loại máy bay thì đặt lại vị trí theo `lengthM` mới.
+  - **Giới hạn maxCode thành chặn hẳn, không chỉ làm mờ:**
+    - Stand 5 cách hai stand bên cạnh 60 m, nên B787-9 (sải cánh 60,1 m) không thể đỗ khi hai bên có máy bay.
+    - Nút máy bay vượt maxCode: `disabled`, giữ chú thích 3 thứ tiếng.
+    - Khi đổi stand mà loại máy bay đang chọn vượt maxCode, **tự đổi** sang loại lớn nhất được phép (ví dụ Stand 5 thì B767-300) và hiện thông báo ngắn 3 thứ tiếng.
+  - **Cổng:** Claude đã thêm phần R7 vào `scripts/check_stand_markings.mjs`. Với mỗi spot và mỗi code ≤ maxCode, checker kiểm tra:
+    - mũi nằm đúng vạch dừng (±0,5 m);
+    - toàn thân + sải cánh nằm trong ERA box của stand;
+    - `TurnaroundScene3D.js` gọi `ngoAircraftCenterXYZ()`.
+
+    Chạy thử trên bản mẫu: đạt. Đột biến kiểu hiện tại (tâm tại điểm mốc): bắt **55 lỗi**, ví dụ "S05 code D: mũi lệch 24,5 m".
+
+### Ghi nhận, không chặn
+
+- Ở tầm nhìn xa, lead-in vàng viền đen trên Turnaround bị răng cưa thành vạch sọc. Lý do: nét 0,45 m nhỏ hơn 1 pixel. Có thể ẩn viền đen khi camera ở xa (> 400 m); không bắt buộc.
+
+## 9. Báo cáo vòng 3 của Antigravity
+
+_(Antigravity điền.)_
