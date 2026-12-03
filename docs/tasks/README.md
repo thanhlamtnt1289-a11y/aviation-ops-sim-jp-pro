@@ -21,8 +21,11 @@ Xong thì báo Claude: **"review PR T0x"** — Claude sẽ kiểm tra, sửa n�
 | [T03](T03-glossary-consistency.md) | Rà soát thuật ngữ 3 ngôn ngữ thống nhất toàn app | **Gemini** | Trung bình | Chờ làm |
 | [T04](T04-distractor-length.md) | Cân độ dài phương án nhiễu (TG1 110 câu + NGO 50 câu) | **Gemini** | Cao | Chờ làm |
 | [T06](T06-flight-schedule-shift-missions.md) | Bảng giờ bay (FIDS, Gantt spot, chi tiết chuyến) + nhiệm vụ theo ca ở 8 vị trí | **Antigravity** | Cao | ✅ Đã gộp (PR #18, #19) |
-| [T08](T08-audit-fixes.md) | Sửa lỗi sau kiểm tra tổng thể main (W&B ca làm, resume 3D, script ERA hỏng, ULD tràn ngang…) | **Antigravity** | Cao | Chờ làm |
-| [T09](T09-ngo-real-layout.md) | Sân đỗ NGO đúng thực tế theo AIP: 99 stand, pier chữ T, taxilane/đường GSE theo dữ liệu, ERA không đè đường (làm sau T08) | **Antigravity** | Cao | Chờ làm |
+| [T08](T08-audit-fixes.md) | Sửa lỗi sau kiểm tra tổng thể main (W&B ca làm, resume 3D, script ERA hỏng, ULD tràn ngang…) | **Antigravity** | Cao | ✅ Đã gộp (PR #24) |
+| [T09](T09-ngo-real-layout.md) | Sân đỗ NGO đúng thực tế theo AIP: 99 stand, pier chữ T, taxilane/đường GSE theo dữ liệu, ERA không đè đường (làm sau T08) | **Antigravity** | Cao | ✅ Đã gộp (PR #25) |
+| [T10](T10-turnaround-sync-stale-frame.md) | Bản đồ Turnaround khớp sân bay 3D (348,79°, spot vuông góc, nhà ga từ dữ liệu) · xóa va chạm ma / tọa độ khung cũ · vạch vàng viền đen | **Antigravity** | Cao | Chờ làm |
+| [T11](T11-ngo-traffic-sim.md) | Giao thông sân bay: máy bay theo vạch vàng, chờ nhau, 1 tàu trên đường băng · GSE nối đuôi, né nhau, đúng thứ tự · giờ cao điểm đông đúc (làm sau T10) | **Antigravity** | Cao | Chờ làm |
+| [T12](T12-drive-ux-dolly-gse-models.md) | Lái bằng joystick · đặt nhanh GSE · bãi dolly có sẵn + nối 3+3 · model xe buýt / GSE phụ thật (làm sau T10) | **Antigravity** | Cao | Chờ làm |
 
 Làm **song song** được: T01 và T03 sửa file dữ liệu khác nhau, T02 chỉ sửa CSS/markup. Mỗi task 1 PR riêng.
 

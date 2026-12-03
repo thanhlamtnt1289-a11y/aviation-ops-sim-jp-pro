@@ -19,7 +19,15 @@ fi
 
 echo "=== check_all.sh (runtime: $RUNTIME) ==="
 
-echo "[1/5] Syntax check: src/**/*.js + sw.js"
+run_mjs() {
+  if [ "$RUNTIME" = "node" ]; then
+    node "$1"
+  else
+    "$JSC" -m "$1"
+  fi
+}
+
+echo "[1/11] Syntax check: src/**/*.js + sw.js"
 JS_COUNT=0
 while IFS= read -r -d '' f; do
   JS_COUNT=$((JS_COUNT + 1))
@@ -31,28 +39,16 @@ while IFS= read -r -d '' f; do
 done < <(find src -name '*.js' -print0; printf 'sw.js\0')
 echo "  [OK] $JS_COUNT JS files passed syntax check."
 
-echo "[2/5] ERA / ESA / 3-spot standby check"
-if [ "$RUNTIME" = "node" ]; then
-  node scripts/check_era_standby.mjs
-else
-  "$JSC" -m scripts/check_era_standby.mjs
-fi
+echo "[2/11] ERA / ESA / 3-spot standby check"
+run_mjs scripts/check_era_standby.mjs
 
-echo "[3/5] Schedule & shift role integrity check"
-if [ "$RUNTIME" = "node" ]; then
-  node scripts/check_schedule.mjs
-else
-  "$JSC" -m scripts/check_schedule.mjs
-fi
+echo "[3/11] Schedule & shift role integrity check"
+run_mjs scripts/check_schedule.mjs
 
-echo "[4/5] W&B shift flight-load check"
-if [ "$RUNTIME" = "node" ]; then
-  node scripts/check_wb_shift.mjs
-else
-  "$JSC" -m scripts/check_wb_shift.mjs
-fi
+echo "[4/11] W&B shift flight-load check"
+run_mjs scripts/check_wb_shift.mjs
 
-echo "[5/5] NGO real apron layout check (full mode: data + 3D scene)"
+echo "[5/11] NGO real apron layout check (full mode: data + 3D scene)"
 if [ "$RUNTIME" = "node" ]; then
   node scripts/check_ngo_layout.mjs
 else
@@ -85,5 +81,23 @@ else
     print('✓ NGO layout OK — data + 3D scene');
   "
 fi
+
+echo "[6/11] NGO ops layout check (dolly pools, quick points, road graph)"
+run_mjs scripts/check_ngo_ops.mjs
+
+echo "[7/11] Stale pre-T09 coordinate check"
+run_mjs scripts/check_stale_frame.mjs
+
+echo "[8/11] Turnaround geo vs 3D airport sync check"
+run_mjs scripts/check_turnaround_geo.mjs
+
+echo "[9/11] Drive world bounds & road-lane collider check"
+run_mjs scripts/check_drive_world.mjs
+
+echo "[10/11] Shared 99-stand markings check (3D Airport vs Turnaround)"
+run_mjs scripts/check_stand_markings.mjs
+
+echo "[11/11] Parked fleet & interactive spot stop-bar check (R8/R9)"
+run_mjs scripts/check_parked_fleet.mjs
 
 echo "=== ALL CHECKS PASSED ==="

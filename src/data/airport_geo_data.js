@@ -2,7 +2,10 @@
 // Coordinates in WGS84 (Lat/Lon degrees, Elevation meters AMSL) + Exact Meter Cartesian Converter
 // Every airport's islands, runways, parallel taxiways, aprons, terminals & spots are transformed
 // through its true compass Runway Axis Frame so zero runways ever skew across taxiways/terminals.
-import { NGO_FRAME, NGO_STANDS, ngoStand } from './ngoLayout.js';
+import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStand } from './ngoLayout.js';
+import { NGO_RAPID_EXITS, NGO_CROSSOVERS } from './ngoOpsLayout.js';
+import { A3D_SPOTS, NGO_DEMO_PARKED } from './airports.js';
+import { ngoStandMarkings } from '../three3d/spotLayout.js';
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -110,7 +113,34 @@ const NRT_ORIGIN = { lat: 35.764720, lon: 140.386390, alt: 43.0 };
 const KIX_ORIGIN = { lat: 34.427300, lon: 135.244000, alt: 5.2 };
 const CTS_ORIGIN = { lat: 42.775200, lon: 141.692280, alt: 25.0 };
 
-const fNGO = createAirportFrame(NGO_ORIGIN, 357); // RWY 36/18 (357° / 177°)
+const fNGO = createAirportFrame(NGO_ORIGIN, NGO_FRAME.trueBearing); // RWY 36/18 (348.79° / 168.79° AIP)
+const _ngoPt = (x, z) => [z + NGO_FRAME.OZ, x + NGO_FRAME.OX];
+const _ngoGroupLabel = {
+  'T1-N': 'T1-N', 'T1-S': 'T1-S', 'PIER-N': 'Pier-N', 'PIER-S': 'Pier-S',
+  'T2': 'T2', 'CARGO': 'Cargo', 'REMOTE-200': 'Remote 200', 'REMOTE-300': 'Remote 300'
+};
+const _ngoBldHeight = (id) => {
+  if (/^T1 main|^T1 (north|south) wing/.test(id)) return 22;
+  if (/^T1 Centre Pier/.test(id)) return 18;
+  if (/^Flight of Dreams/.test(id)) return 20;
+  if (/^Int'l Cargo Terminal 1/.test(id)) return 15.5;
+  if (/^Int'l Cargo Terminal/.test(id)) return 13.5;
+  if (/^Cargo office/.test(id)) return 19;
+  if (/^T2 \(/.test(id)) return 13;
+  if (/^T2 concourse|^Domestic/.test(id)) return 9.5;
+  if (/^Airport Fire Station/.test(id)) return 11;
+  if (/^JCG|^Business-jet|^JCAB|^MRO/.test(id)) return 14;
+  return 11;
+};
+const _ngoBldColor = (id) => {
+  if (/^T1 Centre Pier/.test(id)) return 0xdbeafe;
+  if (/^Airport Fire Station/.test(id)) return 0xfecaca;
+  if (/^JCG/.test(id)) return 0xccfbf1;
+  if (/Cargo|Shed/.test(id)) return 0xe4e9ef;
+  return 0xe2e8f0;
+};
+const _ngoTwrBld = NGO_BUILDINGS.find(b => /^ATC Tower/.test(b.id)) || { x1: 165, x2: 215, z1: 170, z2: 200 };
+const _ngoTwrPt = _ngoPt((_ngoTwrBld.x1 + _ngoTwrBld.x2) * 0.5, (_ngoTwrBld.z1 + _ngoTwrBld.z2) * 0.5);
 const fHND = createAirportFrame(HND_ORIGIN, 337); // RWY 34R/16L & 34L/16R (337° / 157°)
 const fNRT = createAirportFrame(NRT_ORIGIN, 335); // RWY 34L/16R & 34R/16L (335° / 155°)
 const fKIX = createAirportFrame(KIX_ORIGIN, 59);  // RWY 06R/24L & 06L/24R (059° / 239°)
@@ -150,64 +180,89 @@ export const AIRPORT_GEO_DATA = {
       fNGO.runway('RWY-36-18', ['36', '18'], 0, 0, 3500, 60, 0, 4.6)
     ],
     taxiways: [
-      { id: 'TWY-A', widthM: 30, points: fNGO.poly([[175, -1730], [175, 1730]]) },
-      { id: 'TWY-B', widthM: 30, points: fNGO.poly([[251, -1580], [251, 1600]]) },
-      { id: 'TWY-C', widthM: 30, points: fNGO.poly([[327, -1380], [327, 1520]]) },
-      { id: 'TWY-A1', widthM: 32, points: fNGO.poly([[0, -1720], [251, -1720]]) },
-      { id: 'TWY-A2', widthM: 34, points: fNGO.poly([[0, -1360], [175, -1260]]) },
-      { id: 'TWY-A3', widthM: 34, points: fNGO.poly([[0, -960], [251, -860]]) },
-      { id: 'TWY-A4', widthM: 34, points: fNGO.poly([[0, -560], [327, -430]]) },
-      { id: 'TWY-A5', widthM: 34, points: fNGO.poly([[0, -160], [327, -160]]) },
-      { id: 'TWY-A6', widthM: 34, points: fNGO.poly([[0, 220], [327, 320]]) },
-      { id: 'TWY-A7', widthM: 34, points: fNGO.poly([[0, 580], [327, 680]]) },
-      { id: 'TWY-A8', widthM: 34, points: fNGO.poly([[0, 980], [327, 1060]]) },
-      { id: 'TWY-A9', widthM: 34, points: fNGO.poly([[0, 1380], [251, 1380]]) },
-      { id: 'TWY-A10', widthM: 32, points: fNGO.poly([[0, 1720], [175, 1720]]) }
+      ...NGO_TAXIWAYS.filter(t => t.kind !== 'runway').map(t => ({
+        id: t.id,
+        kind: t.kind,
+        widthM: t.width,
+        points: fNGO.poly([_ngoPt(t.cl[0][0], t.cl[0][1]), _ngoPt(t.cl[1][0], t.cl[1][1])])
+      })),
+      ...NGO_RAPID_EXITS.map(e => ({
+        id: `TWY-${e.id}`,
+        kind: 'twy',
+        widthM: e.width,
+        points: fNGO.poly([_ngoPt(e.a[0], e.a[1]), _ngoPt(e.b[0], e.b[1])])
+      })),
+      ...NGO_CROSSOVERS.map(c => ({
+        id: `TWY-${c.id}`,
+        kind: 'twy',
+        widthM: c.width,
+        points: fNGO.poly([_ngoPt(c.a[0], c.a[1]), _ngoPt(c.b[0], c.b[1])])
+      }))
     ],
     aprons: [
-      { id: 'APRON-MAIN', points: fNGO.poly([[290, -960], [920, -960], [920, 480], [290, 480]]) },
-      // Cargo apron + district, aligned with the NGO 1:1 scene (scene x = along + 46, scene z = rightM − 580)
-      { id: 'APRON-CARGO', points: fNGO.poly([[290, 490], [650, 490], [650, 1380], [290, 1380]]) },
-      { id: 'APRON-T2', points: fNGO.poly([[360, -1580], [960, -1580], [960, -980], [360, -980]]) }
+      { id: 'APRON-MAIN', points: fNGO.poly([_ngoPt(-1540, -380), _ngoPt(1980, -380), _ngoPt(1980, 180), _ngoPt(-1540, 180)]) },
+      { id: 'APRON-T2-E', points: fNGO.poly([_ngoPt(-1440, 50), _ngoPt(-920, 50), _ngoPt(-920, 230), _ngoPt(-1440, 230)]) }
     ],
-    terminals: [
-      fNGO.terminal('T1-MAIN', 'Terminal 1 Main', 765, 0, 130, 440, 24, 0, 0xe2e8f0),
-      // Exact 300m Center Pier: West tip at rightM = 550 - 150 = +400m from RWY 36/18!
-      fNGO.terminal('T1-PIER', 'T1 Center Pier (Tip 400m from RWY)', 550, 0, 300, 48, 18, 0, 0xdbeafe),
-      fNGO.terminal('T1-NWING', 'T1 North Wing (Domestic #2-#10)', 705, 390, 52, 420, 17, -12, 0xe2e8f0),
-      fNGO.terminal('T1-SWING', 'T1 South Wing (Intl #12-#24)', 705, -390, 52, 440, 17, 12, 0xe2e8f0),
-      fNGO.terminal('ACCESS-PLAZA', 'Access Plaza & Meitetsu Station', 960, 40, 110, 190, 19, 0, 0xdbeafe),
-      fNGO.terminal('PARKING-P1P2', 'Multi-Storey Parking P1 & P2', 1150, 40, 160, 420, 18, 0, 0xcbd5e1),
-      fNGO.terminal('FOD-HALL', 'Flight of Dreams (B787 ZA001)', 880, -860, 84, 92, 21, 0, 0xf1f5f9),
-      fNGO.terminal('T2-LCC', 'Terminal 2 (LCC South #71-#80)', 835, -1240, 88, 360, 14, 0, 0xf1f5f9),
-      fNGO.terminal('SKY-EXPO', 'Aichi Sky Expo Exhibition Halls', 1180, -1280, 195, 430, 17, 0, 0xdbe4ef),
-      fNGO.terminal('ARFF-FIRE', 'Airport Fire Station (ARFF)', 662, 444, 40, 50, 13, 0, 0xfecaca),
-      // North Cargo District (same buildings as NGO_CARGO_DISTRICT in airports.js)
-      fNGO.terminal('CARGO-ICT1', "Int'l Cargo Terminal 1 (第1国際貨物上屋)", 697, 649, 78, 270, 15.5, 0, 0xe4e9ef),
-      fNGO.terminal('CARGO-ICT2', "Int'l Cargo Terminal 2 (第2国際貨物上屋)", 688, 861, 60, 115, 13.5, 0, 0xe4e9ef),
-      fNGO.terminal('CARGO-ICT3', "Int'l Cargo Terminal 3 (第3国際貨物上屋)", 690, 1004, 63, 130, 13.5, 0, 0xe4e9ef),
-      fNGO.terminal('CARGO-DOM-AIR', 'Domestic Airline Cargo Shed (国内エアライン上屋)', 669, 1111, 22, 45, 9.5, 0, 0xe4e9ef),
-      fNGO.terminal('CARGO-DOM-FWD', 'Domestic Forwarder Shed (国内フォワーダー上屋)', 704, 1109, 20, 40, 9.5, 0, 0xe4e9ef),
-      fNGO.terminal('CARGO-OFFICE', 'Cargo Office Building (貨物事務棟)', 790, 584, 28, 64, 19, 0, 0xdbe4ef),
-      fNGO.terminal('JCG-BASE', 'Japan Coast Guard Base (N1-N6)', 790, 1740, 74, 190, 14, 0, 0xccfbf1)
-    ],
-    // Centrair Tower stands NORTH-EAST of T1 (scene (330, 175))
-    atcTower: { ...fNGO.pt(755, 284), alt: 4.6, heightM: 86.75 },
-    gseServiceRoad: fNGO.poly([
-      [665, -1380], [665, -62], [388, -62], [388, 62], [665, 62], [665, 1680]
-    ]),
-    spots: ['5', '6', '7', '8', '14', '15', '18', '71', '74', '203', '302', '105'].map(no => {
+    terminals: NGO_BUILDINGS
+      .filter(b => !/^ATC Tower|^Vehicle driving training/.test(b.id))
+      .map((b, i) => {
+        const [rightM, alongM] = _ngoPt((b.x1 + b.x2) * 0.5, (b.z1 + b.z2) * 0.5);
+        const tid = b.id.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '') || `BLD-${i}`;
+        return fNGO.terminal(tid, b.id, rightM, alongM, b.z2 - b.z1, b.x2 - b.x1, _ngoBldHeight(b.id), 0, _ngoBldColor(b.id));
+      }),
+    atcTower: { ...fNGO.pt(_ngoTwrPt[0], _ngoTwrPt[1]), alt: 4.6, heightM: 86.75 },
+    gseServiceRoad: fNGO.poly([_ngoPt(-1260, 50), _ngoPt(428, 50)]),
+    gseRoads: NGO_ROADS.map(r => ({
+      id: r.id,
+      kind: r.kind,
+      widthM: r.width,
+      points: fNGO.poly([_ngoPt(r.cl[0][0], r.cl[0][1]), _ngoPt(r.cl[1][0], r.cl[1][1])])
+    })),
+    spots: ['5', '6', '7', '8', '10', '14', '15', '18', '71', '74', '203', '302', '105'].map(no => {
       const st = ngoStand(no) || NGO_STANDS[0];
-      const rightM = st.z + NGO_FRAME.OZ;
-      const alongM = st.x + NGO_FRAME.OX;
+      const [rightM, alongM] = _ngoPt(st.x, st.z);
       const hdg = st.heading === '+z' ? 90 : (st.heading === '-z' ? 270 : (st.heading === '+x' ? 0 : 180));
       const term = st.group.startsWith('T2') ? 'T2' : (st.group === 'CARGO' ? 'CARGO' : (st.group.startsWith('REMOTE') ? 'REMOTE' : 'T1'));
-      return fNGO.spot(`S${String(no).padStart(2, '0')}`, `Spot ${no} (${st.group})`, rightM, alongM, hdg, {
+      const grpLbl = _ngoGroupLabel[st.group] || st.group;
+      return fNGO.spot(`S${String(no).padStart(2, '0')}`, `Stand ${no} · ${grpLbl}`, rightM, alongM, hdg, {
         terminal: term,
         hasPbb: term === 'T1',
-        entryDR: 40,
-        entryDA: 0
+        maxCode: st.maxCode,
+        standNo: st.no,
+        entryDR: st.heading === '+z' ? 35 : (st.heading === '-z' ? -35 : 0),
+        entryDA: st.heading === '+x' ? 35 : (st.heading === '-x' ? -35 : 0)
       });
+    }),
+    // T10 R6 + R9: All 99 NGO stand markings computed from shared ngoStandMarkings() (identical to 3D Airport scene)
+    standMarkings: NGO_STANDS.map(st => {
+      const mk = ngoStandMarkings(st);
+      const toGeo = ([x, z]) => {
+        const [r, a] = _ngoPt(x, z);
+        return fNGO.pt(r, a);
+      };
+      return {
+        no: mk.no,
+        mars: mk.mars,
+        era: (mk.era || []).map(toGeo),
+        lead: mk.lead ? mk.lead.map(toGeo) : null,
+        stopBar: mk.stopBar ? mk.stopBar.map(toGeo) : null
+      };
+    }),
+    // T10 R8: Unified NGO parked fleet mirroring NGO_DEMO_PARKED (same stands & aircraft in both 3D scenes)
+    parkedFleet: NGO_DEMO_PARKED.map(cfg => {
+      const st = ngoStand(cfg.no);
+      const [rightM, alongM] = _ngoPt(st.x, st.z);
+      const hdg = st.heading === '+z' ? 90 : (st.heading === '-z' ? 270 : (st.heading === '+x' ? 0 : 180));
+      const pt = fNGO.pt(rightM, alongM);
+      return {
+        no: cfg.no,
+        prof: cfg.prof,
+        liveryId: cfg.liveryId,
+        lat: pt.lat,
+        lon: pt.lon,
+        alt: pt.alt,
+        headingDeg: (NGO_FRAME.trueBearing + hdg + 360) % 360
+      };
     })
   },
 
@@ -525,6 +580,7 @@ export function convertAirportToCartesian(airportCode) {
     terminalsXYZ: ap.terminals.map(tm => ({ ...tm, pos: toXYZ(tm.center) })),
     atcTowerXYZ: { ...ap.atcTower, pos: toXYZ(ap.atcTower) },
     gseServiceRoadXYZ: ap.gseServiceRoad.map(toXYZ),
+    gseRoadsXYZ: (ap.gseRoads || []).map(r => ({ ...r, pointsXYZ: r.points.map(toXYZ) })),
     spotsXYZ: ap.spots.map(sp => ({
       ...sp,
       pos: toXYZ(sp),
@@ -532,6 +588,32 @@ export function convertAirportToCartesian(airportCode) {
       // Compass heading (0=North/-Z, 90=East/+X, 180=South/+Z, 270=West/-X)
       // -> Three.js Y rotation for aircraft whose nose points along local +Z:
       rotY: Math.PI - sp.headingDeg * DEG_TO_RAD
+    })),
+    standMarkingsXYZ: (ap.standMarkings || []).map(m => ({
+      no: m.no,
+      mars: m.mars,
+      era: (m.era || []).map(toXYZ),
+      lead: m.lead ? m.lead.map(toXYZ) : null,
+      stopBar: m.stopBar ? m.stopBar.map(toXYZ) : null
+    })),
+    parkedFleetXYZ: (ap.parkedFleet || []).map(p => ({
+      ...p,
+      pos: toXYZ(p),
+      rotY: Math.PI - p.headingDeg * DEG_TO_RAD
     }))
+  };
+}
+
+/**
+ * T10 R7: Compute NGO aircraft & spotOpsGroup center in Turnaround Cartesian XYZ so the nose
+ * sits at checkpoint + NGO_FRAME.noseAheadOfCheckpoint (6 m), matching AirportScene3D & ngoStandEraBox.
+ */
+export function ngoAircraftCenterXYZ(spotXYZ, lengthM) {
+  const h = spotXYZ.headingDeg * DEG_TO_RAD;
+  const shift = NGO_FRAME.noseAheadOfCheckpoint - lengthM * 0.5;
+  return {
+    x: spotXYZ.pos.x + Math.sin(h) * shift,
+    y: spotXYZ.pos.y || 0,
+    z: spotXYZ.pos.z - Math.cos(h) * shift
   };
 }

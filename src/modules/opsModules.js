@@ -25,8 +25,37 @@ export const taState = {
   safetyScore: 100,
   activeEvent: null,
   eventResolved: {},
+  maxCodeNotice: '',
   logs: []
 };
+
+const _TA_CODE_RANK = { A: 1, B: 2, C: 3, D: 4, E: 5, F: 6 };
+function _taAcCode(wingspanM) {
+  return wingspanM <= 24 ? 'B' : wingspanM <= 36 ? 'C' : wingspanM <= 52 ? 'D' : wingspanM <= 65 ? 'E' : 'F';
+}
+function _enforceStandMaxCode(geo, spotId) {
+  const sp = (geo.spots || []).find(s => s.id === spotId) || (geo.spots && geo.spots[0]);
+  if (!sp || !sp.maxCode) { taState.maxCodeNotice = ''; return false; }
+  const maxRank = _TA_CODE_RANK[sp.maxCode] || 6;
+  const curSpec = AIRCRAFT_3D_SPECS[taState.aircraftType] || AIRCRAFT_3D_SPECS.B789;
+  const curRank = _TA_CODE_RANK[_taAcCode(curSpec.wingspanM || 36)] || 3;
+  if (curRank <= maxRank) { taState.maxCodeNotice = ''; return false; }
+  // Pick the largest permitted aircraft (by wingspanM) with ICAO code <= sp.maxCode
+  const allowed = Object.values(AIRCRAFT_3D_SPECS)
+    .filter(ac => (_TA_CODE_RANK[_taAcCode(ac.wingspanM || 36)] || 3) <= maxRank)
+    .sort((a, b) => (b.wingspanM || 0) - (a.wingspanM || 0));
+  if (!allowed.length) return false;
+  const nextAc = allowed[0];
+  const prevName = curSpec.shortName || taState.aircraftType;
+  const standNo = sp.standNo || sp.id;
+  taState.aircraftType = nextAc.id;
+  taState.maxCodeNotice = t(
+    `⚠ Stand ${standNo} は最大 Code ${sp.maxCode} のため、${prevName} → ${nextAc.shortName} に自動変更しました`,
+    `⚠ Stand ${standNo} tối đa code ${sp.maxCode}: đã tự đổi ${prevName} → ${nextAc.shortName}`,
+    `⚠ Stand ${standNo} max Code ${sp.maxCode}: auto-switched ${prevName} → ${nextAc.shortName}`
+  );
+  return true;
+}
 
 let taScene3d = null;
 let taOpenWbCb = null;
@@ -78,6 +107,8 @@ function resetTurnaround(airportCode) {
     taState.airport = airportCode;
     taState.spotId = AIRPORT_GEO_DATA[airportCode].spots[0].id;
   }
+  const geo = AIRPORT_GEO_DATA[taState.airport] || AIRPORT_GEO_DATA.NGO;
+  _enforceStandMaxCode(geo, taState.spotId);
   taState.done = [];
   taState.elapsedMin = 0;
   taState.safetyScore = 100;
@@ -86,6 +117,7 @@ function resetTurnaround(airportCode) {
   taState.logs = [];
   if (taScene3d) {
     if (airportCode) taScene3d.loadAirport(taState.airport, taState.spotId);
+    taScene3d.setAircraftAndLivery(taState.aircraftType, taState.liveryId);
     taScene3d.syncTurnaroundSteps([]);
     taScene3d.setCameraPreset(taState.cameraPreset, false);
   }
@@ -155,18 +187,29 @@ function renderTurnaroundControlsAndChecklist() {
     `;
   }
 
-  // 2. 3D Aircraft + Livery + Spot Toolbar
+  // 2. 3D Aircraft + Livery + Spot Toolbar (T10 R7: disable aircraft exceeding stand maxCode + trilingual note)
   const ctrlEl = document.getElementById('ta-3d-controls');
   if (ctrlEl) {
+    const activeSpotObj = geo.spots.find(s => s.id === taState.spotId) || geo.spots[0];
+    const spotMaxCode = activeSpotObj && activeSpotObj.maxCode;
+    const spotNoLbl = (activeSpotObj && activeSpotObj.standNo) || (activeSpotObj && activeSpotObj.id) || '';
+    const maxRank = spotMaxCode ? (_TA_CODE_RANK[spotMaxCode] || 6) : 6;
+    const maxNote = spotMaxCode
+      ? t(`Stand ${spotNoLbl}: 最大 Code ${spotMaxCode}`, `Stand ${spotNoLbl}: tối đa code ${spotMaxCode}`, `Stand ${spotNoLbl}: max Code ${spotMaxCode}`)
+      : '';
     ctrlEl.innerHTML = `
       <div class="ta-3d-toolbar">
         <div class="ta-tool-grp">
-          <span class="ta-tool-lbl">${t('機種 (3D実寸)', 'Tàu bay (Tỷ lệ thật)', 'Aircraft (1:1m)')}</span>
+          <span class="ta-tool-lbl">${t('機種 (3D実寸)', 'Tàu bay (Tỷ lệ thật)', 'Aircraft (1:1m)')}${maxNote ? ` <span style="font-size:11px;color:var(--text-muted);">(${maxNote})</span>` : ''}</span>
           <div class="h-scroll-row" style="display:flex;gap:4px;flex-wrap:wrap;">
-            ${Object.values(AIRCRAFT_3D_SPECS).map(ac => `
-              <button class="btn btn-sm ${taState.aircraftType === ac.id ? 'btn-primary' : ''}" data-ta-ac="${ac.id}">${ac.shortName}</button>
-            `).join('')}
+            ${Object.values(AIRCRAFT_3D_SPECS).map(ac => {
+              const acCode = _taAcCode(ac.wingspanM || 36);
+              const over = Boolean(spotMaxCode && (_TA_CODE_RANK[acCode] || 3) > maxRank);
+              const tip = over ? `${maxNote} (${ac.shortName}: Code ${acCode})` : `${ac.shortName} (Code ${acCode})`;
+              return `<button class="btn btn-sm ${taState.aircraftType === ac.id ? 'btn-primary' : ''}" data-ta-ac="${ac.id}" title="${tip}" ${over ? 'disabled style="opacity:0.38;cursor:not-allowed;border-style:dashed;"' : ''}>${ac.shortName}</button>`;
+            }).join('')}
           </div>
+          ${taState.maxCodeNotice ? `<div style="margin-top:4px;font-size:11.5px;color:#fbbf24;">${taState.maxCodeNotice}</div>` : ''}
         </div>
         <div class="ta-tool-grp">
           <span class="ta-tool-lbl">${t('航空会社塗装', 'Màu sơn hãng (Livery)', 'Airline Livery')}</span>
@@ -296,6 +339,8 @@ function renderTurnaroundControlsAndChecklist() {
   mount.querySelectorAll('[data-ta-ap]').forEach(b => { b.onclick = () => resetTurnaround(b.dataset.taAp); });
   mount.querySelectorAll('[data-ta-ac]').forEach(b => {
     b.onclick = () => {
+      if (b.disabled) return;
+      taState.maxCodeNotice = '';
       taState.aircraftType = b.dataset.taAc;
       if (taScene3d) taScene3d.setAircraftAndLivery(taState.aircraftType, taState.liveryId);
       renderTurnaroundControlsAndChecklist();
@@ -321,7 +366,11 @@ function renderTurnaroundControlsAndChecklist() {
   if (spotSel) {
     spotSel.onchange = () => {
       taState.spotId = spotSel.value;
-      if (taScene3d) taScene3d.setSpot(taState.spotId);
+      const changed = _enforceStandMaxCode(geo, taState.spotId);
+      if (taScene3d) {
+        taScene3d.setSpot(taState.spotId);
+        if (changed) taScene3d.setAircraftAndLivery(taState.aircraftType, taState.liveryId);
+      }
       renderTurnaroundControlsAndChecklist();
     };
   }

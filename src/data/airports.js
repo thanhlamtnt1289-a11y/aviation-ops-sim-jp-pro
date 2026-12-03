@@ -700,11 +700,11 @@ const _st7 = ngoStand('7');
 const _st14 = ngoStand('14');
 export const NGO_STAND7_X = _st7.x;
 
-// 3 Interactive Turnaround Spots derived 100% from AIP NGO_STANDS (T09 B1)
+// 3 Interactive Turnaround Spots derived 100% from AIP NGO_STANDS (T09 B1 + T10 R9: zero per-spot ERA overrides)
 export const A3D_SPOTS = [
-    { id: '101', ngoNo: '6', name: 'NGO Spot 6 (B737-800 / Bulk)', acType: 'B738', cx: _st6.x, cz: _st6.z, heading: _st6.heading, wingHalf: 18, eraHalfL: 18.5, eraCz: _st6.z, fuseLen: 39, bodyColor: [242, 245, 250], tailColor: [27, 79, 156], era: ngoStandEraBox(_st6), loadPt: { x: _st6.x - 10, z: _st6.z + 10 } },
-    { id: '102', ngoNo: '7', name: 'NGO Spot 7 (A320 – B777 / Code E)', acType: 'A320', cx: _st7.x, cz: _st7.z, heading: _st7.heading, wingHalf: 32.5, eraHalfL: 39, eraCz: -8, fuseLen: 74, bodyColor: [245, 247, 250], tailColor: [20, 92, 168], era: ngoStandEraBox(_st7), loadPt: { x: _st7.x - 10, z: _st7.z + 10 } },
-    { id: '103', ngoNo: '14', name: 'NGO Spot 14 (B787-8 / Centre Pier)', acType: 'B788', cx: _st14.x, cz: _st14.z, heading: _st14.heading, wingHalf: 29.0, eraHalfL: 28.0, eraLocalZ: -26.5, rearLocalZ: -68.0, fuseLen: 56, bodyColor: [244, 246, 250], tailColor: [30, 64, 128], era: ngoStandEraBox(_st14), loadPt: { x: _st14.x + 8, z: _st14.z + 10 } }
+    { id: '101', ngoNo: '6', name: 'NGO Spot 6 (B737-800 / Bulk)', acType: 'B738', cx: _st6.x, cz: _st6.z, heading: _st6.heading, wingHalf: 18, fuseLen: 39, bodyColor: [242, 245, 250], tailColor: [27, 79, 156], era: ngoStandEraBox(_st6), loadPt: { x: _st6.x - 10, z: _st6.z + 10 } },
+    { id: '102', ngoNo: '7', name: 'NGO Spot 7 (A320 – B777 / Code E)', acType: 'A320', cx: _st7.x, cz: _st7.z, heading: _st7.heading, wingHalf: 32.5, fuseLen: 74, bodyColor: [245, 247, 250], tailColor: [20, 92, 168], era: ngoStandEraBox(_st7), loadPt: { x: _st7.x - 10, z: _st7.z + 10 } },
+    { id: '103', ngoNo: '14', name: 'NGO Spot 14 (B787-8 / Centre Pier)', acType: 'B788', cx: _st14.x, cz: _st14.z, heading: _st14.heading, wingHalf: 29.0, fuseLen: 56, bodyColor: [244, 246, 250], tailColor: [30, 64, 128], era: ngoStandEraBox(_st14), loadPt: { x: _st14.x + 8, z: _st14.z + 10 } }
   ];
 
   // Single source of truth for static parked demo fleet (T09 R3: every aircraft fits stand maxCode envelope)
