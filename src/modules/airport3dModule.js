@@ -1,15 +1,18 @@
 // Module G: Three.js PBR 5-Airport Simulator + Direct 3D Raycasting + 10 POVs + GSE Drive + 100pt 3D Exam
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
 import { INITIAL_WORLD_DOLLIES } from '../three3d/spotLayout.js';
-import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoSegBox, ngoStand } from '../data/ngoLayout.js';
+import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, NGO_AC_CODES, ngoSegBox, ngoStand } from '../data/ngoLayout.js';
+import { NGO_DOLLY_POOLS, NGO_GSE_QUICK_POINTS } from '../data/ngoOpsLayout.js';
 import {
   NGO_CARGO_DISTRICT,
+  NGO_DEMO_PARKED,
   A3D_AIRPORTS,
   A3D_FACILITIES,
   A3D_FLIGHT_PHASES,
   A3D_MISSIONS,
   A3D_OBSTACLES,
   A3D_RADIO_COMMS,
+  A3D_SPOTS,
   A3D_VIEWPOINTS,
   computeFlightCyclePose,
   evaluateAirportZone,
@@ -19,6 +22,74 @@ import { a3dAudio } from '../engines/audioEngine.js';
 import { appState, bi, saveState, t } from '../core/state.js';
 import { wbState } from './wbModule.js';
 import { DOLLY_TYPES } from '../three3d/crewBuilder3D.js';
+
+// T10 B2: Dynamic NGO world bounds derived from ngoLayout.js (taxiways + roads + buildings + west perimeter + 50 m margin)
+const NGO_WORLD_BOUNDS = (() => {
+  let minX = NGO_FRAME.RWY_X - NGO_FRAME.RWY_LEN * 0.5;
+  let maxX = NGO_FRAME.RWY_X + NGO_FRAME.RWY_LEN * 0.5;
+  let minZ = NGO_FRAME.RWY_Z - 105; // West Seawall Perimeter Road
+  let maxZ = NGO_FRAME.RWY_Z;
+  for (const seg of [...NGO_TAXIWAYS, ...NGO_ROADS]) {
+    const [[ax, az], [bx, bz]] = seg.cl;
+    minX = Math.min(minX, ax, bx); maxX = Math.max(maxX, ax, bx);
+    minZ = Math.min(minZ, az, bz); maxZ = Math.max(maxZ, az, bz);
+  }
+  for (const b of NGO_BUILDINGS) {
+    minX = Math.min(minX, b.x1, b.x2); maxX = Math.max(maxX, b.x1, b.x2);
+    minZ = Math.min(minZ, b.z1, b.z2); maxZ = Math.max(maxZ, b.z1, b.z2);
+  }
+  return {
+    minX: Math.floor(minX - 50),
+    maxX: Math.ceil(maxX + 50),
+    minZ: Math.floor(minZ - 50),
+    maxZ: Math.ceil(maxZ + 50)
+  };
+})();
+
+// T10 B3: Default dolly pool derived from NGO_DOLLY_POOLS (P200W)
+const _ngoPrimaryPool = NGO_DOLLY_POOLS[0];
+const NGO_DEFAULT_POOL = {
+  x: Math.round((_ngoPrimaryPool.x1 + _ngoPrimaryPool.x2) * 0.5),
+  z: Math.round((_ngoPrimaryPool.z1 + _ngoPrimaryPool.z2) * 0.5),
+  r: 18
+};
+
+// T10 B1: Parked aircraft fuselage colliders derived from NGO_DEMO_PARKED + A3D_SPOTS (zero hardcoded old coords)
+function _headingVec(h) {
+  if (h === '+x') return [1, 0];
+  if (h === '-x') return [-1, 0];
+  if (h === '+z') return [0, 1];
+  if (h === '-z') return [0, -1];
+  return [Math.cos(h || 0), Math.sin(h || 0)];
+}
+function _makeAcBox(cx, cz, heading, lenM, name) {
+  const [fx, fz] = _headingVec(heading);
+  const noseX = cx + fx * NGO_FRAME.noseAheadOfCheckpoint;
+  const noseZ = cz + fz * NGO_FRAME.noseAheadOfCheckpoint;
+  const tailX = cx + fx * (NGO_FRAME.noseAheadOfCheckpoint - lenM);
+  const tailZ = cz + fz * (NGO_FRAME.noseAheadOfCheckpoint - lenM);
+  const hw = 4.5;
+  return {
+    x1: Math.min(noseX, tailX) - (Math.abs(fz) * hw + 0.8),
+    x2: Math.max(noseX, tailX) + (Math.abs(fz) * hw + 0.8),
+    z1: Math.min(noseZ, tailZ) - (Math.abs(fx) * hw + 0.8),
+    z2: Math.max(noseZ, tailZ) + (Math.abs(fx) * hw + 0.8),
+    name
+  };
+}
+const NGO_STATIC_AC_COLLIDERS = [
+  ...A3D_SPOTS.filter(sp => sp.ngoNo !== '7').map(sp => {
+    const lenM = sp.fuseLen || (NGO_AC_CODES.D ? NGO_AC_CODES.D.len : 45);
+    return _makeAcBox(sp.cx, sp.cz, sp.heading, lenM, `Spot ${sp.ngoNo} Aircraft`);
+  }),
+  ...NGO_DEMO_PARKED.map(p => {
+    const st = ngoStand(p.no);
+    if (!st) return null;
+    const prof = AIRCRAFT_PROFILES[p.prof];
+    const lenM = (prof && prof.lengthM) || (NGO_AC_CODES[st.maxCode] ? NGO_AC_CODES[st.maxCode].len : 42);
+    return _makeAcBox(st.x, st.z, st.heading, lenM, `Spot ${st.no} Aircraft`);
+  }).filter(Boolean)
+];
 
 function makeInitialHandsOn() {
   return {
@@ -57,7 +128,7 @@ export const a3d = {
   ngoVehMode: 'standard', // 'standard' (TT 30km/h) | 'towing' (TT + 1..6 Dollies 15km/h) | 'high38' (>3.8m) | 'backing' (Semi-Trailer Reverse Bay)
   dollyType: 'ake',       // 'ake' | 'akh' | 'pmc' | 'bulk' | 'semi'
   dollyCount: 3,          // T07 Part C/V6: user-selected towed count (1 .. maxTow[load])
-  dollySweep: { active: false, total: 8, deposited: 0, startMs: 0, collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0, pool: { x: -130, z: 42, r: 15 }, done: false, score: 100 },
+  dollySweep: { active: false, total: 8, deposited: 0, startMs: 0, collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0, pool: { ...NGO_DEFAULT_POOL }, done: false, score: 100 },
   dollyLoad: 'loaded',    // 'empty' (light) | 'loaded' (heavy)
   coupledDolly: null,     // { id, type, count } when coupled in 3D world
   nearbyDolly: null,
@@ -472,12 +543,13 @@ export function startDollySweepMission(dollyType = 'bulk') {
   a3d.coupledDolly = null;
   a3d.cartPoses = [];
   a3d.dollyChain = null;
-  a3d.veh = { x: -126, z: 42, heading: 0, speed: 0, steerAngle: 0 };
+  const b200Pt = NGO_GSE_QUICK_POINTS.find(p => p.id === 'B200') || { x: NGO_DEFAULT_POOL.x + 15, z: NGO_DEFAULT_POOL.z, yaw: -Math.PI / 2 };
+  a3d.veh = { x: b200Pt.x, z: NGO_DEFAULT_POOL.z, heading: b200Pt.yaw, speed: 0, steerAngle: 0 };
   a3d.score = 100;
   a3d.dollySweep = {
     active: true, total: 8, deposited: 0, startMs: performance.now(),
     collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0,
-    pool: { x: -130, z: 42, r: 15 }, done: false, score: 100
+    pool: { ...NGO_DEFAULT_POOL }, done: false, score: 100
   };
   // 8 empty dollies parked strictly outside ALL ERAs and ALL aircraft taxi-in / wing-sweep corridors!
   a3d.worldDollies = [
@@ -496,9 +568,9 @@ export function startDollySweepMission(dollyType = 'bulk') {
   const bulkGrpNoteEn = dt === 'bulk' ? ' (collect in 3-cart groups, max 3+3)' : '';
   a3d.camMode = 'chase';
   logA3d('ok',
-    `🧹 ドーリー回収任務開始（全8台・空車上限 ${sweepMax}台${bulkGrpNoteJa}）！西側ドーリープール (-130, 42) へ返却してください`,
-    `🧹 Bắt đầu Dọn Dolly (8 xe rỗng · giới hạn ${sweepMax} toa${bulkGrpNoteVi})! Gom và đưa về Bãi Dolly (-130, 42)`,
-    `🧹 Dolly Sweep started (8 empty units · max ${sweepMax}${bulkGrpNoteEn})! Collect & deposit at Dolly Pool (-130, 42)`
+    `🧹 ドーリー回収任務開始（全8台・空車上限 ${sweepMax}台${bulkGrpNoteJa}）！200番台ドーリー置場 (${NGO_DEFAULT_POOL.x}, ${NGO_DEFAULT_POOL.z}) へ返却してください`,
+    `🧹 Bắt đầu Dọn Dolly (8 xe rỗng · giới hạn ${sweepMax} toa${bulkGrpNoteVi})! Gom và đưa về Bãi Dolly khối 200 (${NGO_DEFAULT_POOL.x}, ${NGO_DEFAULT_POOL.z})`,
+    `🧹 Dolly Sweep started (8 empty units · max ${sweepMax}${bulkGrpNoteEn})! Collect & deposit at Block 200 Dolly Pool (${NGO_DEFAULT_POOL.x}, ${NGO_DEFAULT_POOL.z})`
   );
   renderAirport3dUI();
 }
@@ -717,17 +789,16 @@ function stepPhysics(dt, now) {
     const mag = Math.hypot(fwdIn, strIn);
     const nf = mag > 1 ? fwdIn / mag : fwdIn;
     const ns = mag > 1 ? strIn / mag : strIn;
-    const candX = Math.max(-2060, Math.min(2130, fc.x + (fx * nf + rx * ns) * spd * dt));
-    const candZ = Math.max(-690, Math.min(330, fc.z + (fz * nf + rz * ns) * spd * dt));
+    const candX = Math.max(NGO_WORLD_BOUNDS.minX, Math.min(NGO_WORLD_BOUNDS.maxX, fc.x + (fx * nf + rx * ns) * spd * dt));
+    const candZ = Math.max(NGO_WORLD_BOUNDS.minZ, Math.min(NGO_WORLD_BOUNDS.maxZ, fc.z + (fz * nf + rz * ns) * spd * dt));
     const candY = fc.mode === 'walk' ? 1.7 : Math.max(2.0, Math.min(300.0, fc.y + upIn * spd * 0.7 * dt));
 
     const blocked = (px, pz, py) => {
       if (py > 24) return false; // flying above buildings & tails
       const obs = [
         ...A3D_OBSTACLES,
-        { x1: -72, x2: -64, z1: -8, z2: 28 },
-        { x1: 99, x2: 107, z1: -12, z2: 32 },
-        { x1: NGO_STAND7_X - 5.5, x2: NGO_STAND7_X + 5.5, z1: -6, z2: 26 }
+        ...NGO_STATIC_AC_COLLIDERS,
+        { x1: NGO_STAND7_X - 5.5, x2: NGO_STAND7_X + 5.5, z1: -28, z2: 17 }
       ];
       return obs.some(o => px >= o.x1 - 0.8 && px <= o.x2 + 0.8 && pz >= o.z1 - 0.8 && pz <= o.z2 + 0.8);
     };
@@ -820,18 +891,18 @@ function stepPhysics(dt, now) {
       liveAc = { x: NGO_STAND7_X, z: -44 - p * 110, heading: Math.PI / 2, beaconOn: true, chocksOn: false, blastOn: true, mode: 'pushback' };
       sAlert.pushback = p < 0.7;
     } else {
-      // Safe window — Spotter waves CLEAR!
-      liveAc = { x: NGO_STAND7_X + 30, z: -235, heading: Math.PI, beaconOn: true, chocksOn: false, blastOn: false, mode: 'clear' };
+      // Safe window — Spotter waves CLEAR! Aircraft moved onto D-TAXILANE (z = -111)
+      liveAc = { x: NGO_STAND7_X + 30, z: -111, heading: Math.PI, beaconOn: true, chocksOn: false, blastOn: false, mode: 'clear' };
       sAlert.pushback = false;
     }
   } else if (a3d.ngoDriveScenario === 'SC2') {
-    // SC2: Taxiing aircraft crosses Service Lane (-31, -62) — player MUST wait until >=100m true meter clearance!
+    // SC2: Taxiing aircraft on D-TAXILANE (z = -111) crosses Block-200 Service Lane (x = 191.2) — wait for >=100m clearance!
     const cyc = st % 26;
-    const tx = -145 + (cyc / 26) * 320;
-    liveAc = { x: tx, z: -62, heading: 0, beaconOn: true, chocksOn: false, blastOn: true, mode: 'taxi_cross' };
-    const tailDist = tx >= -31 ? Math.max(0, Math.round((tx - 19) - (-31))) : 0;
+    const tx = 40 + (cyc / 26) * 320;
+    liveAc = { x: tx, z: -111, heading: 0, beaconOn: true, chocksOn: false, blastOn: true, mode: 'taxi_cross' };
+    const tailDist = tx >= 191.2 ? Math.max(0, Math.round((tx - 19) - 191.2)) : 0;
     sAlert.blastDist = tailDist;
-    sAlert.service = (tx > -115 && tailDist < 100); // True 1:1 100m jet-blast clearance behind aircraft tail!
+    sAlert.service = (tx > 110 && tailDist < 100); // True 1:1 100m jet-blast clearance behind aircraft tail!
   } else if (a3d.ngoDriveScenario === 'SC3') {
     // SC3: 24h Engine Run-Up at Spot 7 (Anti-collision ON + Chocks STILL IN!) + #71 Blast Active
     liveAc = { x: NGO_STAND7_X, z: 10, heading: Math.PI / 2, beaconOn: true, chocksOn: true, blastOn: true, mode: 'runup' };
@@ -881,10 +952,9 @@ function stepPhysics(dt, now) {
     triggerYubikoshi('rev');
   }
   const nearStopZone =
-    (Math.abs(v.z + 44) < 5.5 && [-31, -155, 148, -520, 520].some(sx => Math.abs(v.x - sx) < 9)) ||
-    (Math.abs(v.z + 62) < 12 && (Math.abs(v.x - 20.5) < 6 || Math.abs(v.x - 71.5) < 6)) ||
-    (Math.abs(v.z + 580) < 18 && (Math.abs(v.x + 2060) < 14 || Math.abs(v.x - 2130) < 14)) ||
-    (Math.abs(v.z - 39.5) < 4.5 && Math.abs(v.x - 46) < 14);
+    NGO_TRAFFIC_RULES.aircraftAheadPrioritySigns.some(s => Math.hypot(v.x - s.at[0], v.z - s.at[1]) < 12) ||
+    (Math.abs(v.z - NGO_FRAME.RWY_Z) < 24 && Math.abs(Math.abs(v.x - NGO_FRAME.RWY_X) - NGO_FRAME.RWY_LEN * 0.5) < 40) ||
+    (Math.abs(v.z - 50) < 6 && Math.abs(v.x + 225) < 35);
   if (nearStopZone && Math.abs(v.speed) < 0.25) {
     const sk = `${Math.round(v.x / 10)}_${Math.round(v.z / 10)}`;
     if (a3d.yubikoshi.lastStopKey !== sk) {
@@ -901,16 +971,15 @@ function stepPhysics(dt, now) {
   if (Math.abs(v.speed) > 0.10) {
     v.heading += tractorYawRate * dt;
   }
-  const nx = Math.max(-2072, Math.min(2142, v.x + Math.cos(v.heading) * v.speed * dt));
-  const nz = Math.max(-698, Math.min(340, v.z + Math.sin(v.heading) * v.speed * dt));
+  const nx = Math.max(NGO_WORLD_BOUNDS.minX, Math.min(NGO_WORLD_BOUNDS.maxX, v.x + Math.cos(v.heading) * v.speed * dt));
+  const nz = Math.max(NGO_WORLD_BOUNDS.minZ, Math.min(NGO_WORLD_BOUNDS.maxZ, v.z + Math.sin(v.heading) * v.speed * dt));
 
-  // Full 1:1 NGO Island Collision Detection (Buildings, Aircraft, Ground Crew & AI Traffic Vehicles!)
+  // Full 1:1 NGO Island Collision Detection (Buildings, Parked Aircraft, Live Aircraft, Ground Crew & AI Traffic — T10 B1)
+  const liveAcBox = _makeAcBox(liveAc.x, liveAc.z, liveAc.heading === 0 ? '+x' : (Math.abs(liveAc.heading - Math.PI) < 0.1 ? '-x' : '+z'), 38, 'Active Aircraft');
   const dynamicObs = [
     ...A3D_OBSTACLES,
-    { x1: -1012, x2: -1006, z1: 52, z2: 118, name: 'T2 Blast Fence' },
-    { x1: -72, x2: -64, z1: -8, z2: 28, name: 'Spot 6 Aircraft' },
-    { x1: 99, x2: 107, z1: -12, z2: 32, name: 'Spot 14 Aircraft' },
-    { x1: liveAc.x - 5.5, x2: liveAc.x + 5.5, z1: liveAc.z - 16, z2: liveAc.z + 16, name: 'Active Aircraft' }
+    ...NGO_STATIC_AC_COLLIDERS,
+    liveAcBox
   ];
   const pad = 1.65;
   const hitObj = dynamicObs.find(o => nx >= o.x1 - pad && nx <= o.x2 + pad && nz >= o.z1 - pad && nz <= o.z2 + pad);
@@ -2352,14 +2421,15 @@ export function renderAirport3dUI() {
     mount.querySelectorAll('[data-ngojump]').forEach(jb => {
       jb.onclick = () => {
         const dest = jb.dataset.ngojump;
+        const qp = id => NGO_GSE_QUICK_POINTS.find(p => p.id === id);
         a3d.veh.speed = 0;
         a3d.prevHitch = null;
-        if (dest === 'dolly') { a3d.veh.x = -100; a3d.veh.z = 22; a3d.veh.heading = Math.PI; }
-        else if (dest === 't1') { a3d.veh.x = -18; a3d.veh.z = 50; a3d.veh.heading = 0; }
-        else if (dest === 'pier') { a3d.veh.x = 46; a3d.veh.z = -192; a3d.veh.heading = Math.PI; }
-        else if (dest === 't2') { a3d.veh.x = -620; a3d.veh.z = 50; a3d.veh.heading = Math.PI; }
-        else if (dest === 'cargo') { a3d.veh.x = 620; a3d.veh.z = 50; a3d.veh.heading = 0; }
-        else if (dest === 'ils') { a3d.veh.x = -1100; a3d.veh.z = -685; a3d.veh.heading = Math.PI; a3d.ilsRedOn = true; }
+        if (dest === 'dolly') { const p = qp('B200'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
+        else if (dest === 't1') { const p = qp('R1_PIER'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
+        else if (dest === 'pier') { a3d.veh.x = -225; a3d.veh.z = -355.5; a3d.veh.heading = Math.PI; }
+        else if (dest === 't2') { const p = qp('T2'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
+        else if (dest === 'cargo') { const p = qp('CARGO'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
+        else if (dest === 'ils') { a3d.veh.x = -1100; a3d.veh.z = NGO_FRAME.RWY_Z - 105; a3d.veh.heading = Math.PI; a3d.ilsRedOn = true; }
         a3d.trailerHeadings = [a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading];
         a3d.camMode = 'chase';
         renderAirport3dUI();

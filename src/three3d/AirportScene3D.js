@@ -778,6 +778,7 @@ export class AirportScene3D {
     //    All pavements & markings batched into merged BufferGeometries (keeps draw calls low!).
     const twyPavQuads = [];
     const roadPavQuads = [];
+    const blackLineQuads = [];
     const yellowLineQuads = [];
     const whiteLineQuads = [];
     const blueLineQuads = [];
@@ -788,9 +789,14 @@ export class AirportScene3D {
       if (len < 0.05) return;
       arr.push({ cx: (ax + bx) * 0.5, cz: (az + bz) * 0.5, w: thick, d: len + pad, rotY: Math.atan2(bx - ax, bz - az), y });
     };
+    // T10 C1: Yellow centerline with 0.15 m black border on each side (visible on bright concrete apron)
+    const pushCenterline = (ax, az, bx, bz, yellowW, y, borderEach = 0.15) => {
+      pushSeg(blackLineQuads, ax, az, bx, bz, yellowW + borderEach * 2, y - 0.004, 0);
+      pushSeg(yellowLineQuads, ax, az, bx, bz, yellowW, y, 0);
+    };
     const pushTwyStrip = (ax, az, bx, bz, widthM = 30, edgeLines = false) => {
       pushSeg(twyPavQuads, ax, az, bx, bz, widthM, 0.06, widthM * 0.35);
-      pushSeg(yellowLineQuads, ax, az, bx, bz, 0.62, 0.095, 0);
+      pushCenterline(ax, az, bx, bz, 0.25, 0.095, 0.15);
       if (edgeLines) {
         const len = Math.hypot(bx - ax, bz - az);
         if (len > 0.1) {
@@ -836,8 +842,8 @@ export class AirportScene3D {
       if (tw.kind === 'runway') return;
       const [[ax, az], [bx, bz]] = tw.cl;
       if (tw.kind === 'taxilane') {
-        // R1: Centrair apron taxilanes sit on CONCRETE (no dark asphalt): yellow centerline + solid red boundary lines both sides (J03-5 §01 / J03-7 §03–04)
-        pushSeg(yellowLineQuads, ax, az, bx, bz, 0.62, 0.095, 0);
+        // R1 + T10 C1: Centrair apron taxilanes sit on CONCRETE: yellow centerline with 0.15 m black border + solid red boundary lines both sides
+        pushCenterline(ax, az, bx, bz, 0.25, 0.095, 0.15);
         const len = Math.hypot(bx - ax, bz - az);
         if (len > 0.1) {
           const hw = tw.width * 0.5;
@@ -1023,10 +1029,10 @@ export class AirportScene3D {
       const rotY = spotHeadingYaw(sp.heading);
       const toW = (lx, lz) => spotLocalToWorld(sp, lx, lz);
 
-      // Yellow lead-in + stop bars + white NLG reference bar
+      // Yellow lead-in (black-bordered for bright concrete) + stop bars + white NLG reference bar
       const [l0x, l0z] = toW(0, -52);
       const [l1x, l1z] = toW(0, Math.min(localEcz + halfL - 2, 22));
-      pushSeg(yellowLineQuads, l0x, l0z, l1x, l1z, 0.50, 0.088, 0);
+      pushCenterline(l0x, l0z, l1x, l1z, 0.22, 0.088, 0.15);
       const [sbA0x, sbA0z] = toW(-3.6, localEcz + halfL - 3.5);
       const [sbA1x, sbA1z] = toW( 3.6, localEcz + halfL - 3.5);
       pushSeg(yellowLineQuads, sbA0x, sbA0z, sbA1x, sbA1z, 0.45, 0.092, 0);
@@ -1107,11 +1113,11 @@ export class AirportScene3D {
         return;
       }
 
-      // Primary stand: yellow lead-in + stop bar + wing-hugging red ERA clamped strictly inside ngoStandEraBox(st)
+      // Primary stand: black-bordered yellow lead-in + stop bar + wing-hugging red ERA clamped strictly inside ngoStandEraBox(st)
       const leadBack = codeSpec.len + 18;
       const [l0x, l0z] = toW(0, -leadBack);
       const [l1x, l1z] = toW(0, NGO_FRAME.noseAheadOfCheckpoint);
-      pushSeg(yellowLineQuads, l0x, l0z, l1x, l1z, 0.42, 0.088, 0);
+      pushCenterline(l0x, l0z, l1x, l1z, 0.22, 0.088, 0.15);
       const [sb0x, sb0z] = toW(-4.2, 0);
       const [sb1x, sb1z] = toW( 4.2, 0);
       pushSeg(yellowLineQuads, sb0x, sb0z, sb1x, sb1z, 0.48, 0.092, 0);
@@ -1136,9 +1142,10 @@ export class AirportScene3D {
       }
     });
 
-    // Commit all batched ground layers (total: 6 draw calls for ALL taxiways, roads, 99 ERAs, 99 lead-ins, 99 stand numbers!)
+    // Commit all batched ground layers (total: 8 draw calls for ALL taxiways, roads, black borders, 99 ERAs, 99 lead-ins, 99 stand numbers!)
     const twyPavMat = new THREE.MeshStandardMaterial({ color: 0x3b4453, roughness: 0.78 });
     const roadPavMat = new THREE.MeshStandardMaterial({ color: 0x475364, roughness: 0.76 });
+    const blkLineMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     const yelLineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     const bluLineMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 });
     const badgeAtlasMat = new THREE.MeshStandardMaterial({ map: atlasTex, transparent: true, alphaTest: 0.2, roughness: 0.68, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 });
@@ -1146,6 +1153,7 @@ export class AirportScene3D {
     [
       buildMergedQuadsMesh(twyPavQuads, twyPavMat, 2, true),
       buildMergedQuadsMesh(roadPavQuads, roadPavMat, 3, true),
+      buildMergedQuadsMesh(blackLineQuads, blkLineMat, 3, false),
       buildMergedQuadsMesh(yellowLineQuads, yelLineMat, 4, false),
       buildMergedQuadsMesh(whiteLineQuads, eraWhtMat, 5, false),
       buildMergedQuadsMesh(blueLineQuads, bluLineMat, 5, false),
@@ -2045,19 +2053,21 @@ export class AirportScene3D {
     const activeCrossingA6 = isFlight && (state.flightPhaseIdx === 0 || state.flightPhaseIdx === 1);
     const activeOnCTwy = isFlight && (state.flightPhaseIdx === 1 || state.flightPhaseIdx === 8);
 
-    // 1. A-TWY (z = -415): JAL B788 taxiing Northbound (-1550 -> +1550m), holds short of A6 (x = +110m) if JP102 is landing/vacating!
+    // 1. TWY A (real ngoLayout.js centerline: z = -560 south of jog, -525 north of x = 400): JAL B788 Northbound
     if (tr.twyAJet) {
       let xA = -1550 + ((aiT * 13.5) % 3100);
       if (activeCrossingA6 && xA > 20 && xA < 220) xA = 20;
-      tr.twyAJet.position.set(xA, 0, -415);
+      const zA = xA >= 400 ? -525 : -560;
+      tr.twyAJet.position.set(xA, 0, zA);
       tr.twyAJet.rotation.y = Math.PI / 2;
     }
 
-    // 2. C-TWY (z = -235): ANA A320 taxiing Southbound (+1180 -> -980m toward T2 LCC), holds clear of x = 0..280m when JP102 uses C-TWY!
+    // 2. Apron Taxiway (real ngoLayout.js centerline: z = -408 T1/remote, -352 cargo north of x = 400): ANA A320 Southbound
     if (tr.twyCJet) {
-      let xC = 1180 - ((aiT * 11.2 + 540) % 2160);
+      let xC = 1400 - ((aiT * 11.2 + 540) % 2800);
       if (activeOnCTwy && xC > -40 && xC < 310) xC = 310;
-      tr.twyCJet.position.set(xC, 0, -235);
+      const zC = xC >= 400 ? -352 : -408;
+      tr.twyCJet.position.set(xC, 0, zC);
       tr.twyCJet.rotation.y = -Math.PI / 2;
     }
 
@@ -2069,7 +2079,7 @@ export class AirportScene3D {
       tr.bayJet.rotation.y = Math.PI / 2;
     }
 
-    // 4. 2.8km GSE Spine Road Multi-Lane Left-Hand Traffic (z = 52.6 North/Eastbound +X, z = 47.4 South/Westbound -X)
+    // 4. R1 Head-of-Stand GSE Spine Road (real NGO_ROADS R1: x ∈ [-1240, 415], z = 52.6 +X / z = 47.4 -X — T10 B4)
     //    createGseMesh & buildTurnaroundGseMesh have forward = +Z -> +X = Math.PI/2, -X = -Math.PI/2!
     const setSpine = (mesh, x0, span, spd, zLane, dirSign, phaseOff = 0) => {
       if (!mesh) return;
@@ -2078,33 +2088,33 @@ export class AirportScene3D {
       mesh.position.set(x, 0, zLane);
       mesh.rotation.y = dirSign > 0 ? Math.PI / 2 : -Math.PI / 2;
     };
-    setSpine(tr.spineBusE1,   -920, 2200, 8.2, 52.6,  1, 0);
-    setSpine(tr.spineBusE2,   -920, 2200, 8.2, 52.6,  1, 1100);
-    setSpine(tr.spineDollyE1, -420, 1680, 4.2, 52.6,  1, 240);  // 15 km/h towing limit!
-    setSpine(tr.spineDollyE2, -420, 1680, 4.2, 52.6,  1, 1060);
-    setSpine(tr.spineCatE,    -680, 1850, 7.4, 52.6,  1, 620);
+    setSpine(tr.spineBusE1,   -1220, 1620, 8.2, 52.6,  1, 0);
+    setSpine(tr.spineBusE2,   -1220, 1620, 8.2, 52.6,  1, 810);
+    setSpine(tr.spineDollyE1, -1180, 1560, 4.2, 52.6,  1, 240);  // 15 km/h towing limit!
+    setSpine(tr.spineDollyE2, -1180, 1560, 4.2, 52.6,  1, 1020);
+    setSpine(tr.spineCatE,    -1080, 1460, 7.4, 52.6,  1, 620);
 
-    setSpine(tr.spineBusW1,   -920, 2200, 7.9, 47.4, -1, 410);
-    setSpine(tr.spineFuelW,   -380, 1780, 6.8, 47.4, -1, 120);
-    setSpine(tr.spineDollyW1, -420, 1680, 4.2, 47.4, -1, 520);
-    setSpine(tr.spineDollyW2, -420, 1680, 4.2, 47.4, -1, 1340);
+    setSpine(tr.spineBusW1,   -1220, 1620, 7.9, 47.4, -1, 410);
+    setSpine(tr.spineFuelW,   -1160, 1540, 6.8, 47.4, -1, 120);
+    setSpine(tr.spineDollyW1, -1180, 1560, 4.2, 47.4, -1, 520);
+    setSpine(tr.spineDollyW2, -1180, 1560, 4.2, 47.4, -1, 1280);
 
-    // 5. Behind-Stand Vehicle Road (z = -38, West of Pier x = -880..-24): Halts behind Spotter (-26m) whenever Spot 7 Pushback is active!
+    // 5. Real Spot-Rear Lanes R3S (z = -67.5, x ∈ [-1220, -380]) & R3N (z = -67.5, x ∈ [-80, 410]) — T10 B4
     const pushbackBlocking = (isFlight && (state.flightPhaseIdx === 7 || state.flightPhaseIdx === 8)) ||
       (state.subtab === 'drive' && state.spotterAlert && (state.spotterAlert.pushback || state.spotterAlert.service));
     if (tr.behindDolly1) {
-      let xB = -760 + ((aiT * 4.2) % 740);
-      if (pushbackBlocking && xB > -44) xB = -44;
-      tr.behindDolly1.position.set(xB, 0, -36.2);
+      let xB = -1220 + ((aiT * 4.2) % 840);
+      tr.behindDolly1.position.set(xB, 0, -65.8);
       tr.behindDolly1.rotation.y = Math.PI / 2;
     }
     if (tr.behindTractor2) {
-      let xB2 = 980 - ((aiT * 7.2) % 880); // North side of Center Pier (+100..+980)
-      tr.behindTractor2.position.set(xB2, 0, -39.6);
+      let xB2 = 410 - ((aiT * 7.2) % 490);
+      if (pushbackBlocking && xB2 < 45 && xB2 > -50) xB2 = 45;
+      tr.behindTractor2.position.set(xB2, 0, -69.2);
       tr.behindTractor2.rotation.y = -Math.PI / 2;
     }
 
-    // 6. 8.5km West Seawall Perimeter Road Patrol SUV (黄パト at z = -685, 38 km/h = 10.5 m/s; holds outside ILS Red Zone!)
+    // 6. West Seawall Perimeter Road Patrol SUV (黄パト at z = NGO_FRAME.RWY_Z - 105, 38 km/h = 10.5 m/s; holds outside ILS Red Zone!)
     if (tr.perimPatrol) {
       let xP = -1880 + ((aiT * 10.5) % 3760);
       if (state.ilsRedOn) {
@@ -2112,7 +2122,7 @@ export class AirportScene3D {
         else if (xP > -275 && xP < -135) xP = -275;
         else if (xP > 1125 && xP < 1465) xP = 1125;
       }
-      tr.perimPatrol.position.set(xP, 0, -685);
+      tr.perimPatrol.position.set(xP, 0, NGO_FRAME.RWY_Z - 105);
       tr.perimPatrol.rotation.y = Math.PI / 2;
       if (tr.perimPatrol.userData.beacon) {
         tr.perimPatrol.userData.beacon.visible = Math.floor(tSec * 5) % 2 === 0;
