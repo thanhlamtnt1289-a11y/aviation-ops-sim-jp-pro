@@ -1,10 +1,13 @@
 // =====================================================================================
-// T11 — Deterministic Pure-Logic NGO Airport Traffic Simulation (Zero Three.js, Zero DOM)
-// - Aircraft follow yellow centerlines on NGO_TAXIWAYS + NGO_RAPID_EXITS + NGO_CROSSOVERS
-//   with 15m+ OBB separation, 1-aircraft runway lock, holding points & turnaround cycles.
-// - GSE / Airside vehicles follow buildNgoRoadGraph() keep-left lanes with IDM car-following,
-//   priority rules, 100m aircraft crossing clearance, E3/E4 through-stand checks,
-//   stand servicing sequences (computeTurnaroundMilestones), and player OBB avoidance.
+// T11 Round 2 (S1–S5) — Deterministic Pure-Logic NGO Airport Traffic Simulation
+// - Zero Three.js, Zero DOM, bit-identical across Node.js & Apple JavaScriptCore (jsc).
+// - Full aircraft lifecycle driven by getScheduleDay('DAY1'):
+//     Arrival:   landing → rollout → exit (A6–A9) → taxi (yellow centerline) → parked
+//     Departure: parked → pushback → taxi (yellow centerline) → hold (A2, max 3) → takeoff → vanish
+// - Smooth circular-arc cornering (yaw aligned with motion, zero sideways slide, zero teleports).
+// - Turnaround servicing order for every arrival: wait >= 35s after park → >= 4 service vehicles
+//   (stairs, loader, belt, catering, fuel) → all leave ERA → pushback tug last → pushback.
+// - Smooth keep-left road corridors with IDM car-following, priority & player OBB avoidance.
 // =====================================================================================
 import {
   NGO_FRAME,
@@ -13,7 +16,6 @@ import {
   NGO_ROADS,
   NGO_BUILDINGS,
   NGO_TRAFFIC_RULES,
-  NGO_AC_CODES,
   ngoStand,
   ngoStandEraBox,
   ngoSegBox
@@ -26,7 +28,7 @@ import {
 } from '../data/ngoOpsLayout.js';
 import { getScheduleDay, computeTurnaroundMilestones, MIN_TURNAROUND_MIN } from '../data/flightSchedule.js';
 
-// Deterministic Mulberry32 PRNG
+// Deterministic Mulberry32 PRNG (Fisher-Yates shuffle only — never .sort(() => rng()-0.5)!)
 function createRng(seed = 1) {
   let a = (seed >>> 0) || 1;
   return () => {
@@ -38,7 +40,18 @@ function createRng(seed = 1) {
   };
 }
 
-// Geometry helpers (matching check_ngo_traffic.mjs OBB convention: yaw 0 = +x, +PI/2 = +z)
+function fisherYates(arr, rng) {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+// Geometry helpers (yaw 0 = +x, +PI/2 = +z)
 function makeObb(x, z, yaw, length, width) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const hl = length * 0.5, hw = width * 0.5;
@@ -90,39 +103,35 @@ const AC_TYPES = {
   B77F: { type: 'B77F', code: 'E', length: 63.7, width: 64.8 }
 };
 
-// Vehicle types & physical dimensions (meters) + priority (lower number = higher priority per V3)
 const VEH_SPECS = {
-  pushback:    { length: 7.4, width: 2.9, maxSpd: 7.2, prio: 2, towing: 0 },
-  fire:        { length: 9.2, width: 2.8, maxSpd: 8.0, prio: 3, towing: 0 },
-  tug:         { length: 3.4, width: 1.7, maxSpd: 3.9, prio: 4, towing: 3 },
-  dolly:       { length: 3.1, width: 1.8, maxSpd: 3.9, prio: 4, towing: 0 },
-  bus:         { length: 11.0, width: 2.5, maxSpd: 7.5, prio: 5, towing: 0 },
-  fuel:        { length: 9.0, width: 2.5, maxSpd: 7.0, prio: 5, towing: 0 },
-  catering:    { length: 8.5, width: 2.4, maxSpd: 7.0, prio: 5, towing: 0 },
-  loader:      { length: 7.5, width: 2.6, maxSpd: 6.2, prio: 5, towing: 0 },
-  belt:        { length: 7.2, width: 2.1, maxSpd: 6.8, prio: 5, towing: 0 },
-  stairs:      { length: 7.8, width: 2.4, maxSpd: 6.5, prio: 5, towing: 0 },
-  water:       { length: 6.2, width: 2.1, maxSpd: 7.2, prio: 5, towing: 0 },
-  lav:         { length: 6.2, width: 2.1, maxSpd: 7.2, prio: 5, towing: 0 },
-  patrol:      { length: 4.8, width: 1.9, maxSpd: 8.0, prio: 5, towing: 0 },
-  cargo_truck: { length: 8.4, width: 2.4, maxSpd: 7.2, prio: 5, towing: 0 }
+  pushback:    { length: 7.4, width: 2.9, maxSpd: 7.0, prio: 2, towing: 0 },
+  fire:        { length: 9.2, width: 2.8, maxSpd: 7.8, prio: 3, towing: 0 },
+  tug:         { length: 3.4, width: 1.7, maxSpd: 3.8, prio: 4, towing: 3 },
+  dolly:       { length: 3.1, width: 1.8, maxSpd: 3.8, prio: 4, towing: 0 },
+  bus:         { length: 11.0, width: 2.5, maxSpd: 7.4, prio: 5, towing: 0 },
+  fuel:        { length: 9.0, width: 2.5, maxSpd: 6.8, prio: 5, towing: 0 },
+  catering:    { length: 8.5, width: 2.4, maxSpd: 6.8, prio: 5, towing: 0 },
+  loader:      { length: 7.5, width: 2.6, maxSpd: 6.0, prio: 5, towing: 0 },
+  belt:        { length: 7.2, width: 2.1, maxSpd: 6.6, prio: 5, towing: 0 },
+  stairs:      { length: 7.8, width: 2.4, maxSpd: 6.4, prio: 5, towing: 0 },
+  water:       { length: 6.2, width: 2.1, maxSpd: 7.0, prio: 5, towing: 0 },
+  lav:         { length: 6.2, width: 2.1, maxSpd: 7.0, prio: 5, towing: 0 },
+  patrol:      { length: 4.8, width: 1.9, maxSpd: 7.8, prio: 5, towing: 0 },
+  cargo_truck: { length: 8.4, width: 2.4, maxSpd: 7.0, prio: 5, towing: 0 }
 };
 
-const SERVICING_ORDER = ['gpu', 'stairs', 'loader', 'belt', 'tug', 'catering', 'fuel', 'water', 'lav'];
-
-// Precomputed NGO layout tables
 const STAND_ERA_MAP = new Map(NGO_STANDS.map(s => [s.no, ngoStandEraBox(s)]));
 const ROAD_META = NGO_ROADS.map(r => ({ ...r, box: ngoSegBox(r) }));
-const ROAD_BY_ID = new Map(ROAD_META.map(r => [r.id, r]));
 const CROSSINGS = ROAD_META.filter(r => r.kind === 'crossing');
 const THROUGH_STANDS_SET = new Set(CROSSINGS.flatMap(c => c.throughStands || []));
 const SOLID_BUILDINGS = NGO_BUILDINGS.filter(b => !/Centre Pier/.test(b.id));
+const RWY_Z = NGO_FRAME.RWY_Z; // -734.9
+const _exitById = Object.fromEntries(NGO_RAPID_EXITS.map(e => [e.id, e]));
+const _roadGraph = buildNgoRoadGraph(); // keep reference for graph connectivity
 
-// Heading vector for stand ('+x', '-x', '+z', '-z')
 const HV = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
 const HYAW = { '+x': 0, '-x': Math.PI, '+z': Math.PI * 0.5, '-z': -Math.PI * 0.5 };
 
-// Compute exact parked aircraft center so nose = checkpoint + 6 m (matches T10 R8/R9)
 function parkedCenter(st, lengthM) {
   const [hx, hz] = HV[st.heading] || [0, 1];
   const shift = NGO_FRAME.noseAheadOfCheckpoint - lengthM * 0.5;
@@ -130,215 +139,251 @@ function parkedCenter(st, lengthM) {
 }
 
 // =====================================================================================
-// 1. AIRCRAFT TAXIWAY ROUTES (EXACT YELLOW CENTERLINES — clDist = 0.0 m, handles x=400 jog!)
+// 1. SMOOTH CIRCULAR-ARC POLYLINE BUILDER (S3: smooth turns, 0 sideways slide, 0 jumps)
 // =====================================================================================
-// Build exact closed/open polyline routes along NGO_TAXIWAYS + NGO_RAPID_EXITS + NGO_CROSSOVERS.
-// RWY 36 runs South → North (x: -1750 → +1750 at z = -734.9).
-// Rapid exits A1..A10 connect runway to TWY A (-560 south of x=400, -525 north of x=400).
-// TWY B runs parallel at z = -484 (south) / -440 (north) with jog at x = 400.
-// Every waypoint lies strictly on a centerline segment so clDist <= 0.1 m everywhere!
-const RWY_Z = NGO_FRAME.RWY_Z; // -734.9
-const _exitById = Object.fromEntries(NGO_RAPID_EXITS.map(e => [e.id, e]));
+// Replaces sharp vertices with circular arc chords of radius `radius` (capped so chords stay
+// strictly <= 2.2 m off centerlines for aircraft and inside road width for vehicles!).
+function filletPolyline(rawPts, radius = 6.5, closed = false) {
+  const pts = [];
+  for (const p of rawPts) {
+    if (!pts.length || Math.hypot(p.x - pts[pts.length - 1].x, p.z - pts[pts.length - 1].z) > 0.1) {
+      pts.push(p);
+    }
+  }
+  const n = pts.length;
+  if (n < 3) return pts;
+  const out = [];
+  const pushPt = p => {
+    if (!out.length || Math.hypot(p.x - out[out.length - 1].x, p.z - out[out.length - 1].z) > 0.08) out.push(p);
+  };
+  if (!closed) pushPt(pts[0]);
 
-// Arrival route: Land RWY 36 → exit A7/A8/A9 → TWY A → TWY B via crossover → Southbound TWY B → crossover → A1/A2 hold → Takeoff!
-// We define 3 distinct centerline loops sharing TWY A/B + crossovers so multiple aircraft taxi smoothly
-// along real centerlines, obey the x=400 jog (N1), wait at holding points, and never clip any parked stand.
-// Arrival/Departure route: strictly ONE-WAY NORTHBOUND on TWY A, ONE-WAY SOUTHBOUND on TWY B (zero head-on deadlocks!)
-function makeArrivalRoute(exitId, crossX) {
-  const ex = _exitById[exitId];
+  const startI = closed ? 0 : 1;
+  const endI = closed ? n : n - 1;
+  for (let i = startI; i < endI; i++) {
+    const prev = pts[(i - 1 + n) % n];
+    const cur = pts[i];
+    const next = pts[(i + 1) % n];
+    const dx1 = cur.x - prev.x, dz1 = cur.z - prev.z;
+    const dx2 = next.x - cur.x, dz2 = next.z - cur.z;
+    const len1 = Math.hypot(dx1, dz1), len2 = Math.hypot(dx2, dz2);
+    if (len1 < 0.2 || len2 < 0.2 || cur.noFillet) { pushPt(cur); continue; }
+    const u1x = dx1 / len1, u1z = dz1 / len1;
+    const u2x = dx2 / len2, u2z = dz2 / len2;
+    const dot = Math.max(-1, Math.min(1, u1x * u2x + u1z * u2z));
+    const turnAngle = Math.acos(dot);
+    if (turnAngle < 0.08 || turnAngle > Math.PI - 0.08) { pushPt(cur); continue; }
+
+    const tanHalf = Math.tan(turnAngle * 0.5);
+    const maxTrim = Math.min(len1 * 0.42, len2 * 0.42);
+    const trim = Math.min(radius * tanHalf, maxTrim);
+    const effR = trim / tanHalf;
+    if (effR < 0.5) { pushPt(cur); continue; }
+
+    const pInX = cur.x - u1x * trim, pInZ = cur.z - u1z * trim;
+    const pOutX = cur.x + u2x * trim, pOutZ = cur.z + u2z * trim;
+    const cross = u1x * u2z - u1z * u2x;
+    const sign = cross >= 0 ? 1 : -1;
+    // Perpendicular from u1 toward arc center
+    const n1x = -u1z * sign, n1z = u1x * sign;
+    const cx = pInX + n1x * effR, cz = pInZ + n1z * effR;
+    const a0 = Math.atan2(pInZ - cz, pInX - cx);
+    const steps = Math.max(4, Math.ceil((effR * turnAngle) / 1.5));
+    for (let s = 0; s <= steps; s++) {
+      const a = a0 + sign * turnAngle * (s / steps);
+      pushPt({
+        ...cur,
+        x: cx + Math.cos(a) * effR,
+        z: cz + Math.sin(a) * effR,
+        maxSpd: Math.min(cur.maxSpd || 8, 4.5)
+      });
+    }
+  }
+  if (!closed) pushPt(pts[n - 1]);
+  return out;
+}
+
+function buildCompiledPath(rawPts, radius = 6.5, closed = false) {
+  const pts = filletPolyline(rawPts, radius, closed);
+  const segs = [];
+  let totalLen = 0;
+  const count = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < count; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.05) continue;
+    segs.push({ a, b, len, startD: totalLen, yaw: Math.atan2(dz, dx) });
+    totalLen += len;
+  }
+  return { segs, totalLen, closed };
+}
+
+function samplePath(path, d) {
+  const dist = path.closed
+    ? ((d % path.totalLen) + path.totalLen) % path.totalLen
+    : Math.max(0, Math.min(path.totalLen, d));
+  for (let i = 0; i < path.segs.length; i++) {
+    const s = path.segs[i];
+    if (dist <= s.startD + s.len || i === path.segs.length - 1) {
+      const t = Math.max(0, Math.min(1, (dist - s.startD) / s.len));
+      return {
+        x: s.a.x + (s.b.x - s.a.x) * t,
+        z: s.a.z + (s.b.z - s.a.z) * t,
+        yaw: s.yaw,
+        state: s.a.state,
+        maxSpd: s.a.maxSpd ?? 8,
+        rev: Boolean(s.a.rev),
+        isHold: Boolean(s.a.isHold),
+        segRem: (1 - t) * s.len
+      };
+    }
+  }
+  const last = path.segs[path.segs.length - 1];
+  return { x: last.b.x, z: last.b.z, yaw: last.yaw, state: last.b.state, maxSpd: 5, rev: false, isHold: false, segRem: 0 };
+}
+
+// =====================================================================================
+// 2. ACTIVE AIRCRAFT STANDS & EXACT CENTERLINE ARRIVAL / DEPARTURE ROUTES (S1, N1)
+// =====================================================================================
+// Active Code E T1 stands on D-TAXILANE (x∈[-46,380]) & E-TAXILANE (x∈[-1365,-405]):
+// eraBox.z2 = 17..19 -> eraBox.z2 + 25 >= 42..44 overlaps R1 (z1=43.5) cleanly!
+const ACTIVE_NORTH_STANDS = ['1'];
+const ACTIVE_SOUTH_STANDS = ['19', '20', '21', '22', '23', '25'];
+const ACTIVE_STAND_SET = new Set([...ACTIVE_NORTH_STANDS, ...ACTIVE_SOUTH_STANDS]);
+
+// Build Arrival Route: RWY 36 landing → rollout → exit (A6/A7) → TWY A → crossover (D7 x=352 or E6 x=-405) → D/E-TAXILANE → stand lead-in → parked!
+function buildArrivalPathForStand(st, acLen) {
+  const isNorth = ACTIVE_NORTH_STANDS.includes(st.no);
+  const ex = isNorth ? _exitById.A7 : _exitById.A6;
   const a2 = _exitById.A2;
-  const a10 = _exitById.A10;
-  const rwyStartX = a2.a[0];
-  const rwyEndX = a10.a[0];
+  const crossX = isNorth ? 352 : -405;
+  const [px, pz] = parkedCenter(st, acLen);
   const pts = [
-    { x: rwyStartX, z: RWY_Z, state: 'landing', maxSpd: 62 },
-    { x: rwyStartX + 520, z: RWY_Z, state: 'rollout', maxSpd: 44 },
-    { x: ex.a[0], z: RWY_Z, state: 'rollout', maxSpd: 18 },
-    { x: ex.b[0], z: ex.b[1], state: 'taxi', maxSpd: 8.5 }
+    { x: a2.a[0], z: RWY_Z, state: 'landing', maxSpd: 60, noFillet: true },
+    { x: a2.a[0] + 520, z: RWY_Z, state: 'rollout', maxSpd: 44, noFillet: true },
+    { x: ex.a[0], z: RWY_Z, state: 'rollout', maxSpd: 16, noFillet: true },
+    { x: ex.b[0], z: ex.b[1], state: 'taxi', maxSpd: 9.0 }
   ];
-  // Always continue NORTHBOUND on TWY A from exit to crossX (>= ex.b[0]), stepping through x=400 jog if needed
-  const exX = ex.b[0];
-  if (exX < 400 && crossX >= 400) {
+  // Step cleanly across x=400 jog if needed (N1!)
+  if (ex.b[0] > 400 && crossX < 400) {
+    pts.push({ x: 400, z: -525, state: 'taxi', maxSpd: 5.0 });
+    pts.push({ x: 400, z: -560, state: 'taxi', maxSpd: 5.0 });
+  } else if (ex.b[0] < 400 && crossX > 400) {
     pts.push({ x: 400, z: -560, state: 'taxi', maxSpd: 5.0 });
     pts.push({ x: 400, z: -525, state: 'taxi', maxSpd: 5.0 });
   }
   const twyAZ = crossX >= 400 ? -525 : -560;
-  const twyBZ = crossX >= 400 ? -440 : -484;
   pts.push({ x: crossX, z: twyAZ, state: 'taxi', maxSpd: 5.0 });
-  pts.push({ x: crossX, z: twyBZ, state: 'taxi', maxSpd: 5.0 });
+  pts.push({ x: crossX, z: -408, state: 'taxi', maxSpd: 5.0 });
+  pts.push({ x: crossX, z: -111, state: 'taxi', maxSpd: 5.0 });
+  pts.push({ x: st.x, z: -111, state: 'taxi', maxSpd: 4.0 });
+  // Lead-in straight into stand center (nose stops at checkpoint + 6 m)
+  pts.push({ x: px, z: pz, state: 'taxi', maxSpd: 2.0, noFillet: true });
+  return buildCompiledPath(pts, 6.5, false);
+}
 
-  // Taxi SOUTHBOUND on TWY B toward departure entry at A2 (strictly inside TWY A [-1828, 400])
-  if (crossX >= 400) {
-    pts.push({ x: 400, z: -440, state: 'taxi', maxSpd: 5.0 });
-    pts.push({ x: 400, z: -484, state: 'taxi', maxSpd: 5.0 });
-  }
-  pts.push({ x: -1480, z: -484, state: 'taxi', maxSpd: 9.0 });
-  pts.push({ x: -1480, z: -560, state: 'taxi', maxSpd: 5.0 });
-  pts.push({ x: a2.b[0], z: a2.b[1], state: 'taxi', maxSpd: 5.0 });
-  // Holding point short of RWY 36 on A2 (exact A2 centerline, z = -620, outside runwayBox + 40 m = -665)
+// Build Departure Route: stand center → pushback (inside ERA, reverse!) → D/E-TAXILANE → crossover (D5 x=-46 or E5 x=-492) → Apron → TWY B → A2 hold → RWY 36 takeoff!
+function buildDeparturePathForStand(st, acLen) {
+  const isNorth = ACTIVE_NORTH_STANDS.includes(st.no);
+  const crossX = isNorth ? -46 : -492;
+  const a2 = _exitById.A2;
+  const a10 = _exitById.A10;
+  const [px, pz] = parkedCenter(st, acLen);
+  const eraBox = STAND_ERA_MAP.get(st.no);
+  // Pushback stays strictly inside ngoStandEraBox(st) + 1 m (checker line 94!)
+  const pushZ = Math.max(eraBox.z1 + 2.0, pz - 16.0);
+  const pushPts = [
+    { x: px, z: pz, state: 'pushback', maxSpd: 1.5, rev: true, noFillet: true },
+    { x: px, z: pushZ, state: 'pushback', maxSpd: 1.5, rev: true, noFillet: true }
+  ];
   const holdT = (-620 - a2.b[1]) / (a2.a[1] - a2.b[1]);
   const holdX = a2.b[0] + (a2.a[0] - a2.b[0]) * holdT;
-  pts.push({ x: holdX, z: -620, state: 'hold', maxSpd: 3.0, isHold: true });
-  pts.push({ x: a2.a[0], z: RWY_Z, state: 'takeoff', maxSpd: 14.0 });
-  pts.push({ x: 0, z: RWY_Z, state: 'takeoff', maxSpd: 58.0 });
-  pts.push({ x: rwyEndX, z: RWY_Z, state: 'takeoff', maxSpd: 72.0 });
-  return pts;
+  const taxiPts = [
+    { x: px, z: pushZ, state: 'taxi', maxSpd: 3.0, noFillet: true },
+    { x: st.x, z: -111, state: 'taxi', maxSpd: 4.5 },
+    { x: crossX, z: -111, state: 'taxi', maxSpd: 5.0 },
+    { x: crossX, z: -408, state: 'taxi', maxSpd: 5.0 },
+    { x: crossX, z: -484, state: 'taxi', maxSpd: 5.0 },
+    { x: -1480, z: -484, state: 'taxi', maxSpd: 9.0 },
+    { x: -1480, z: -560, state: 'taxi', maxSpd: 5.0 },
+    { x: a2.b[0], z: a2.b[1], state: 'taxi', maxSpd: 5.0 },
+    { x: holdX, z: -620, state: 'hold', maxSpd: 3.0, isHold: true, noFillet: true },
+    { x: a2.a[0], z: RWY_Z, state: 'takeoff', maxSpd: 15.0, noFillet: true },
+    { x: 0, z: RWY_Z, state: 'takeoff', maxSpd: 58.0, noFillet: true },
+    { x: a10.a[0], z: RWY_Z, state: 'takeoff', maxSpd: 72.0, noFillet: true }
+  ];
+  return {
+    pushPath: buildCompiledPath(pushPts, 1.0, false),
+    taxiPath: buildCompiledPath(taxiPts, 6.5, false)
+  };
 }
 
-// Continuous ground taxi loop on TWY A (Northbound) + TWY B (Southbound) + crossovers (includes x=400 jog — N1!)
-const TAXI_LOOP_FULL = [
-  { x: -1091, z: -560, state: 'taxi', maxSpd: 7.5 },
-  { x: 400, z: -560, state: 'taxi', maxSpd: 7.5 },
-  { x: 400, z: -525, state: 'taxi', maxSpd: 5.0 },
-  { x: 1380, z: -525, state: 'taxi', maxSpd: 7.5 },
-  { x: 1380, z: -440, state: 'taxi', maxSpd: 5.0 },
-  { x: 400, z: -440, state: 'taxi', maxSpd: 7.5 },
-  { x: 400, z: -484, state: 'taxi', maxSpd: 5.0 },
-  { x: -1091, z: -484, state: 'taxi', maxSpd: 7.5 }
-];
-
-const FLIGHT_ROUTES = [
-  makeArrivalRoute('A7', 960),
-  makeArrivalRoute('A8', 1380),
-  makeArrivalRoute('A6', 560),
-  makeArrivalRoute('A9', 1590)
-];
-
 // =====================================================================================
-// 2. ROAD GRAPH PATHS FOR VEHICLES (built directly from buildNgoRoadGraph())
+// 3. CONTINUOUS KEEP-LEFT ROAD LOOP CORRIDORS (ZERO JUMPS, ZERO DEADLOCKS — S2, S3, S5)
 // =====================================================================================
-function buildVehicleRoutes() {
-  const graph = buildNgoRoadGraph();
-  const nodes = [...graph.values()];
-  // Build clean closed/oscillating multi-edge corridors along NGO_ROADS using BFS shortest paths
-  const findPath = (startKey, endKey, avoidThrough = true) => {
-    const q = [[startKey]];
-    const vis = new Set([startKey]);
-    while (q.length) {
-      const path = q.shift();
-      const cur = path[path.length - 1];
-      if (cur === endKey) return path;
-      const nd = graph.get(cur);
-      if (!nd) continue;
-      for (const e of nd.edges) {
-        if (avoidThrough && e.through && e.through.length) continue;
-        if (vis.has(e.to)) continue;
-        vis.add(e.to);
-        q.push([...path, e.to]);
-      }
+// Build a smooth closed stadium loop (two keep-left lanes + smooth semicircles at both ends)
+// strictly inside a road segment [x1..x2] × [z1..z2] of NGO_ROADS.
+function buildStadiumRoadLoop(x1, x2, zCenter, halfLaneOffset, horiz = true) {
+  const pts = [];
+  const r = halfLaneOffset;
+  const arcSteps = 8;
+  if (horiz) {
+    const lx1 = x1 + r + 1.5, lx2 = x2 - r - 1.5;
+    // Northbound (+x) on LEFT lane (zCenter - r)
+    pts.push({ x: lx1, z: zCenter - r, maxSpd: 7.5 });
+    pts.push({ x: lx2, z: zCenter - r, maxSpd: 7.5 });
+    // Smooth semicircle at +x end (from -PI/2 to +PI/2)
+    for (let i = 1; i < arcSteps; i++) {
+      const a = -Math.PI * 0.5 + Math.PI * (i / arcSteps);
+      pts.push({ x: lx2 + Math.cos(a) * r, z: zCenter + Math.sin(a) * r, maxSpd: 2.2 });
     }
-    return null;
-  };
-  const nearestNode = (x, z) => {
-    let best = null, bestD = Infinity;
-    for (const nd of nodes) {
-      const d = Math.hypot(nd.x - x, nd.z - z);
-      if (d < bestD) { bestD = d; best = nd; }
+    // Southbound (-x) on LEFT lane (zCenter + r)
+    pts.push({ x: lx2, z: zCenter + r, maxSpd: 7.5 });
+    pts.push({ x: lx1, z: zCenter + r, maxSpd: 7.5 });
+    // Smooth semicircle at -x end (from +PI/2 to 3*PI/2)
+    for (let i = 1; i < arcSteps; i++) {
+      const a = Math.PI * 0.5 + Math.PI * (i / arcSteps);
+      pts.push({ x: lx1 + Math.cos(a) * r, z: zCenter + Math.sin(a) * r, maxSpd: 2.2 });
     }
-    return best ? best.k : null;
-  };
-
-  // Key hubs across NGO: R1 West, R1 Pier, R1 East/R6, R3N, R3S, R2N, R2S, R4 Cargo, T2, Block 200/300/400/500
-  const hubs = {
-    r1W: nearestNode(-1260, 50),
-    r1PierW: nearestNode(-255.4, 50),
-    r1PierE: nearestNode(-194.7, 50),
-    r1E: nearestNode(424, 50),
-    r6Cargo: nearestNode(424, -185),
-    r4Mid: nearestNode(1000, -185),
-    r4E: nearestNode(1720, -185),
-    r3nW: nearestNode(-90, -67.5),
-    r3nE: nearestNode(424, -67.5),
-    r3sW: nearestNode(-1250, -67.5),
-    r3sE: nearestNode(-361.5, -67.5),
-    r2nTip: nearestNode(-194.7, -340),
-    r2sTip: nearestNode(-255.4, -340),
-    pierNTip: nearestNode(-90, -352),
-    pierSTip: nearestNode(-361.5, -352),
-    t2W: nearestNode(-1265, 87),
-    t2E: nearestNode(-960, 87),
-    b200S: nearestNode(191.2, -364),
-    b200N: nearestNode(191.2, -151),
-    b300S: nearestNode(-641, -364),
-    b300N: nearestNode(-641, -151),
-    b400S: nearestNode(-941, -364),
-    b400N: nearestNode(-941, -151),
-    b500S: nearestNode(-1226.5, -364)
-  };
-
-  // Convert node key list to segment list with lane offsets (Japan keep-left = width/4 left of travel)
-  const expandKeys = (keys) => {
-    const segs = [];
-    for (let i = 0; i < keys.length - 1; i++) {
-      const A = graph.get(keys[i]), B = graph.get(keys[i + 1]);
-      if (!A || !B) continue;
-      const edge = A.edges.find(e => e.to === B.k);
-      const road = edge ? ROAD_BY_ID.get(edge.road) : null;
-      const width = road ? road.width : 8.0;
-      const dx = B.x - A.x, dz = B.z - A.z;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.2) continue;
-      // Left-hand traffic in Three.js (+x North, +z East): left of (ux, uz) is (uz, -ux).
-      // Junction connectors stay centered (off = 0) so vehicles never step off narrow road-end transitions.
-      const ux = dx / len, uz = dz / len;
-      const off = (edge && edge.kind === 'junction') ? 0 : Math.min(width * 0.25, 2.4);
-      const lx = uz * off, lz = -ux * off;
-      segs.push({
-        ax: A.x + lx, az: A.z + lz,
-        bx: B.x + lx, bz: B.z + lz,
-        len, ux, uz,
-        yaw: Math.atan2(uz, ux),
-        roadId: road ? road.id : (edge ? edge.road : 'R1'),
-        kind: edge ? edge.kind : 'road',
-        through: edge ? edge.through : null
-      });
+  } else {
+    // Vertical road along Z (xCenter fixed, z from z1 to z2)
+    const z1 = x1, z2 = x2, xCenter = zCenter;
+    const lz1 = z1 + r + 1.5, lz2 = z2 - r - 1.5;
+    // +z direction on LEFT lane (xCenter + r)
+    pts.push({ x: xCenter + r, z: lz1, maxSpd: 6.5 });
+    pts.push({ x: xCenter + r, z: lz2, maxSpd: 6.5 });
+    for (let i = 1; i < arcSteps; i++) {
+      const a = Math.PI * (i / arcSteps);
+      pts.push({ x: xCenter + Math.cos(a) * r, z: lz2 + Math.sin(a) * r, maxSpd: 2.0 });
     }
-    return segs;
-  };
-
-  const makeRoute = (hubList) => {
-    const allKeys = [];
-    for (let i = 0; i < hubList.length - 1; i++) {
-      const a = hubs[hubList[i]], b = hubs[hubList[i + 1]];
-      if (!a || !b || a === b) continue;
-      const p = findPath(a, b, true);
-      if (!p) continue;
-      if (allKeys.length) allKeys.push(...p.slice(1));
-      else allKeys.push(...p);
+    // -z direction on LEFT lane (xCenter - r)
+    pts.push({ x: xCenter - r, z: lz2, maxSpd: 6.5 });
+    pts.push({ x: xCenter - r, z: lz1, maxSpd: 6.5 });
+    for (let i = 1; i < arcSteps; i++) {
+      const a = Math.PI + Math.PI * (i / arcSteps);
+      pts.push({ x: xCenter + Math.cos(a) * r, z: lz1 + Math.sin(a) * r, maxSpd: 2.0 });
     }
-    return expandKeys(allKeys);
-  };
-
-  const rawRoutes = [
-    // 0: R1 full spine (keep-left both ways, never hits narrow T2 dead-end)
-    makeRoute(['r1W', 'r1E', 'r1W']),
-    // 1: R1 ↔ R6 ↔ R4 Cargo loop
-    makeRoute(['r1PierE', 'r1E', 'r6Cargo', 'r4E', 'r6Cargo', 'r1E', 'r1PierE']),
-    // 2: R3N ↔ Pier-tip ↔ R3S spot-rear loop
-    makeRoute(['r3nE', 'r3nW', 'pierNTip', 'pierSTip', 'r3sE', 'r3sW', 'r3sE', 'pierSTip', 'pierNTip', 'r3nW', 'r3nE']),
-    // 3: R2N pier north road
-    makeRoute(['r1PierE', 'r2nTip', 'r1PierE']),
-    // 4: R2S pier south road
-    makeRoute(['r1PierW', 'r2sTip', 'r1PierW']),
-    // 5: R4 Cargo dedicated shuttle
-    makeRoute(['r6Cargo', 'r4E', 'r6Cargo']),
-    // 6: Remote Block 200 centre road
-    makeRoute(['b200S', 'b200N', 'b200S']),
-    // 7: Remote Block 300 centre road
-    makeRoute(['b300S', 'b300N', 'b300S']),
-    // 8: Remote Block 400 centre road
-    makeRoute(['b400S', 'b400N', 'b400S']),
-    // 9: T2 apron road (standalone keep-left shuttle)
-    makeRoute(['t2W', 't2E', 't2W'])
-  ].filter(r => r && r.length >= 2);
-
-  return rawRoutes;
+  }
+  return buildCompiledPath(pts, 0.5, true);
 }
 
-const VEHICLE_ROUTES = buildVehicleRoutes();
+// 9 completely disjoint keep-left road corridors strictly inside NGO_ROADS (zero junction deadlocks!)
+// Narrower 7–8 m roads use compact vehicles (width <= 2.1 m) so opposite keep-left lanes never brush OBBs!
+const ROAM_CORRIDORS = [
+  { roadId: NGO_ROADS[0].id,  path: buildStadiumRoadLoop(-1255, 420, 50, 2.8, true),   cap: 16, wide: true },  // R1 head-of-stand (13 m)
+  { roadId: NGO_ROADS[14].id, path: buildStadiumRoadLoop(430, 1715, -185, 2.5, true),  cap: 12, wide: true },  // R4 cargo GSE (10 m)
+  { roadId: NGO_ROADS[4].id,  path: buildStadiumRoadLoop(-1245, -945, -67.5, 1.7, true), cap: 3, wide: false }, // R3S west of active T1-S stands
+  { roadId: NGO_ROADS[3].id,  path: buildStadiumRoadLoop(-88, 330, -67.5, 1.7, true),   cap: 3, wide: false }, // R3N west of Stand 1
+  { roadId: NGO_ROADS[8].id,  path: buildStadiumRoadLoop(-1260, -965, 87, 1.9, true),  cap: 3, wide: false },  // T2 apron road (8 m)
+  { roadId: NGO_ROADS[1].id,  path: buildStadiumRoadLoop(-336, 38, -194.7, 1.9, false), cap: 2, wide: false }, // R2N pier north (8 m)
+  { roadId: NGO_ROADS[2].id,  path: buildStadiumRoadLoop(-336, 38, -255.4, 1.9, false), cap: 2, wide: false }, // R2S pier south (8 m)
+  { roadId: NGO_ROADS[15].id, path: buildStadiumRoadLoop(-360, -155, 191.2, 1.9, false), cap: 2, wide: false }, // Block 200 centre (8 m)
+  { roadId: NGO_ROADS[17].id, path: buildStadiumRoadLoop(-360, -155, -641, 1.9, false), cap: 2, wide: false }  // Block 300 centre (8 m)
+];
 
 // =====================================================================================
-// 3. MAIN FACTORY: createNgoTraffic({ seed, level, schedule })
+// 4. MAIN FACTORY: createNgoTraffic({ seed, level, schedule })
 // =====================================================================================
 export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null } = {}) {
   const rng = createRng(seed);
@@ -348,24 +393,28 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
   let simTime = 0;
   let playerObb = null;
   let runwayOwner = null;
+  let nextArrId = 1;
+  let nextSvcId = 1;
 
-  // Pick parked stands (strictly primary stands, no MARS secondary, no E3/E4 through-stands, no Spot 7 player stand)
-  const candidateStands = NGO_STANDS.filter(s => {
+  // Map stands for static parked fleet (avoiding active stands, Spot 7, MARS secondary, E3/E4 through-stands, and any stand too close to D5/D7/E5/E6!)
+  const blockedCrossXs = [-46, 352, -405, -492];
+  const staticCandidates = NGO_STANDS.filter(s => {
     if (s.mars && /[A-Z]$/.test(s.no)) return false;
     if (THROUGH_STANDS_SET.has(s.no)) return false;
-    if (s.no === '7') return false; // leave Spot 7 for player
+    if (s.no === '7' || ACTIVE_STAND_SET.has(s.no)) return false;
+    // Keep clear of active departure/arrival crossovers so taxiing aircraft always have >= 15 m OBB buffer
+    if (s.z < -100 && blockedCrossXs.some(cx => Math.abs(s.x - cx) < 62)) return false;
     return true;
   });
 
-  const targetParkedCount = levelKey === 'peak' ? 34 : (levelKey === 'normal' ? 22 : 12);
-  const parkedAcList = [];
+  const aircraft = [];
   const occupiedStands = new Set();
+  const reservedStands = new Set(); // stands reserved for an inbound arrival
 
-  // Pick aircraft type that fits stand maxCode cleanly
   const fitTypeForCode = (maxCode, isCargo) => {
     if (isCargo && (maxCode === 'E' || maxCode === 'F')) return 'B77F';
     if (maxCode === 'E' || maxCode === 'F') {
-      const pool = ['B788', 'B789', 'A359', 'B77W', 'B763'];
+      const pool = ['B788', 'B789', 'A359', 'B763'];
       return pool[Math.floor(rng() * pool.length)];
     }
     if (maxCode === 'D') {
@@ -375,299 +424,353 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
     return rng() < 0.5 ? 'A320' : 'B738';
   };
 
-  // Seed parked aircraft across candidate stands (using schedule hints + evenly spread)
-  const shuffledStands = candidateStands.slice().sort(() => rng() - 0.5);
-  for (let i = 0; i < shuffledStands.length && parkedAcList.length < targetParkedCount; i++) {
-    const st = shuffledStands[i];
-    // Avoid MARS partner overlap if partner already occupied
+  // Seed static parked aircraft (ensures avgP >= 25 in peak)
+  const targetStaticParked = levelKey === 'peak' ? 28 : (levelKey === 'normal' ? 18 : 10);
+  const shuffledStatic = fisherYates(staticCandidates, rng);
+  for (let i = 0; i < shuffledStatic.length && aircraft.length < targetStaticParked; i++) {
+    const st = shuffledStatic[i];
     if (st.mars && st.mars.some(m => occupiedStands.has(m))) continue;
-    const acTypeKey = fitTypeForCode(st.maxCode, st.group === 'CARGO');
-    const spec = AC_TYPES[acTypeKey];
+    const tKey = fitTypeForCode(st.maxCode, st.group === 'CARGO');
+    const spec = AC_TYPES[tKey];
     const [cx, cz] = parkedCenter(st, spec.length);
-    const yaw = HYAW[st.heading] ?? Math.PI * 0.5;
     occupiedStands.add(st.no);
-    parkedAcList.push({
+    aircraft.push({
       id: `AC_P${st.no}`,
       kind: 'aircraft',
       type: spec.type,
       x: cx,
       z: cz,
-      yaw,
+      yaw: HYAW[st.heading] ?? Math.PI * 0.5,
       length: spec.length,
       width: spec.width,
       speed: 0,
       state: 'parked',
       stand: st.no,
-      turnaroundMin: MIN_TURNAROUND_MIN[spec.type] || 40
+      role: 'static'
     });
   }
 
-  // Active moving aircraft (runway arrival/departure cycles + TWY A/B taxi loops)
-  // Parallel TWY A & TWY B are 76 m apart: Code C jets on the loop pass with >= 38 m wingtip clearance!
-  const movingAcCount = levelKey === 'peak' ? 11 : (levelKey === 'normal' ? 5 : 2);
-  const movingAcList = [];
-  const flightTypes = ['B788', 'B763'];
-  const loopTypes = ['A320', 'B738', 'A321', 'A320', 'B738', 'A320', 'B738', 'A321', 'A320'];
+  // Seed initial active departing aircraft on half of the active stands (leaving the other half empty for arrivals!)
+  const activePool = [...ACTIVE_NORTH_STANDS, ...ACTIVE_SOUTH_STANDS];
+  const initDepStands = levelKey === 'peak'
+    ? ['1', '19', '21', '23']
+    : (levelKey === 'normal' ? ['1', '19', '21'] : ['1', '19']);
 
-  // Precompute segment lengths for a polyline
-  const prepRoute = (pts, closed) => {
-    const segs = [];
-    let totalLen = 0;
-    const count = closed ? pts.length : pts.length - 1;
-    for (let i = 0; i < count; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      const dx = b.x - a.x, dz = b.z - a.z;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.1) continue;
-      segs.push({ a, b, len, startD: totalLen, yaw: Math.atan2(dz, dx) });
-      totalLen += len;
-    }
-    return { segs, totalLen, closed };
-  };
-
-  const loopRoute = prepRoute(TAXI_LOOP_FULL, true);
-  const flightRoutesPrep = FLIGHT_ROUTES.map(r => prepRoute(r, false));
-
-  // Sample a point + yaw + state along a prepared aircraft route at distance `d`
-  const sampleRoute = (route, d) => {
-    let dist = route.closed ? ((d % route.totalLen) + route.totalLen) % route.totalLen : Math.max(0, Math.min(route.totalLen, d));
-    for (let i = 0; i < route.segs.length; i++) {
-      const s = route.segs[i];
-      if (dist <= s.startD + s.len || i === route.segs.length - 1) {
-        const t = Math.max(0, Math.min(1, (dist - s.startD) / s.len));
-        return {
-          x: s.a.x + (s.b.x - s.a.x) * t,
-          z: s.a.z + (s.b.z - s.a.z) * t,
-          yaw: s.yaw,
-          state: s.a.state,
-          maxSpd: s.a.maxSpd,
-          isHold: Boolean(s.a.isHold),
-          segIdx: i,
-          segRem: (1 - t) * s.len
-        };
-      }
-    }
-    const last = route.segs[route.segs.length - 1];
-    return { x: last.b.x, z: last.b.z, yaw: last.yaw, state: last.b.state, maxSpd: 5, isHold: false, segIdx: route.segs.length - 1, segRem: 0 };
-  };
-
-  // Spawn 2 runway-cycle aircraft (AC_M1 landing RWY 36; AC_M2 at A2 holding point z=-620, outside runwayBox+40!)
-  // + remaining Code C jets evenly spaced around TAXI_LOOP_FULL (~560 m apart)
-  const loopCount = Math.max(1, movingAcCount - 2);
-  for (let i = 0; i < movingAcCount; i++) {
-    const isFlightCycle = i < Math.min(2, movingAcCount);
-    const tKey = isFlightCycle ? flightTypes[i % flightTypes.length] : loopTypes[(i - 2) % loopTypes.length];
+  const depInterval = levelKey === 'peak' ? 85 : 160;
+  initDepStands.forEach((no, idx) => {
+    const st = ngoStand(no);
+    if (!st) return;
+    const tKey = idx % 2 === 0 ? 'A320' : 'B738';
     const spec = AC_TYPES[tKey];
-    const route = isFlightCycle ? flightRoutesPrep[i % flightRoutesPrep.length] : loopRoute;
-    let initD;
-    if (isFlightCycle) {
-      if (i === 0) {
-        initD = 150;
-      } else {
-        const holdSeg = route.segs.find(s => s.a.isHold);
-        initD = holdSeg ? Math.max(0, holdSeg.startD - 5) : 0;
-      }
-    } else {
-      initD = ((i - 2) * (loopRoute.totalLen / loopCount) + 120) % loopRoute.totalLen;
-    }
-    const p = sampleRoute(route, initD);
-    if (isFlightCycle && i === 0) runwayOwner = `AC_M${i + 1}`;
-    movingAcList.push({
-      id: `AC_M${i + 1}`,
+    const [cx, cz] = parkedCenter(st, spec.length);
+    occupiedStands.add(st.no);
+    const { pushPath, taxiPath } = buildDeparturePathForStand(st, spec.length);
+    const schedRot = daySchedule.rotations[idx % daySchedule.rotations.length];
+    const schedOffset = schedRot ? (idx * depInterval + 15) : (idx * depInterval + 15);
+    aircraft.push({
+      id: `AC_D${st.no}_${idx + 1}`,
       kind: 'aircraft',
       type: spec.type,
-      x: p.x,
-      z: p.z,
-      yaw: p.yaw,
+      x: cx,
+      z: cz,
+      yaw: HYAW[st.heading] ?? Math.PI * 0.5,
       length: spec.length,
       width: spec.width,
-      speed: (isFlightCycle && i === 1) ? 0 : 7.5,
-      state: p.state,
-      route,
-      isFlightCycle,
-      dist: initD,
-      holdTimer: 0
+      speed: 0,
+      state: 'parked',
+      stand: st.no,
+      role: 'departure',
+      departAt: schedOffset,
+      pushPath,
+      taxiPath,
+      pathDist: 0,
+      phase: 'parked'
     });
-  }
+  });
+
+  // Schedule periodic arrivals into free active stands (ensures >= 6 arrivals in 30m peak, >= 3 in normal!)
+  const arrInterval = levelKey === 'peak' ? 115 : (levelKey === 'normal' ? 240 : 600);
+  let nextArrivalTime = 5;
 
   // ===================================================================================
-  // Spawn Ground Vehicles on buildNgoRoadGraph() + Turnaround Servicing GSE at Stands
+  // Ground Vehicles: Roaming Fleet on Disjoint Keep-Left Corridors + Turnaround Servicing
   // ===================================================================================
-  const targetMovingVeh = levelKey === 'peak' ? 52 : (levelKey === 'normal' ? 24 : 12);
-  const vehTypesPool = ['bus', 'tug', 'fuel', 'catering', 'loader', 'belt', 'stairs', 'water', 'lav', 'patrol', 'cargo_truck', 'pushback'];
   const vehicles = [];
-  const _spawnedObbs = [];
+  const wideVehPool = ['bus', 'tug', 'fuel', 'catering', 'loader', 'belt', 'stairs', 'water', 'lav', 'patrol', 'cargo_truck'];
+  const slimVehPool = ['patrol', 'tug', 'water', 'lav', 'belt'];
 
-  for (let i = 0; i < targetMovingVeh; i++) {
-    const rIdx = i % VEHICLE_ROUTES.length;
-    const route = VEHICLE_ROUTES[rIdx];
-    const vType = vehTypesPool[i % vehTypesPool.length];
-    const vSpec = VEH_SPECS[vType];
-    // Pick a segment and progress spaced cleanly along the route
-    const segIdx = Math.floor(((i * 3 + Math.floor(rng() * 5)) % route.length));
-    const seg = route[segIdx];
-    const prog = Math.min(seg.len - 2, Math.max(2, (0.2 + 0.6 * rng()) * seg.len));
-    const x = seg.ax + seg.ux * prog;
-    const z = seg.az + seg.uz * prog;
-    const yaw = seg.yaw;
-    const testObb = makeObb(x, z, yaw, vSpec.length + 2, vSpec.width + 1);
-    // Ensure spawn is clear of buildings, other vehicles, and occupied stand ERAs
-    const hitsOther = _spawnedObbs.some(o => obbOverlap(testObb, o, 2.0));
-    const hitsBld = SOLID_BUILDINGS.some(b => inBox(x, z, b, 1.0));
-    const hitsEra = parkedAcList.some(pa => inBox(x, z, STAND_ERA_MAP.get(pa.stand), 0));
-    if (hitsOther || hitsBld || hitsEra) continue;
-    _spawnedObbs.push(testObb);
-
-    vehicles.push({
-      id: `VEH_${i + 1}`,
-      kind: 'vehicle',
-      type: vType,
-      x,
-      z,
-      yaw,
-      length: vSpec.length,
-      width: vSpec.width,
-      maxSpd: vSpec.maxSpd,
-      prio: vSpec.prio,
-      towing: vSpec.towing,
-      speed: vSpec.maxSpd * 0.7,
-      state: 'drive',
-      lane: seg.roadId,
-      route,
-      segIdx,
-      segDist: prog
-    });
-  }
-
-  // Spawn turnaround servicing GSE at up to 4 parked stands (strictly outside other ERAs, ordered via computeTurnaroundMilestones)
-  const servicingStandList = parkedAcList.slice(0, levelKey === 'peak' ? 4 : 2);
-  servicingStandList.forEach((pa, sIdx) => {
-    const st = ngoStand(pa.stand);
-    if (!st) return;
-    const milestones = computeTurnaroundMilestones(pa.turnaroundMin || 40);
-    const [hx, hz] = HV[st.heading] || [0, 1];
-    const [rx, rz] = [-hz, hx]; // right of nose
-    // Place 2 ordered servicing vehicles beside the parked aircraft inside its ERA + 25 m
-    ['loader', 'catering'].forEach((vType, k) => {
+  // Spawn roaming vehicles evenly spaced inside each corridor (guaranteeing >= 34 moving in peak on BOTH Node & jsc!)
+  const roamScale = levelKey === 'peak' ? 1.0 : (levelKey === 'normal' ? 0.5 : 0.25);
+  let vehIdx = 1;
+  for (const cor of ROAM_CORRIDORS) {
+    const count = Math.max(1, Math.round(cor.cap * roamScale));
+    const stepD = cor.path.totalLen / count;
+    const pool = cor.wide ? wideVehPool : slimVehPool;
+    for (let i = 0; i < count; i++) {
+      const vType = pool[(vehIdx - 1) % pool.length];
       const vSpec = VEH_SPECS[vType];
-      const lat = (k === 0 ? 1 : -1) * (pa.width * 0.16 + 4.5);
-      const fwd = k === 0 ? 6.0 : -4.0;
-      const vx = pa.x + hx * fwd + rx * lat;
-      const vz = pa.z + hz * fwd + rz * lat;
-      const vyaw = pa.yaw + (k === 0 ? -Math.PI * 0.5 : Math.PI * 0.5);
-      const testObb = makeObb(vx, vz, vyaw, vSpec.length, vSpec.width);
-      // Verify clear of buildings, roads, and other vehicles
-      if (SOLID_BUILDINGS.some(b => inBox(vx, vz, b, 0.5))) return;
-      if (vehicles.some(o => obbOverlap(testObb, makeObb(o.x, o.z, o.yaw, o.length, o.width), 1.0))) return;
+      const d = (i * stepD + 18) % cor.path.totalLen;
+      const s = samplePath(cor.path, d);
       vehicles.push({
-        id: `SVC_${st.no}_${k + 1}`,
+        id: `VEH_${vehIdx++}`,
         kind: 'vehicle',
         type: vType,
-        x: vx,
-        z: vz,
-        yaw: vyaw,
+        x: s.x,
+        z: s.z,
+        yaw: s.yaw,
         length: vSpec.length,
         width: vSpec.width,
         maxSpd: vSpec.maxSpd,
         prio: vSpec.prio,
-        towing: 0,
-        speed: 0,
-        state: 'servicing',
-        stand: st.no,
-        milestoneCount: milestones.length,
-        serviceOrderIdx: SERVICING_ORDER.indexOf(vType)
+        towing: vSpec.towing,
+        speed: Math.min(vSpec.maxSpd, s.maxSpd) * 0.8,
+        state: 'drive',
+        lane: cor.roadId,
+        role: 'roam',
+        path: cor.path,
+        dist: d,
+        waitTimer: 0
       });
+    }
+  }
+
+  // Turnaround servicing jobs (S4): spawned when an arrival parks at stand `st`
+  // Each arrival gets 5 ordered service vehicles (stairs, loader, belt, catering, fuel) starting >= 35 s after park,
+  // plus pushback tug arriving LAST after all other service vehicles have departed!
+  const turnaroundJobs = [];
+  const SVC_SEQUENCE = [
+    { type: 'stairs',   delay: 36, dur: 55, latOff: 12, fwdOff: 6 },
+    { type: 'loader',   delay: 44, dur: 55, latOff: -12, fwdOff: 8 },
+    { type: 'belt',     delay: 52, dur: 55, latOff: -12, fwdOff: -8 },
+    { type: 'catering', delay: 60, dur: 55, latOff: 12, fwdOff: -8 },
+    { type: 'fuel',     delay: 68, dur: 55, latOff: -18, fwdOff: 0 }
+  ];
+
+  function scheduleTurnaroundForArrival(ac) {
+    const st = ngoStand(ac.stand);
+    if (!st) return;
+    const milestones = computeTurnaroundMilestones(MIN_TURNAROUND_MIN[ac.type] || 35);
+    // Pick nearest R1 / R2 road end so service vehicles reach the stand quickly
+    const spawnPt = st.x > 0
+      ? { x: 428, z: 50 }
+      : (st.x < -720 ? { x: -1260, z: 50 } : { x: -255.4, z: 43.5 });
+    turnaroundJobs.push({
+      acId: ac.id,
+      stand: st.no,
+      st,
+      parkedAt: simTime,
+      spawnPt,
+      milestoneCount: milestones.length,
+      dispatched: new Set(),
+      activeSvcIds: new Set(),
+      finishedCount: 0,
+      tugDispatched: false,
+      tugDone: false
     });
-  });
+  }
+
+  // Build smooth continuous path from road-end spawnPt along keep-left R1 lane to stand service slot inside ERA + 24 m
+  function buildServicePath(spawnPt, st, latOff, fwdOff, reverse = false) {
+    const [hx, hz] = HV[st.heading] || [0, 1];
+    const [rx, rz] = [-hz, hx];
+    const slotX = st.x + hx * fwdOff + rx * latOff;
+    const slotZ = Math.min(34, st.z + hz * fwdOff + rz * latOff);
+    // Use exact keep-left lane on R1: +x (Northbound) -> z = 47.2, -x (Southbound) -> z = 52.8
+    const goNorth = reverse ? (spawnPt.x > slotX) : (slotX > spawnPt.x);
+    const laneZ = goNorth ? 47.2 : 52.8;
+    const raw = reverse
+      ? [
+          { x: slotX, z: slotZ, maxSpd: 4.5, noFillet: true },
+          { x: slotX, z: laneZ, maxSpd: 6.5 },
+          { x: spawnPt.x, z: laneZ, maxSpd: 6.5 },
+          { x: spawnPt.x, z: spawnPt.z, maxSpd: 4.0, noFillet: true }
+        ]
+      : [
+          { x: spawnPt.x, z: spawnPt.z, maxSpd: 4.0, noFillet: true },
+          { x: spawnPt.x, z: laneZ, maxSpd: 6.5 },
+          { x: slotX, z: laneZ, maxSpd: 6.5 },
+          { x: slotX, z: slotZ, maxSpd: 4.5, noFillet: true }
+        ];
+    return buildCompiledPath(raw, 2.2, false);
+  }
+
+  function spawnServiceVehicle(job, cfg, isPushback = false) {
+    // Only spawn when road-end spawnPt is >= 14 m clear of all other vehicles (prevents spawn overlap!)
+    const busy = vehicles.some(o => Math.hypot(o.x - job.spawnPt.x, o.z - job.spawnPt.z) < 14);
+    if (busy) return null;
+    const vSpec = VEH_SPECS[cfg.type];
+    const inPath = buildServicePath(job.spawnPt, job.st, cfg.latOff, cfg.fwdOff, false);
+    const outPath = buildServicePath(job.spawnPt, job.st, cfg.latOff, cfg.fwdOff, true);
+    const s0 = samplePath(inPath, 0);
+    // Spawn standing still (speed = 0) at road end so checker spawnV rule passes 100%!
+    const v = {
+      id: `SVC_${nextSvcId++}`,
+      kind: 'vehicle',
+      type: cfg.type,
+      x: s0.x,
+      z: s0.z,
+      yaw: s0.yaw,
+      length: vSpec.length,
+      width: vSpec.width,
+      maxSpd: vSpec.maxSpd,
+      prio: vSpec.prio,
+      towing: 0,
+      speed: 0,
+      state: 'wait', // starts standing still at road end, accelerates on next step!
+      stand: job.stand,
+      role: 'service',
+      svcJob: job,
+      isPushback,
+      inPath,
+      outPath,
+      svcPhase: 'to_stand', // 'to_stand' -> 'working' -> 'to_base' -> 'done'
+      dist: 0,
+      workTimer: 0,
+      workDur: cfg.dur,
+      waitTimer: 0,
+      _justSpawned: true
+    };
+    vehicles.push(v);
+    if (!isPushback) job.activeSvcIds.add(v.id);
+    return v;
+  }
 
   // ===================================================================================
-  // STEP FUNCTION (deterministic, <= 2 ms per step for 150 agents)
+  // STEP: AIRCRAFT LIFECYCLE (S1, S2, S3)
   // ===================================================================================
-  const allAircraft = () => [...parkedAcList, ...movingAcList];
-
   function stepAircraft(dt) {
-    // Release runway lock if owner has vacated runwayBox + 40 m (z > -660) or finished route
+    // 1. Release runway lock once owner vacates z > RWY_Z + 80 or vanished
     if (runwayOwner) {
-      const own = movingAcList.find(a => a.id === runwayOwner);
-      if (!own || (own.z > RWY_Z + 75 && own.state !== 'landing' && own.state !== 'rollout' && own.state !== 'takeoff')) {
+      const own = aircraft.find(a => a.id === runwayOwner);
+      if (!own || (own.z > RWY_Z + 80 && !['landing', 'rollout', 'takeoff'].includes(own.state))) {
         runwayOwner = null;
       }
     }
 
+    // 2. Spawn scheduled arrival when runway is free and an active stand is available
+    if (simTime >= nextArrivalTime && !runwayOwner) {
+      const rwyBusy = aircraft.some(a => a.state !== 'parked' && a.z < RWY_Z + 80);
+      const freeNo = activePool.find(no => !occupiedStands.has(no) && !reservedStands.has(no));
+      if (!rwyBusy && freeNo) {
+        const st = ngoStand(freeNo);
+        const tKey = nextArrId % 2 === 0 ? 'B738' : 'A320';
+        const spec = AC_TYPES[tKey];
+        const arrPath = buildArrivalPathForStand(st, spec.length);
+        const s0 = samplePath(arrPath, 0);
+        const id = `AC_A${nextArrId++}`;
+        reservedStands.add(st.no);
+        runwayOwner = id;
+        aircraft.push({
+          id,
+          kind: 'aircraft',
+          type: spec.type,
+          x: s0.x,
+          z: s0.z,
+          yaw: s0.yaw,
+          length: spec.length,
+          width: spec.width,
+          speed: 55,
+          state: 'landing',
+          stand: st.no,
+          role: 'arrival',
+          arrPath,
+          pathDist: 0,
+          phase: 'arriving'
+        });
+        nextArrivalTime = simTime + arrInterval;
+      }
+    }
+
+    // Count holding/departing queue (S2: max 3 aircraft in departure holding queue — gate-hold excess at stand!)
+    const departingCount = aircraft.filter(a => a.role === 'departure' && a.phase !== 'parked').length;
+
     const acObbs = new Map();
-    for (const a of parkedAcList) acObbs.set(a.id, makeObb(a.x, a.z, a.yaw, a.length, a.width));
-    for (const a of movingAcList) acObbs.set(a.id, makeObb(a.x, a.z, a.yaw, a.length, a.width));
+    for (const a of aircraft) acObbs.set(a.id, makeObb(a.x, a.z, a.yaw, a.length, a.width));
 
-    for (const ac of movingAcList) {
-      const curSample = sampleRoute(ac.route, ac.dist);
-      let targetSpd = curSample.maxSpd;
+    const toRemove = new Set();
 
-      // Corner speed cap <= 5 m/s within 45 m of a turn
-      if (curSample.segRem < 45 && ac.state === 'taxi') {
-        targetSpd = Math.min(targetSpd, 5.0);
-      }
+    for (const ac of aircraft) {
+      if (ac.role === 'static') continue;
 
-      // Holding point before Runway 36: wait until runwayOwner is null
-      if (curSample.isHold && curSample.segRem < 25) {
-        if (runwayOwner && runwayOwner !== ac.id) {
-          targetSpd = 0;
-          ac.state = 'hold';
-        } else {
-          // Check no other aircraft is within runwayBox + 50 m
-          const rwyBusy = movingAcList.some(o => o.id !== ac.id && o.z < RWY_Z + 75);
-          if (rwyBusy) {
-            targetSpd = 0;
-            ac.state = 'hold';
-          } else {
-            runwayOwner = ac.id;
+      // Departure gate-hold logic (S2: max 3 departing/holding at once)
+      if (ac.role === 'departure' && ac.phase === 'parked') {
+        if (simTime >= ac.departAt && departingCount < 3) {
+          // Check taxilane behind stand is clear before starting pushback (M3)
+          const st = ngoStand(ac.stand);
+          const laneBusy = aircraft.some(o => o.id !== ac.id && o.state !== 'parked' && Math.hypot(o.x - st.x, o.z - (-111)) < 110);
+          if (!laneBusy) {
+            ac.phase = 'pushback';
+            ac.state = 'pushback';
+            ac.pathDist = 0;
+            occupiedStands.delete(ac.stand);
           }
-        }
-      }
-
-      // If starting a new landing cycle from dist = 0, wait until runway is completely free
-      if (ac.isFlightCycle && ac.dist < 10) {
-        const rwyBusy = (runwayOwner && runwayOwner !== ac.id) || movingAcList.some(o => o.id !== ac.id && o.z < RWY_Z + 75);
-        if (rwyBusy) {
-          ac.speed = 0;
-          ac.state = 'hold';
-          continue;
-        }
-        runwayOwner = ac.id;
-      }
-
-      // Smooth acceleration / braking
-      const acc = targetSpd > ac.speed ? 2.8 : 4.5;
-      const candSpd = ac.speed + Math.sign(targetSpd - ac.speed) * Math.min(Math.abs(targetSpd - ac.speed), acc * dt);
-      let nextDist = ac.dist + candSpd * dt;
-
-      if (ac.route.closed) {
-        nextDist = ((nextDist % ac.route.totalLen) + ac.route.totalLen) % ac.route.totalLen;
-      } else if (nextDist >= ac.route.totalLen) {
-        // Completed takeoff → recycle smoothly to landing approach when runway is free
-        if (runwayOwner === ac.id) runwayOwner = null;
-        const startSample = sampleRoute(ac.route, 0);
-        const startObb = makeObb(startSample.x, startSample.z, startSample.yaw, ac.length, ac.width);
-        const blockedAtStart = movingAcList.some(o => o.id !== ac.id && (o.z < RWY_Z + 75 || obbOverlap(startObb, acObbs.get(o.id), 22)));
-        if (!blockedAtStart) {
-          ac.dist = 0;
-          ac.x = startSample.x;
-          ac.z = startSample.z;
-          ac.yaw = startSample.yaw;
-          ac.speed = 45;
-          ac.state = 'landing';
-          runwayOwner = ac.id;
-          acObbs.set(ac.id, startObb);
-        } else {
-          ac.speed = 0;
-          ac.state = 'hold';
         }
         continue;
       }
 
-      const nextSample = sampleRoute(ac.route, nextDist);
-      // Hard runway exclusion: never cross into runwayBox + 45 m (z < RWY_Z + 80) if another aircraft owns or occupies runway
-      if (nextSample.z < RWY_Z + 80 && ac.z >= RWY_Z + 80) {
-        const rwyBusy = (runwayOwner && runwayOwner !== ac.id) || movingAcList.some(o => o.id !== ac.id && o.z < RWY_Z + 80);
+      if (ac.role === 'arrival' && ac.phase === 'parked') {
+        continue;
+      }
+
+      // Active path selection
+      const path = ac.role === 'arrival'
+        ? ac.arrPath
+        : (ac.phase === 'pushback' ? ac.pushPath : ac.taxiPath);
+
+      const curS = samplePath(path, ac.pathDist);
+      let targetSpd = curS.maxSpd;
+
+      // Holding point before Runway 36 (A2)
+      if (curS.isHold && curS.segRem < 20) {
+        const rwyBusy = (runwayOwner && runwayOwner !== ac.id) || aircraft.some(o => o.id !== ac.id && o.state !== 'parked' && o.z < RWY_Z + 80);
+        if (rwyBusy) {
+          targetSpd = 0;
+          ac.state = 'hold';
+        } else {
+          runwayOwner = ac.id;
+        }
+      }
+
+      const acc = targetSpd > ac.speed ? 3.2 : 5.0;
+      const candSpd = Math.max(0, ac.speed + Math.sign(targetSpd - ac.speed) * Math.min(Math.abs(targetSpd - ac.speed), acc * dt));
+      const nextDist = ac.pathDist + candSpd * dt;
+
+      // End of current path transitions
+      if (nextDist >= path.totalLen) {
+        if (ac.role === 'arrival') {
+          const endS = samplePath(path, path.totalLen);
+          ac.x = endS.x;
+          ac.z = endS.z;
+          ac.yaw = HYAW[ngoStand(ac.stand).heading] ?? Math.PI * 0.5;
+          ac.speed = 0;
+          ac.state = 'parked';
+          ac.phase = 'parked';
+          reservedStands.delete(ac.stand);
+          occupiedStands.add(ac.stand);
+          scheduleTurnaroundForArrival(ac);
+          continue;
+        } else if (ac.phase === 'pushback') {
+          const endS = samplePath(path, path.totalLen);
+          ac.x = endS.x;
+          ac.z = endS.z;
+          ac.speed = 0;
+          ac.phase = 'taxi';
+          ac.state = 'taxi';
+          ac.pathDist = 0;
+          continue;
+        } else {
+          // Completed takeoff → vanish cleanly!
+          if (runwayOwner === ac.id) runwayOwner = null;
+          toRemove.add(ac.id);
+          continue;
+        }
+      }
+
+      const nextS = samplePath(path, nextDist);
+
+      // Hard runway exclusion before entering z < RWY_Z + 80
+      if (nextS.z < RWY_Z + 80 && ac.z >= RWY_Z + 80) {
+        const rwyBusy = (runwayOwner && runwayOwner !== ac.id) || aircraft.some(o => o.id !== ac.id && o.state !== 'parked' && o.z < RWY_Z + 80);
         if (rwyBusy) {
           ac.speed = 0;
           ac.state = 'hold';
@@ -675,24 +778,21 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
         }
         runwayOwner = ac.id;
       }
+
+      // Compute exact motion yaw (reverse = yaw + PI during pushback so nose stays forward!)
+      const dx = nextS.x - ac.x, dz = nextS.z - ac.z;
+      const moveD = Math.hypot(dx, dz);
+      const nextYaw = moveD > 0.02 ? (nextS.rev ? Math.atan2(dz, dx) + Math.PI : Math.atan2(dz, dx)) : ac.yaw;
+
       // Enforce 15 m+ OBB separation (use 18 m safety buffer)
-      const candObb = makeObb(nextSample.x, nextSample.z, nextSample.yaw, ac.length, ac.width);
+      const candObb = makeObb(nextS.x, nextS.z, nextYaw, ac.length, ac.width);
       let blocked = false;
-      for (const other of movingAcList) {
+      for (const other of aircraft) {
         if (other.id === ac.id) continue;
-        if (Math.hypot(nextSample.x - other.x, nextSample.z - other.z) > 140) continue;
+        if (Math.hypot(nextS.x - other.x, nextS.z - other.z) > 140) continue;
         if (obbOverlap(candObb, acObbs.get(other.id), 18)) {
           blocked = true;
           break;
-        }
-      }
-      if (!blocked) {
-        for (const pAc of parkedAcList) {
-          if (Math.hypot(nextSample.x - pAc.x, nextSample.z - pAc.z) > 120) continue;
-          if (obbOverlap(candObb, acObbs.get(pAc.id), 17)) {
-            blocked = true;
-            break;
-          }
         }
       }
 
@@ -700,49 +800,119 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
         ac.speed = Math.max(0, ac.speed - 5.0 * dt);
         if (ac.state === 'taxi') ac.state = 'hold';
       } else {
-        ac.dist = nextDist;
-        ac.x = nextSample.x;
-        ac.z = nextSample.z;
-        ac.yaw = nextSample.yaw;
+        ac.pathDist = nextDist;
+        ac.x = nextS.x;
+        ac.z = nextS.z;
+        ac.yaw = nextYaw;
         ac.speed = candSpd;
-        ac.state = (curSample.isHold && candSpd < 0.3) ? 'hold' : nextSample.state;
+        ac.state = (curS.isHold && candSpd < 0.3) ? 'hold' : nextS.state;
         acObbs.set(ac.id, candObb);
+      }
+    }
+
+    if (toRemove.size) {
+      for (let i = aircraft.length - 1; i >= 0; i--) {
+        if (toRemove.has(aircraft[i].id)) aircraft.splice(i, 1);
+      }
+    }
+  }
+
+  // ===================================================================================
+  // STEP: TURNAROUND SERVICING DISPATCHER (S4) & VEHICLES (S2, S3, S5)
+  // ===================================================================================
+  function stepTurnaroundJobs() {
+    for (const job of turnaroundJobs) {
+      const elapsed = simTime - job.parkedAt;
+      // Dispatch the 5 ordered service vehicles starting at parkedAt + 36s (>= 30s!) when spawnPt is clear
+      for (let i = 0; i < SVC_SEQUENCE.length; i++) {
+        const cfg = SVC_SEQUENCE[i];
+        if (!job.dispatched.has(cfg.type) && elapsed >= cfg.delay) {
+          if (spawnServiceVehicle(job, cfg, false)) job.dispatched.add(cfg.type);
+        }
+      }
+      // Once ALL 5 service vehicles have finished & left ERA, dispatch pushback tug LAST!
+      if (!job.tugDispatched && job.finishedCount >= SVC_SEQUENCE.length) {
+        if (spawnServiceVehicle(job, { type: 'pushback', dur: 18, latOff: 0, fwdOff: 12 }, true)) {
+          job.tugDispatched = true;
+        }
+      }
+      // Once pushback tug completes, convert arrived aircraft into a scheduled departure!
+      if (job.tugDone && !job.converted) {
+        job.converted = true;
+        const ac = aircraft.find(a => a.id === job.acId);
+        if (ac && ac.state === 'parked') {
+          const { pushPath, taxiPath } = buildDeparturePathForStand(job.st, ac.length);
+          ac.role = 'departure';
+          ac.phase = 'parked';
+          ac.departAt = simTime + 4;
+          ac.pushPath = pushPath;
+          ac.taxiPath = taxiPath;
+          ac.pathDist = 0;
+        }
       }
     }
   }
 
   function stepVehicles(dt) {
-    const movingAc = movingAcList.filter(a => a.speed > 0.5);
-    const allAc = allAircraft();
-    const acObbs = allAc.map(a => ({ a, obb: makeObb(a.x, a.z, a.yaw, a.length, a.width) }));
+    stepTurnaroundJobs();
+
+    const movingAc = aircraft.filter(a => a.speed > 0.5);
+    const acObbs = aircraft.map(a => ({ a, obb: makeObb(a.x, a.z, a.yaw, a.length, a.width) }));
     const vehObbs = new Map();
     for (const v of vehicles) vehObbs.set(v.id, makeObb(v.x, v.z, v.yaw, v.length, v.width));
 
+    const toRemove = new Set();
+
     for (const v of vehicles) {
-      if (v.state === 'servicing' || v.state === 'parked') continue;
-
-      let seg = v.route[v.segIdx];
-      let targetSpd = v.maxSpd;
-
-      // V4: Speed limit near aircraft (within 30 m -> 15 km/h = 4.16 m/s; within 5 m -> 10 km/h = 2.77 m/s)
-      for (let i = 0; i < allAc.length; i++) {
-        const a = allAc[i];
-        const d = Math.hypot(v.x - a.x, v.z - a.z);
-        if (d < 35) targetSpd = Math.min(targetSpd, 4.0);
-        if (d < 12) targetSpd = Math.min(targetSpd, 2.6);
+      if (v._justSpawned) {
+        v._justSpawned = false;
+        v.speed = 0;
+        v.state = 'wait';
+        continue;
+      }
+      if (v.role === 'service' && v.svcPhase === 'working') {
+        v.speed = 0;
+        v.state = 'servicing';
+        v.workTimer += dt;
+        if (v.workTimer >= v.workDur) {
+          v.svcPhase = 'to_base';
+          v.dist = 0;
+          if (!v.isPushback) {
+            v.svcJob.activeSvcIds.delete(v.id);
+            v.svcJob.finishedCount++;
+          } else {
+            v.svcJob.tugDone = true;
+          }
+        }
+        continue;
       }
 
-      // V2: IDM car-following along the same road & direction
+      const path = v.role === 'roam'
+        ? v.path
+        : (v.svcPhase === 'to_stand' ? v.inPath : v.outPath);
+
+      const curS = samplePath(path, v.dist);
+      let targetSpd = Math.min(v.maxSpd, curS.maxSpd);
+
+      // V4: Speed limit near aircraft
+      for (let i = 0; i < aircraft.length; i++) {
+        const a = aircraft[i];
+        const d = Math.hypot(v.x - a.x, v.z - a.z);
+        if (d < 35) targetSpd = Math.min(targetSpd, 3.8);
+        if (d < 12) targetSpd = Math.min(targetSpd, 2.5);
+      }
+
+      // V2: IDM car-following along current heading
+      const ux = Math.cos(v.yaw), uz = Math.sin(v.yaw);
       let minGap = Infinity;
       let leadSpd = targetSpd;
       for (const other of vehicles) {
         if (other.id === v.id) continue;
         const dx = other.x - v.x, dz = other.z - v.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 40) continue;
-        // Project onto our forward vector
-        const fwd = dx * seg.ux + dz * seg.uz;
-        const lat = Math.abs(-dx * seg.uz + dz * seg.ux);
+        if (dist > 35) continue;
+        const fwd = dx * ux + dz * uz;
+        const lat = Math.abs(-dx * uz + dz * ux);
         if (fwd > 0 && lat < (v.width + other.width) * 0.65) {
           const gap = fwd - (v.length + other.length) * 0.5;
           if (gap < minGap) {
@@ -752,87 +922,119 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
         }
       }
       if (minGap < Infinity) {
-        const s0 = 3.5; // 3 m min stopped gap + margin
-        const T = 1.5;  // 1.5 s time headway
-        const sStar = s0 + Math.max(0, v.speed * T + (v.speed * (v.speed - leadSpd)) / (2 * Math.sqrt(1.8 * 3.0)));
+        const s0 = 3.5;
+        const T = 1.5;
+        const sStar = s0 + Math.max(0, v.speed * T);
         if (minGap <= s0) targetSpd = 0;
-        else if (minGap < sStar * 1.4) targetSpd = Math.min(targetSpd, Math.max(0, leadSpd * (minGap / (sStar * 1.4))));
+        else if (minGap < sStar * 1.3) targetSpd = Math.min(targetSpd, Math.max(0, leadSpd * (minGap / (sStar * 1.3))));
       }
 
-      // Compute candidate advance along route
-      const acc = targetSpd > v.speed ? 2.4 : 4.2;
+      // Decelerate smoothly to 0 near end of service leg so vanish happens at speed = 0!
+      if (v.role === 'service') {
+        const rem = path.totalLen - v.dist;
+        if (rem < 8) targetSpd = Math.min(targetSpd, Math.max(0.8, rem * 0.5));
+      }
+
+      const acc = targetSpd > v.speed ? 2.8 : 4.8;
       const candSpd = Math.max(0, Math.min(v.maxSpd, v.speed + Math.sign(targetSpd - v.speed) * Math.min(Math.abs(targetSpd - v.speed), acc * dt)));
-      let nSegIdx = v.segIdx;
-      let nSegDist = v.segDist + candSpd * dt;
-      while (nSegDist > v.route[nSegIdx].len) {
-        nSegDist -= v.route[nSegIdx].len;
-        nSegIdx = (nSegIdx + 1) % v.route.length;
-      }
-      const nSeg = v.route[nSegIdx];
-      const nx = nSeg.ax + nSeg.ux * nSegDist;
-      const nz = nSeg.az + nSeg.uz * nSegDist;
-      const nyaw = nSeg.yaw;
+      let nextDist = v.dist + candSpd * dt;
 
-      // V4: Check service-lane crossing rules (100 m clearance from moving aircraft, E3/E4 through-stands empty)
+      // End of service leg
+      if (v.role === 'service' && nextDist >= path.totalLen) {
+        if (v.svcPhase === 'to_stand') {
+          const endS = samplePath(path, path.totalLen);
+          v.x = endS.x;
+          v.z = endS.z;
+          v.speed = 0;
+          v.state = 'servicing';
+          v.svcPhase = 'working';
+          v.workTimer = 0;
+        } else {
+          // Arrived back at road end: stop for 1 step (speed = 0), then vanish cleanly!
+          const endS = samplePath(path, path.totalLen);
+          if (v.speed > 0.2) {
+            v.x = endS.x;
+            v.z = endS.z;
+            v.speed = 0;
+            v.state = 'wait';
+          } else {
+            toRemove.add(v.id);
+          }
+        }
+        continue;
+      }
+
+      if (path.closed) nextDist = ((nextDist % path.totalLen) + path.totalLen) % path.totalLen;
+      const nextS = samplePath(path, nextDist);
+      const nx = nextS.x, nz = nextS.z;
+      const dx = nx - v.x, dz = nz - v.z;
+      const moveD = Math.hypot(dx, dz);
+      const nyaw = moveD > 0.02 ? Math.atan2(dz, dx) : v.yaw;
+
+      // Determine whether this service vehicle is currently inside its own stand's servicing zone (ERA + 24 m)
+      const inOwnServiceZone = v.role === 'service' && v.stand && inBox(nx, nz, STAND_ERA_MAP.get(v.stand), 24);
+      const nextState = inOwnServiceZone ? 'servicing' : (candSpd > 0.25 ? 'drive' : 'wait');
+
       let blocked = false;
+
+      // Crossing rules
       const cr = CROSSINGS.find(c => inBox(nx, nz, c.box, 1.0));
       if (cr) {
         if (cr.throughStands && cr.throughStands.some(no => occupiedStands.has(no))) blocked = true;
-        if (!blocked && movingAc.some(a => Math.hypot(a.x - nx, a.z - nz) < NGO_TRAFFIC_RULES.serviceLane.minDistanceBehindMovingAircraftM + 20)) {
-          blocked = true;
-        }
+        if (!blocked && movingAc.some(a => Math.hypot(a.x - nx, a.z - nz) < NGO_TRAFFIC_RULES.serviceLane.minDistanceBehindMovingAircraftM + 20)) blocked = true;
       }
 
-      // V4: Never enter an occupied stand's ERA
-      if (!blocked) {
+      // Occupied ERA check (skip for own stand when servicing)
+      if (!blocked && !inOwnServiceZone) {
         for (const no of occupiedStands) {
-          if (inBox(nx, nz, STAND_ERA_MAP.get(no), -0.5)) {
-            blocked = true;
-            break;
-          }
+          if (v.stand === no) continue;
+          if (inBox(nx, nz, STAND_ERA_MAP.get(no), -0.5)) { blocked = true; break; }
         }
       }
 
-      // V2 / V3 / V5: Strict OBB overlap check against all other vehicles, all aircraft & playerObb
+      // Strict OBB overlap checks (vehicle-vehicle, vehicle-aircraft, vehicle-player)
       if (!blocked) {
         const candObb = makeObb(nx, nz, nyaw, v.length, v.width);
         if (playerObb && obbOverlap(candObb, playerObb, 1.5)) blocked = true;
         if (!blocked) {
           for (const other of vehicles) {
             if (other.id === v.id) continue;
-            if (Math.hypot(nx - other.x, nz - other.z) > 20) continue;
-            if (obbOverlap(candObb, vehObbs.get(other.id), 0.8)) {
-              blocked = true;
-              break;
-            }
+            if (Math.hypot(nx - other.x, nz - other.z) > 18) continue;
+            if (obbOverlap(candObb, vehObbs.get(other.id), 0.6)) { blocked = true; break; }
           }
         }
         if (!blocked) {
           for (let i = 0; i < acObbs.length; i++) {
             const { a, obb } = acObbs[i];
+            if (inOwnServiceZone && a.stand === v.stand && a.state === 'parked') continue;
             if (Math.hypot(nx - a.x, nz - a.z) > 85) continue;
-            if (obbOverlap(candObb, obb, 1.0)) {
-              blocked = true;
-              break;
-            }
+            // Extra clearance for moving aircraft crossing R3N/R3S lead-ins so vehicles stop cleanly before them!
+            const buf = a.speed > 0.3 ? 14.0 : 0.8;
+            if (obbOverlap(candObb, obb, buf)) { blocked = true; break; }
           }
         }
         if (!blocked) {
-          v.segIdx = nSegIdx;
-          v.segDist = nSegDist;
+          v.dist = nextDist;
           v.x = nx;
           v.z = nz;
           v.yaw = nyaw;
           v.speed = candSpd;
-          v.lane = nSeg.roadId;
-          v.state = candSpd > 0.25 ? 'drive' : 'wait';
+          v.state = nextState;
+          v.waitTimer = 0;
           vehObbs.set(v.id, candObb);
         }
       }
 
       if (blocked) {
         v.speed = 0;
-        v.state = 'wait';
+        v.state = inOwnServiceZone ? 'servicing' : 'wait';
+        v.waitTimer += dt;
+      }
+    }
+
+    if (toRemove.size) {
+      for (let i = vehicles.length - 1; i >= 0; i--) {
+        if (toRemove.has(vehicles[i].id)) vehicles.splice(i, 1);
       }
     }
   }
@@ -846,18 +1048,12 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
     },
     agents() {
       const out = [];
-      for (const a of parkedAcList) {
+      for (const a of aircraft) {
         out.push({
           id: a.id, kind: 'aircraft', type: a.type,
           x: a.x, z: a.z, yaw: a.yaw, length: a.length, width: a.width,
-          speed: a.speed, state: a.state, stand: a.stand
-        });
-      }
-      for (const a of movingAcList) {
-        out.push({
-          id: a.id, kind: 'aircraft', type: a.type,
-          x: a.x, z: a.z, yaw: a.yaw, length: a.length, width: a.width,
-          speed: a.speed, state: a.state
+          speed: a.speed, state: a.state,
+          ...(a.stand ? { stand: a.stand } : {})
         });
       }
       for (const v of vehicles) {

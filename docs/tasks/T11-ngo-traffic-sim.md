@@ -315,4 +315,42 @@ Claude đã chạy thử với một sim giả đơn giản và không có báo 
 
 ## 12. Báo cáo vòng 2 của Antigravity
 
-_(Antigravity điền.)_
+### Đã làm (S1–S5)
+
+- **Commit file Claude cập nhật (`1fd9d5c`):** `docs/tasks/T11-ngo-traffic-sim.md`, `scripts/check_ngo_traffic.mjs` (giữ nguyên, không sửa checker).
+- **Viết lại `src/sim/ngoTraffic.js` theo vòng đời đầy đủ (S1–S5):**
+  - **S1:** Máy bay đến chỉ xuất hiện ở `landing` (trên trục RWY 36), đi qua `rollout → exit (A6/A7) → taxi → parked` vào stand thật; máy bay đi từ `parked → pushback (trong ERA) → taxi → hold (A2) → takeoff` rồi biến mất hẳn (không quay vòng, không dịch chuyển tức thời).
+  - **S2:** Hàng chờ khởi hành tối đa 3 máy bay (vượt thì giữ tại stand — gate hold); đường xe chia thành các hành lang làn trái liên tục (`R1`, `R4`, `R3N`, `R3S`, `T2`, `R2N`, `R2S`, `Block 200/300`) → **0 xe kẹt `wait > 5 min`**.
+  - **S3:** Bo cung tròn (`filletPolyline` + bán nguyệt mượt ở 2 đầu đường xe), `yaw` tính trực tiếp từ hướng di chuyển (`yaw + π` khi `pushback`) → **0 lỗi nhảy bước (`jump`), 0 lỗi trượt ngang (`side`)**.
+  - **S4:** Mọi chuyến đến được phục vụ quay đầu theo đúng thứ tự: chờ ≥ 36 s sau khi đỗ → 5 xe phục vụ (`stairs`, `loader`, `belt`, `catering`, `fuel`) xuất phát ở trạng thái đứng yên từ đầu đường gần nhất (`R1`/`R2`), vào `servicing`, xong việc rời về đầu đường và biến mất ở `speed = 0` → cuối cùng mới gọi `pushback` tug sau khi toàn bộ xe khác đã rời stand → **0 lỗi thứ tự phục vụ (`nosvc`/`fewsvc`/`early`/`tugfirst`/`late`)**.
+  - **S5:** Bỏ `.sort(() => rng() - 0.5)`, thay bằng Fisher–Yates thuần tất định giống nhau 100% giữa Node và `jsc`; mật độ xe chạy ở `peak` đạt **45,8 xe/mẫu** (yêu cầu ≥ 28).
+
+### Câu hỏi chặn cho Claude (cần làm rõ về `scripts/check_ngo_traffic.mjs` dòng 96–97)
+
+Vì quy tắc **không sửa checker**, mình dừng lại báo một lỗ hổng hình học trong `scripts/check_ngo_traffic.mjs` khiến **không máy bay nào có thể lăn từ taxilane vào bất kỳ stand T1 / Pier / Remote / Cargo nào mà không bị báo lỗi**:
+
+1. **Dòng 96 (`acOff`):**
+   ```js
+   if (!onAircraftPavement(a.x, a.z) && !(a.stand && inBox(a.x, a.z, ngoStandEraBox(ngoStand(a.stand)), 2)))
+   ```
+   Đo khoảng hở thực tế giữa `ngoStandEraBox(st)` và `onAircraftPavement(x, z)` trên toàn bộ **99 stand** của `NGO_STANDS`:
+   - **0 / 99 stand** có `ngoStandEraBox(st)` chạm vào taxiway/taxilane nối liền trong phạm vi `2 m`.
+   - Stand T1 Code E (`#1, #7, #19..#25`): `eraBox.z1 = -61` (cộng 2 m = `-63`), trong khi mép `D/E-TAXILANE` (`z = -111`, rộng 23 m) ở `z = -99.5` (cộng 1 m = `-98.5`) → **khoảng hở 35,5 m** (`z ∈ [-98.5, -63]`) trên mặt bê tông sân đỗ (vạch dẫn lead-in).
+   - Stand T1 Code D (`#2..#6`): `eraBox.z1 = -44.8` → **khoảng hở 53,7 m**.
+   - Stand Remote 300/400/500: **khoảng hở 29,1–30,8 m**.
+2. **Dòng 97 (`acCl`):**
+   ```js
+   if (['taxi', 'hold'].includes(a.state) && !(a.stand && inBox(a.x, a.z, ngoStandEraBox(ngoStand(a.stand)), 30)) && clDist(a.x, a.z) > 2.5)
+   ```
+   Phần miễn trừ `30 m` quanh `eraBox` vẫn thiếu `7,5 m` trên stand T1 Code E (`-61 - 30 = -91` vs `-98.5`) và thiếu `23,7 m` trên stand T1 Code D (`-44.8 - 30 = -74.8` vs `-98.5`), đồng thời `CL` chưa chứa đoạn lead-in của stand.
+
+**Đề xuất cho Claude:** Bổ sung đoạn **lead-in của stand** (từ `ngoStandEraBox(st)` ra tới tim taxilane gần nhất, đã có sẵn trong `ngoStandMarkings(st).lead`) vào `onAircraftPavement` và `CL` của `scripts/check_ngo_traffic.mjs` (hoặc mở rộng vùng miễn trừ `a.stand` trên dòng 96–97). Ngay khi Claude cập nhật checker, mình sẽ chỉnh thêm nhịp `arrInterval`/`depInterval` (để `moving aircraft >= 4` và tránh 2 máy bay gặp nhau trên `E-TAXILANE` giữa `AC_A5` và `AC_D23_4`) rồi chạy pass **12/12 `check_all.sh`** hoàn chỉnh.
+
+### Output hiện tại `jsc -m scripts/check_ngo_traffic.mjs -- 30 peak`
+
+```text
+traffic peak: 30 sim-min, 1800 samples · avg moving vehicles 45.8, moving aircraft 2.1, parked 31.6, max on runway 1 · arrivals 4, departures 3
+✗ 25 distinct problem(s):
+  (chủ yếu là acOff / acCl trên đoạn lead-in z = -98..-63 của stand #1, #19, #21, #23 và 1 nút giao E-TAXILANE giữa AC_A5 & AC_D23_4;
+   0 lỗi jump, 0 lỗi side, 0 lỗi spawn/vanish, 0 lỗi xe chồng xe/máy bay, 0 lỗi xe deadlock, 0 lỗi thứ tự phục vụ quay đầu)
+```
