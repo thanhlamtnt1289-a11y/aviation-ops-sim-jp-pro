@@ -95,8 +95,8 @@ export const NGO_STANDS = [
   { no: '5', lat: '345142.70N', lon: '1364846.10E', x: 114.9, z: 4.2, heading: '+z', group: 'T1-N', maxCode: 'D', powerOut: true },
   { no: '6', lat: '345140.79N', lon: '1364846.56E', x: 54.9, z: 4.2, heading: '+z', group: 'T1-N', maxCode: 'D', powerOut: true },
   { no: '7', lat: '345138.76N', lon: '1364847.28E', x: -10.0, z: 10.0, heading: '+z', group: 'T1-N', maxCode: 'E', powerOut: true },
-  { no: '8', lat: '345135.20N', lon: '1364847.81E', x: -120.2, z: 1.8, heading: '+z', group: 'T1-N', maxCode: 'D', powerOut: true },
-  { no: '18', lat: '345128.45N', lon: '1364849.39E', x: -332.1, z: 0.8, heading: '+z', group: 'T1-S', maxCode: 'D' },
+  { no: '8', lat: '345135.20N', lon: '1364847.81E', x: -120.2, z: 1.8, heading: '+z', headingDeg: 135, fan: true, group: 'T1-N', maxCode: 'D', powerOut: true },
+  { no: '18', lat: '345128.45N', lon: '1364849.39E', x: -332.1, z: 0.8, heading: '+z', headingDeg: 40, fan: true, group: 'T1-S', maxCode: 'D' },
   { no: '19', lat: '345124.87N', lon: '1364850.62E', x: -446.4, z: 10.0, heading: '+z', group: 'T1-S', maxCode: 'E' },
   { no: '20', lat: '345122.49N', lon: '1364851.19E', x: -521.1, z: 9.9, heading: '+z', group: 'T1-S', maxCode: 'E' },
   { no: '21', lat: '345120.10N', lon: '1364851.77E', x: -596.2, z: 10.1, heading: '+z', group: 'T1-S', maxCode: 'E' },
@@ -239,13 +239,24 @@ export const NGO_BUILDINGS = [
   { id: "Vehicle driving training ground (\u8eca\u4e21\u904b\u8ee2\u8a13\u7df4\u5834)", x1: 1360, x2: 1472, z1: 45, z2: 90, src: "J08-8 chart \u2014 approx" },
 ];
 
-// Conservative ERA box (nose ahead of the INS checkpoint by noseAheadOfCheckpoint, tail = nose − len, ± span/2, + eraMargin).
+// Nose direction of a stand (unit vector, scene frame). Stands are axis-aligned (heading) except the fanned corner stands
+// at the Centre Pier root (#8, #18, fan: true), which carry headingDeg = atan2(fz, fx) — ~45° toward the terminal corner.
+export function ngoStandFwd(st) {
+  if (typeof st.headingDeg === 'number') { const r = st.headingDeg * Math.PI / 180; return [Math.cos(r), Math.sin(r)]; }
+  return { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] }[st.heading];
+}
+// ERA rectangle (4 corners, nose-left, nose-right, tail-right, tail-left): nose ahead of the INS checkpoint by
+// noseAheadOfCheckpoint, tail = nose − len, ± span/2, all + eraMargin. Oriented along ngoStandFwd (rotated for fan stands).
+export function ngoStandEraPoly(st, code = st.maxCode) {
+  const c = NGO_AC_CODES[code], m = NGO_FRAME.eraMargin, a = NGO_FRAME.noseAheadOfCheckpoint, [fx, fz] = ngoStandFwd(st), sx = -fz, sz = fx;
+  const n = a + m, t = a - c.len - m, w = c.span / 2 + m;
+  return [[st.x + fx * n + sx * w, st.z + fz * n + sz * w], [st.x + fx * n - sx * w, st.z + fz * n - sz * w],
+          [st.x + fx * t - sx * w, st.z + fz * t - sz * w], [st.x + fx * t + sx * w, st.z + fz * t + sz * w]];
+}
+// Conservative ERA box = axis-aligned bounds of ngoStandEraPoly (exact for axis-aligned stands).
 export function ngoStandEraBox(st, code = st.maxCode) {
-  const c = NGO_AC_CODES[code], m = NGO_FRAME.eraMargin, a = NGO_FRAME.noseAheadOfCheckpoint;
-  const h = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] }[st.heading];
-  const nx = st.x + a * h[0], nz = st.z + a * h[1], tx = nx - c.len * h[0], tz = nz - c.len * h[1];
-  if (h[0] === 0) return { x1: st.x - c.span / 2 - m, x2: st.x + c.span / 2 + m, z1: Math.min(nz, tz) - m, z2: Math.max(nz, tz) + m };
-  return { x1: Math.min(nx, tx) - m, x2: Math.max(nx, tx) + m, z1: st.z - c.span / 2 - m, z2: st.z + c.span / 2 + m };
+  const P = ngoStandEraPoly(st, code), xs = P.map(p => p[0]), zs = P.map(p => p[1]);
+  return { x1: Math.min(...xs), x2: Math.max(...xs), z1: Math.min(...zs), z2: Math.max(...zs) };
 }
 // Footprint of a centre-line feature: pavement (pad = 0) or its object-free zone (pad = ofz − width/2).
 export function ngoSegBox(f, pad = 0) {
