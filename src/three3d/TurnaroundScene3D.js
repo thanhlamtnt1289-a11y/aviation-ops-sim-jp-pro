@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { getSpotEraPolygon, isInsideEra } from './spotLayout.js';
 export { getSpotEraPolygon, isInsideEra };
-import { convertAirportToCartesian } from '../data/airport_geo_data.js';
+import { convertAirportToCartesian, ngoAircraftCenterXYZ } from '../data/airport_geo_data.js';
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
 import { createDetailedAirliner3D } from './aircraftBuilder3D.js';
 import { registerProceduralFallback, createFleetAircraft3D } from './aircraft_3d_models.js';
@@ -439,10 +439,21 @@ export class TurnaroundScene3D {
     this.setCameraPreset(this.cameraPreset, false);
   }
 
+  _getActiveSpotCenter() {
+    const sp = this.activeSpot;
+    if (!sp) return { x: 0, y: 0, z: 0 };
+    if (this.airportCode === 'NGO') {
+      const spec = AIRCRAFT_3D_SPECS[this.aircraftType];
+      return ngoAircraftCenterXYZ(sp, (spec && spec.lengthM) || 37.6);
+    }
+    return sp.pos;
+  }
+
   setAircraftAndLivery(acType, liveryId) {
     this.aircraftType = resolveAircraft3DType(acType || this.aircraftType);
     this.liveryId = liveryId || this.liveryId || AIRCRAFT_3D_SPECS[this.aircraftType].defaultLivery;
     this._rebuildSpotAircraftAndGse();
+    if (this.cameraPreset === 'spot') this.setCameraPreset('spot', false);
   }
 
   syncTurnaroundSteps(doneStepIds = []) {
@@ -484,7 +495,7 @@ export class TurnaroundScene3D {
   setCameraPreset(preset = 'spot', instant = false) {
     this.cameraPreset = preset;
     if (!this.geoData || !this.activeSpot) return;
-    const sp = this.activeSpot.pos;
+    const sp = this._getActiveSpotCenter();
 
     if (preset === 'overview') {
       const rwys = this.geoData.runwaysXYZ || [];
@@ -1010,11 +1021,12 @@ export class TurnaroundScene3D {
     const sp = this.activeSpot;
     if (!sp) return;
 
-    this.spotOpsGroup.position.set(sp.pos.x, 0.30, sp.pos.z);
+    const ctr = this._getActiveSpotCenter();
+    this.spotOpsGroup.position.set(ctr.x, 0.30, ctr.z);
     this.spotOpsGroup.rotation.y = sp.rotY;
 
-    this.sunLight.target.position.set(sp.pos.x, 0, sp.pos.z);
-    this.sunLight.position.set(sp.pos.x + 260, 390, sp.pos.z + 220);
+    this.sunLight.target.position.set(ctr.x, 0, ctr.z);
+    this.sunLight.position.set(ctr.x + 260, 390, ctr.z + 220);
 
     const spec = AIRCRAFT_3D_SPECS[this.aircraftType];
     const ap = spec.attachPoints;

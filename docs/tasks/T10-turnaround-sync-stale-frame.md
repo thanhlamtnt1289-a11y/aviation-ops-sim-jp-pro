@@ -342,4 +342,47 @@ ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
 
 ## 9. Báo cáo vòng 3 của Antigravity
 
-_(Antigravity điền.)_
+### Đã sửa (R7)
+
+- **Commit file Claude cập nhật (`1d05808`):** `docs/tasks/T10-turnaround-sync-stale-frame.md`, `docs/tasks/T11-ngo-traffic-sim.md`, `scripts/check_stand_markings.mjs`. Không chỉnh sửa bất kỳ checker nào.
+- **Vị trí máy bay NGO (`src/data/airport_geo_data.js`, `src/three3d/TurnaroundScene3D.js`):**
+  - Thêm hàm thuần `export function ngoAircraftCenterXYZ(spotXYZ, lengthM)` trong `src/data/airport_geo_data.js`: dịch tâm theo hướng mũi `(sin h, −cos h) × (NGO_FRAME.noseAheadOfCheckpoint − lengthM / 2)` để mũi máy bay dừng đúng vạch dừng + 6 m (khớp 100% Sân bay 3D & `ngoStandEraBox`).
+  - Trong `TurnaroundScene3D.js`: thêm `_getActiveSpotCenter()` dùng `ngoAircraftCenterXYZ(sp, spec.lengthM)` cho NGO (sân bay khác giữ nguyên `sp.pos`); đặt `spotOpsGroup.position`, hướng nắng và camera preset `'spot'` / `'tower'` theo tâm mới; khi gọi `setAircraftAndLivery()` tự tính lại vị trí theo `lengthM` mới và cập nhật camera nếu đang ở preset `'spot'`.
+- **Khóa nút & tự đổi loại máy bay theo `maxCode` (`src/modules/opsModules.js`):**
+  - Các nút tàu bay vượt `maxCode` của stand đang chọn bị `disabled` (kèm chú thích 3 thứ tiếng).
+  - Thêm `_enforceStandMaxCode(geo, spotId)`: khi đổi stand (hoặc đổi sân bay) mà tàu bay hiện tại vượt `maxCode`, tự động chuyển sang loại lớn nhất được phép (theo sải cánh, ví dụ Stand 5 `maxCode = D` → `B763`) và hiển thị thông báo ngắn 3 thứ tiếng.
+- **Offline & Cache:** Bump `sw.js` → `v48`, rebuild `offline-singlefile.html` (`5151.8 KB`, 39 UTF-8 ES modules).
+
+### Output nguyên văn `bash scripts/check_all.sh` (10/10 PASS trên `jsc`)
+
+```text
+=== check_all.sh (runtime: jsc) ===
+[1/10] Syntax check: src/**/*.js + sw.js
+  [OK] 37 JS files passed syntax check.
+[2/10] ERA / ESA / 3-spot standby check
+  [OK  ] Spot 6  (6 GSE, hdg +z) | minGap=2.72m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 7  (10 GSE, hdg +z) | minGap=1.19m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 14 (6 GSE, hdg +x) | minGap=3.14m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+Checked 3 interactive spots, 5 static worldDollies & 10 parked aircraft against 99 AIP stands. Total violations: 0
+[3/10] Schedule & shift role integrity check
+[OK] DAY1: 23 rotations checked across 8 spots
+[OK] DAY2: 20 rotations checked across 7 spots
+[OK] DAY3: 19 rotations checked across 8 spots
+Checked 62 rotations across 3 days and 8 roles. Errors: 0
+[4/10] W&B shift flight-load check
+check_wb_shift: checked=62 rotations, failures=0
+[5/10] NGO real apron layout check (full mode: data + 3D scene)
+✓ NGO layout OK — data + 3D scene
+[6/10] NGO ops layout check (dolly pools, quick points, road graph)
+ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
+✓ NGO ops layout OK
+[7/10] Stale pre-T09 coordinate check
+✓ no stale pre-T09 coordinates
+[8/10] Turnaround geo vs 3D airport sync check
+✓ turnaround map NGO matches the 3D airport (13 spots, 25 buildings)
+[9/10] Drive world bounds & road-lane collider check
+✓ drive world OK — bounds x -1929…1930, z -890…742; 40 colliders, all road lanes clear
+[10/10] Shared 99-stand markings check (3D Airport vs Turnaround)
+✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
+=== ALL CHECKS PASSED ===
+```

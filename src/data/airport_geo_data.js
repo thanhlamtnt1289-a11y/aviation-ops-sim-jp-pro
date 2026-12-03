@@ -583,3 +583,17 @@ export function convertAirportToCartesian(airportCode) {
     }))
   };
 }
+
+/**
+ * T10 R7: Compute NGO aircraft & spotOpsGroup center in Turnaround Cartesian XYZ so the nose
+ * sits at checkpoint + NGO_FRAME.noseAheadOfCheckpoint (6 m), matching AirportScene3D & ngoStandEraBox.
+ */
+export function ngoAircraftCenterXYZ(spotXYZ, lengthM) {
+  const h = spotXYZ.headingDeg * DEG_TO_RAD;
+  const shift = NGO_FRAME.noseAheadOfCheckpoint - lengthM * 0.5;
+  return {
+    x: spotXYZ.pos.x + Math.sin(h) * shift,
+    y: spotXYZ.pos.y || 0,
+    z: spotXYZ.pos.z - Math.cos(h) * shift
+  };
+}
