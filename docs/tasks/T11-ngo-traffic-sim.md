@@ -599,4 +599,57 @@ Khi stand nhận từ 2 chuyến trở lên, checker đem chuyến 1 so với xe
 
 ## 18. Báo cáo vòng 5 của Antigravity
 
-_(Antigravity điền.)_
+Đã commit nguyên bản `scripts/check_ngo_traffic.mjs` (Claude sửa theo từng chuyến) và mục 17 của file T11 (`d805b50`), không sửa checker, không sửa `src/sim/`.
+
+### 1. `bash scripts/check_all.sh` (12/12 PASS trên `jsc`)
+
+```text
+=== check_all.sh (runtime: jsc) ===
+[1/12] Syntax check: src/**/*.js + sw.js
+  [OK] 38 JS files passed syntax check.
+[2/12] ERA / ESA / 3-spot standby check
+  [OK  ] Spot 6  (6 GSE, hdg +z) | minGap=2.72m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 7  (10 GSE, hdg +z) | minGap=1.19m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 14 (6 GSE, hdg +x) | minGap=3.14m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+Checked 3 interactive spots, 5 static worldDollies & 10 parked aircraft against 99 AIP stands. Total violations: 0
+[3/12] Schedule & shift role integrity check
+[OK] DAY1: 23 rotations checked across 8 spots
+[OK] DAY2: 20 rotations checked across 7 spots
+[OK] DAY3: 19 rotations checked across 8 spots
+Checked 62 rotations across 3 days and 8 roles. Errors: 0
+[4/12] W&B shift flight-load check
+check_wb_shift: checked=62 rotations, failures=0
+[5/12] NGO real apron layout check (full mode: data + 3D scene)
+✓ NGO layout OK — data + 3D scene
+[6/12] NGO ops layout check (dolly pools, quick points, road graph)
+ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
+✓ NGO ops layout OK
+[7/12] Stale pre-T09 coordinate check
+✓ no stale pre-T09 coordinates
+[8/12] Turnaround geo vs 3D airport sync check
+✓ turnaround map NGO matches the 3D airport (13 spots, 25 buildings)
+[9/12] Drive world bounds & road-lane collider check
+✓ drive world OK — bounds x -1929…1930, z -785…742; 52 colliders, all road lanes clear
+[10/12] Shared 99-stand markings check (3D Airport vs Turnaround)
+✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
+[11/12] Parked fleet & interactive spot stop-bar check (R8/R9)
+✓ parked fleet OK — 10 parked + 3 interactive aircraft at the stop bar, one paint per stand, same fleet in both scenes
+[12/12] NGO traffic simulation check (120 min peak)
+traffic peak: 120 sim-min, 7200 samples · avg moving vehicles 45.0, moving aircraft 4.1, parked 32.3, max on runway 1 · arrivals 31, departures 30
+✓ NGO traffic OK
+=== ALL CHECKS PASSED ===
+```
+
+### 2. `jsc -m scripts/check_ngo_traffic.mjs -- 180 peak` (PASS, khớp từng số với Node)
+
+```text
+traffic peak: 180 sim-min, 10800 samples · avg moving vehicles 44.9, moving aircraft 4.2, parked 32.2, max on runway 1 · arrivals 46, departures 47
+✓ NGO traffic OK
+```
+
+### 3. `jsc -m scripts/check_ngo_traffic.mjs -- 180 normal` (PASS, khớp từng số với Node)
+
+```text
+traffic normal: 180 sim-min, 10800 samples · avg moving vehicles 26.1, moving aircraft 3.0, parked 20.8, max on runway 1 · arrivals 34, departures 33
+✓ NGO traffic OK
+```
