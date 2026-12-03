@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 globalThis.document ??= { createElement: () => ({ getContext: () => null, style: {} }) };
 const L = await import('../src/data/ngoLayout.js');
-const { NGO_FRAME: FR, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStandEraBox, ngoSegBox } = L;
+const { NGO_FRAME: FR, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStandEraBox, ngoStandEraPoly, ngoSegBox } = L;
 const dataOnly = process.argv.includes('--data-only');
 const errs = [], warn = [];
 const ov = (a, b) => Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)) * Math.max(0, Math.min(a.z2, b.z2) - Math.max(a.z1, b.z1));
@@ -27,18 +27,23 @@ const mars = (a, b) => (a.mars || []).includes(b.no) || (b.mars || []).includes(
 
 // 2. conflicts
 const era = Object.fromEntries(NGO_STANDS.map(s => [s.no, ngoStandEraBox(s)]));
+// T13: fanned corner stands (#8, #18) have a rotated ERA — test the real rectangles (separating axis), not their bounds
+const eraP = Object.fromEntries(NGO_STANDS.map(s => [s.no, ngoStandEraPoly(s)]));
+const boxP = b => [[b.x1, b.z1], [b.x2, b.z1], [b.x2, b.z2], [b.x1, b.z2]];
+const polyOv = (A, B) => { for (const P of [A, B]) for (let i = 0; i < P.length; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % P.length], l = Math.hypot(z2 - z1, x1 - x2), n = [(z2 - z1) / l, (x1 - x2) / l];
+  const pa = A.map(p => p[0] * n[0] + p[1] * n[1]), pb = B.map(p => p[0] * n[0] + p[1] * n[1]); if (Math.min(Math.max(...pa), Math.max(...pb)) - Math.max(Math.min(...pa), Math.min(...pb)) <= 0.02) return false; } return true; };
+const eraHit = (s, b) => s.fan ? polyOv(eraP[s.no], boxP(b)) : ov(era[s.no], b) > EPS;
 const ofz = f => ngoSegBox(f, (f.ofz ?? f.width / 2) - f.width / 2);
 const roads = NGO_ROADS.filter(r => r.kind !== 'crossing');
 const isPierBridge = (b, rd) => /Centre Pier/.test(b.id) && /^R1 /.test(rd.id);
 for (let i = 0; i < NGO_STANDS.length; i++) for (let j = i + 1; j < NGO_STANDS.length; j++) {
   const a = NGO_STANDS[i], b = NGO_STANDS[j];
-  if (!mars(a, b) && ov(era[a.no], era[b.no]) > EPS) errs.push(`ERA overlap: stand ${a.no} × ${b.no}`);
+  if (!mars(a, b) && ((a.fan || b.fan) ? polyOv(eraP[a.no], eraP[b.no]) : ov(era[a.no], era[b.no]) > EPS)) errs.push(`ERA overlap: stand ${a.no} × ${b.no}`);
 }
 for (const s of NGO_STANDS) {
-  const e = era[s.no];
-  for (const t of NGO_TAXIWAYS) if (ov(e, ofz(t)) > EPS) errs.push(`ERA stand ${s.no} inside ${t.id} OFZ`);
-  for (const rd of NGO_ROADS) if (!(rd.throughStands || []).includes(s.no) && ov(e, ngoSegBox(rd)) > EPS) errs.push(`ERA stand ${s.no} on road ${rd.id}`);
-  for (const b of NGO_BUILDINGS) if (ov(e, b) > EPS) errs.push(`ERA stand ${s.no} inside building ${b.id}`);
+  for (const t of NGO_TAXIWAYS) if (eraHit(s, ofz(t))) errs.push(`ERA stand ${s.no} inside ${t.id} OFZ`);
+  for (const rd of NGO_ROADS) if (!(rd.throughStands || []).includes(s.no) && eraHit(s, ngoSegBox(rd))) errs.push(`ERA stand ${s.no} on road ${rd.id}`);
+  for (const b of NGO_BUILDINGS) if (eraHit(s, b)) errs.push(`ERA stand ${s.no} inside building ${b.id}`);
 }
 for (const rd of roads) for (const t of NGO_TAXIWAYS) if (ov(ngoSegBox(rd), ofz(t)) > EPS) errs.push(`road ${rd.id} enters ${t.id} OFZ (only kind:'crossing' may)`);
 for (const c of NGO_ROADS.filter(r => r.kind === 'crossing')) for (const t of NGO_TAXIWAYS.filter(t => t.kind !== 'taxilane')) if (ov(ngoSegBox(c), ofz(t)) > EPS) errs.push(`crossing ${c.id} enters ${t.id} (crossings only over apron taxilanes)`);
@@ -61,7 +66,7 @@ if (!dataOnly) {
     for (const t of NGO_TAXIWAYS) if (ov(bb, ofz(t)) > EPS) errs.push(`interactive Spot ${no} ERA inside ${t.id} OFZ`);
     for (const rd of NGO_ROADS) if (!(rd.throughStands || []).includes(no) && ov(bb, ngoSegBox(rd)) > EPS) errs.push(`interactive Spot ${no} ERA on road ${rd.id}`);
     for (const b of NGO_BUILDINGS) if (ov(bb, b) > EPS) errs.push(`interactive Spot ${no} ERA inside building ${b.id}`);
-    for (const o of NGO_STANDS) if (o.no !== no && !mars(o, st) && ov(bb, era[o.no]) > EPS) errs.push(`interactive Spot ${no} ERA overlaps stand ${o.no}`);
+    for (const o of NGO_STANDS) if (o.no !== no && !mars(o, st) && (o.fan ? polyOv(boxP(bb), eraP[o.no]) : ov(bb, era[o.no]) > EPS)) errs.push(`interactive Spot ${no} ERA overlaps stand ${o.no}`);
   }
   const scene = fs.readFileSync(new URL('../src/three3d/AirportScene3D.js', import.meta.url), 'utf8');
   if (!/from ['"]\.\.\/data\/ngoLayout\.js['"]/.test(scene)) errs.push('AirportScene3D.js does not import ../data/ngoLayout.js');

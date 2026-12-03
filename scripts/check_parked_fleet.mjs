@@ -9,7 +9,7 @@
 //  5. AirportScene3D places the parked fleet with ngoParkedAircraftCenter(); TurnaroundScene3D draws parkedFleetXYZ with
 //     ngoAircraftCenterXYZ() (no more "B788 for widebody spots" guess)
 // Run: node scripts/check_parked_fleet.mjs  (or jsc -m)
-import { NGO_FRAME, NGO_ROADS, NGO_BUILDINGS, ngoStand, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
+import { NGO_FRAME, NGO_ROADS, NGO_BUILDINGS, NGO_STANDS, NGO_AC_CODES, ngoStand, ngoStandEraBox, ngoStandFwd, ngoSegBox } from '../src/data/ngoLayout.js';
 import { NGO_DEMO_PARKED, A3D_SPOTS } from '../src/data/airports.js';
 import * as SL from '../src/three3d/spotLayout.js';
 import { convertAirportToCartesian } from '../src/data/airport_geo_data.js';
@@ -30,7 +30,7 @@ if (typeof SL.ngoParkedAircraftCenter !== 'function') errs.push('spotLayout.js d
 else for (const cfg of NGO_DEMO_PARKED) {
   const st = ngoStand(cfg.no), sp = SPECS[cfg.prof];
   if (!st || !sp) { errs.push(`NGO_DEMO_PARKED ${cfg.prof} @ ${cfg.no}: unknown stand / aircraft`); continue; }
-  const h = HV[st.heading], [cx, cz] = SL.ngoParkedAircraftCenter(st, sp.lengthM), L = sp.lengthM, S = sp.wingspanM;
+  const h = ngoStandFwd(st), [cx, cz] = SL.ngoParkedAircraftCenter(st, sp.lengthM), L = sp.lengthM, S = sp.wingspanM;
   const nose = [cx + h[0] * L / 2, cz + h[1] * L / 2], want = [st.x + h[0] * NGO_FRAME.noseAheadOfCheckpoint, st.z + h[1] * NGO_FRAME.noseAheadOfCheckpoint];
   const off = Math.hypot(nose[0] - want[0], nose[1] - want[1]);
   if (off > 0.3) errs.push(`stand ${st.no} ${cfg.prof}: nose ${off.toFixed(1)} m from the stop position`);
@@ -43,6 +43,12 @@ else for (const cfg of NGO_DEMO_PARKED) {
   if (out) errs.push(`stand ${st.no} ${cfg.prof}: aircraft (${L} × ${S} m) leaves the stand's ERA box`);
   for (const r of NGO_ROADS) if (inB(nose[0], nose[1], ngoSegBox(r))) errs.push(`stand ${st.no} ${cfg.prof}: nose on road "${r.id}"`);
   for (const b of NGO_BUILDINGS) if (inB(nose[0], nose[1], b)) errs.push(`stand ${st.no} ${cfg.prof}: nose inside "${b.id}"`);
+}
+// T13 — every stand (fan stands included): ngoParkedAircraftCenter puts the nose on checkpoint + fwd · noseAheadOfCheckpoint
+if (typeof SL.ngoParkedAircraftCenter === 'function') for (const st of NGO_STANDS) {
+  const L = NGO_AC_CODES[st.maxCode].len, f = ngoStandFwd(st), [cx, cz] = SL.ngoParkedAircraftCenter(st, L);
+  const off = Math.hypot(cx + f[0] * L / 2 - (st.x + f[0] * NGO_FRAME.noseAheadOfCheckpoint), cz + f[1] * L / 2 - (st.z + f[1] * NGO_FRAME.noseAheadOfCheckpoint));
+  if (off > 0.3) errs.push(`stand ${st.no}${st.fan ? ' (fan ≈45°)' : ''}: ngoParkedAircraftCenter puts the nose ${off.toFixed(1)} m off the stop position — use ngoStandFwd(st)`);
 }
 const g = convertAirportToCartesian('NGO'), PF = g.parkedFleetXYZ || [];
 if (PF.length !== NGO_DEMO_PARKED.length) errs.push(`parkedFleetXYZ has ${PF.length} aircraft, NGO_DEMO_PARKED has ${NGO_DEMO_PARKED.length}`);

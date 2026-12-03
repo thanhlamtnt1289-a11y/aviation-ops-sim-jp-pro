@@ -5,10 +5,12 @@
 //     (MARS partners exempt) and, for non-interactive stands, every ERA vertex lies inside A's own ERA box
 //  3. (R7) the turnaround aircraft is parked like the 3D airport: nose = checkpoint + NGO_FRAME.noseAheadOfCheckpoint, and every
 //     code envelope up to the stand's maxCode (nose → tail, ± span/2) stays inside the stand's ERA box
+//  T13: fanned corner stands (#8, #18): paint, lead-in and parked aircraft follow ngoStandFwd (≈45°), not the wing normal —
+//      every ERA vertex must lie in the stand's ROTATED ERA rectangle (ngoStandEraPoly), the lead-in runs along −fwd
 //  4. TurnaroundScene3D draws g.standMarkingsXYZ, AirportScene3D uses ngoStandMarkings(), and neither scene keeps
 //     its own aircraft-sized ERA or the old per-stand "ABL ± (halfSpan + 10)" line
 // Run: node scripts/check_stand_markings.mjs  (or jsc -m)
-import { NGO_FRAME, NGO_AC_CODES, NGO_STANDS, NGO_INTERACTIVE_STANDS, ngoStandEraBox, ngoStand } from '../src/data/ngoLayout.js';
+import { NGO_FRAME, NGO_AC_CODES, NGO_STANDS, NGO_INTERACTIVE_STANDS, ngoStandEraBox, ngoStandEraPoly, ngoStandFwd, ngoStand } from '../src/data/ngoLayout.js';
 import * as GEO from '../src/data/airport_geo_data.js';
 const { convertAirportToCartesian } = GEO;
 // runtime shim: Node ≥ 20 or Apple JavaScriptCore (jsc -m), so scripts/check_all.sh works on a Mac without node
@@ -34,6 +36,8 @@ const back = p => { const X = p.x - cx, Z = p.z - cz; return [(bz * X - bx * Z) 
 const resid = Math.max(...pairs.map(([st, p]) => { const [x, z] = back(p); return Math.hypot(x - st.x, z - st.z); }));
 if (!(resid < 1)) errs.push(`turnaround spots are not an affine copy of NGO_STANDS (max residual ${resid.toFixed(2)} m)`);
 const inter = new Set(Object.values(NGO_INTERACTIVE_STANDS));
+const inPoly = ([x, z], P, tol = 0.3) => P.every(([x1, z1], i) => { const [x2, z2] = P[(i + 1) % P.length], l = Math.hypot(x2 - x1, z2 - z1); return ((x2 - x1) * (z - z1) - (z2 - z1) * (x - x1)) / l >= -tol; }) ||
+  P.every(([x1, z1], i) => { const [x2, z2] = P[(i + 1) % P.length], l = Math.hypot(x2 - x1, z2 - z1); return ((x2 - x1) * (z - z1) - (z2 - z1) * (x - x1)) / l <= tol; });
 const box = Object.fromEntries(NGO_STANDS.map(s => [s.no, ngoStandEraBox(s)]));
 const mars = (a, b) => (a.mars || []).includes(b.no) || (b.mars || []).includes(a.no);
 const segHitsBox = ([x1, z1], [x2, z2], b, sh = 0.3) => {           // Liang–Barsky against the box shrunk by sh
@@ -47,7 +51,9 @@ for (const m of M) {
   if (m.mars) continue;
   const P = (m.era || []).map(back);
   if (P.length < 9) { errs.push(`stand ${m.no}: ERA polyline has ${P.length} points`); continue; }
-  if (!inter.has(m.no)) for (const [x, z] of P) if (x < box[m.no].x1 - 0.3 || x > box[m.no].x2 + 0.3 || z < box[m.no].z1 - 0.3 || z > box[m.no].z2 + 0.3) { errs.push(`stand ${m.no}: ERA vertex (${x.toFixed(1)}, ${z.toFixed(1)}) outside its own ERA box`); break; }
+  if (!inter.has(m.no)) { const EP = ngoStandEraPoly(st); for (const v of P) if (!inPoly(v, EP)) { errs.push(`stand ${m.no}: ERA vertex (${v[0].toFixed(1)}, ${v[1].toFixed(1)}) outside its own ERA rectangle${st.fan ? ' (fan stand: paint must be rotated along ngoStandFwd)' : ''}`); break; } }
+  if (m.lead && m.lead.length === 2) { const [a, b] = m.lead.map(back), [fx, fz] = ngoStandFwd(st), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+    if (l > 1 && Math.abs(dx * fz - dz * fx) / l > 0.05) errs.push(`stand ${m.no}: lead-in not along the stand's nose direction${st.fan ? ' (fan stand ≈45°)' : ''}`); }
   for (const o of NGO_STANDS) {
     if (o.no === m.no || mars(o, st)) continue;
     for (let i = 0; i < P.length - 1; i++) if (segHitsBox(P[i], P[i + 1], box[o.no])) { errs.push(`stand ${m.no}: red ERA line crosses stand ${o.no}'s ERA`); break; }
@@ -58,7 +64,7 @@ const RANK = { A: 1, B: 2, C: 3, D: 4, E: 5, F: 6 }, HV = { '+x': [1, 0], '-x': 
 if (typeof GEO.ngoAircraftCenterXYZ !== 'function') errs.push('airport_geo_data.js does not export ngoAircraftCenterXYZ(spotXYZ, lengthM)');
 else for (const sp of g.spotsXYZ) {
   const st = ngoStand(sp.id.replace(/^S0?/, '')); if (!st) continue;
-  const h = sp.headingDeg * Math.PI / 180, fw = [Math.sin(h), -Math.cos(h)], sd = [-fw[1], fw[0]], hv = HV[st.heading], b = box[st.no];
+  const h = sp.headingDeg * Math.PI / 180, fw = [Math.sin(h), -Math.cos(h)], sd = [-fw[1], fw[0]], hv = ngoStandFwd(st), EP = ngoStandEraPoly(st);
   for (const [code, env] of Object.entries(NGO_AC_CODES)) {
     if (RANK[code] > RANK[st.maxCode]) continue;
     const c = GEO.ngoAircraftCenterXYZ(sp, env.len);
@@ -68,9 +74,9 @@ else for (const sp of g.spotsXYZ) {
     let out = false;
     for (let a = 0; a <= env.len && !out; a += 2) for (const s of [-env.span / 2, 0, env.span / 2]) {
       const [x, z] = back({ x: c.x + fw[0] * (env.len / 2 - a) + sd[0] * s, z: c.z + fw[1] * (env.len / 2 - a) + sd[1] * s });
-      if (x < b.x1 - 0.5 || x > b.x2 + 0.5 || z < b.z1 - 0.5 || z > b.z2 + 0.5) { out = true; break; }
+      if (!inPoly([x, z], EP, 0.5)) { out = true; break; }
     }
-    if (out) errs.push(`spot ${sp.id} code ${code}: aircraft envelope leaves stand ${st.no}'s ERA box`);
+    if (out) errs.push(`spot ${sp.id} code ${code}: aircraft envelope leaves stand ${st.no}'s ERA rectangle${st.fan ? ' (fan stand: park along ngoStandFwd ≈45°)' : ''}`);
   }
 }
 const ta = readText('src/three3d/TurnaroundScene3D.js') || '', as = readText('src/three3d/AirportScene3D.js') || '';

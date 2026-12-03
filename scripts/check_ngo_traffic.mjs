@@ -14,7 +14,7 @@
 //   • nothing slides sideways: moving agents travel within 25° of their yaw (or yaw + 180° when reversing / pushback)
 //   • turnaround order on every stand that receives an arrival: service vehicles start ≥ 30 s after the aircraft parks,
 //     the pushback tug is the last to arrive, and every other service vehicle has left before the pushback starts
-import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, ngoStand, ngoStandEraBox, ngoSegBox } from '../src/data/ngoLayout.js';
+import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, ngoStand, ngoStandEraBox, ngoStandFwd, ngoSegBox } from '../src/data/ngoLayout.js';
 import { NGO_DOLLY_POOLS, NGO_RAPID_EXITS, NGO_CROSSOVERS, distToSeg } from '../src/data/ngoOpsLayout.js';
 import { createNgoTraffic } from '../src/sim/ngoTraffic.js';
 // runtime shim: Node ≥ 20 or Apple JavaScriptCore (jsc -m), so scripts/check_all.sh works on a Mac without node
@@ -32,16 +32,17 @@ const onAircraftPavement = (x, z) => pave.some(b => inBox(x, z, b, 1)) || LEADIN
 // aircraft taxi ON the yellow centre line (not keep-left like cars): every centre line an aircraft may follow
 // T11 round 2 (Antigravity's question, PR #27): every stand's LEAD-IN — from the stand checkpoint straight back (−heading)
 // to the first taxilane / taxiway centre line it meets — is aircraft pavement and a centre line to follow.
-const HVEC = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
+// lead-in = ray from the stop position straight back along −ngoStandFwd(st) (T13: ≈45° for the fan stands #8, #18)
+// to the first taxilane / taxiway centre line it meets
 const twyCl = NGO_TAXIWAYS.filter(t => t.kind !== 'runway');
 const LEADIN = NGO_STANDS.map(st => {
-  const [hx, hz] = HVEC[st.heading]; let best = null;
+  const [fx, fz] = ngoStandFwd(st), ox = st.x, oz = st.z, dx = -fx, dz = -fz; let best = null;
   for (const t of twyCl) {
-    const [[ax, az], [bx, bz]] = t.cl;
-    if (hx === 0 && az === bz && st.x >= Math.min(ax, bx) - 1 && st.x <= Math.max(ax, bx) + 1) { const d = (az - st.z) * -hz; if (d > 0 && (!best || d < best.d)) best = { d, end: [st.x, az] }; }
-    if (hz === 0 && ax === bx && st.z >= Math.min(az, bz) - 1 && st.z <= Math.max(az, bz) + 1) { const d = (ax - st.x) * -hx; if (d > 0 && (!best || d < best.d)) best = { d, end: [ax, st.z] }; }
+    const [[ax, az], [bx, bz]] = t.cl, ex = bx - ax, ez = bz - az, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
+    const d = ((ax - ox) * ez - (az - oz) * ex) / den, u = ((ax - ox) * dz - (az - oz) * dx) / den;
+    if (d > 0 && u >= -0.01 && u <= 1.01 && (!best || d < best.d)) best = { d, end: [ox + dx * d, oz + dz * d] };
   }
-  return best && best.d < 260 ? { no: st.no, a: [st.x + hx * NGO_FRAME.noseAheadOfCheckpoint, st.z + hz * NGO_FRAME.noseAheadOfCheckpoint], b: best.end } : null;
+  return best && best.d < 260 ? { no: st.no, a: [st.x + fx * NGO_FRAME.noseAheadOfCheckpoint, st.z + fz * NGO_FRAME.noseAheadOfCheckpoint], b: best.end } : null;
 }).filter(Boolean);
 const CL = [...twyCl.map(t => ({ a: t.cl[0], b: t.cl[1] })), ...NGO_RAPID_EXITS, ...NGO_CROSSOVERS, ...LEADIN].map(e => ({ a: e.a, b: e.b }));
 // painted junction fillets: within 45 m of a point where two centre lines meet, a curve may cut the corner (≤ 13 m off either line)
@@ -89,6 +90,7 @@ function lifeStep(t, A) {
     if (a.kind === 'aircraft') {
       const stopped = a.speed < 0.3 && (a.state === 'taxi' || a.state === 'hold');
       if (stopped) { const t0 = L.stopT.get(a.id) ?? t; L.stopT.set(a.id, t0); if (t - t0 > 360) bad('dead' + a.id, `aircraft ${a.id} stopped in ${a.state} for > 6 min (deadlock)`); } else L.stopT.delete(a.id);
+      if (a.state === 'parked' && a.stand) { const st = ngoStand(a.stand); if (st) { const [fx, fz] = ngoStandFwd(st); if (angDiff(a.yaw, Math.atan2(fz, fx)) > 5 * Math.PI / 180) bad('pyaw' + a.stand, `aircraft parked on stand ${a.stand}${st.fan ? ' (fan ≈45°)' : ''} with yaw ${(a.yaw * 57.3).toFixed(0)}° ≠ stand ${(Math.atan2(fz, fx) * 57.3).toFixed(0)}°`); } }
       if (a.state === 'parked' && a.stand && sq.includes('landing') && !L.parkT.has(a.id)) { L.parkT.set(a.id, { t, stand: a.stand }); L.arrived.add(a.stand); }
       if (a.state === 'pushback' && a.stand && p && p.state !== 'pushback') { const arr = L.pushT.get(a.stand) || []; arr.push(t); L.pushT.set(a.stand, arr); }   // every pushback, per stand (stands are reused)
     } else {

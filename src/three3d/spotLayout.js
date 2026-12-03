@@ -1,6 +1,6 @@
 // Pure shared ERA / ESA / Standby GSE layout geometry (zero Three.js / DOM dependencies)
 // Imported by AirportScene3D.js, TurnaroundScene3D.js, and scripts/check_era_standby.mjs (T08 H3 / M4 + T09 B2–B4).
-import { NGO_STANDS, NGO_FRAME, NGO_AC_CODES, ngoStand, ngoStandEraBox } from '../data/ngoLayout.js';
+import { NGO_STANDS, NGO_FRAME, NGO_AC_CODES, ngoStand, ngoStandFwd, ngoStandEraBox } from '../data/ngoLayout.js';
 import { NGO_DOLLY_POOLS } from '../data/ngoOpsLayout.js';
 
 export function spotHeadingYaw(heading = '+z') {
@@ -10,9 +10,16 @@ export function spotHeadingYaw(heading = '+z') {
   return 0; // '+z'
 }
 
-// Single transform from stand-local frame (nose = +z, port = +x, starboard = -x) to world (x, z) (T09 B2)
+// T13 F1: Stand yaw in spotLocalToWorld / Three.js convention (local +z -> ngoStandFwd = (fx, fz))
+export function ngoStandYaw(st) {
+  if (!st) return 0;
+  const [fx, fz] = ngoStandFwd(st);
+  return Math.atan2(fx, fz);
+}
+
+// Single transform from stand-local frame (nose = +z, port = +x, starboard = -x) to world (x, z) (T09 B2 + T13 F1)
 export function spotLocalToWorld(sp, lx, lz) {
-  const rotY = spotHeadingYaw(sp && sp.heading);
+  const rotY = (sp && typeof sp.yaw === 'number') ? sp.yaw : spotHeadingYaw(sp && sp.heading);
   const c = Math.cos(rotY);
   const s = Math.sin(rotY);
   return [sp.cx + lx * c + lz * s, sp.cz - lx * s + lz * c];
@@ -44,10 +51,10 @@ export function computeWingHuggingEraPolyline(halfL = 31.4, halfSpan = 30.0, fus
   ];
 }
 
-// T10 R8: Scene-frame [x, z] center of a parked aircraft on NGO stand `st` so nose = checkpoint + noseAheadOfCheckpoint (6 m)
+// T10 R8 + T13 F1: Scene-frame [x, z] center of a parked aircraft on NGO stand `st` along ngoStandFwd
 export function ngoParkedAircraftCenter(st, lengthM) {
   const shift = NGO_FRAME.noseAheadOfCheckpoint - lengthM * 0.5;
-  return spotLocalToWorld({ cx: st.x, cz: st.z, heading: st.heading }, 0, shift);
+  return spotLocalToWorld({ cx: st.x, cz: st.z, yaw: ngoStandYaw(st) }, 0, shift);
 }
 
 // World-space ERA polygon for any interactive spot — T10 R9: identical to ngoStandMarkings(stand).era (one paint for every stand)
@@ -81,7 +88,7 @@ export function isInsideEra(x, z, spot) {
 // Every stand (including interactive 6 / 7 / 14) uses ONE unified rule derived strictly from NGO_STANDS.
 export function ngoStandMarkings(st) {
   const isMarsSec = Boolean(st.mars && /[A-Z]$/.test(st.no));
-  const toW = (lx, lz) => spotLocalToWorld({ cx: st.x, cz: st.z, heading: st.heading }, lx, lz);
+  const toW = (lx, lz) => spotLocalToWorld({ cx: st.x, cz: st.z, yaw: ngoStandYaw(st) }, lx, lz);
   const codeSpec = NGO_AC_CODES[st.maxCode] || NGO_AC_CODES.C;
 
   if (isMarsSec) {
@@ -94,21 +101,20 @@ export function ngoStandMarkings(st) {
     };
   }
 
-  const box = ngoStandEraBox(st);
   const leadBack = codeSpec.len + 18;
   const halfSpan = codeSpec.span * 0.5;
+  const maxLocalX = halfSpan + NGO_FRAME.eraMargin;
   const halfL = Math.max(6, (codeSpec.len - 6) * 0.5);
   const noseLocalZ = NGO_FRAME.noseAheadOfCheckpoint + NGO_FRAME.eraMargin;
   const tailLocalZ = NGO_FRAME.noseAheadOfCheckpoint - codeSpec.len - NGO_FRAME.eraMargin;
   const centerLocalZ = (noseLocalZ + tailLocalZ) * 0.5;
   const fuseR = halfSpan > 22 ? 2.6 : (halfSpan > 14 ? 1.9 : 1.2);
   const rawLocal = computeWingHuggingEraPolyline(halfL, halfSpan, fuseR, tailLocalZ - centerLocalZ);
+  // T13 F1: Clamp ERA strictly in stand-local coordinates BEFORE rotating to world (exact for fan stands #8/#18!)
   const era = rawLocal.map(([lx, lz]) => {
-    const [wx, wz] = toW(lx, centerLocalZ + lz);
-    return [
-      Math.max(box.x1, Math.min(box.x2, wx)),
-      Math.max(box.z1, Math.min(box.z2, wz))
-    ];
+    const clX = Math.max(-maxLocalX, Math.min(maxLocalX, lx));
+    const clZ = Math.max(tailLocalZ, Math.min(noseLocalZ, centerLocalZ + lz));
+    return toW(clX, clZ);
   });
   return {
     no: st.no,
