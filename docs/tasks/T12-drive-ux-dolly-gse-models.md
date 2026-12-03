@@ -85,11 +85,23 @@ Kích thước tham khảo (dài × rộng × cao, m; ±10 %):
 - Cầu ống lồng (PBB) Spot 14 đang cập vào thân B787-8 ở điểm cố định `tâm máy bay + 12,5 m`, tức khoảng **10 m sau cửa L1**.
 - Sửa: tính điểm cập từ `attachPoints.doorL1` của máy bay, giống Spot 7 (`_computeSpot7Layout`), để cabin cầu ống lồng chạm đúng cửa L1.
 
-## 3. Hiệu năng / WebGL
+## 3. Hiệu năng / WebGL (bắt buộc — iPhone)
 
+- **Hiện trạng (Claude đo trên main sau T11):** góc nhìn mặc định của Sân bay 3D có khoảng **5.400–6.100 draw calls** mỗi khung hình. Bản trước T11 cũng vậy, nên đây là gánh nặng cũ chứ không phải do T11. Với iPhone, con số này quá cao.
+- **Mục tiêu:** đo bằng HUD `?diag=1` ở 3 camera preset (Toàn cảnh, Tháp, Spot 7) sau 30 s chạy, **mỗi preset ≤ 1.500 draw calls**.
+- **Cách làm gợi ý:**
+  - gộp geometry tĩnh theo vật liệu (`BufferGeometryUtils.mergeGeometries`): vạch sơn, biển số stand, đèn, cọc tiêu, nhà;
+  - `InstancedMesh` cho vật lặp lại: dolly, đèn tim đường, cột đèn, biển, máy bay đỗ cùng loại;
+  - shadow chỉ cho vật gần camera (< 300 m) và máy bay; vật xa `castShadow = false`;
+  - LOD / ẩn chi tiết nhỏ (người, cọc tiêu, xe GSE) khi camera cách xa hơn 600 m.
 - Không thêm texture atlas 2048² mới. T09 đã có 1 cái và nghi gây mất context trên iPhone.
-- Đo `__a3dDiag()` trên iPhone trước / sau (`fps`, `contextLostCount`, draw calls), ghi vào PR.
 - Bãi dolly ở xa (> 400 m) dùng 1 `InstancedMesh` duy nhất.
+- **Báo cáo:**
+  - bảng draw calls / tam giác của 3 preset, trước và sau, lấy từ HUD;
+  - Lâm đo `fps` / `contextLost` trên iPhone sau khi merge.
+
+  Claude sẽ tự đo lại bằng trình duyệt headless khi review.
+- Thứ tự bước trong `check_all.sh`: `check_gse_models.mjs` là **`[13/13]`** (12 bước hiện có giữ nguyên).
 
 ## 4. Phạm vi file
 
