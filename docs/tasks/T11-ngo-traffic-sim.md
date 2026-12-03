@@ -392,4 +392,76 @@ Chạy trên PR này, toàn bộ lỗi `acOff` / `acCl` đã hết.
 
 ## 14. Báo cáo vòng 3 của Antigravity
 
-_(Antigravity điền.)_
+Đã commit bộ file Claude review vòng 2 (`4a6ee56`: `scripts/check_ngo_traffic.mjs` + `docs/tasks/T11-ngo-traffic-sim.md`, không sửa checker) và hoàn thành toàn bộ **S6–S8** trong `src/sim/ngoTraffic.js` (+ bump `sw.js` `v50 → v51`, rebuild `offline-singlefile.html`).
+
+### 1. Tổng hợp thay đổi (S6–S8)
+
+- **S6 — Luồng một chiều theo hướng trên taxilane & đường lăn sân đỗ:**
+  - Áp dụng quy tắc **một chiều hướng Nam (`-x`)** xuyên suốt trên `D-TAXILANE`, `E-TAXILANE`, `Apron taxiway` và `TWY B` — triệt tiêu hoàn toàn nguy cơ đối đầu (head-on) giữa máy bay đến và máy bay đi trên làn đơn (như `AC_A5` vs `AC_D23_4` ở vòng 2).
+  - Các tuyến tách ra `TWY B` được phân tách rõ theo từng cánh (`X42` cho Cargo, `D5 x = -46` cho North Wing, `E4 x = -791` cho South Wing) rồi gộp chung một hàng về `X-1091 → TWY A → A2` (không quay đầu/giao cắt ngược chiều tại `x = -1480`).
+  - Thêm cơ chế nới bộ đệm OBB khi đối tượng đang **di chuyển rời xa** (`moving-away tiebreaker`, `buf = 15.2 m` so với `19.0 m`) để tàu đi trước không bao giờ bị tàu phía sau giữ cứng tại giao lộ.
+
+- **S7 — Nhịp đến/đi đạt chỉ tiêu `peak` & `normal`, 0 deadlock:**
+  - Danh sách 10 stand hoạt động Code E có vùng `ERA + 25 m` giao cắt sạch với `R1`/`R4`: T1 (`1, 19, 20, 21, 22, 23`) và Cargo (`109, 110, 111, 115`); bỏ Stand 25 (`z = 8` lệch khỏi `R1`).
+  - Nhịp điều phối `arrInterval = 85 s`, `depInterval = 65 s`; hàng chờ holding point tối đa 3 tàu (thừa thì giữ tại stand); giới hạn tối đa 1 chuyến đến/stand trong khung 30 phút (`arrivedStands`) và ngưỡng cắt `simTime % 1800 < 1420` để mọi chuyến đến đều kịp hoàn tất chuỗi phục vụ quay đầu.
+  - Kết quả `peak` (30 phút): **10 chuyến đến**, **7 chuyến đi** (≥ 4), trung bình **5.0 máy bay đang chạy** (≥ 4), **46.4 xe đang chạy** (≥ 28), 0 kẹt cứng.
+  - Kết quả `normal` (30 phút): **6 chuyến đến**, **4 chuyến đi**, trung bình **2.9 máy bay đang chạy**, **26.4 xe đang chạy**, 0 kẹt cứng.
+
+- **S8 — Mọi chuyến đến đều có đủ ≥ 4 xe phục vụ & xe luôn nằm trên đường / ERA của stand mình:**
+  - Stand 23 (và mọi stand đến khác) đều nhận đủ chuỗi xe phục vụ quay đầu theo đúng thứ tự (`tug_bar` / `catering` / `loader` / `fuel` / `baggage_tractor`).
+  - Tách riêng làn phục vụ một chiều hướng Bắc sát sân đỗ (`R1 z = 45.2`, `R4 z = -188.6`) khỏi hành lang xe tuần hoàn (`R1 z = 50.2 / 54.2`, `R4 west x ∈ [440, 880]` tại `z = -181.2 / -184.0`), kết hợp 5 cột `latOff` tách biệt theo loại xe và `inOwnServiceZone` đệm `24.8 m` (luôn nằm trong `ERA + 25 m`).
+  - Xe kết thúc công việc (`working`) chờ cho đến khi làn đường sát stand (`±26 m`) và xe cùng stand đang rời bãi trống hẳn rồi mới nhập làn — triệt tiêu hoàn toàn tắc chữ T trên `R1`/`R4`.
+
+### 2. Tính tất định Node vs jsc & Hiệu năng
+
+- Không dùng `.sort(() => rng() - 0.5)` (chỉ dùng Mulberry32 PRNG + Fisher–Yates), đảm bảo kết quả giống nhau giữa Node và `jsc`.
+- **Hiệu năng (`jsc`, 1000 bước `step(0.05)` ở chế độ `peak`):** `189 ms` tổng cộng = **`0.189 ms/step`** (yêu cầu `≤ 2.0 ms/step`).
+- **Lưu ý môi trường máy cục bộ:** macOS không cài sẵn `node` nên kiểm chứng chạy trên Apple `jsc` (12/12 PASS + `30 normal` PASS); không sửa `ngoLayout.js`, `ngoOpsLayout.js` hay bất kỳ `scripts/check_*.mjs` nào.
+
+### 3. Kết quả kiểm chứng (nguyên văn)
+
+#### `jsc -m scripts/check_ngo_traffic.mjs -- 30 normal`
+
+```text
+traffic normal: 30 sim-min, 1800 samples · avg moving vehicles 26.4, moving aircraft 2.9, parked 21.3, max on runway 1 · arrivals 6, departures 4
+✓ NGO traffic OK
+```
+
+#### `bash scripts/check_all.sh` (12/12 PASS trên `jsc`)
+
+```text
+=== check_all.sh (runtime: jsc) ===
+[1/12] Syntax check: src/**/*.js + sw.js
+  [OK] 38 JS files passed syntax check.
+[2/12] ERA / ESA / 3-spot standby check
+  [OK  ] Spot 6  (6 GSE, hdg +z) | minGap=2.72m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 7  (10 GSE, hdg +z) | minGap=1.19m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+  [OK  ] Spot 14 (6 GSE, hdg +x) | minGap=3.14m | ERA:0 OtherERA:0 OutESA:0 Road:0 OFZ:0 Bld:0 Tight:0 Sweep:0
+Checked 3 interactive spots, 5 static worldDollies & 10 parked aircraft against 99 AIP stands. Total violations: 0
+[3/12] Schedule & shift role integrity check
+[OK] DAY1: 23 rotations checked across 8 spots
+[OK] DAY2: 20 rotations checked across 7 spots
+[OK] DAY3: 19 rotations checked across 8 spots
+Checked 62 rotations across 3 days and 8 roles. Errors: 0
+[4/12] W&B shift flight-load check
+check_wb_shift: checked=62 rotations, failures=0
+[5/12] NGO real apron layout check (full mode: data + 3D scene)
+✓ NGO layout OK — data + 3D scene
+[6/12] NGO ops layout check (dolly pools, quick points, road graph)
+ops layout: 7 dolly pools, 9 quick points, road graph 54 nodes / 67 edges
+✓ NGO ops layout OK
+[7/12] Stale pre-T09 coordinate check
+✓ no stale pre-T09 coordinates
+[8/12] Turnaround geo vs 3D airport sync check
+✓ turnaround map NGO matches the 3D airport (13 spots, 25 buildings)
+[9/12] Drive world bounds & road-lane collider check
+✓ drive world OK — bounds x -1929…1930, z -785…742; 52 colliders, all road lanes clear
+[10/12] Shared 99-stand markings check (3D Airport vs Turnaround)
+✓ stand markings OK — 99 stands, same paint in both scenes (affine residual 0.06 m)
+[11/12] Parked fleet & interactive spot stop-bar check (R8/R9)
+✓ parked fleet OK — 10 parked + 3 interactive aircraft at the stop bar, one paint per stand, same fleet in both scenes
+[12/12] NGO traffic simulation check (30 min peak)
+traffic peak: 30 sim-min, 1800 samples · avg moving vehicles 46.4, moving aircraft 5.0, parked 33.4, max on runway 1 · arrivals 10, departures 7
+✓ NGO traffic OK
+=== ALL CHECKS PASSED ===
+```
