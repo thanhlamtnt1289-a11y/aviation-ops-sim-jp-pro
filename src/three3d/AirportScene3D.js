@@ -84,6 +84,76 @@ function buildMergedQuadsMesh(quads, mat, renderOrder = 4, receiveShadow = false
   return mesh;
 }
 
+// T12 Section 3 — Zero-dependency static geometry merger by material (slashes thousands of static draw calls -> ~20!)
+function mergeStaticGroupByMaterial(root, { castShadow = false, receiveShadow = true, skipSet = null } = {}) {
+  root.updateMatrixWorld(true);
+  const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const buckets = new Map(); // material -> { mat, geos: [{ pos, nrm, uv }] }
+  const toRemove = [];
+
+  root.traverse(obj => {
+    if (obj === root || !obj.isMesh || obj.isInstancedMesh || obj.isSkinnedMesh) return;
+    if (skipSet && skipSet.has(obj)) return;
+    if (Array.isArray(obj.material)) return; // keep multi-material (e.g. treaded tyres) as-is or handle separately
+    const srcGeo = obj.geometry;
+    if (!srcGeo || !srcGeo.attributes || !srcGeo.attributes.position) return;
+    const mat = obj.material;
+    if (!mat) return;
+
+    const geo = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+    const relMat = new THREE.Matrix4().multiplyMatrices(invRoot, obj.matrixWorld);
+    geo.applyMatrix4(relMat);
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    const posAttr = geo.attributes.position;
+    const nrmAttr = geo.attributes.normal;
+    const uvAttr = geo.attributes.uv;
+    const vCount = posAttr.count;
+    const uvArr = uvAttr ? uvAttr.array : new Float32Array(vCount * 2);
+
+    let bucket = buckets.get(mat);
+    if (!bucket) {
+      bucket = { mat, chunks: [], totalVerts: 0, renderOrder: obj.renderOrder || 0, castShadow: castShadow && obj.castShadow };
+      buckets.set(mat, bucket);
+    }
+    bucket.chunks.push({ pos: posAttr.array, nrm: nrmAttr.array, uv: uvArr, count: vCount });
+    bucket.totalVerts += vCount;
+    if (castShadow && obj.castShadow) bucket.castShadow = true;
+    toRemove.push(obj);
+    geo.dispose();
+  });
+
+  if (!toRemove.length) return 0;
+  for (const m of toRemove) {
+    if (m.parent) m.parent.remove(m);
+  }
+  let created = 0;
+  for (const bucket of buckets.values()) {
+    const N = bucket.totalVerts;
+    const pos = new Float32Array(N * 3);
+    const nrm = new Float32Array(N * 3);
+    const uv = new Float32Array(N * 2);
+    let offset = 0;
+    for (const ch of bucket.chunks) {
+      pos.set(ch.pos, offset * 3);
+      nrm.set(ch.nrm, offset * 3);
+      uv.set(ch.uv, offset * 2);
+      offset += ch.count;
+    }
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    mergedGeo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    mergedGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    mergedGeo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(mergedGeo, bucket.mat);
+    mesh.castShadow = bucket.castShadow;
+    mesh.receiveShadow = receiveShadow;
+    mesh.renderOrder = bucket.renderOrder;
+    root.add(mesh);
+    created++;
+  }
+  return toRemove.length - created;
+}
+
 // 10x10 Stand Number Texture Atlas (all 99 NGO stands in ONE single draw call, zero word-wrapping!)
 function makeStandNumberAtlasTexture(stands) {
   const c = document.createElement('canvas');
@@ -566,11 +636,18 @@ export class AirportScene3D {
     this.ilsLamps = [];
 
     const ap = A3D_AIRPORTS[airportId] || A3D_AIRPORTS.NGO;
+    const boxMatCache = new Map();
     const addBox = (w, h, d, col, x, y, z, matExtra = {}) => {
-      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.65, metalness: 0.12, ...matExtra });
+      const mKey = `${col}_${matExtra.roughness ?? 0.65}_${matExtra.metalness ?? 0.12}_${matExtra.transparent ? 1 : 0}_${matExtra.opacity ?? 1}_${matExtra.map ? matExtra.map.uuid : ''}`;
+      let mat = boxMatCache.get(mKey);
+      if (!mat) {
+        mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.65, metalness: 0.12, ...matExtra });
+        boxMatCache.set(mKey, mat);
+      }
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
-      m.castShadow = h > 0.6;
+      // T12 Section 3: Only nearby static structures (< 300 m from Spot 7) cast shadows!
+      m.castShadow = h > 0.6 && Math.hypot(x - (-10), z - 10) < 300;
       m.receiveShadow = true;
       this.staticGroup.add(m);
       return m;
@@ -1279,6 +1356,10 @@ export class AirportScene3D {
     addBox(190, 18, 125, 0xcbd5e1, -30, 9.0, 395);
     addBox(420, 16, 185, 0xdbe4ef, -850, 8.0, 480);
     addBox(428, 2.2, 192, 0x334155, -850, 17.1, 480);
+
+    // T12 Section 3: Merge static airport meshes by material (keeps ILS lamps & night-lit glass separate)
+    const skipStatic = new Set([...(this.ilsLamps || []), ...(this.glassMeshes || []), this.skyMesh]);
+    mergeStaticGroupByMaterial(this.staticGroup, { castShadow: false, receiveShadow: true, skipSet: skipStatic });
   }
 
   initDynamicActors() {
@@ -1302,16 +1383,24 @@ export class AirportScene3D {
     this.spot6Pbb = this.createPbbMesh(st6.x + 24, s6x + 2.1, s6z + 11.5, 3.6);
     this.dynamicGroup.add(this.spot6Pbb);
 
-    // Spot 14 PBB: extends from Centre Pier South Face rotunda (-264.2, -322.2) to Port L1 door of B788 (heading +x → port = -z)
+    // T12 P: Spot 14 PBB computed directly from B788 attachPoints.doorL1 (same formula as Spot 7!)
+    const spec14 = AIRCRAFT_3D_SPECS.B788;
+    const ap14 = spec14.attachPoints;
+    const doorL1X = s14x + ap14.doorL1.z;
+    const doorL1Z = s14z - (spec14.fuseRadius + 0.25); // heading '+x' -> port (+X local) = -Z world
+    const doorL1Y = ap14.doorL1.y;
     const pbb14 = new THREE.Group();
-    const p14Start = new THREE.Vector3(st14.x + 22.0, 4.4, st14.z - 12.0);
-    const p14End = new THREE.Vector3(s14x + 12.5, 4.4, s14z - 2.6);
+    const p14Start = new THREE.Vector3(st14.x + 22.0, doorL1Y, st14.z - 12.0);
+    const p14End = new THREE.Vector3(doorL1X, doorL1Y, doorL1Z);
     const p14Len = p14Start.distanceTo(p14End);
     const p14Tun = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.1, p14Len), new THREE.MeshStandardMaterial({ color: 0xeef2f7, roughness: 0.42 }));
     p14Tun.position.copy(p14Start).lerp(p14End, 0.5);
     p14Tun.lookAt(p14End);
     p14Tun.castShadow = true;
-    pbb14.add(p14Tun);
+    const p14Cab = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.2, 1.4), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 }));
+    p14Cab.position.copy(p14End);
+    p14Cab.lookAt(p14Start);
+    pbb14.add(p14Tun, p14Cab);
     this.spot14Pbb1 = pbb14;
     this.spot14Pbb2 = new THREE.Group();
     this.dynamicGroup.add(this.spot14Pbb1, this.spot14Pbb2);
@@ -1336,6 +1425,9 @@ export class AirportScene3D {
         const [px, pz] = ngoParkedAircraftCenter(st, acSpec.lengthM);
         ac.position.set(px, 0, pz);
         ac.rotation.y = spotHeadingYaw(st.heading);
+        // T12 Section 3: Distant parked aircraft (> 300 m from Spot 7) disable shadow casting & merge static parts
+        const near7 = Math.hypot(px - (-10), pz - 10) < 300;
+        ac.traverse(o => { if (o.isMesh) o.castShadow = near7; });
         this.parkedFleetGroup.add(ac);
       });
     }
@@ -1527,63 +1619,40 @@ export class AirportScene3D {
     });
     this.towedCarts = this.towedCartPools.ake;
 
-    // Interactive World Dolly Staging Groups (parked in GSE/Cargo bays — TT can drive up & Couple/Uncouple!)
+    // T12 D1 + Section 3: InstancedMesh World Dolly Pool renderer (all 150 pool dollies = 4 draw calls near, 1 draw call > 400 m!)
     this.worldDollyMeshes = {};
     const dollyStageGrp = new THREE.Group();
     this.dynamicGroup.add(dollyStageGrp);
     this.worldDollyGroup = dollyStageGrp;
+    const MAX_POOL_INST = 200;
+    const dDeckGeo = new THREE.BoxGeometry(1, 0.16, 1);
+    const dRailGeo = new THREE.BoxGeometry(1, 0.14, 1);
+    const dBarGeo  = new THREE.BoxGeometry(0.10, 0.08, 1.45);
+    const dUldGeo  = new THREE.BoxGeometry(1, 1.45, 1);
+    const dFarGeo  = new THREE.BoxGeometry(1, 0.72, 1);
+    this._poolDeckInst = new THREE.InstancedMesh(dDeckGeo, new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.4 }), MAX_POOL_INST);
+    this._poolRailInst = new THREE.InstancedMesh(dRailGeo, new THREE.MeshStandardMaterial({ color: 0xf5b301, roughness: 0.45, metalness: 0.2 }), MAX_POOL_INST);
+    this._poolBarInst  = new THREE.InstancedMesh(dBarGeo,  new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.4 }), MAX_POOL_INST);
+    this._poolUldInst  = new THREE.InstancedMesh(dUldGeo,  new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4, metalness: 0.35 }), MAX_POOL_INST);
+    // Single InstancedMesh proxy for distant dolly pools (> 400 m from camera — T12 Section 3!)
+    this._poolFarInst  = new THREE.InstancedMesh(dFarGeo,  new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, metalness: 0.3 }), MAX_POOL_INST);
+    [this._poolDeckInst, this._poolRailInst, this._poolBarInst, this._poolUldInst, this._poolFarInst].forEach(im => {
+      im.count = 0;
+      im.frustumCulled = false;
+      im.castShadow = false;
+      im.receiveShadow = true;
+      dollyStageGrp.add(im);
+    });
+    this._poolDummy = new THREE.Object3D();
+    this._poolHitchRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.6, 2.2, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    this._poolHitchRing.visible = false;
+    dollyStageGrp.add(this._poolHitchRing);
 
-    const semi = new THREE.Group();
-    const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(2.35, 0.34, 6.2),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.45 })
-    );
-    chassis.position.set(0, 0.62, 0);
-    chassis.castShadow = true;
-    semi.add(chassis);
-    [-1.16, 1.16].forEach(rx => {
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(0.1, 0.32, 6.1),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
-      );
-      rail.position.set(rx, 0.92, 0);
-      semi.add(rail);
-    });
-    [-1.4, 1.4].forEach(uz => {
-      const uld = new THREE.Mesh(
-        new THREE.BoxGeometry(2.05, 1.65, 2.45),
-        new THREE.MeshStandardMaterial({ color: 0xdbe4ef, roughness: 0.32, metalness: 0.52 })
-      );
-      uld.position.set(0, 1.62, uz);
-      uld.castShadow = true;
-      semi.add(uld);
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(2.09, 0.24, 2.47),
-        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 })
-      );
-      stripe.position.set(0, 1.85, uz);
-      semi.add(stripe);
-    });
-    const tongue = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.16, 1.7),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
-    );
-    tongue.position.set(0, 0.56, 3.65);
-    semi.add(tongue);
-    const wMat = new THREE.MeshStandardMaterial({ color: 0x16191f, roughness: 0.9 });
-    [-2.3, -1.25].forEach(wz => {
-      [-1.12, 1.12].forEach(wx => {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12), wMat);
-        w.rotation.z = Math.PI / 2;
-        w.position.set(wx, 0.42, wz);
-        semi.add(w);
-      });
-    });
-    [-0.95, 0.95].forEach(lx => {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-      lamp.position.set(lx, 0.72, -3.14);
-      semi.add(lamp);
-    });
+    // T12 M: Real articulated cargo semi-truck model from gseLibrary3D (<= 3.8 m height, replaces crude box!)
+    const semi = buildGse('semi');
     semi.visible = false;
     this.longSemiTrailer = semi;
     this.dynamicGroup.add(semi);
@@ -1868,6 +1937,15 @@ export class AirportScene3D {
       train.rotation.y = -Math.PI / 2;
       grp.add(train);
     }
+    // T12 Section 3: Flatten multi-material tyres & merge entire Cargo District by material (~4,000 meshes -> ~18 draw calls!)
+    grp.traverse(o => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        if (Array.isArray(o.material) && o.material.length) o.material = o.material[0];
+      }
+    });
+    mergeStaticGroupByMaterial(grp, { castShadow: false, receiveShadow: true });
+    this.cargoDistrictGroup = grp;
   }
 
   createPbbMesh(rotX, doorX, doorZ, doorH) {
@@ -2785,52 +2863,93 @@ export class AirportScene3D {
         });
       });
 
-      // Render Parked Interactive World Dollies on Apron / GSE Bays
+      // T12 D1 + Section 3: Render Parked Pool Dollies via InstancedMesh (4 draw calls near, 1 InstancedMesh > 400 m!)
       if (this.worldDollyGroup && Array.isArray(state.worldDollies)) {
         this.worldDollyGroup.visible = true;
-        const activeIds = new Set();
-        state.worldDollies.forEach(wd => {
-          if (wd.coupled) return;
-          activeIds.add(wd.id);
-          let grp = this.worldDollyMeshes[wd.id];
-          if (!grp) {
-            grp = new THREE.Group();
-            if (wd.type === 'semi') {
-              const sClone = this.longSemiTrailer.clone();
-              sClone.visible = true;
-              grp.add(sClone);
-            } else {
-              const ds = DOLLY_TYPES[wd.type] || DOLLY_TYPES.ake;
-              const pitch = (ds.pivotZ || 1.2) + (ds.drawbarLen || 0.95) + (ds.axleToRear || 1.32);
-              for (let ui = 0; ui < wd.count; ui++) {
-                const uMesh = createDollyUnit3D(wd.type, ui);
-                uMesh.position.set(0, 0, -ui * pitch);
-                grp.add(uMesh);
+        const camP = this.camera ? this.camera.position : { x: 0, z: 0 };
+        const dm = this._poolDummy;
+        let nNear = 0, nUld = 0, nFar = 0;
+        let ringShown = false;
+        const MAX_POOL_INST = 200;
+
+        for (let wi = 0; wi < state.worldDollies.length; wi++) {
+          const wd = state.worldDollies[wi];
+          if (wd.coupled) continue;
+          const isPmc = wd.type === 'pmc';
+          const dw = isPmc ? 2.6 : 1.7;
+          const dl = isPmc ? 2.1 : 1.7;
+          const pitch = isPmc ? 3.9 : 3.5;
+          const rotY = Math.PI / 2 - wd.heading;
+          const fx = Math.cos(wd.heading), fz = Math.sin(wd.heading);
+          const distCam = Math.hypot(wd.x - camP.x, wd.z - camP.z);
+          const isFar = distCam > 400;
+
+          for (let ui = 0; ui < (wd.count || 1); ui++) {
+            const ux = wd.x - fx * ui * pitch;
+            const uz = wd.z - fz * ui * pitch;
+            if (isFar) {
+              if (nFar < MAX_POOL_INST) {
+                dm.position.set(ux, 0.36, uz);
+                dm.rotation.set(0, rotY, 0);
+                dm.scale.set(dw, 1, dl + 0.8);
+                dm.updateMatrix();
+                this._poolFarInst.setMatrixAt(nFar++, dm.matrix);
+              }
+            } else if (nNear < MAX_POOL_INST) {
+              dm.position.set(ux, 0.36, uz);
+              dm.rotation.set(0, rotY, 0);
+              dm.scale.set(dw, 1, dl);
+              dm.updateMatrix();
+              this._poolDeckInst.setMatrixAt(nNear, dm.matrix);
+
+              dm.position.set(ux, 0.48, uz);
+              dm.scale.set(dw + 0.04, 1, dl + 0.04);
+              dm.updateMatrix();
+              this._poolRailInst.setMatrixAt(nNear, dm.matrix);
+
+              dm.position.set(ux + fx * (dl * 0.5 + 0.72), 0.34, uz + fz * (dl * 0.5 + 0.72));
+              dm.scale.set(1, 1, 1);
+              dm.updateMatrix();
+              this._poolBarInst.setMatrixAt(nNear, dm.matrix);
+              nNear++;
+
+              if (wd.loaded && nUld < MAX_POOL_INST) {
+                dm.position.set(ux, 1.24, uz);
+                dm.scale.set(dw - 0.16, 1, dl - 0.12);
+                dm.updateMatrix();
+                this._poolUldInst.setMatrixAt(nUld++, dm.matrix);
               }
             }
-            const ring = new THREE.Mesh(
-              new THREE.RingGeometry(1.6, 2.2, 24).rotateX(-Math.PI / 2),
-              new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
-            );
-            ring.position.set(0, 0.14, 2.4);
-            grp.add(ring);
-            grp.userData.hitchRing = ring;
-            this.worldDollyGroup.add(grp);
-            this.worldDollyMeshes[wd.id] = grp;
           }
-          grp.visible = true;
-          grp.position.set(wd.x, 0, wd.z);
-          grp.rotation.y = Math.PI / 2 - wd.heading;
-          if (grp.userData.hitchRing) {
-            const isNear = state.nearbyDolly && state.nearbyDolly.id === wd.id;
-            grp.userData.hitchRing.material.color.setHex(isNear ? 0x22c55e : 0x38bdf8);
-            const sc = isNear ? (1.0 + Math.sin(tSec * 6) * 0.15) : 0.85;
-            grp.userData.hitchRing.scale.set(sc, sc, 1);
+
+          if (!ringShown && state.nearbyDolly && state.nearbyDolly.id === wd.id) {
+            ringShown = true;
+            this._poolHitchRing.visible = true;
+            this._poolHitchRing.position.set(wd.x + fx * 2.2, 0.14, wd.z + fz * 2.2);
+            const sc = 1.0 + Math.sin(tSec * 6) * 0.14;
+            this._poolHitchRing.scale.set(sc, sc, 1);
           }
-        });
-        Object.entries(this.worldDollyMeshes).forEach(([id, grp]) => {
-          if (!activeIds.has(id)) grp.visible = false;
-        });
+        }
+        this._poolDeckInst.count = nNear;
+        this._poolRailInst.count = nNear;
+        this._poolBarInst.count = nNear;
+        this._poolUldInst.count = nUld;
+        this._poolFarInst.count = nFar;
+        this._poolDeckInst.instanceMatrix.needsUpdate = true;
+        this._poolRailInst.instanceMatrix.needsUpdate = true;
+        this._poolBarInst.instanceMatrix.needsUpdate = true;
+        this._poolUldInst.instanceMatrix.needsUpdate = true;
+        this._poolFarInst.instanceMatrix.needsUpdate = true;
+        if (!ringShown) this._poolHitchRing.visible = false;
+      }
+
+      // T12 Section 3: Distance LOD (> 600 m hides tiny Spot 7 props like cones/chocks/marshaller)
+      if (this.camera) {
+        const dist7 = Math.hypot(this.camera.position.x - (-10), this.camera.position.z - 10);
+        const showNear7 = dist7 < 600;
+        if (this.chockGroup) this.chockGroup.visible = showNear7 && this.chockGroup.visible;
+        if (this.coneGroup) this.coneGroup.visible = showNear7 && this.coneGroup.visible;
+        if (this.marshaller) this.marshaller.visible = showNear7 && this.marshaller.visible;
       }
 
       if (this.impactRing) {

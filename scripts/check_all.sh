@@ -33,7 +33,7 @@ run_mjs() {
   fi
 }
 
-echo "[1/12] Syntax check: src/**/*.js + sw.js"
+echo "[1/13] Syntax check: src/**/*.js + sw.js"
 JS_COUNT=0
 while IFS= read -r -d '' f; do
   JS_COUNT=$((JS_COUNT + 1))
@@ -45,16 +45,16 @@ while IFS= read -r -d '' f; do
 done < <(find src -name '*.js' -print0; printf 'sw.js\0')
 echo "  [OK] $JS_COUNT JS files passed syntax check."
 
-echo "[2/12] ERA / ESA / 3-spot standby check"
+echo "[2/13] ERA / ESA / 3-spot standby check"
 run_mjs scripts/check_era_standby.mjs
 
-echo "[3/12] Schedule & shift role integrity check"
+echo "[3/13] Schedule & shift role integrity check"
 run_mjs scripts/check_schedule.mjs
 
-echo "[4/12] W&B shift flight-load check"
+echo "[4/13] W&B shift flight-load check"
 run_mjs scripts/check_wb_shift.mjs
 
-echo "[5/12] NGO real apron layout check (full mode: data + 3D scene)"
+echo "[5/13] NGO real apron layout check (full mode: data + 3D scene)"
 if [ "$RUNTIME" = "node" ]; then
   node scripts/check_ngo_layout.mjs
 else
@@ -88,25 +88,28 @@ else
   "
 fi
 
-echo "[6/12] NGO ops layout check (dolly pools, quick points, road graph)"
+echo "[6/13] NGO ops layout check (dolly pools, quick points, road graph)"
 run_mjs scripts/check_ngo_ops.mjs
 
-echo "[7/12] Stale pre-T09 coordinate check"
+echo "[7/13] Stale pre-T09 coordinate check"
 run_mjs scripts/check_stale_frame.mjs
 
-echo "[8/12] Turnaround geo vs 3D airport sync check"
+echo "[8/13] Turnaround geo vs 3D airport sync check"
 run_mjs scripts/check_turnaround_geo.mjs
 
-echo "[9/12] Drive world bounds & road-lane collider check"
+echo "[9/13] Drive world bounds & road-lane collider check"
 run_mjs scripts/check_drive_world.mjs
 
-echo "[10/12] Shared 99-stand markings check (3D Airport vs Turnaround)"
+echo "[10/13] Shared 99-stand markings check (3D Airport vs Turnaround)"
 run_mjs scripts/check_stand_markings.mjs
 
-echo "[11/12] Parked fleet & interactive spot stop-bar check (R8/R9)"
+echo "[11/13] Parked fleet & interactive spot stop-bar check (R8/R9)"
 run_mjs scripts/check_parked_fleet.mjs
 
-echo "[12/12] NGO traffic simulation check (120 min peak)"
+echo "[12/13] NGO traffic simulation check (120 min peak)"
 run_mjs scripts/check_ngo_traffic.mjs 120 peak
+
+echo "[13/13] GSE 3D model dimensions, mesh & triangle check (T12 M2)"
+run_mjs scripts/check_gse_models.mjs
 
 echo "=== ALL CHECKS PASSED ==="

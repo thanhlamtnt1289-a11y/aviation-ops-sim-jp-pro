@@ -2438,3 +2438,135 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .uld-strap-detail { margin-top: 4px; font-size: 12px; color: var(--text-secondary); line-height: 1.35; overflow-wrap: break-word; }
 #uld-controls-panel th,
 #uld-controls-panel td { font-size: 12px; }
+
+/* =====================================================================================
+   T12 — Shared Drive Joystick, Right-Side Action Buttons (>=44px), 0.3s Fade & Quick-Place GSE
+   ===================================================================================== */
+.a3d-drive-joy-hud {
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.a3d-drive-joy-hud .a3d-free-joy,
+.a3d-drive-joy-hud .a3d-drv-btns {
+  pointer-events: auto;
+}
+.a3d-drv-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(48px, 1fr));
+  gap: 7px;
+  max-width: 210px;
+}
+.a3d-drv-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 5px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  backdrop-filter: blur(6px);
+}
+.a3d-drv-btn span {
+  font-size: 10px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.a3d-drv-btn.a3d-drv-brake {
+  background: rgba(220, 38, 38, 0.88);
+  border-color: rgba(252, 165, 165, 0.7);
+}
+.a3d-drv-btn.a3d-drv-rev {
+  background: rgba(234, 88, 12, 0.9);
+  border-color: rgba(253, 186, 116, 0.75);
+}
+.a3d-drv-btn.a3d-drv-active {
+  background: rgba(22, 163, 74, 0.88);
+  border-color: rgba(134, 239, 172, 0.75);
+}
+.a3d-drv-btn.pressed,
+.a3d-drv-btn:active {
+  transform: scale(0.94);
+  filter: brightness(1.15);
+}
+.a3d-fade-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background: #020617;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.a3d-fade-overlay.active {
+  opacity: 0.85;
+}
+.a3d-quickplace-pop {
+  position: absolute;
+  right: 12px;
+  bottom: 132px;
+  z-index: 32;
+  width: min(320px, calc(100% - 24px));
+  max-height: 56%;
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  backdrop-filter: blur(8px);
+}
+.a3d-qp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 13px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+.a3d-qp-list {
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.a3d-qp-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.85);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+.a3d-qp-item strong { font-size: 12.5px; }
+.a3d-qp-item span { font-size: 10.5px; color: #94a3b8; font-family: var(--font-mono); }
+.a3d-qp-item.a3d-qp-spot {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 116, 144, 0.35);
+}
+.a3d-qp-item:hover { background: rgba(51, 65, 85, 0.95); }
