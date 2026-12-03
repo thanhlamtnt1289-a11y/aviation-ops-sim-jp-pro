@@ -2679,6 +2679,14 @@ export class AirportScene3D {
     pushVeh('gse_dolly', this.spot7DollyTrain, 2.6, '駐機ドーリー', 'Đoàn Dolly tại bến', 'Stand Dolly Train');
     (this.spot14Gse || []).forEach((m, i) => pushVeh(`gse_b14_${i}`, m, 2.8, 'Spot 14 ローダー', 'Xe nâng Spot 14', 'Spot 14 Loader'));
 
+    // T14 R2: NGO sim vehicles (T11 traffic) are obstacles too; towed units are skipped.
+    if (this.ngoTraffic && typeof this.ngoTraffic.agents === 'function') {
+      for (const a of this.ngoTraffic.agents()) {
+        if (a.kind !== 'vehicle' || a.coupledTo) continue;
+        out.push({ id: `sim_${a.id}`, kind: 'vehicle', x: a.x, z: a.z, r: Math.max(a.length || 4, a.width || 2) / 2 + 0.6, nameJa: '構内車両', nameVi: 'Phương tiện sân đỗ', nameEn: 'Airside Vehicle' });
+      }
+    }
+
     pushPer('crew_marsh', this.crewMarshaller, 1.35, 'マーシャラー', 'Nhân viên Marshaller', 'Marshaller');
     pushPer('crew_head', this.crewHeadset, 1.35, 'ヘッドセットマン', 'Nhân viên Headset', 'Headset Man');
     pushPer('crew_load', this.crewLoadmaster, 1.35, 'ロードマスター', 'Nhân viên Loadmaster', 'Loadmaster');

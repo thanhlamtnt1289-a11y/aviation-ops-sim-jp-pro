@@ -569,6 +569,25 @@ export function quickPlacePlayerGse(targetX, targetZ, targetYaw, labelText = '')
   return true;
 }
 
+// T14 R1: update drive-HUD controls without rebuilding the 3D canvas (full re-render destroys WebGL).
+function syncDriveHudInPlace() {
+  const g = document.getElementById('a3d-drv-gear');
+  if (g) {
+    g.classList.toggle('a3d-drv-rev', a3d.driveGear === 'R');
+    const s = g.querySelector('span'); if (s) s.textContent = a3d.driveGear === 'R' ? 'R' : 'D';
+  }
+  const c = document.getElementById('a3d-drv-couple');
+  if (c) {
+    c.classList.toggle('a3d-drv-active', !!a3d.coupledDolly);
+    const s = c.querySelector('span');
+    if (s) s.textContent = a3d.coupledDolly ? `${a3d.coupledDolly.count}/6` : t('連結/切離', 'Nối/Tháo', 'Couple');
+  }
+  const q = document.getElementById('a3d-drv-quick');
+  if (q) q.classList.toggle('a3d-drv-active', !!a3d.quickPlaceOpen);
+  const pop = document.getElementById('a3d-quickplace-pop');
+  if (pop) pop.style.display = a3d.quickPlaceOpen ? '' : 'none';
+}
+
 export function toggleCoupleDolly(forceUncouple = false) {
   if (a3d.subtab !== 'drive') return;
   const kmh = Math.abs(a3d.veh.speed || 0) * 3.6;
@@ -703,7 +722,7 @@ export function toggleCoupleDolly(forceUncouple = false) {
         `⛓‍💥 Uncoupled Dolly train (${info.nameEn} ×${dropCnt}) — verify wheel chocks!`
       );
     }
-    renderAirport3dUI();
+    syncDriveHudInPlace();
     return;
   }
 
@@ -741,7 +760,7 @@ export function toggleCoupleDolly(forceUncouple = false) {
     `🔗 Đã nối cả đoàn: ${info.nameVi} 🧳 ${cnt}/6 toa (Giới hạn 15 km/h · Đã 指差呼称!)`,
     `🔗 Coupled train: ${info.nameEn} 🧳 ${cnt}/6 carts (15 km/h towing limit · Point & Call OK!)`
   );
-  renderAirport3dUI();
+  syncDriveHudInPlace();
 }
 
 function resetBackingScenario() {
@@ -2132,8 +2151,8 @@ export function renderAirport3dUI() {
               <button class="btn btn-sm btn-primary" id="a3d-return-vp" style="display:${a3d.camMode === 'orbit' && a3d.prevCamMode && a3d.prevCamMode !== 'orbit' ? 'inline-flex' : 'none'};pointer-events:auto;margin-left:6px;">↺ ${t('元の視点へ', 'Về góc đã chọn', 'Back to view')}</button>
             </div>
             <div id="a3d-fade-overlay" class="a3d-fade-overlay"></div>
-            ${a3d.quickPlaceOpen && isDrive ? `
-              <div class="a3d-quickplace-pop" id="a3d-quickplace-pop">
+            ${isDrive ? `
+              <div class="a3d-quickplace-pop" id="a3d-quickplace-pop" style="display:${a3d.quickPlaceOpen ? '' : 'none'}">
                 <div class="a3d-qp-head">
                   <span>📍 ${t('GSEクイック配置', 'Đặt nhanh GSE', 'Quick-Place GSE')}</span>
                   <button class="btn btn-sm" id="a3d-qp-close" style="min-width:36px;min-height:36px;">✕</button>
@@ -2727,7 +2746,7 @@ export function renderAirport3dUI() {
     e.stopPropagation();
     a3d.driveGear = a3d.driveGear === 'R' ? 'D' : 'R';
     if (a3d.driveGear === 'R') triggerYubikoshi('rev');
-    renderAirport3dUI();
+    syncDriveHudInPlace();
   };
   const drvCouple = document.getElementById('a3d-drv-couple');
   if (drvCouple) {
@@ -2752,7 +2771,7 @@ export function renderAirport3dUI() {
   if (drvQuick) drvQuick.onclick = e => {
     e.stopPropagation();
     a3d.quickPlaceOpen = !a3d.quickPlaceOpen;
-    renderAirport3dUI();
+    syncDriveHudInPlace();
   };
   const drvCam = document.getElementById('a3d-drv-cam');
   if (drvCam) drvCam.onclick = e => {
@@ -2760,10 +2779,10 @@ export function renderAirport3dUI() {
     const order = ['chase', 'cab', 'top'];
     const nxt = order[(order.indexOf(a3d.camMode) + 1) % order.length];
     a3d.camMode = nxt;
-    renderAirport3dUI();
+    syncDriveHudInPlace();
   };
   const qpClose = document.getElementById('a3d-qp-close');
-  if (qpClose) qpClose.onclick = () => { a3d.quickPlaceOpen = false; renderAirport3dUI(); };
+  if (qpClose) qpClose.onclick = () => { a3d.quickPlaceOpen = false; syncDriveHudInPlace(); };
   mount.querySelectorAll('[data-qp]').forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.qp;
