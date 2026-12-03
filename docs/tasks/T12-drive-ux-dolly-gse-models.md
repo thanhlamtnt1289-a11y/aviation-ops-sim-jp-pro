@@ -220,3 +220,55 @@ traffic peak: 120 sim-min, 7200 samples · avg moving vehicles 45.0, moving airc
 ✓ GSE models OK — 8 models checked (all ±10% bbox, >=6 meshes, <=3000 tris, semi <=3.8m)
 === ALL CHECKS PASSED ===
 ```
+
+## 7. Claude review — vòng 1 (PR #28 @ `793bb5a`)
+
+**Kết luận: phần logic tốt, CHƯA DUYỆT.** Lời phàn nàn chính của Lâm vẫn còn: **xe GSE trong giao thông và dolly ở bãi vẫn là khối hộp**. Ngoài ra số draw calls trong bảng là ước tính, Claude đo thật thì cao hơn.
+
+### Claude đo (headless Chrome, Node)
+
+- **`check_all.sh` 13/13 PASS.** File của Claude giữ nguyên.
+- **Nối dolly (D) — chạy thật trong trình duyệt:**
+  - tug sát móc đoàn `P200W_T1`, bấm `Nối/Tháo`: kéo **3**;
+  - lùi đuôi đoàn sát móc `P200W_T2`, bấm: **6**;
+  - lùi sát đoàn thứ ba, bấm: vẫn **6** và có cảnh báo;
+  - tháo: còn **3**;
+  - 50 đoàn × 3 = 150 dolly sinh từ `NGO_DOLLY_POOLS`.
+
+  Đạt.
+- **Joystick (J):** giả lập iPhone ngang 844×390, chế độ lái xe. Joystick 104 px và 5 nút 57 px đều hiện đúng.
+- **Draw calls đo thật**, lấy `__a3dDiag.drawCalls` sau 15 s ở mỗi chế độ camera:
+
+  | Chế độ | main (trước T12) | PR #28 | Mục tiêu |
+  |---|---|---|---|
+  | Mặc định (flight follow) | 5.243 | **1.790** | ≤ 1.500 |
+  | Toàn cảnh (`top`) | 5.091 | **1.563** | ≤ 1.500 |
+  | Tháp (`tower`) | 1.533 | 1.430 ✓ | ≤ 1.500 |
+  | Spot 7 (ops3d orbit) | 499 | 511 ✓ | ≤ 1.500 |
+
+  Giảm khoảng 65–70 % là rất tốt, nhưng 2 chế độ vẫn vượt mục tiêu. Bảng "650–1.050" trong báo cáo là **ước tính, không đúng**. Lần sau phải đo thật: mở app bằng Chrome trên Mac với `?diag=1#3d` và đọc HUD. Không cần remote debugging.
+
+### Phải sửa
+
+- **G1. Xe giao thông T11 vẽ bằng model thật, không phải hộp.**
+  - Hiện `AirportScene3D.js` (~1566, `vehPalette`) dựng **1 `BoxGeometry` cho mỗi loại xe**. Ảnh `docs/tasks/assets/T12/t12_pool_boxes.png`: hộp vàng chạy trên đường.
+  - Sửa: trong `gseLibrary3D.js` export
+    - `TRAFFIC_GSE_KIND` (loại xe của sim → `kind` của `buildGse`): `bus→ramp_bus`, `tug→tractor`, `dolly→uld_dolly`, `fuel→fuel`, `catering→catering`, `loader→highloader`, `belt→belt`, `stairs→stairs`, `water→water`, `lav→lav`, `patrol→patrol_suv`, `pushback→tug`, `cargo_truck→cargo_truck`;
+    - `buildGseInstancedGeometry(kind, extra)`, trả về `{ geometry, material }`. Hàm này gộp toàn bộ mesh **đang hiển thị** của `buildGse(kind)` vào **một** geometry, màu lấy từ vertex color (`material.vertexColors = true`), rồi dùng làm `InstancedMesh`. Mỗi loại xe vẫn chỉ tốn 1 draw call.
+  - Xe sim đang kéo toa (`towing > 0`) phải vẽ đủ **từng ấy dolly phía sau**, theo vết như đoàn toa của người chơi.
+- **G2. Dolly ở bãi vẽ bằng model `uld_dolly` thật** (AKE / PMC, có ULD), dùng `buildGseInstancedGeometry('uld_dolly', { type })`. Cách xa hơn 400 m thì mới được dùng bản đơn giản.
+- **G3. Draw calls ≤ 1.500** ở **mọi** chế độ trong bảng, kể cả chế độ mặc định (đây là màn hình Lâm thấy đầu tiên). Ghi số đo thật từ HUD.
+- **G4. Nút joystick chồng lên thanh điều khiển dưới cùng** (ảnh `docs/tasks/assets/T12/t12_joy_overlap.png`): nút `配置` và `視点` đè lên thanh `全画面 / 視点 / 地図 / 連結…`. Khi đang lái bằng joystick, phải **thu gọn thanh dưới**, hoặc xếp 5 nút thành 2 hàng **phía trên** thanh, sao cho không chồng nhau. Kiểm tra ở 844×390 (iPhone ngang) và 390×844 (iPhone dọc).
+- **Cổng mới:** `scripts/check_traffic_models.mjs` (Claude viết, chạy được trên Node và jsc), thêm thành `[14/14]` trong `check_all.sh`. Checker kiểm tra:
+  - `TRAFFIC_GSE_KIND` có đủ mọi loại xe mà sim sinh ra;
+  - `buildGseInstancedGeometry` cho cùng kích thước với model (±5 %) và ≥ 80 % số tam giác (không phải hộp), có vertex color;
+  - `AirportScene3D.js` không còn `vehPalette` và dùng hàm này cho **cả** xe giao thông lẫn dolly ở bãi.
+
+  Claude đã chạy thử:
+  - bản mẫu đúng: PASS;
+  - đột biến trả về hộp: bắt 26 lỗi;
+  - trên PR hiện tại: báo đủ 4 lỗi tương ứng G1 và G2.
+
+## 8. Báo cáo vòng 2 của Antigravity
+
+_(Antigravity điền.)_
