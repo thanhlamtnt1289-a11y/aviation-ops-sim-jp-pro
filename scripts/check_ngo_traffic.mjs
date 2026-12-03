@@ -90,10 +90,12 @@ function lifeStep(t, A) {
       const stopped = a.speed < 0.3 && (a.state === 'taxi' || a.state === 'hold');
       if (stopped) { const t0 = L.stopT.get(a.id) ?? t; L.stopT.set(a.id, t0); if (t - t0 > 360) bad('dead' + a.id, `aircraft ${a.id} stopped in ${a.state} for > 6 min (deadlock)`); } else L.stopT.delete(a.id);
       if (a.state === 'parked' && a.stand && sq.includes('landing') && !L.parkT.has(a.id)) { L.parkT.set(a.id, { t, stand: a.stand }); L.arrived.add(a.stand); }
-      if (a.state === 'pushback' && a.stand && !L.pushT.has(a.stand)) L.pushT.set(a.stand, t);
+      if (a.state === 'pushback' && a.stand && p && p.state !== 'pushback') { const arr = L.pushT.get(a.stand) || []; arr.push(t); L.pushT.set(a.stand, arr); }   // every pushback, per stand (stands are reused)
     } else {
       if (a.state === 'wait') { const t0 = L.waitT.get(a.id) ?? t; L.waitT.set(a.id, t0); if (t - t0 > 300) bad('vdead' + a.id, `vehicle ${a.id} (${a.type}) waiting > 5 min (deadlock)`); } else L.waitT.delete(a.id);
-      if (a.state === 'servicing' && a.stand) { const k = a.stand; const m = L.svc.get(k) || new Map(); if (!m.has(a.id)) m.set(a.id, { type: a.type, first: t, last: t }); else m.get(a.id).last = t; L.svc.set(k, m); }
+      if (a.state === 'servicing' && a.stand) {          // one record per continuous service visit (a stand serves many turnarounds)
+        const recs = L.svc.get(a.stand) || []; const open = recs.find(r => r.id === a.id && t - r.last <= 5);
+        if (open) open.last = t; else recs.push({ id: a.id, type: a.type, first: t, last: t }); L.svc.set(a.stand, recs); }
     }
   }
   for (const [id, p] of L.prev) if (!cur.has(id)) {
@@ -162,15 +164,17 @@ if (NEED && MIN >= 40) {                 // liveness in every 30-min window (no 
     if (na < half || nd < half) bad('freeze' + w0, `airport froze: only ${na} arrival(s) / ${nd} departure(s) between minute ${w0 / 60} and ${(w0 + 1800) / 60} (need ≥ ${half} each)`);
   }
 }
+// turnaround order — judged per turnaround: window = [this arrival parks, next arrival parks on the same stand)
 for (const [id, pk] of L.parkT) {
-  const m = L.svc.get(pk.stand); if (!m) { bad('nosvc' + pk.stand, `stand ${pk.stand}: arrival ${id} parked but no service vehicle came`); continue; }
-  const vs = [...m.values()].filter(v => v.last >= pk.t);
-  if (vs.length < 4) bad('fewsvc' + pk.stand, `stand ${pk.stand}: only ${vs.length} service vehicle(s) for arrival ${id} (need ≥ 4)`);
-  for (const v of vs) if (v.first < pk.t + 30) bad('early' + pk.stand + v.type, `stand ${pk.stand}: ${v.type} started servicing ${(v.first - pk.t).toFixed(0)} s after the aircraft parked (≥ 30 s: chocks / beacon off first)`);
-  const tug = vs.filter(v => v.type === 'pushback'), others = vs.filter(v => v.type !== 'pushback');
-  if (tug.length && others.length && Math.min(...tug.map(v => v.first)) < Math.max(...others.map(v => v.first))) bad('tugfirst' + pk.stand, `stand ${pk.stand}: pushback tug arrived before the other service vehicles`);
-  const tp = L.pushT.get(pk.stand);
-  if (tp !== undefined && tp > pk.t) for (const v of others) if (v.last >= tp) bad('late' + pk.stand + v.type, `stand ${pk.stand}: ${v.type} still servicing when the pushback started`);
+  const nextPark = Math.min(...[...L.parkT.values()].filter(q => q.stand === pk.stand && q.t > pk.t).map(q => q.t), Infinity);
+  const recs = (L.svc.get(pk.stand) || []).filter(v => v.first < nextPark && v.last >= pk.t);
+  if (!recs.length) { bad('nosvc' + pk.stand, `stand ${pk.stand}: arrival ${id} parked but no service vehicle came`); continue; }
+  const tp = (L.pushT.get(pk.stand) || []).find(x => x > pk.t && x < nextPark);
+  const tug = recs.filter(v => v.type === 'pushback'), others = recs.filter(v => v.type !== 'pushback');
+  if (new Set(others.map(v => v.id)).size < 4) bad('fewsvc' + pk.stand, `stand ${pk.stand}: only ${new Set(others.map(v => v.id)).size} service vehicle(s) for arrival ${id} (need ≥ 4 besides the pushback tug)`);
+  for (const v of recs) if (v.first < pk.t + 30) bad('early' + pk.stand + v.type, `stand ${pk.stand}: ${v.type} started servicing ${(v.first - pk.t).toFixed(0)} s after arrival ${id} parked (≥ 30 s: chocks / beacon off first)`);
+  if (tug.length && others.length && Math.min(...tug.map(v => v.first)) < Math.max(...others.map(v => v.first))) bad('tugfirst' + pk.stand, `stand ${pk.stand}: pushback tug arrived before the other service vehicles (arrival ${id})`);
+  if (tp !== undefined) for (const v of others) if (v.last >= tp) bad('late' + pk.stand + v.type, `stand ${pk.stand}: ${v.type} still servicing when ${id}'s pushback started`);
 }
 if (LEVEL === 'peak') {
   if (avgV < 25) bad('busyV', `peak traffic too thin: ${avgV.toFixed(1)} moving vehicles on average (need ≥ 25)`);

@@ -560,3 +560,43 @@ traffic normal: 180 sim-min, 10800 samples · avg moving vehicles 26.1, moving a
 ✗ 40 distinct problem(s):
   - stand 1..23, 109..115: pushback tug arrived before the other service vehicles / stairs..fuel still servicing when the pushback started (tất cả đều trên stand có >= 2 chuyến đến; 0 lỗi khác)
 ```
+
+## 17. Claude review — vòng 4 (PR #27 @ `161fa32`)
+
+**Kết luận: DUYỆT phần code sim.** Còn đúng 1 việc trước khi merge: commit checker Claude vừa sửa và chạy lại `check_all.sh`.
+
+### Trả lời câu hỏi (stand dùng lại nhiều lần)
+
+**Antigravity đúng.** Checker cũ:
+
+- chỉ lưu lần `pushback` **đầu tiên** của mỗi stand;
+- gộp mọi xe phục vụ của mọi chuyến trên cùng stand vào một `Map`.
+
+Khi stand nhận từ 2 chuyến trở lên, checker đem chuyến 1 so với xe của chuyến 2–4, nên báo sai `tugfirst` / `late`. Claude đã sửa:
+
+- ghi **mọi** lần pushback của mỗi stand;
+- mỗi lần xe vào phục vụ là một bản ghi riêng;
+- xét thứ tự **theo từng chuyến**, trong khung [lúc chuyến này đỗ, lúc chuyến kế tiếp đỗ cùng stand).
+
+**Thử đột biến:** gắn nhãn xe thang (stairs, loại vào sớm) thành `pushback`. Checker bắt "xe kéo đến trước" ở các stand 1, 19, 110, 115…, tức quy tắc vẫn còn tác dụng.
+
+### Claude đo (Node, seed 1, checker mới)
+
+| Lệnh | Kết quả |
+|---|---|
+| `check_all.sh` | **12/12 PASS** (`120 peak`: 45,0 xe · 4,1 máy bay đang chạy · 31 đến · 30 đi) |
+| `180 peak` | PASS — 44,9 xe · 4,2 máy bay · 46 đến · 47 đi |
+| `180 normal` | PASS — 26,1 xe · 3,0 máy bay · 34 đến · 33 đi |
+| `360 normal` (6 giờ) | PASS — 66 đến · 64 đi, **không đóng băng** (vòng 3 đóng băng từ phút 60) |
+
+Ảnh headless sau 45 s ở Sân bay 3D: render bình thường, không lỗi trang.
+
+### Việc cuối (không sửa code sim)
+
+1. Commit `scripts/check_ngo_traffic.mjs` (Claude) và file T11 này.
+2. Chạy `bash scripts/check_all.sh` trên jsc (12/12) và `check_ngo_traffic.mjs 180 peak`, dán output vào mục 18.
+3. Push, rồi **dừng**. Lâm merge.
+
+## 18. Báo cáo vòng 5 của Antigravity
+
+_(Antigravity điền.)_
