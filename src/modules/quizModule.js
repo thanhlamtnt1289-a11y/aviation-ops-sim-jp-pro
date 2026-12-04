@@ -140,6 +140,10 @@ function getFilteredQuestions() {
     const wrongIds = Object.keys(appState.srsWrong || {});
     return ALL_QUESTIONS.filter(q => wrongIds.includes(q.id));
   }
+  if (quizState.mode === 'bookmarks') {
+    const bm = appState.quizBookmarks || {};
+    return ALL_QUESTIONS.filter(q => bm[q.id]);
+  }
   return questionsForTopic(quizState.topic);
 }
 
@@ -211,6 +215,7 @@ export function renderQuizModule() {
   if (!mount) return;
 
   const srsCount = Object.keys(appState.srsWrong || {}).length;
+  const bmCount = Object.keys(appState.quizBookmarks || {}).filter(k => appState.quizBookmarks[k]).length;
   const visualCount = ALL_QUESTIONS.filter(q => q.visual).length;
   const acc = appState.quizStats.answered > 0
     ? Math.round((appState.quizStats.correct / appState.quizStats.answered) * 100)
@@ -275,6 +280,17 @@ export function renderQuizModule() {
       const pct = Math.round((correct / quizState.examQuestions.length) * 100);
       const passMark = quizState.examType === 'ngo' ? 80 : 70;
       const pass = pct >= passMark;
+      const byTopic = {};
+      quizState.examQuestions.forEach(q => {
+        if (!byTopic[q.topic]) byTopic[q.topic] = { total: 0, ok: 0 };
+        byTopic[q.topic].total++;
+        if (quizState.examAnswers[q.id] === q.ans) byTopic[q.topic].ok++;
+      });
+      const topicRows = Object.entries(byTopic).map(([tpId, st]) => {
+        const p = Math.round((st.ok / st.total) * 100);
+        const tp = UNIFIED_TOPICS[tpId] || { ja: tpId, vi: tpId, en: tpId };
+        return { tpId, label: t(tp.ja, tp.vi, tp.en).replace(TOPIC_PREFIX_RE, ''), ok: st.ok, total: st.total, pct: p };
+      }).sort((a, b) => a.pct - b.pct);
       bodyHtml = `
         <div class="card">
           <div class="alert ${pass ? 'alert-ok' : 'alert-danger'}" style="margin-bottom:14px;">
@@ -286,6 +302,14 @@ export function renderQuizModule() {
               ${t('不正解の問題は「SRS弱点復習」タブに自動登録されました。', 'Các câu trả lời sai đã tự động lưu vào tab Ôn lỗi sai SRS.', 'Incorrect answers have been added to your SRS review queue.')}
             </div>
           </div>
+          ${topicRows.length > 1 ? `
+            <div style="margin-bottom:14px;padding:10px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);">
+              <div style="font-size:12px;font-weight:700;margin-bottom:8px;">📊 ${t('分野別 正答率分析（弱点順）', 'Phân tích tỷ lệ đúng theo chủ đề (từ yếu nhất)', 'Topic Accuracy Breakdown (Weakest First)')}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                ${topicRows.map(r => `<button class="btn btn-sm" data-weak-top="${r.tpId}" style="border-color:${r.pct < 60 ? 'var(--danger)' : (r.pct < 80 ? 'var(--warn)' : 'var(--ok)')};">${r.label}: <strong>${r.ok}/${r.total} (${r.pct}%)</strong></button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
           <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
             <button class="btn btn-primary" id="qz-back-menu">↻ ${t('別の模試を選ぶ', 'Chọn đề thi khác', 'Choose Another Exam')}</button>
             <button class="btn" id="qz-go-srs">🔁 ${t(`SRS復習へ (${Object.keys(appState.srsWrong).length}問)`, `Ôn SRS (${Object.keys(appState.srsWrong).length} câu)`, `Review SRS (${Object.keys(appState.srsWrong).length})`)}</button>
@@ -353,7 +377,9 @@ export function renderQuizModule() {
       bodyHtml = `
         <div class="card">
           <div class="alert alert-ok" style="margin:0;">
-            🎉 ${t('SRS復習キューは空です！不正解問題はありません。', 'Hàng đợi SRS trống! Bạn chưa có câu sai nào cần ôn lại.', 'Your SRS review queue is empty — no missed questions!')}
+            ${quizState.mode === 'bookmarks'
+              ? `⭐ ${t('ブックマークした問題はまだありません。各問題の☆ボタンで保存できます。', 'Chưa có câu hỏi nào được đánh dấu. Bấm nút ☆ trên mỗi câu để lưu lại ôn nhanh.', 'No bookmarked questions yet. Tap ☆ on any question to save it here.')}`
+              : `🎉 ${t('SRS復習キューは空です！不正解問題はありません。', 'Hàng đợi SRS trống! Bạn chưa có câu sai nào cần ôn lại.', 'Your SRS review queue is empty — no missed questions!')}`}
           </div>
         </div>
       `;
@@ -363,6 +389,7 @@ export function renderQuizModule() {
       const opts = getQOpts(q);
       const picked = quizState.answeredMap[q.id];
       const hasAnswered = picked !== undefined;
+      const isBm = !!(appState.quizBookmarks && appState.quizBookmarks[q.id]);
       bodyHtml = `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
@@ -374,6 +401,7 @@ export function renderQuizModule() {
               ${appState.srsWrong[q.id] ? `<span class="badge badge-danger">SRS ×${appState.srsWrong[q.id]}</span>` : ''}
             </div>
             <div class="qz-top-nav-btns" style="display:flex;gap:6px;">
+              <button class="btn btn-sm ${isBm ? 'btn-primary' : ''}" id="qz-bm-btn" title="${t('ブックマーク', 'Đánh dấu câu khó', 'Bookmark')}">${isBm ? '★' : '☆'}</button>
               <button class="btn btn-sm" id="qz-prev" ${quizState.idx === 0 ? 'disabled' : ''}>◀</button>
               <button class="btn btn-sm" id="qz-rand" title="Random">🎲</button>
               <button class="btn btn-sm btn-primary" id="qz-next" ${quizState.idx >= list.length - 1 ? 'disabled' : ''}>▶</button>
@@ -424,6 +452,7 @@ export function renderQuizModule() {
       <div class="seg-tabs">
         <button class="seg-tab ${quizState.mode === 'practice' ? 'active' : ''}" data-qmode="practice">📘 ${t(`練習 (${ALL_QUESTIONS.length}問 · 図版${visualCount})`, `Luyện tập (${ALL_QUESTIONS.length} câu · ${visualCount} hình)`, `Practice (${ALL_QUESTIONS.length} Qs · ${visualCount} Visual)`)}</button>
         <button class="seg-tab ${quizState.mode === 'srs' ? 'active' : ''}" data-qmode="srs">🔁 ${t(`SRS弱点復習 (${srsCount})`, `Ôn lỗi sai SRS (${srsCount})`, `SRS Review (${srsCount})`)}</button>
+        <button class="seg-tab ${quizState.mode === 'bookmarks' ? 'active' : ''}" data-qmode="bookmarks">★ ${t(`保存 (${bmCount})`, `Đã lưu (${bmCount})`, `Saved (${bmCount})`)}</button>
         <button class="seg-tab ${quizState.mode === 'exam' ? 'active' : ''}" data-qmode="exam">🎓 ${t('タイマー模擬試験', 'Thi thử bấm giờ', 'Timed Mock Exams')}</button>
       </div>
       <div class="qz-header-stats" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -515,6 +544,22 @@ export function renderQuizModule() {
   if (fin) fin.onclick = finishTimedExam;
   const goSrs = document.getElementById('qz-go-srs');
   if (goSrs) goSrs.onclick = () => { quizState.mode = 'srs'; quizState.idx = 0; renderQuizModule(); };
+  mount.querySelectorAll('[data-weak-top]').forEach(b => {
+    b.onclick = () => { quizState.mode = 'practice'; quizState.topic = b.dataset.weakTop; quizState.idx = 0; renderQuizModule(); };
+  });
+  const bmBtn = document.getElementById('qz-bm-btn');
+  if (bmBtn) {
+    bmBtn.onclick = () => {
+      const list = getFilteredQuestions();
+      const q = list[quizState.idx];
+      if (!q) return;
+      if (!appState.quizBookmarks) appState.quizBookmarks = {};
+      if (appState.quizBookmarks[q.id]) delete appState.quizBookmarks[q.id];
+      else appState.quizBookmarks[q.id] = true;
+      saveState();
+      renderQuizModule();
+    };
+  }
 
   const prev = document.getElementById('qz-prev');
   const goPrev = () => { quizState.idx = Math.max(0, quizState.idx - 1); renderQuizModule(); };
