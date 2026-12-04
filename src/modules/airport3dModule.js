@@ -569,6 +569,21 @@ export function quickPlacePlayerGse(targetX, targetZ, targetYaw, labelText = '')
   return true;
 }
 
+// T15: cinematic colour grade (CSS filter on the WebGL canvas) only on 'High' quality; switched off
+// for the session if the device holds < 40 fps for 4 s after an 8 s warm-up, so weak phones never pay for it.
+function gradeWatch(now) {
+  const st = document.getElementById('a3d-stage-box');
+  if (!st) return;
+  if (!a3d._gradeStart) a3d._gradeStart = now;
+  const want = a3d._gradeForce || (a3d.gfxQuality === 'high' && !a3d._gradeOff);
+  if (st.classList.contains('a3d-grade') !== want) st.classList.toggle('a3d-grade', want);
+  if (!want || a3d._gradeForce || now - a3d._gradeStart < 8000 || now - (a3d._gradeT || 0) < 1000) return;
+  a3d._gradeT = now;
+  const fps = typeof window !== 'undefined' && window.__a3dDiag ? window.__a3dDiag.fps : null;
+  if (fps && fps < 40) { a3d._gradeLow = (a3d._gradeLow || 0) + 1; if (a3d._gradeLow >= 4) a3d._gradeOff = true; }
+  else a3d._gradeLow = 0;
+}
+
 // T14 R1: update drive-HUD controls without rebuilding the 3D canvas (full re-render destroys WebGL).
 function syncDriveHudInPlace() {
   const g = document.getElementById('a3d-drv-gear');
@@ -1472,7 +1487,9 @@ function stepPhysics(dt, now) {
     const warnTxt = inPushbackDanger
       ? t('🛑 地上監視員停止指示 — 航空機出発待機！', '🛑 GIÁM SÁT VIÊN RA HIỆU DỪNG — CHỜ MÁY BAY RA!', '🛑 SPOTTER STOP — HOLD FOR DEPARTING AIRCRAFT!')
       : (inServiceBlastDanger ? t(`🛑 ブラスト危険！後方100m待機 (${sAlert.blastDist}m)`, `🛑 NGUY HIỂM JET BLAST! ĐỢI ĐỦ 100m (${sAlert.blastDist}m)`, `🛑 JET BLAST HAZARD! HOLD FOR 100m (${sAlert.blastDist}m)`) : t(ev.ja, ev.vi, ev.en));
-    hudZone.textContent = warnTxt;
+    // T15: the speed pill already shows the limit → drop a trailing "(制限…)/(giới hạn…)/(limit…)" in the badge; full text in tooltip
+    const shortTxt = warnTxt.replace(/\s*[（(][^（()）]*(?:制限|giới hạn|limit|km\/h)[^（()）]*[）)]\s*$/i, '') || warnTxt;
+    if (hudZone.textContent !== shortTxt) { hudZone.textContent = shortTxt; hudZone.title = warnTxt; }
     hudZone.className = `hud-pill ${!ev.allowed || ev.speeding || inPushbackDanger || inServiceBlastDanger ? 'danger' : 'ok'}`;
   }
   if (hudSpd) {
@@ -1663,6 +1680,7 @@ export async function startAirport3dLoop() {
       stepPhysics(dt, now);
       scene3d.renderFrame({ ...a3d, lang: appState.lang, liveryId: appState.livery || 'ANA', wbConseq: wbState.aircraftId === a3d.fleetAircraftId ? wbState.lastConseq : null }, now);
       drawNgoMinimap();
+      gradeWatch(now);
       if (!a3d._lastResumeSave) a3d._lastResumeSave = now;
       if (now - a3d._lastResumeSave > 5000 && (a3d._resumeHandled || !isResumableA3dState(appState.a3dResume))) {
         a3d._lastResumeSave = now;
@@ -2125,6 +2143,7 @@ export function renderAirport3dUI() {
           <div class="airport3d-stage ${a3d.ui.hudInfo ? 'hud-info-open' : ''}" id="a3d-stage-box">
             <canvas id="airport3d-gl"></canvas>
             <canvas id="airport3d-hud2d"></canvas>
+            <div class="a3d-vignette" aria-hidden="true"></div>
             <button class="a3d-land-exit-btn" id="a3d-land-exit-btn" aria-label="${t('メニュー・戻る', 'Menu / Quay lại', 'Menu / Exit')}">☰</button>
             <div class="a3d-minimap-wrap ${a3d.ui.map ? '' : 'hidden'} ${a3d.ui.mapBig ? 'big' : ''}" id="a3d-minimap-box" title="${t('タップ：拡大／全体切替', 'Chạm: phóng to / toàn đảo', 'Tap: zoom / island')}">
               <canvas id="a3d-minimap"></canvas>
