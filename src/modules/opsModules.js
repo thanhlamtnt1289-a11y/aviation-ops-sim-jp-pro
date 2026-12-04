@@ -519,7 +519,81 @@ export function renderPaxModule() {
 // ============================================================
 // MODULE C: CARGO, REALISTIC 3D ULD BUILDUP GAME & IATA DGR
 // ============================================================
-export const cargoState = { tab: 'buildup', dgrIdx: 0, dgrPicked: {} };
+const DGR_SEG_PAIRS = [
+  { id: 'S1', a: 'Class 3 (Flammable Liquid)', b: 'Class 5.1 (Oxidizer)', forbid: true,
+    ja: 'Class 3（引火性液体）× Class 5.1（酸化性物質）', vi: 'Class 3 (Lỏng dễ cháy) × Class 5.1 (Chất oxy hóa)', en: 'Class 3 (Flammable Liquid) × Class 5.1 (Oxidizer)',
+    expJa: '【隔離必須 (X)】酸化性物質が酸素を供給し引火性液体の燃焼を爆発的に激化させます（IATA DGR Table 9.3.A）。',
+    expVi: '[BẮT BUỘC CÁCH LY (X)] Chất oxy hóa cung cấp oxy làm chất lỏng dễ cháy bùng cháy dữ dội (IATA DGR Table 9.3.A).',
+    expEn: '[MUST SEGREGATE (X)] Oxidizers supply oxygen that violently intensifies flammable liquid fires (IATA DGR Table 9.3.A).' },
+  { id: 'S2', a: 'Class 6.1 (Toxic)', b: 'AVI / Foodstuffs', forbid: true,
+    ja: 'Class 6.1（毒物）× 生動物 (AVI) ・食料品', vi: 'Class 6.1 (Chất độc) × Động vật sống (AVI) / Thực phẩm', en: 'Class 6.1 (Toxic) × Live Animals (AVI) / Foodstuffs',
+    expJa: '【隔離必須 (X)】毒物は生動物や食料品と同一ULD・隣接位置に搭載できません（汚染・中毒防止）。',
+    expVi: '[BẮT BUỘC CÁCH LY (X)] Chất độc tuyệt đối không xếp chung ULD hoặc liền kề động vật sống (AVI) và thực phẩm.',
+    expEn: '[MUST SEGREGATE (X)] Toxic substances must never share a ULD or be stowed adjacent to live animals or foodstuffs.' },
+  { id: 'S3', a: 'Class 8 (Corrosive)', b: 'Class 4.1 (Flammable Solid)', forbid: true,
+    ja: 'Class 8（腐食性物質）× Class 4.1（可燃性固体）', vi: 'Class 8 (Chất ăn mòn) × Class 4.1 (Chất rắn dễ cháy)', en: 'Class 8 (Corrosive) × Class 4.1 (Flammable Solid)',
+    expJa: '【隔離必須 (X)】酸・アルカリ漏洩が可燃性固体と反応し発熱・発火する危険があります。',
+    expVi: '[BẮT BUỘC CÁCH LY (X)] Axit/kiềm rò rỉ phản ứng với chất rắn dễ cháy gây sinh nhiệt và bốc cháy.',
+    expEn: '[MUST SEGREGATE (X)] Leaking acids/alkalis react exothermically with flammable solids and can ignite them.' },
+  { id: 'S4', a: 'Class 9 (Dry Ice UN1845)', b: 'AVI (Live Animals)', forbid: true,
+    ja: 'Class 9（ドライアイス UN1845）× 生動物 (AVI)', vi: 'Class 9 (Đá khô UN1845) × Động vật sống (AVI)', en: 'Class 9 (Dry Ice UN1845) × Live Animals (AVI)',
+    expJa: '【隔離必須 (X)】昇華したCO2ガスは空気より重く下へ溜まり、生動物が窒息死する重大リスクがあります。',
+    expVi: '[BẮT BUỘC CÁCH LY (X)] Khí CO2 từ đá khô nặng hơn không khí tích tụ phía dưới gây ngạt thở cho động vật sống.',
+    expEn: '[MUST SEGREGATE (X)] Heavy sublimated CO2 gas sinks and can suffocate live animals in the same compartment.' },
+  { id: 'S5', a: 'Class 2.2 (Non-flammable Gas)', b: 'Class 9 (Magnetized / Misc)', forbid: false,
+    ja: 'Class 2.2（非引火性ガス）× Class 9（一般雑品危険物）', vi: 'Class 2.2 (Khí không cháy) × Class 9 (Hàng nguy hiểm khác)', en: 'Class 2.2 (Non-flammable Gas) × Class 9 (Misc DG)',
+    expJa: '【混載可能 (OK)】Table 9.3.A上、Class 2.2とClass 9間の必須隔離指定はありません（通常の固縛・点検は必須）。',
+    expVi: '[ĐƯỢC XẾP CHUNG (OK)] Bảng 9.3.A không cấm cách ly giữa Class 2.2 và Class 9 (vẫn phải chằng buộc đúng chuẩn).',
+    expEn: '[COMPATIBLE (OK)] No mandatory segregation applies between Class 2.2 and Class 9 under Table 9.3.A.' }
+];
+
+const NOTOC_AUDIT_ROWS = [
+  { id: 'N1', pos: '11L (FWD)', un: 'UN1845', cls: '9 (Dry Ice)', detail: 'Dry Ice — Net Wt: MISSING (— kg)', bad: true,
+    expJa: 'ドライアイス（UN1845）はNOTOCに必ず正味重量（Net Weight kg）を記載しなければなりません。',
+    expVi: 'Lỗi 1: Đá khô UN1845 trên NOTOC BẮT BUỘC ghi rõ khối lượng tịnh (Net Weight kg).',
+    expEn: 'Error 1: Dry Ice (UN1845) MUST declare Net Weight (kg) on the NOTOC.' },
+  { id: 'N2', pos: '12R (FWD)', un: 'UN3480', cls: '9 (Li-Ion CAO)', detail: 'Standalone Lithium-Ion Batteries on PAX Flight NH205', bad: true,
+    expJa: 'UN3480（リチウムイオン電池単体貨物）はCAO貨物専用機限定であり、旅客便（PAX）搭載厳禁です！',
+    expVi: 'Lỗi 2: UN3480 (Pin Lithium-ion rời) là hàng CAO, CẤM tuyệt đối lên chuyến bay chở khách PAX!',
+    expEn: 'Error 2: Standalone Li-ion cargo (UN3480) is CAO-only — strictly forbidden on passenger flight NH205!' },
+  { id: 'N3', pos: '31L (AFT)', un: 'UN2915', cls: '7 (Radioactive)', detail: 'Medical Isotopes — Total Aircraft TI = 62.0', bad: true,
+    expJa: '旅客機1機あたりの放射性物質合計輸送指数（TI）上限は「50以下」です（62.0は法令違反）！',
+    expVi: 'Lỗi 3: Tổng chỉ số vận chuyển phóng xạ TI trên 1 tàu khách tối đa ≤ 50 (62.0 là vi phạm Luật Hàng không)!',
+    expEn: 'Error 3: Total Radioactive Transport Index (TI) aboard a passenger aircraft cannot exceed 50 (62.0 violates law)!' },
+  { id: 'N4', pos: '42L (AFT)', un: 'UN1266', cls: '3 (Perfumery)', detail: 'Perfumery Products — 12 L, Vent OK, DGD Signed', bad: false,
+    expJa: '正常：UN1266（香料・Class 3）12Lは規定内・DGD署名済みで旅客便搭載可能です。',
+    expVi: 'Hợp lệ: UN1266 (Nước hoa Class 3) 12 L có DGD ký hợp lệ được phép xếp.',
+    expEn: 'Valid: UN1266 Perfumery (Class 3, 12 L) with signed DGD is compliant.' },
+  { id: 'N5', pos: '5 (BULK)', un: 'UN2810 + AVI', cls: '6.1 + AVI', detail: 'Toxic Liquid loaded next to Live Dog Kennel (AVI)', bad: true,
+    expJa: 'Class 6.1（毒物）と生動物（AVI）を同一バルク室に混載してはなりません（即時隔離必須）！',
+    expVi: 'Lỗi 4: Xếp chung chất độc Class 6.1 cạnh lồng chó sống (AVI) trong hầm Bulk — vi phạm cách ly nghiêm trọng!',
+    expEn: 'Error 4: Class 6.1 Toxic Liquid cannot be co-loaded with Live Animals (AVI) in the bulk hold!' }
+];
+
+const SAFETY_DRILLS = [
+  { id: 'SD1', qJa: '到着機の赤色ビーコンがまだ点滅中ですが、定時性確保のため輪止めを先に入れようとする同僚がいます。どう対応する？',
+    qVi: 'Đèn chống va chạm Beacon đỏ của máy bay vừa dừng vẫn đang chớp, nhưng đồng nghiệp định chạy vào đặt chèn bánh trước cho kịp giờ. Bạn xử lý thế nào?',
+    qEn: 'An arriving aircraft\'s red anti-collision beacon is still flashing, yet a teammate moves in early to place chocks. What do you do?',
+    opts: [
+      { ok: true, ja: '直ちに大声で制止し、エンジン停止・赤ビーコン消灯確認までERA外で待機させる', vi: 'Lập tức hô to ngăn lại, yêu cầu đứng chờ ngoài vạch đỏ ERA tới khi động cơ dừng & Beacon đỏ TẮT hẳn', en: 'Immediately shout STOP and hold outside the red ERA line until engines spool down and red beacon is OFF' },
+      { ok: false, ja: 'プロペラ機でなければ問題ないのでそのまま任せる', vi: 'Không phải máy bay cánh quạt nên cứ để đồng nghiệp làm cho nhanh', en: 'Let them proceed since it is not a turboprop' }
+    ],
+    expJa: '赤ビーコン点灯中はエンジン稼働中（吸込・ブラスト危険）のため例外なく接近厳禁です。',
+    expVi: 'Beacon đỏ còn sáng = động cơ đang chạy/có lực hút cực mạnh, tuyệt đối không tiếp cận.',
+    expEn: 'Flashing red beacon means active engine suction/blast hazard — zero exceptions.' },
+  { id: 'SD2', qJa: 'エプロン点検中、駐機スポット7の誘導線上に金属ボルト（FOD）1本を発見しました。正しい対応は？',
+    qVi: 'Khi đi kiểm tra sân đỗ trước khi đón tàu bay tại Spot 7, bạn thấy 1 con ốc kim loại (FOD) nằm trên vạch dẫn. Xử lý đúng là gì?',
+    qEn: 'During a pre-arrival walkaround at Spot 7, you spot a single metal bolt (FOD) on the lead-in line. What is the right action?',
+    opts: [
+      { ok: true, ja: '直ちに拾い上げて所定のFODボックスへ廃棄し、周辺も追加点検する', vi: 'Nhặt ngay lập tức bỏ vào thùng FOD chuyên dụng và rà soát thêm xung quanh trước khi máy bay vào', en: 'Pick it up immediately, dispose of it in the designated FOD bin, and inspect the surrounding stand' },
+      { ok: false, ja: 'タイヤの脇へ足で蹴ってどかすだけにする', vi: 'Dùng chân đá sang lề bên cạnh cho khuất mắt', en: 'Kick it to the edge of the stand with your boot' }
+    ],
+    expJa: '小さなボルト1本でもジェットエンジン吸込で数億円規模の損傷・欠航を引き起こします。FODは必ず回収廃棄します。',
+    expVi: 'Chỉ 1 con ốc nhỏ bị hút vào động cơ phản lực có thể phá hủy cánh quạt gây thiệt hại hàng triệu USD — luôn nhặt bỏ thùng FOD.',
+    expEn: 'Even one loose bolt ingested into a turbofan causes catastrophic blade damage; always collect and bin FOD.' }
+];
+
+export const cargoState = { tab: 'buildup', dgrSub: 'cases', dgrIdx: 0, dgrPicked: {}, segIdx: 0, segPicked: null, segScore: 0, notocSel: {}, notocChecked: false, safDrillIdx: 0, safDrillPicked: null, safDrillScore: 0 };
 
 export function openCargoSubtab(tabId = 'buildup') {
   cargoState.tab = tabId;
@@ -580,9 +654,95 @@ export function renderCargoModule() {
       </div>
     `;
   } else {
+    const dgrSubTabs = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        <button class="btn btn-sm ${cargoState.dgrSub === 'cases' ? 'btn-primary' : ''}" data-dsub="cases">☢ ${t('6ケース DGR実践', '6 Ca DGR thực tế', '6 DGR Cases')}</button>
+        <button class="btn btn-sm ${cargoState.dgrSub === 'seg' ? 'btn-primary' : ''}" data-dsub="seg">🧪 ${t('隔離表テスト (Segregation)', 'Test Bảng Cách Ly (5 cặp)', 'Segregation Drill (5)')}</button>
+        <button class="btn btn-sm ${cargoState.dgrSub === 'notoc' ? 'btn-primary' : ''}" data-dsub="notoc">📋 ${t('NOTOC 誤記監査 (4つの違反発見)', 'Soi lỗi phiếu NOTOC (4 lỗi)', 'NOTOC Audit Drill (4 Errors)')}</button>
+      </div>
+    `;
+    if (cargoState.dgrSub === 'seg') {
+      const sp = DGR_SEG_PAIRS[cargoState.segIdx % DGR_SEG_PAIRS.length];
+      content = dgrSubTabs + `
+        <div class="workspace-grid">
+          <div class="card">
+            <div class="card-title">
+              <span class="ja">🧪 ${t('IATA DGR 隔離表 (Table 9.3.A) 判定ドリル', 'Kiểm tra Cách ly Hàng nguy hiểm (IATA Table 9.3.A)', 'IATA DGR Table 9.3.A Segregation Check')}</span>
+              <span class="badge badge-accent">${(cargoState.segIdx % DGR_SEG_PAIRS.length) + 1}/${DGR_SEG_PAIRS.length}</span>
+            </div>
+            <div style="padding:14px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border-strong);margin-bottom:12px;text-align:center;">
+              <strong class="ja" style="font-size:15px;color:var(--accent);">${t(sp.ja, sp.vi, sp.en)}</strong>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <button class="btn ${cargoState.segPicked === true ? (sp.forbid ? 'btn-ok' : 'btn-danger') : 'btn-danger-outline'}" data-segans="forbid" ${cargoState.segPicked !== null ? 'disabled' : ''} style="height:auto;padding:12px;">
+                🚫 ${t('隔離必須 (X — 混載禁止)', 'CẤM XẾP CHUNG (X — Phải cách ly)', 'MUST SEGREGATE (X)')}
+              </button>
+              <button class="btn ${cargoState.segPicked === false ? (!sp.forbid ? 'btn-ok' : 'btn-danger') : ''}" data-segans="allow" ${cargoState.segPicked !== null ? 'disabled' : ''} style="height:auto;padding:12px;">
+                ✅ ${t('混載可能 (OK — 隔離規定なし)', 'ĐƯỢC XẾP CHUNG (OK)', 'COMPATIBLE (OK)')}
+              </button>
+            </div>
+            ${cargoState.segPicked !== null ? `
+              <div class="alert ${cargoState.segPicked === sp.forbid ? 'alert-ok' : 'alert-danger'}" style="margin-top:12px;">
+                ${t(sp.expJa, sp.expVi, sp.expEn)}
+              </div>
+              <button class="btn btn-sm btn-primary" id="dgr-seg-next">${t('次の組み合わせ →', 'Cặp tiếp theo →', 'Next Pair →')}</button>
+            ` : ''}
+          </div>
+          <div class="card">
+            <div class="card-title"><span>${t('隔離判定スコア', 'Điểm Cách ly DGR', 'Segregation Score')}</span></div>
+            <div class="kpi-grid">
+              <div class="kpi-box ok"><div class="kpi-label">${t('スコア', 'Hiện tại', 'Score')}</div><div class="kpi-val">${cargoState.segScore}/${DGR_SEG_PAIRS.length}</div></div>
+              <div class="kpi-box"><div class="kpi-label">${t('最高記録', 'Cao nhất', 'Best')}</div><div class="kpi-val">${appState.dgrSegBest || 0}/${DGR_SEG_PAIRS.length}</div></div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (cargoState.dgrSub === 'notoc') {
+      const badIds = NOTOC_AUDIT_ROWS.filter(r => r.bad).map(r => r.id);
+      const pickedIds = Object.keys(cargoState.notocSel).filter(k => cargoState.notocSel[k]);
+      const allCorrect = cargoState.notocChecked && badIds.length === pickedIds.length && badIds.every(id => cargoState.notocSel[id]);
+      content = dgrSubTabs + `
+        <div class="card">
+          <div class="card-title">
+            <span class="ja">📋 ${t('機長宛特別搭載通知書 (NOTOC) 出発前監査 — 違反行をすべてチェックせよ', 'Kiểm tra phiếu NOTOC trước khi giao Cơ trưởng — Chọn tất cả 4 dòng vi phạm', 'Pre-Departure NOTOC Audit — Flag All 4 Non-Compliant Lines')}</span>
+            <span class="badge ${allCorrect ? 'badge-ok' : 'badge-danger'}">${allCorrect ? 'PASS' : 'FLIGHT NH205 (PAX)'}</span>
+          </div>
+          <div class="table-wrap" style="margin-bottom:12px;">
+            <table>
+              <thead><tr><th>${t('違反', 'Lỗi', 'Flag')}</th><th>POS</th><th>UN</th><th>CLASS</th><th>${t('搭載詳細', 'Chi tiết hàng hóa', 'Details')}</th></tr></thead>
+              <tbody>
+                ${NOTOC_AUDIT_ROWS.map(r => {
+                  const sel = !!cargoState.notocSel[r.id];
+                  const rowBg = cargoState.notocChecked
+                    ? (r.bad === sel ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.14)')
+                    : (sel ? 'rgba(245,158,11,0.12)' : 'transparent');
+                  return `
+                    <tr style="background:${rowBg};">
+                      <td><input type="checkbox" data-notoc="${r.id}" ${sel ? 'checked' : ''} /></td>
+                      <td class="mono">${r.pos}</td>
+                      <td class="mono" style="font-weight:700;">${r.un}</td>
+                      <td>${r.cls}</td>
+                      <td>
+                        <div>${r.detail}</div>
+                        ${cargoState.notocChecked ? `<div class="ja" style="font-size:11.5px;color:${r.bad ? 'var(--danger)' : 'var(--ok)'};margin-top:3px;">${t(r.expJa, r.expVi, r.expEn)}</div>` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-sm btn-primary" id="notoc-verify">✅ ${t('NOTOC監査を判定する', 'Chấm điểm kiểm tra NOTOC', 'Verify NOTOC Audit')}</button>
+            <button class="btn btn-sm" id="notoc-reset">↺ ${t('やり直し', 'Làm lại', 'Reset')}</button>
+            ${cargoState.notocChecked ? `<span class="badge ${allCorrect ? 'badge-ok' : 'badge-danger'}">${allCorrect ? t('🎉 全4件の違反を正確に摘出！', '🎉 Đã phát hiện chính xác cả 4 lỗi NOTOC!', '🎉 All 4 NOTOC violations detected!') : t('⚠ 見落としまたは誤判定があります', '⚠ Còn sót hoặc đánh dấu nhầm dòng hợp lệ', '⚠ Missed or misflagged rows — review red lines')}</span>` : ''}
+          </div>
+        </div>
+      `;
+    } else {
     const c = DGR_CASES[cargoState.dgrIdx] || DGR_CASES[0];
     const pick = cargoState.dgrPicked[c.id];
-    content = `
+    content = dgrSubTabs + `
       <div class="h-scroll-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
         ${DGR_CASES.map((dc, i) => `
           <button class="btn btn-sm ${i === cargoState.dgrIdx ? 'btn-primary' : ''}" data-dgr-i="${i}">
@@ -616,6 +776,7 @@ export function renderCargoModule() {
         ` : ''}
       </div>
     `;
+    }
   }
 
   mount.innerHTML = `
@@ -633,6 +794,43 @@ export function renderCargoModule() {
   }
 
   mount.querySelectorAll('[data-ctab]').forEach(b => { b.onclick = () => { cargoState.tab = b.dataset.ctab; renderCargoModule(); }; });
+  mount.querySelectorAll('[data-dsub]').forEach(b => { b.onclick = () => { cargoState.dgrSub = b.dataset.dsub; renderCargoModule(); }; });
+  mount.querySelectorAll('[data-segans]').forEach(b => {
+    b.onclick = () => {
+      const sp = DGR_SEG_PAIRS[cargoState.segIdx % DGR_SEG_PAIRS.length];
+      const chosenForbid = b.dataset.segans === 'forbid';
+      cargoState.segPicked = chosenForbid;
+      if (chosenForbid === sp.forbid) {
+        cargoState.segScore = Math.min(DGR_SEG_PAIRS.length, cargoState.segScore + 1);
+        if (cargoState.segScore > (appState.dgrSegBest || 0)) { appState.dgrSegBest = cargoState.segScore; saveState(); }
+      }
+      renderCargoModule();
+    };
+  });
+  const segNext = document.getElementById('dgr-seg-next');
+  if (segNext) segNext.onclick = () => {
+    if (cargoState.segIdx < DGR_SEG_PAIRS.length - 1) cargoState.segIdx += 1;
+    else { cargoState.segIdx = 0; cargoState.segScore = 0; }
+    cargoState.segPicked = null;
+    renderCargoModule();
+  };
+  mount.querySelectorAll('[data-notoc]').forEach(cb => {
+    cb.onchange = () => { cargoState.notocSel[cb.dataset.notoc] = cb.checked; };
+  });
+  const nv = document.getElementById('notoc-verify');
+  if (nv) nv.onclick = () => {
+    cargoState.notocChecked = true;
+    const badIds = NOTOC_AUDIT_ROWS.filter(r => r.bad).map(r => r.id);
+    const pickedIds = Object.keys(cargoState.notocSel).filter(k => cargoState.notocSel[k]);
+    if (badIds.length === pickedIds.length && badIds.every(id => cargoState.notocSel[id])) {
+      appState.notocAuditDone = true;
+      saveState();
+      updateProgressBadges();
+    }
+    renderCargoModule();
+  };
+  const nr = document.getElementById('notoc-reset');
+  if (nr) nr.onclick = () => { cargoState.notocSel = {}; cargoState.notocChecked = false; renderCargoModule(); };
   mount.querySelectorAll('[data-dgr-i]').forEach(b => { b.onclick = () => { cargoState.dgrIdx = Number(b.dataset.dgrI); renderCargoModule(); }; });
   mount.querySelectorAll('[data-dgr-c]').forEach(b => {
     b.onclick = () => {
@@ -672,7 +870,26 @@ export function renderSafetyModule() {
   const done = Object.values(appState.safetyChecked || {}).filter(Boolean).length;
   const sessionDone = safetySessionTicks.size;
 
+  const sd = SAFETY_DRILLS[cargoState.safDrillIdx % SAFETY_DRILLS.length];
   mount.innerHTML = `
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-title">
+        <span class="ja">🛡 ${t('現場安全・FOD 瞬時判断ドリル', 'Bài tập phản xạ An toàn & FOD tại hiện trường', 'Live Ramp Safety & FOD Reflex Drill')}</span>
+        <span class="badge badge-accent">${(cargoState.safDrillIdx % SAFETY_DRILLS.length) + 1}/${SAFETY_DRILLS.length} · Best ${appState.safetyDrillBest || 0}/${SAFETY_DRILLS.length}</span>
+      </div>
+      <div class="alert alert-warn" style="font-size:13px;margin-bottom:10px;">${t(sd.qJa, sd.qVi, sd.qEn)}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${sd.opts.map((o, idx) => {
+          const cls = cargoState.safDrillPicked !== null ? (o.ok ? 'correct' : (cargoState.safDrillPicked === idx ? 'wrong' : '')) : '';
+          return `<button class="quiz-opt ${cls}" data-sdrill="${idx}" ${cargoState.safDrillPicked !== null ? 'disabled' : ''}>${String.fromCharCode(65 + idx)}. ${t(o.ja, o.vi, o.en)}</button>`;
+        }).join('')}
+      </div>
+      ${cargoState.safDrillPicked !== null ? `
+        <div class="alert ${sd.opts[cargoState.safDrillPicked].ok ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;margin-bottom:8px;">${t(sd.expJa, sd.expVi, sd.expEn)}</div>
+        <button class="btn btn-sm btn-primary" id="sdrill-next">${t('次の問題 →', 'Tình huống tiếp →', 'Next Case →')}</button>
+      ` : ''}
+    </div>
+
     <div class="card" style="margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div>
@@ -714,6 +931,25 @@ export function renderSafetyModule() {
     </div>
   `;
 
+  mount.querySelectorAll('[data-sdrill]').forEach(b => {
+    b.onclick = () => {
+      const idx = Number(b.dataset.sdrill);
+      const sdCur = SAFETY_DRILLS[cargoState.safDrillIdx % SAFETY_DRILLS.length];
+      cargoState.safDrillPicked = idx;
+      if (sdCur.opts[idx].ok) {
+        cargoState.safDrillScore = Math.min(SAFETY_DRILLS.length, cargoState.safDrillScore + 1);
+        if (cargoState.safDrillScore > (appState.safetyDrillBest || 0)) { appState.safetyDrillBest = cargoState.safDrillScore; saveState(); }
+      }
+      renderSafetyModule();
+    };
+  });
+  const sdn = document.getElementById('sdrill-next');
+  if (sdn) sdn.onclick = () => {
+    if (cargoState.safDrillIdx < SAFETY_DRILLS.length - 1) cargoState.safDrillIdx += 1;
+    else { cargoState.safDrillIdx = 0; cargoState.safDrillScore = 0; }
+    cargoState.safDrillPicked = null;
+    renderSafetyModule();
+  };
   mount.querySelectorAll('[data-saf]').forEach(cb => {
     cb.onchange = () => {
       if (isShiftSafety) {
