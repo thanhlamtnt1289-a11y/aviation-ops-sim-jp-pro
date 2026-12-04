@@ -988,7 +988,7 @@ export class AirportScene3D {
     });
 
     // 6. FULL 1:1 CONCRETE APRONS covering all 99 AIP stands (T1, Pier, T2, Remote 200–600, Cargo 101–119 & North GA)
-    this.apronMat = new THREE.MeshStandardMaterial({ map: this.texConcrete, color: 0xf3efe6, roughness: 0.82, metalness: 0.0 });
+    this.apronMat = new THREE.MeshStandardMaterial({ map: this.texConcrete, color: 0xdcd8cf, roughness: 0.82, metalness: 0.0 }); // T15: less blown-out
     const addApronSlab = (w, d, cx, cz) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.apronMat);
       m.rotation.x = -Math.PI / 2;
@@ -2734,13 +2734,14 @@ export class AirportScene3D {
     const isNight = tod === 'night';
     const isSunset = tod === 'sunset';
 
-    this.sunLight.intensity = isNight ? 0.45 : (isSunset ? 1.85 : (wx === 'rain' || wx === 'fog' ? 1.15 : 2.2));
-    this.sunLight.color.setHex(isNight ? 0x6b8cc9 : (isSunset ? 0xff9f5a : 0xfff8eb));
+    this.sunLight.intensity = isNight ? 0.45 : (isSunset ? 1.85 : (wx === 'rain' || wx === 'fog' ? 1.15 : 2.6)); // T15: cinematic day
+    this.sunLight.color.setHex(isNight ? 0x6b8cc9 : (isSunset ? 0xff9f5a : 0xffeccc));
     this.sunLight.castShadow = state.gfxQuality !== 'low' && !farLod;
     if (farLod) {
       [this.crewMarshaller, this.crewWingL, this.crewWingR, this.crewHeadset, this.crewLoadmaster, this.crewFueler].forEach(c => { if (c) c.visible = false; });
     }
-    this.hemiLight.intensity = isNight ? 0.3 : (isSunset ? 0.45 : 0.5);
+    this.hemiLight.intensity = isNight ? 0.3 : (isSunset ? 0.45 : 0.42);
+    if (!isNight && !isSunset) { this.hemiLight.color.setHex(0xcfe2ff); this.hemiLight.groundColor.setHex(0x5a5146); }
     const glassEm = isNight ? 0x403214 : (isSunset ? 0x261808 : 0x000000);
     if (this.glassMat) this.glassMat.emissive.setHex(glassEm);
     if (this.glassMeshes) this.glassMeshes.forEach(m => m.material.emissive && m.material.emissive.setHex(glassEm));
@@ -2749,13 +2750,13 @@ export class AirportScene3D {
     if (this.runwayMat) this.runwayMat.roughness = wx === 'rain' ? 0.14 : 0.72;
     if (this.apronMat) this.apronMat.roughness = wx === 'rain' ? 0.18 : 0.78;
 
-    const fogHex = isNight ? 0x0a1428 : (isSunset ? 0xd98f6c : (wx === 'fog' || wx === 'snow' ? 0xc6d3e1 : (wx === 'rain' ? 0x7c90a6 : 0xbcdaf5)));
+    const fogHex = isNight ? 0x0a1428 : (isSunset ? 0xd98f6c : (wx === 'fog' || wx === 'snow' ? 0xc6d3e1 : (wx === 'rain' ? 0x7c90a6 : 0xc4d6ea)));
     this.scene.fog.color.setHex(fogHex);
-    this.scene.fog.near = wx === 'fog' ? 55 : (wx === 'snow' ? 140 : 480);
-    this.scene.fog.far = wx === 'fog' ? 360 : (wx === 'snow' ? 920 : 6800);
+    this.scene.fog.near = wx === 'fog' ? 55 : (wx === 'snow' ? 140 : 320);
+    this.scene.fog.far = wx === 'fog' ? 360 : (wx === 'snow' ? 920 : 4800);
 
-    const sunDirOff = isSunset ? [260, 75, -190] : [160, 280, 140];
-    this.skyMat.uniforms.uTopCol.value.setHex(isNight ? 0x040918 : (isSunset ? 0x2b396b : 0x1b59a8));
+    const sunDirOff = isSunset ? [260, 75, -190] : [230, 210, 120]; // T15: lower day sun → longer shadows
+    this.skyMat.uniforms.uTopCol.value.setHex(isNight ? 0x040918 : (isSunset ? 0x2b396b : 0x0f4fa8));
     this.skyMat.uniforms.uHorizonCol.value.setHex(fogHex);
     this.skyMat.uniforms.uSunDir.value.set(sunDirOff[0], sunDirOff[1], sunDirOff[2]).normalize();
     this.skyMat.uniforms.uNight.value = isNight ? 1.0 : 0.0;
