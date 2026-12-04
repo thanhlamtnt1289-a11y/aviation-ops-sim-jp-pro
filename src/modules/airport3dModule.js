@@ -630,7 +630,7 @@ export function toggleCoupleDolly(forceUncouple = false) {
           window.__reportShiftTaskResult('airport3d', 'drive', sw.score, sw.collisions + sw.eraViol + sw.overLimit, sev);
         }
       }
-      renderAirport3dUI();
+      syncDriveHudInPlace();
       return;
     }
   }
@@ -671,7 +671,7 @@ export function toggleCoupleDolly(forceUncouple = false) {
         `🔗 Đã nối thêm đoàn +${addCnt} toa! Đang kéo 🧳 ${a3d.coupledDolly.count}/${hardMax} toa (Giới hạn 15 km/h)`,
         `🔗 Coupled +${addCnt} cart train! Now towing 🧳 ${a3d.coupledDolly.count}/${hardMax} (15 km/h max)`
       );
-      renderAirport3dUI();
+      syncDriveHudInPlace();
       return;
     }
   }
@@ -1642,6 +1642,8 @@ export async function startAirport3dLoop() {
     try {
       const { AirportScene3D } = await import('../three3d/AirportScene3D.js');
       scene3d = new AirportScene3D(glCanvas, hudCanvas, { onInteract: handle3DInteract });
+      // T14: test hook for automated checks (read-only handles, no behaviour change)
+      if (typeof window !== 'undefined') window.__a3dTest = { a3d, scene: () => scene3d };
       if (typeof window !== "undefined" && window.__DEV3D) window.__scene = scene3d;
     } catch (err) {
       const ctx = hudCanvas.getContext('2d');
