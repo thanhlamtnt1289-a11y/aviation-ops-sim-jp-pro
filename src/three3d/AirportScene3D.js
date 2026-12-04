@@ -36,6 +36,8 @@ import {
 } from './crewBuilder3D.js';
 import { ngoStandMarkings, ngoParkedAircraftCenter, ngoStandYaw, getSpotEraPolygon, isInsideEra, computeSpotEsaBoxes, computeSpot7StandbyPositions, spotLocalToWorld, spotHeadingYaw } from './spotLayout.js';
 import { createNgoTraffic } from '../sim/ngoTraffic.js';
+import { simVehicleColliders } from '../sim/simColliders.js';
+
 import { buildGse, buildTurnaroundGseMesh, TRAFFIC_GSE_KIND, buildGseInstancedGeometry } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
 
@@ -2142,6 +2144,7 @@ export class AirportScene3D {
       const dummy = this._trafficDummy;
       const counts = {};
       Object.keys(this._trafficVehInst).forEach(k => { counts[k] = 0; });
+      this._trafficDollyPos = []; // T14: drawn towed-dolly positions, reused as colliders
 
       let acIdx = 0;
       for (let i = 0; i < agents.length; i++) {
@@ -2197,6 +2200,7 @@ export class AirportScene3D {
               dummy.updateMatrix();
               dInst.setMatrixAt(dIdx, dummy.matrix);
               counts.dolly = dIdx + 1;
+              this._trafficDollyPos.push({ id: a.id, x: px, z: pz });
             }
           }
         } else if (a.kind === 'aircraft' && a.state !== 'parked') {
@@ -2678,6 +2682,11 @@ export class AirportScene3D {
     pushVeh('gse_loader', this.spot7Loader, 2.8, 'ハイリフトローダー', 'Xe nâng High-Loader', 'High-Lift Loader');
     pushVeh('gse_dolly', this.spot7DollyTrain, 2.6, '駐機ドーリー', 'Đoàn Dolly tại bến', 'Stand Dolly Train');
     (this.spot14Gse || []).forEach((m, i) => pushVeh(`gse_b14_${i}`, m, 2.8, 'Spot 14 ローダー', 'Xe nâng Spot 14', 'Spot 14 Loader'));
+
+    // T14 R2: NGO sim vehicles (T11 traffic) + their towed dollies are obstacles too (capsule circles).
+    if (this.ngoTraffic && typeof this.ngoTraffic.agents === 'function') {
+      for (const c of simVehicleColliders(this.ngoTraffic.agents(), this._trafficDollyPos)) out.push(c);
+    }
 
     pushPer('crew_marsh', this.crewMarshaller, 1.35, 'マーシャラー', 'Nhân viên Marshaller', 'Marshaller');
     pushPer('crew_head', this.crewHeadset, 1.35, 'ヘッドセットマン', 'Nhân viên Headset', 'Headset Man');
