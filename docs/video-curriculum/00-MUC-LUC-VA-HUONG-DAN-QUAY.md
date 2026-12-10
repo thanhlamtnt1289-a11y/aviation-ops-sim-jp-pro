@@ -4,7 +4,7 @@
 
 ## 1. Cách sử dụng bộ giáo trình khi quay video
 
-1. **Cách 1 — Quay màn hình trực tiếp (khuyên dùng):** Mở [print-html/index.html](print-html/index.html) bằng Chrome/Safari, chọn tập cần quay, bấm nút **`🎥 Chế độ Quay (Ẩn đáp án)`** và **`🔠 Cỡ chữ to`**. Khi giải xong mỗi câu, bấm **`👁 Hiện đáp án & kịch bản giải`** ngay trên màn hình!
+1. **Cách 1 — Quay màn hình trực tiếp (khuyên dùng):** Mở [print-html/index.html](print-html/index.html) bằng Chrome/Safari, chọn tập cần quay, bấm nút **`🎥 Chế độ Quay (Ẩn đáp án)`** và **`🔠 Cỡ chữ to`**. Mọi chữ Kanji đều có sẵn phiên âm **Furigana ngay phía trên đầu** (`🔤 Furigana: BẬT`, có thể bật/tắt tùy ý). Khi giải xong mỗi câu, bấm **`👁 Hiện đáp án & kịch bản giải`** ngay trên màn hình!
 2. **Cách 2 — In giấy A4 / Đọc trên iPad để quay mặt trực diện:** Mở từng tập trong `print-html/` rồi bấm **`🖨 In / Lưu PDF A4`** (`Cmd+P` → Save as PDF). Bố cục tự ngắt trang không cắt đôi câu hỏi.
 3. **Cách 3 — Đọc kịch bản Markdown:** Mở trực tiếp các file trong `episodes/` bằng VS Code / Obsidian / Notion.
 

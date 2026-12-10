@@ -169,6 +169,198 @@ EPISODES = [
 
 LETTERS = ["A", "B", "C", "D"]
 
+# Curated aviation / ground-handling overrides where macOS tokenizer may split compounds
+# or pick non-domain readings. Matched longest-first before CFStringTokenizer runs.
+AVIATION_FURIGANA_OVERRIDES = [
+    ("防除氷", "ぼうじょひょう"),
+    ("除防氷", "じょぼうひょう"),
+    ("再着氷", "さいちゃくひょう"),
+    ("除氷", "じょひょう"),
+    ("防氷", "ぼうひょう"),
+    ("雪氷", "せっぴょう"),
+    ("着氷", "ちゃくひょう"),
+    ("輪止め", "わどめ"),
+    ("指差呼称", "しさこしょう"),
+    ("頻出", "ひんしゅつ"),
+    ("切離し", "きりはなし"),
+    ("荷崩れ", "にくずれ"),
+    ("生動物", "せいどうぶつ"),
+    ("張出", "はりだし"),
+    ("固縛", "こばく"),
+    ("逸走", "いっそう"),
+    ("積付", "つみつけ"),
+    ("気流剥離", "きりゅうはくり"),
+    ("特定技能", "とくていぎのう"),
+    ("2号", "2ごう"),
+    ("1号", "1ごう"),
+    ("機長", "きちょう"),
+    ("主脚", "しゅきゃく"),
+    ("前脚", "ぜんきゃく"),
+    ("搭乗橋", "とうじょうきょう"),
+    ("風上", "かざかみ"),
+    ("風下", "かざしも"),
+    ("階段車", "かいだんしゃ"),
+]
+
+SWIFT_FURIGANA_SCRIPT = r"""
+import Foundation
+
+func isKanji(_ scalar: UnicodeScalar) -> Bool {
+    let v = scalar.value
+    return (0x4E00...0x9FFF).contains(v) || (0x3400...0x4DBF).contains(v) || v == 0x3005
+}
+
+func isHiragana(_ ch: Character) -> Bool {
+    guard let s = ch.unicodeScalars.first, ch.unicodeScalars.count == 1 else { return false }
+    return (0x3041...0x3096).contains(s.value) || s.value == 0x30FC
+}
+
+func toHiragana(_ latin: String) -> String {
+    let m = NSMutableString(string: latin)
+    CFStringTransform(m, nil, kCFStringTransformLatinHiragana, false)
+    return (m as String).replacingOccurrences(of: "'", with: "")
+}
+
+func htmlEsc(_ s: String) -> String {
+    var r = s.replacingOccurrences(of: "&", with: "&amp;")
+    r = r.replacingOccurrences(of: "<", with: "&lt;")
+    r = r.replacingOccurrences(of: ">", with: "&gt;")
+    r = r.replacingOccurrences(of: "\"", with: "&quot;")
+    return r
+}
+
+func makeRuby(_ surface: String, _ reading: String) -> String {
+    if reading.isEmpty || reading == surface {
+        return htmlEsc(surface)
+    }
+    let sChars = Array(surface)
+    let rChars = Array(reading)
+    var prefix = 0
+    while prefix < sChars.count && prefix < rChars.count && isHiragana(sChars[prefix]) && sChars[prefix] == rChars[prefix] {
+        prefix += 1
+    }
+    var sEnd = sChars.count
+    var rEnd = rChars.count
+    while sEnd > prefix && rEnd > prefix && isHiragana(sChars[sEnd - 1]) && sChars[sEnd - 1] == rChars[rEnd - 1] {
+        sEnd -= 1
+        rEnd -= 1
+    }
+    let pre = String(sChars[0..<prefix])
+    let core = String(sChars[prefix..<sEnd])
+    let readCore = String(rChars[prefix..<rEnd])
+    let suf = String(sChars[sEnd..<sChars.count])
+    if core.isEmpty || readCore.isEmpty || core == readCore {
+        return htmlEsc(surface)
+    }
+    return htmlEsc(pre) + "<ruby>" + htmlEsc(core) + "<rt>" + htmlEsc(readCore) + "</rt></ruby>" + htmlEsc(suf)
+}
+
+struct Payload: Decodable {
+    let texts: [String]
+    let overrides: [[String]]
+}
+
+let inputData = FileHandle.standardInput.readDataToEndOfFile()
+let payload = try! JSONDecoder().decode(Payload.self, from: inputData)
+let overrides = payload.overrides.sorted { $0[0].count > $1[0].count }
+let locale = Locale(identifier: "ja_JP") as CFLocale
+
+func tokenizePiece(_ text: String) -> String {
+    if text.isEmpty { return "" }
+    let ns = text as NSString
+    let tok = CFStringTokenizerCreate(nil, text as CFString, CFRangeMake(0, ns.length), kCFStringTokenizerUnitWord, locale)
+    var out = ""
+    var pos = 0
+    while CFStringTokenizerAdvanceToNextToken(tok) != [] {
+        let r = CFStringTokenizerGetCurrentTokenRange(tok)
+        if r.location > pos {
+            out += htmlEsc(ns.substring(with: NSRange(location: pos, length: r.location - pos)))
+        }
+        let surface = ns.substring(with: NSRange(location: r.location, length: r.length))
+        let hasK = surface.unicodeScalars.contains(where: isKanji)
+        if hasK, let latin = CFStringTokenizerCopyCurrentTokenAttribute(tok, kCFStringTokenizerAttributeLatinTranscription) as? String {
+            let hira = toHiragana(latin)
+            out += makeRuby(surface, hira)
+        } else {
+            out += htmlEsc(surface)
+        }
+        pos = r.location + r.length
+    }
+    if pos < ns.length {
+        out += htmlEsc(ns.substring(from: pos))
+    }
+    return out
+}
+
+func annotate(_ text: String) -> String {
+    // Split text around glossary overrides (longest-first) so domain compounds stay intact
+    var segments: [(String, String?)] = [(text, nil)]
+    for pair in overrides {
+        let term = pair[0]
+        let read = pair[1]
+        var nextSegments: [(String, String?)] = []
+        for (seg, fixed) in segments {
+            if fixed != nil || !seg.contains(term) {
+                nextSegments.append((seg, fixed))
+                continue
+            }
+            var remaining = seg
+            while let range = remaining.range(of: term) {
+                let before = String(remaining[..<range.lowerBound])
+                if !before.isEmpty { nextSegments.append((before, nil)) }
+                nextSegments.append((term, read))
+                remaining = String(remaining[range.upperBound...])
+            }
+            if !remaining.isEmpty { nextSegments.append((remaining, nil)) }
+        }
+        segments = nextSegments
+    }
+    var result = ""
+    for (seg, fixed) in segments {
+        if let read = fixed {
+            result += makeRuby(seg, read)
+        } else {
+            result += tokenizePiece(seg)
+        }
+    }
+    return result
+}
+
+var map: [String: String] = [:]
+for t in payload.texts {
+    map[t] = annotate(t)
+}
+let out = try! JSONSerialization.data(withJSONObject: map, options: [])
+FileHandle.standardOutput.write(out)
+"""
+
+FURIGANA_CACHE = {}
+
+
+def build_furigana_cache():
+    unique_ja = set()
+    for ep in EPISODES:
+        unique_ja.add(ep["titleJa"])
+        for q in ep["questions"]:
+            unique_ja.add(q["qJa"])
+            unique_ja.update(q["optsJa"])
+            unique_ja.add(q["expJa"])
+            for kw in extract_keywords(q):
+                unique_ja.add(kw)
+    payload = {
+        "texts": sorted(unique_ja),
+        "overrides": [[k, v] for k, v in AVIATION_FURIGANA_OVERRIDES],
+    }
+    out = subprocess.check_output(
+        ["swift", "-e", SWIFT_FURIGANA_SCRIPT],
+        input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+    )
+    FURIGANA_CACHE.update(json.loads(out.decode("utf-8")))
+
+
+def ruby_ja(text):
+    return FURIGANA_CACHE.get(text, html.escape(str(text or "")))
+
 
 def extract_keywords(q):
     """Extract concise Japanese + Vietnamese keywords from question & correct answer for teleprompter highlights."""
@@ -200,7 +392,7 @@ def build_episode_md(ep):
     est_min = max(10, round(len(qs) * 1.25))
     lines = [
         f"# {ep['code']} · {ep['title']}",
-        f"> **{ep['level']}** · `{ep['titleJa']}` · **{len(qs)} câu** · Thời lượng quay dự kiến: **~{est_min} phút**",
+        f"> **{ep['level']}** · {ruby_ja(ep['titleJa'])} · **{len(qs)} câu** · Thời lượng quay dự kiến: **~{est_min} phút**",
         "",
         "## 🎬 Lời mở đầu (Intro / Hook ~20–30 giây)",
         f"> \"{ep['hook']}\"",
@@ -211,17 +403,17 @@ def build_episode_md(ep):
     for i, q in enumerate(qs):
         ans_letter = LETTERS[q["ans"]]
         kws = extract_keywords(q)
-        kw_str = " · ".join(f"`{k}`" for k in kws) if kws else "`Đọc kỹ yêu cầu câu hỏi`"
+        kw_str = " · ".join(ruby_ja(k) for k in kws) if kws else "`Đọc kỹ yêu cầu câu hỏi`"
         cue = make_director_cue(q, i, len(qs))
 
         lines.append(f"## Câu {i + 1}/{len(qs)} (`{q['id']}`)")
         lines.append("")
-        lines.append(f"**🇯🇵 Đề gốc:** {q['qJa']}")
+        lines.append(f"**🇯🇵 Đề gốc:** {ruby_ja(q['qJa'])}")
         lines.append(f"**🇻🇳 Dịch nhanh:** {q['qVi']}")
         lines.append("")
         for oi, (oja, ovi) in enumerate(zip(q["optsJa"], q["optsVi"])):
             mark = " ✅" if oi == q["ans"] else ""
-            lines.append(f"- **{LETTERS[oi]}.** {oja}  ")
+            lines.append(f"- **{LETTERS[oi]}.** {ruby_ja(oja)}  ")
             lines.append(f"  *{ovi}*{mark}")
         lines.append("")
         lines.append(f"**🔑 Từ khóa ăn điểm:** {kw_str}")
@@ -229,7 +421,7 @@ def build_episode_md(ep):
         lines.append("")
         lines.append("**🎙 Kịch bản giảng (đọc khi quay):**")
         lines.append(f"- **Chốt ý chính:** {q['expVi']}")
-        lines.append(f"- **Giải thích tiếng Nhật (để học viên quen thuật ngữ):** {q['expJa']}")
+        lines.append(f"- **Giải thích tiếng Nhật (để học viên quen thuật ngữ):** {ruby_ja(q['expJa'])}")
         wrong_letters = [LETTERS[oi] for oi in range(len(q["optsVi"])) if oi != q["ans"]]
         lines.append(f"- **Mẹo loại trừ ({', '.join(wrong_letters)}):**")
         for oi in range(len(q["optsVi"])):
@@ -264,26 +456,31 @@ body.font-lg { font-size: 19px; }
 .ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
 .ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
 .ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
-.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.ep-head .ja { opacity: 0.94; font-size: 0.96em; line-height: 2.05; }
+.ep-head .ja rt { color: #7dd3fc; }
+ruby { ruby-position: over; ruby-align: center; }
+rt { font-size: 0.58em; font-weight: 600; color: #0369a1; letter-spacing: 0.02em; user-select: none; }
+body.hide-ruby rt { display: none; }
 .script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
 .script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
 .q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
 .q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
 .q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
 .q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
-.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-ja { font-weight: 700; font-size: 1.08em; line-height: 2.1; margin-bottom: 6px; }
 .q-vi { color: var(--muted); margin-bottom: 12px; }
 .opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
-.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt { padding: 10px 12px 9px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; line-height: 2.05; }
 .opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
-.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; line-height: 1.45; margin-left: 22px; margin-top: 2px; }
 .opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
 .opt.correct .lt { color: var(--ok-ink); }
 .ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
 .kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 4px 8px 2px; border-radius: 6px; line-height: 1.9; }
 .exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
-.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.exp .ja { font-size: 0.92em; color: #065f46; margin-top: 6px; line-height: 2.05; }
+.exp .ja rt { color: #047857; }
 .cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
 .reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
 /* Live-recording hide-answer mode */
@@ -319,13 +516,13 @@ def build_episode_html(ep, prev_ep, next_ep):
     cards = []
     for i, q in enumerate(qs):
         kws = extract_keywords(q)
-        kw_html = "".join(f'<span class="kw">🔑 {esc(k)}</span>' for k in kws)
+        kw_html = "".join(f'<span class="kw">🔑 {ruby_ja(k)}</span>' for k in kws)
         cue = make_director_cue(q, i, len(qs))
         opts_html = []
         for oi, (oja, ovi) in enumerate(zip(q["optsJa"], q["optsVi"])):
             cls = "opt correct" if oi == q["ans"] else "opt"
             opts_html.append(
-                f'<li class="{cls}"><span class="lt">{LETTERS[oi]}.</span>{esc(oja)}'
+                f'<li class="{cls}"><span class="lt">{LETTERS[oi]}.</span>{ruby_ja(oja)}'
                 f'<span class="vi">{esc(ovi)}</span></li>'
             )
         cards.append(f"""
@@ -334,7 +531,7 @@ def build_episode_html(ep, prev_ep, next_ep):
           <span class="q-num">Câu {i + 1} / {len(qs)}</span>
           <span class="q-id">{esc(q['id'])} · {esc(q['topic'])}</span>
         </div>
-        <div class="q-ja">🇯🇵 {esc(q['qJa'])}</div>
+        <div class="q-ja">🇯🇵 {ruby_ja(q['qJa'])}</div>
         <div class="q-vi">🇻🇳 {esc(q['qVi'])}</div>
         <ul class="opts">{''.join(opts_html)}</ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
@@ -342,7 +539,7 @@ def build_episode_html(ep, prev_ep, next_ep):
           <div class="kws">{kw_html}</div>
           <div class="exp">
             <strong>✅ Đáp án {LETTERS[q['ans']]}:</strong> {esc(q['expVi'])}
-            <div class="ja">🇯🇵 {esc(q['expJa'])}</div>
+            <div class="ja">🇯🇵 {ruby_ja(q['expJa'])}</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> {esc(cue)}</div>
         </div>
@@ -365,6 +562,7 @@ def build_episode_html(ep, prev_ep, next_ep):
     {nav_prev}
     {nav_next}
     <span class="spacer"></span>
+    <button id="btn-ruby" class="active" onclick="toggleRuby()">🔤 Furigana: BẬT</button>
     <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
     <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
     <button class="primary" onclick="window.print()">🖨 In / Lưu PDF A4</button>
@@ -373,7 +571,7 @@ def build_episode_html(ep, prev_ep, next_ep):
     <header class="ep-head">
       <div class="badge">{esc(ep['level'])} · {esc(ep['code'])} · {len(qs)} câu · ~{est_min} phút</div>
       <h1>{esc(ep['title'])}</h1>
-      <div class="ja">{esc(ep['titleJa'])}</div>
+      <div class="ja">{ruby_ja(ep['titleJa'])}</div>
     </header>
     <section class="script-box">
       <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
@@ -391,6 +589,12 @@ def build_episode_html(ep, prev_ep, next_ep):
       document.getElementById('btn-live').classList.toggle('active', on);
       if (!on) document.querySelectorAll('.q-card.revealed').forEach(c => c.classList.remove('revealed'));
     }}
+    function toggleRuby() {{
+      const hidden = document.body.classList.toggle('hide-ruby');
+      const btn = document.getElementById('btn-ruby');
+      btn.classList.toggle('active', !hidden);
+      btn.textContent = hidden ? '🔤 Furigana: TẮT' : '🔤 Furigana: BẬT';
+    }}
   </script>
 </body>
 </html>
@@ -407,7 +611,7 @@ def build_master_md():
         "",
         "## 1. Cách sử dụng bộ giáo trình khi quay video",
         "",
-        "1. **Cách 1 — Quay màn hình trực tiếp (khuyên dùng):** Mở [print-html/index.html](print-html/index.html) bằng Chrome/Safari, chọn tập cần quay, bấm nút **`🎥 Chế độ Quay (Ẩn đáp án)`** và **`🔠 Cỡ chữ to`**. Khi giải xong mỗi câu, bấm **`👁 Hiện đáp án & kịch bản giải`** ngay trên màn hình!",
+        "1. **Cách 1 — Quay màn hình trực tiếp (khuyên dùng):** Mở [print-html/index.html](print-html/index.html) bằng Chrome/Safari, chọn tập cần quay, bấm nút **`🎥 Chế độ Quay (Ẩn đáp án)`** và **`🔠 Cỡ chữ to`**. Mọi chữ Kanji đều có sẵn phiên âm **Furigana ngay phía trên đầu** (`🔤 Furigana: BẬT`, có thể bật/tắt tùy ý). Khi giải xong mỗi câu, bấm **`👁 Hiện đáp án & kịch bản giải`** ngay trên màn hình!",
         "2. **Cách 2 — In giấy A4 / Đọc trên iPad để quay mặt trực diện:** Mở từng tập trong `print-html/` rồi bấm **`🖨 In / Lưu PDF A4`** (`Cmd+P` → Save as PDF). Bố cục tự ngắt trang không cắt đôi câu hỏi.",
         "3. **Cách 3 — Đọc kịch bản Markdown:** Mở trực tiếp các file trong `episodes/` bằng VS Code / Obsidian / Notion.",
         "",
@@ -453,7 +657,7 @@ def build_index_html():
         <a class="ep-tile" href="{ep['slug']}.html">
           <div class="meta">{esc(ep['code'])} · {esc(ep['level'])} · {n} câu · ~{est} phút</div>
           <div class="t">{esc(ep['title'])}</div>
-          <div class="sub">{esc(ep['titleJa'])}</div>
+          <div class="sub" style="line-height:1.95;">{ruby_ja(ep['titleJa'])}</div>
         </a>"""
         if ep["level"] == "Tokutei 1":
             tiles_tg1.append(tile)
@@ -491,6 +695,7 @@ def build_index_html():
 
 
 def main():
+    build_furigana_cache()
     EP_DIR.mkdir(parents=True, exist_ok=True)
     HTML_DIR.mkdir(parents=True, exist_ok=True)
 

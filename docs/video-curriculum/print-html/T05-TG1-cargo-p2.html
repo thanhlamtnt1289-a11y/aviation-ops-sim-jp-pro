@@ -21,26 +21,31 @@ body.font-lg { font-size: 19px; }
 .ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
 .ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
 .ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
-.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.ep-head .ja { opacity: 0.94; font-size: 0.96em; line-height: 2.05; }
+.ep-head .ja rt { color: #7dd3fc; }
+ruby { ruby-position: over; ruby-align: center; }
+rt { font-size: 0.58em; font-weight: 600; color: #0369a1; letter-spacing: 0.02em; user-select: none; }
+body.hide-ruby rt { display: none; }
 .script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
 .script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
 .q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
 .q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
 .q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
 .q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
-.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-ja { font-weight: 700; font-size: 1.08em; line-height: 2.1; margin-bottom: 6px; }
 .q-vi { color: var(--muted); margin-bottom: 12px; }
 .opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
-.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt { padding: 10px 12px 9px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; line-height: 2.05; }
 .opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
-.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; line-height: 1.45; margin-left: 22px; margin-top: 2px; }
 .opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
 .opt.correct .lt { color: var(--ok-ink); }
 .ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
 .kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 4px 8px 2px; border-radius: 6px; line-height: 1.9; }
 .exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
-.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.exp .ja { font-size: 0.92em; color: #065f46; margin-top: 6px; line-height: 2.05; }
+.exp .ja rt { color: #047857; }
 .cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
 .reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
 /* Live-recording hide-answer mode */
@@ -71,6 +76,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
     <a href="T04-TG1-cargo-p1.html">← T04</a>
     <a href="T06-TG1-cargo-p3.html">T06 →</a>
     <span class="spacer"></span>
+    <button id="btn-ruby" class="active" onclick="toggleRuby()">🔤 Furigana: BẬT</button>
     <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
     <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
     <button class="primary" onclick="window.print()">🖨 In / Lưu PDF A4</button>
@@ -79,7 +85,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
     <header class="ep-head">
       <div class="badge">Tokutei 1 · T05 · 12 câu · ~15 phút</div>
       <h1>Hàng hóa, ULD &amp; DGR — Phần 2: Hàng nguy hiểm (DGR), nhãn dán &amp; cách ly</h1>
-      <div class="ja">貨物・ULD・危険物②：危険物分類・ラベル・隔離ルール</div>
+      <div class="ja"><ruby>貨物<rt>かもつ</rt></ruby>・ULD・<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>②：<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby><ruby>分類<rt>ぶんるい</rt></ruby>・ラベル・<ruby>隔離<rt>かくり</rt></ruby>ルール</div>
     </header>
     <section class="script-box">
       <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
@@ -91,15 +97,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 1 / 12</span>
           <span class="q-id">Q53 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 【図版問題】赤斜線枠に電池マーク・UN3480/3481が記載されたラベル（リチウム電池マーク）で旅客便搭載禁止なのは？</div>
+        <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>赤<rt>あか</rt></ruby><ruby>斜線<rt>しゃせん</rt></ruby><ruby>枠<rt>わく</rt></ruby>に<ruby>電池<rt>でんち</rt></ruby>マーク・UN3480/3481が<ruby>記載<rt>きさい</rt></ruby>されたラベル（リチウム<ruby>電池<rt>でんち</rt></ruby>マーク）で<ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby><ruby>搭載<rt>とうさい</rt></ruby><ruby>禁止<rt>きんし</rt></ruby>なのは？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Với nhãn Lithium Battery Mark (UN3480 / UN3481), mã UN nào bị CẤM chở dạng hàng hóa trên máy bay chở khách?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>UN3480（単体電池貨物）は旅客機禁止・CAO専用<span class="vi">UN3480 (Pin rời) CẤM tàu khách — chỉ bay tàu hàng CAO</span></li><li class="opt"><span class="lt">B.</span>UN3481（機器組込電池）はすべて全面搭載禁止<span class="vi">UN3481 (Pin lắp sẵn trong máy) bị cấm bay hoàn toàn</span></li><li class="opt"><span class="lt">C.</span>UN3480とUN3481の両方とも旅客便に制限なく搭載可<span class="vi">Cả UN3480 và UN3481 đều xếp tự do lên máy bay khách</span></li><li class="opt"><span class="lt">D.</span>すべてのリチウム電池はClass 1火薬類に分類される<span class="vi">Tất cả pin Lithium đều được phân loại vào nhóm Class 1</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>UN3480（<ruby>単体<rt>たんたい</rt></ruby><ruby>電池<rt>でんち</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>）は<ruby>旅客<rt>りょかく</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>禁止<rt>きんし</rt></ruby>・CAO<ruby>専用<rt>せんよう</rt></ruby><span class="vi">UN3480 (Pin rời) CẤM tàu khách — chỉ bay tàu hàng CAO</span></li><li class="opt"><span class="lt">B.</span>UN3481（<ruby>機器<rt>きき</rt></ruby><ruby>組込<rt>くみこみ</rt></ruby><ruby>電池<rt>でんち</rt></ruby>）はすべて<ruby>全面<rt>ぜんめん</rt></ruby><ruby>搭載<rt>とうさい</rt></ruby><ruby>禁止<rt>きんし</rt></ruby><span class="vi">UN3481 (Pin lắp sẵn trong máy) bị cấm bay hoàn toàn</span></li><li class="opt"><span class="lt">C.</span>UN3480とUN3481の<ruby>両方<rt>りょうほう</rt></ruby>とも<ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>に<ruby>制限<rt>せいげん</rt></ruby>なく<ruby>搭載<rt>とうさい</rt></ruby><ruby>可<rt>か</rt></ruby><span class="vi">Cả UN3480 và UN3481 đều xếp tự do lên máy bay khách</span></li><li class="opt"><span class="lt">D.</span>すべてのリチウム<ruby>電池<rt>でんち</rt></ruby>はClass 1<ruby>火薬<rt>かやく</rt></ruby><ruby>類<rt>るい</rt></ruby>に<ruby>分類<rt>ぶんるい</rt></ruby>される<span class="vi">Tất cả pin Lithium đều được phân loại vào nhóm Class 1</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 UN</span><span class="kw">🔑 リチウム電池マーク</span><span class="kw">🔑 CAO</span><span class="kw">🔑 単体電池貨物</span><span class="kw">🔑 単体リチウムイオン電池</span></div>
+          <div class="kws"><span class="kw">🔑 UN</span><span class="kw">🔑 リチウム<ruby>電池<rt>でんち</rt></ruby>マーク</span><span class="kw">🔑 CAO</span><span class="kw">🔑 <ruby>単体<rt>たんたい</rt></ruby><ruby>電池<rt>でんち</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby></span><span class="kw">🔑 <ruby>単体<rt>たんたい</rt></ruby>リチウムイオン<ruby>電池<rt>でんち</rt></ruby></span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> UN3480 (pin Lithium-ion rời) bị cấm chở hàng trên chuyến bay hành khách, phải đi tàu chở hàng CAO (mức sạc SoC ≤30%).
-            <div class="ja">🇯🇵 UN3480（単体リチウムイオン電池）の貨物輸送は原則旅客機禁止（CAOラベル必須・充電率SoC 30%以下等）です。</div>
+            <div class="ja">🇯🇵 UN3480（<ruby>単体<rt>たんたい</rt></ruby>リチウムイオン<ruby>電池<rt>でんち</rt></ruby>）の<ruby>貨物<rt>かもつ</rt></ruby><ruby>輸送<rt>ゆそう</rt></ruby>は<ruby>原則<rt>げんそく</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>禁止<rt>きんし</rt></ruby>（CAOラベル<ruby>必須<rt>ひっす</rt></ruby>・<ruby>充電<rt>じゅうでん</rt></ruby><ruby>率<rt>りつ</rt></ruby>SoC 30%<ruby>以下<rt>いか</rt></ruby><ruby>等<rt>とう</rt></ruby>）です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c9_li` trong app để chỉ trực tiếp trên màn hình. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
         </div>
@@ -109,15 +115,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 2 / 12</span>
           <span class="q-id">Q54 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 【図版問題】オレンジ色長方形「CARGO AIRCRAFT ONLY」ラベルの意味として正しいものは？</div>
+        <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】オレンジ<ruby>色<rt>しょく</rt></ruby><ruby>長<rt>ちょう</rt></ruby><ruby>方形<rt>ほうけい</rt></ruby>「CARGO AIRCRAFT ONLY」ラベルの<ruby>意味<rt>いみ</rt></ruby>として<ruby>正<rt>ただ</rt></ruby>しいものは？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn chữ nhật màu CAM ghi &quot;CARGO AIRCRAFT ONLY&quot; có ý nghĩa bắt buộc gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>旅客便への搭載厳禁（貨物専用機のみ搭載可）<span class="vi">Cấm lên tàu chở khách — CHỈ chở bằng tàu hàng</span></li><li class="opt"><span class="lt">B.</span>旅客便の後部バルク貨物室に限り搭載可能<span class="vi">Chỉ được xếp vào hầm Bulk của máy bay chở khách</span></li><li class="opt"><span class="lt">C.</span>最優先で積み込む優先貨物（Priority）の表示<span class="vi">Ký hiệu hàng ưu tiên tốc hành cần xếp sau cùng</span></li><li class="opt"><span class="lt">D.</span>定温倉庫での冷蔵保管が必須となる貨物の表示<span class="vi">Ký hiệu hàng hóa bắt buộc phải bảo quản kho lạnh</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>への<ruby>搭載<rt>とうさい</rt></ruby><ruby>厳禁<rt>げんきん</rt></ruby>（<ruby>貨物<rt>かもつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby><ruby>機<rt>き</rt></ruby>のみ<ruby>搭載<rt>とうさい</rt></ruby><ruby>可<rt>か</rt></ruby>）<span class="vi">Cấm lên tàu chở khách — CHỈ chở bằng tàu hàng</span></li><li class="opt"><span class="lt">B.</span><ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>の<ruby>後部<rt>こうぶ</rt></ruby>バルク<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>に<ruby>限<rt>かぎ</rt></ruby>り<ruby>搭載<rt>とうさい</rt></ruby><ruby>可能<rt>かのう</rt></ruby><span class="vi">Chỉ được xếp vào hầm Bulk của máy bay chở khách</span></li><li class="opt"><span class="lt">C.</span><ruby>最<rt>さい</rt></ruby><ruby>優先<rt>ゆうせん</rt></ruby>で<ruby>積み込<rt>つみこ</rt></ruby>む<ruby>優先<rt>ゆうせん</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>（Priority）の<ruby>表示<rt>ひょうじ</rt></ruby><span class="vi">Ký hiệu hàng ưu tiên tốc hành cần xếp sau cùng</span></li><li class="opt"><span class="lt">D.</span><ruby>定温<rt>ていおん</rt></ruby><ruby>倉庫<rt>そうこ</rt></ruby>での<ruby>冷蔵<rt>れいぞう</rt></ruby><ruby>保管<rt>ほかん</rt></ruby>が<ruby>必須<rt>ひっす</rt></ruby>となる<ruby>貨物<rt>かもつ</rt></ruby>の<ruby>表示<rt>ひょうじ</rt></ruby><span class="vi">Ký hiệu hàng hóa bắt buộc phải bảo quản kho lạnh</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 CARGO</span><span class="kw">🔑 AIRCRA</span><span class="kw">🔑 FT</span><span class="kw">🔑 ONLY</span><span class="kw">🔑 貨物専用機のみ搭載可</span></div>
+          <div class="kws"><span class="kw">🔑 CARGO</span><span class="kw">🔑 AIRCRA</span><span class="kw">🔑 FT</span><span class="kw">🔑 ONLY</span><span class="kw">🔑 <ruby>貨物<rt>かもつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby><ruby>機<rt>き</rt></ruby>のみ<ruby>搭載<rt>とうさい</rt></ruby><ruby>可<rt>か</rt></ruby></span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> Nhãn CAO (Cargo Aircraft Only) cấm tuyệt đối đưa lên mọi chuyến bay có hành khách.
-            <div class="ja">🇯🇵 CAOラベル貼付貨物は、いかなる理由があっても旅客機へ搭載できません。</div>
+            <div class="ja">🇯🇵 CAOラベル<ruby>貼付<rt>ちょうふ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>は、いかなる<ruby>理由<rt>りゆう</rt></ruby>があっても<ruby>旅客<rt>りょかく</rt></ruby><ruby>機<rt>き</rt></ruby>へ<ruby>搭載<rt>とうさい</rt></ruby>できません。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_cao` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
@@ -127,15 +133,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 3 / 12</span>
           <span class="q-id">Q80 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 航空貨物運送状（AWB）番号「131-1234567X」の8桁目チェックデジット（Mod-7）として正しい数字は？（1234567 ÷ 7 の余り）</div>
+        <div class="q-ja">🇯🇵 <ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>運送<rt>うんそう</rt></ruby><ruby>状<rt>じょう</rt></ruby>（AWB）<ruby>番号<rt>ばんごう</rt></ruby>「131-1234567X」の8<ruby>桁<rt>けた</rt></ruby><ruby>目<rt>め</rt></ruby>チェックデジット（Mod-7）として<ruby>正<rt>ただ</rt></ruby>しい<ruby>数字<rt>すうじ</rt></ruby>は？（1234567 ÷ 7 の<ruby>余<rt>あま</rt></ruby>り）</div>
         <div class="q-vi">🇻🇳 Chữ số kiểm tra Mod-7 (chữ số thứ 8) của số AWB &quot;131-1234567X&quot; là số mấy? (Lấy 1234567 chia cho 7 lấy số dư)</div>
         <ul class="opts"><li class="opt correct"><span class="lt">A.</span>5<span class="vi">5</span></li><li class="opt"><span class="lt">B.</span>0<span class="vi">0</span></li><li class="opt"><span class="lt">C.</span>3<span class="vi">3</span></li><li class="opt"><span class="lt">D.</span>6<span class="vi">6</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 AWB</span><span class="kw">🔑 Mod-7</span><span class="kw">🔑 1234567 ÷ 7 の余り</span><span class="kw">🔑 0〜6</span></div>
+          <div class="kws"><span class="kw">🔑 AWB</span><span class="kw">🔑 Mod-7</span><span class="kw">🔑 1234567 ÷ 7 の<ruby>余<rt>あま</rt></ruby>り</span><span class="kw">🔑 0〜6</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> Quy tắc IATA Mod-7: chữ số thứ 8 bằng số dư của 7 chữ số đầu chia cho 7 (từ 0 đến 6).
-            <div class="ja">🇯🇵 AWBシリアル8桁目は前7桁を7で割った余り（0〜6）で検証します。入力ミス防止の基本ルールです。</div>
+            <div class="ja">🇯🇵 AWBシリアル8<ruby>桁<rt>けた</rt></ruby><ruby>目<rt>め</rt></ruby>は<ruby>前<rt>まえ</rt></ruby>7<ruby>桁<rt>けた</rt></ruby>を7で<ruby>割<rt>わ</rt></ruby>った<ruby>余<rt>あま</rt></ruby>り（0〜6）で<ruby>検証<rt>けんしょう</rt></ruby>します。<ruby>入力<rt>にゅうりょく</rt></ruby>ミス<ruby>防止<rt>ぼうし</rt></ruby>の<ruby>基本<rt>きほん</rt></ruby>ルールです。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -145,15 +151,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 4 / 12</span>
           <span class="q-id">Q81 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 航空貨物の容積重量（Volume Weight）を求めるIATA標準計算式（cm単位）はどれか？</div>
+        <div class="q-ja">🇯🇵 <ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>の<ruby>容積<rt>ようせき</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>（Volume Weight）を<ruby>求<rt>もと</rt></ruby>めるIATA<ruby>標準<rt>ひょうじゅん</rt></ruby><ruby>計算<rt>けいさん</rt></ruby><ruby>式<rt>しき</rt></ruby>（cm<ruby>単位<rt>たんい</rt></ruby>）はどれか？</div>
         <div class="q-vi">🇻🇳 Công thức chuẩn IATA tính Trọng lượng thể tích quy đổi (Volume Weight, đơn vị cm) cho hàng không là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>縦(cm) × 横(cm) × 高さ(cm) ÷ 6,000<span class="vi">Dài(cm) × Rộng(cm) × Cao(cm) ÷ 6,000</span></li><li class="opt"><span class="lt">B.</span>縦(cm) × 横(cm) × 高さ(cm) ÷ 1,000<span class="vi">Dài(cm) × Rộng(cm) × Cao(cm) ÷ 1,000</span></li><li class="opt"><span class="lt">C.</span>(縦 ＋ 横 ＋ 高さ)(cm) ÷ 600<span class="vi">(Dài + Rộng + Cao)(cm) ÷ 600</span></li><li class="opt"><span class="lt">D.</span>実重量(kg) × 2（容積係数一律2倍）<span class="vi">Trọng lượng thực(kg) × 2 (hệ số đôi)</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>縦<rt>たて</rt></ruby>(cm) × <ruby>横<rt>よこ</rt></ruby>(cm) × <ruby>高<rt>たか</rt></ruby>さ(cm) ÷ 6,000<span class="vi">Dài(cm) × Rộng(cm) × Cao(cm) ÷ 6,000</span></li><li class="opt"><span class="lt">B.</span><ruby>縦<rt>たて</rt></ruby>(cm) × <ruby>横<rt>よこ</rt></ruby>(cm) × <ruby>高<rt>たか</rt></ruby>さ(cm) ÷ 1,000<span class="vi">Dài(cm) × Rộng(cm) × Cao(cm) ÷ 1,000</span></li><li class="opt"><span class="lt">C.</span>(<ruby>縦<rt>たて</rt></ruby> ＋ <ruby>横<rt>よこ</rt></ruby> ＋ <ruby>高<rt>たか</rt></ruby>さ)(cm) ÷ 600<span class="vi">(Dài + Rộng + Cao)(cm) ÷ 600</span></li><li class="opt"><span class="lt">D.</span><ruby>実<rt>じつ</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>(kg) × 2（<ruby>容積<rt>ようせき</rt></ruby><ruby>係数<rt>けいすう</rt></ruby><ruby>一律<rt>いちりつ</rt></ruby>2<ruby>倍<rt>ばい</rt></ruby>）<span class="vi">Trọng lượng thực(kg) × 2 (hệ số đôi)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 IATA</span><span class="kw">🔑 Volume Weight</span><span class="kw">🔑 cm単位</span><span class="kw">🔑 Gross Weight</span><span class="kw">🔑 Chargeable Weight</span></div>
+          <div class="kws"><span class="kw">🔑 IATA</span><span class="kw">🔑 Volume Weight</span><span class="kw">🔑 cm<ruby>単位<rt>たんい</rt></ruby></span><span class="kw">🔑 Gross Weight</span><span class="kw">🔑 Chargeable Weight</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> Chuẩn IATA chia 6,000 cm³/kg; trọng lượng tính cước (Chargeable Weight) lấy giá trị lớn hơn giữa Gross và Volume Weight.
-            <div class="ja">🇯🇵 IATA標準は 6,000 cm³/kg。実重量（Gross Weight）と容積重量の大きい方が請求重量（Chargeable Weight）になります。</div>
+            <div class="ja">🇯🇵 IATA<ruby>標準<rt>ひょうじゅん</rt></ruby>は 6,000 cm³/kg。<ruby>実<rt>じつ</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>（Gross Weight）と<ruby>容積<rt>ようせき</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>の<ruby>大<rt>おお</rt></ruby>きい<ruby>方<rt>ほう</rt></ruby>が<ruby>請求<rt>せいきゅう</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>（Chargeable Weight）になります。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -163,15 +169,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 5 / 12</span>
           <span class="q-id">Q82 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 危険物や生動物・ドライアイスなどの特別貨物を搭載した際、機長（Captain）へ提出する公式通知書は？</div>
+        <div class="q-ja">🇯🇵 <ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>や<ruby>生動物<rt>せいどうぶつ</rt></ruby>・ドライアイスなどの<ruby>特別<rt>とくべつ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>を<ruby>搭載<rt>とうさい</rt></ruby>した<ruby>際<rt>さい</rt></ruby>、<ruby>機長<rt>きちょう</rt></ruby>（Captain）へ<ruby>提出<rt>ていしゅつ</rt></ruby>する<ruby>公式<rt>こうしき</rt></ruby><ruby>通知<rt>つうち</rt></ruby><ruby>書<rt>しょ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Chứng từ chính thức gửi cho Cơ trưởng (Captain) thông báo vị trí xếp hàng nguy hiểm, đá khô, động vật sống là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>NOTOC（Notification to Captain / 特別搭載通知書）<span class="vi">NOTOC (Notification to Captain — Thông báo Cơ trưởng)</span></li><li class="opt"><span class="lt">B.</span>Boarding Pass（旅客用搭乗券・搭乗ゲート控）<span class="vi">Boarding Pass (Thẻ lên tàu bay của hành khách đi bay)</span></li><li class="opt"><span class="lt">C.</span>Delivery Order（輸入貨物荷渡指図書 D/O書類）<span class="vi">Delivery Order (Lệnh giao hàng nhập khẩu D/O kho hàng)</span></li><li class="opt"><span class="lt">D.</span>Pax Manifest（搭乗旅客名簿・座席配置一覧表）<span class="vi">Pax Manifest (Danh sách hành khách đi trên chuyến bay)</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>NOTOC（Notification to Captain / <ruby>特別<rt>とくべつ</rt></ruby><ruby>搭載<rt>とうさい</rt></ruby><ruby>通知<rt>つうち</rt></ruby><ruby>書<rt>しょ</rt></ruby>）<span class="vi">NOTOC (Notification to Captain — Thông báo Cơ trưởng)</span></li><li class="opt"><span class="lt">B.</span>Boarding Pass（<ruby>旅客<rt>りょかく</rt></ruby><ruby>用<rt>よう</rt></ruby><ruby>搭乗<rt>とうじょう</rt></ruby><ruby>券<rt>けん</rt></ruby>・<ruby>搭乗<rt>とうじょう</rt></ruby>ゲート<ruby>控<rt>ひかえ</rt></ruby>）<span class="vi">Boarding Pass (Thẻ lên tàu bay của hành khách đi bay)</span></li><li class="opt"><span class="lt">C.</span>Delivery Order（<ruby>輸入<rt>ゆにゅう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>荷渡<rt>にわたし</rt></ruby><ruby>指図<rt>さしず</rt></ruby><ruby>書<rt>しょ</rt></ruby> D/O<ruby>書類<rt>しょるい</rt></ruby>）<span class="vi">Delivery Order (Lệnh giao hàng nhập khẩu D/O kho hàng)</span></li><li class="opt"><span class="lt">D.</span>Pax Manifest（<ruby>搭乗<rt>とうじょう</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby><ruby>名簿<rt>めいぼ</rt></ruby>・<ruby>座席<rt>ざせき</rt></ruby><ruby>配置<rt>はいち</rt></ruby><ruby>一覧<rt>いちらん</rt></ruby><ruby>表<rt>ひょう</rt></ruby>）<span class="vi">Pax Manifest (Danh sách hành khách đi trên chuyến bay)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 Captain</span><span class="kw">🔑 NOTOC</span><span class="kw">🔑 UN</span><span class="kw">🔑 ULD</span><span class="kw">🔑 Hold/ULD位置</span></div>
+          <div class="kws"><span class="kw">🔑 Captain</span><span class="kw">🔑 NOTOC</span><span class="kw">🔑 UN</span><span class="kw">🔑 ULD</span><span class="kw">🔑 Hold/ULD<ruby>位置<rt>いち</rt></ruby></span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> NOTOC ghi rõ mã UN, phân loại DGR, khối lượng và vị trí hầm/ULD để cơ trưởng xử lý chính xác nếu có sự cố trên không.
-            <div class="ja">🇯🇵 NOTOCには危険物のUN番号・クラス・数量・搭載位置（Hold/ULD位置）を明記し、機長が署名受領します。</div>
+            <div class="ja">🇯🇵 NOTOCには<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>のUN<ruby>番号<rt>ばんごう</rt></ruby>・クラス・<ruby>数量<rt>すうりょう</rt></ruby>・<ruby>搭載<rt>とうさい</rt></ruby><ruby>位置<rt>いち</rt></ruby>（Hold/ULD<ruby>位置<rt>いち</rt></ruby>）を<ruby>明記<rt>めいき</rt></ruby>し、<ruby>機長<rt>きちょう</rt></ruby>が<ruby>署名<rt>しょめい</rt></ruby><ruby>受領<rt>じゅりょう</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -181,15 +187,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 6 / 12</span>
           <span class="q-id">Q83 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 ULD（コンテナ・パレット）を航空機へ搭載する前にランプ作業員が確認すべき最重要点検項目は？</div>
+        <div class="q-ja">🇯🇵 ULD（コンテナ・パレット）を<ruby>航空<rt>こうくう</rt></ruby><ruby>機<rt>き</rt></ruby>へ<ruby>搭載<rt>とうさい</rt></ruby>する<ruby>前<rt>まえ</rt></ruby>にランプ<ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>が<ruby>確認<rt>かくにん</rt></ruby>すべき<ruby>最<rt>さい</rt></ruby><ruby>重要<rt>じゅうよう</rt></ruby><ruby>点検<rt>てんけん</rt></ruby><ruby>項目<rt>こうもく</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Hạng mục kiểm tra quan trọng nhất trước khi nâng ULD (Container/Pallet) vào hầm máy bay là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>ベース無傷・ネット固縛・コンター内・LIR一致・床ロック<span class="vi">Đáy phẳng, lưới chặt, đúng Contour, khớp LIR &amp; chốt sàn</span></li><li class="opt"><span class="lt">B.</span>コンテナ外板のアルミ塗装が新品同様に光っているかだけ<span class="vi">Chỉ kiểm tra xem lớp vỏ nhôm container có còn mới bóng hay không</span></li><li class="opt"><span class="lt">C.</span>荷送人である荷主会社の名称が側面に書かれているかだけ<span class="vi">Chỉ đọc tên công ty chủ hàng gửi hàng dán trên thành container</span></li><li class="opt"><span class="lt">D.</span>計量器での計量を省略し作業員の目測重量だけで搭載判断<span class="vi">Bỏ qua bước cân điện tử và chỉ ước lượng trọng lượng bằng mắt</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>ベース<ruby>無傷<rt>むきず</rt></ruby>・ネット<ruby>固縛<rt>こばく</rt></ruby>・コンター<ruby>内<rt>ない</rt></ruby>・LIR<ruby>一致<rt>いっち</rt></ruby>・<ruby>床<rt>ゆか</rt></ruby>ロック<span class="vi">Đáy phẳng, lưới chặt, đúng Contour, khớp LIR &amp; chốt sàn</span></li><li class="opt"><span class="lt">B.</span>コンテナ<ruby>外板<rt>がいはん</rt></ruby>のアルミ<ruby>塗装<rt>とそう</rt></ruby>が<ruby>新品<rt>しんぴん</rt></ruby><ruby>同様<rt>どうよう</rt></ruby>に<ruby>光<rt>ひか</rt></ruby>っているかだけ<span class="vi">Chỉ kiểm tra xem lớp vỏ nhôm container có còn mới bóng hay không</span></li><li class="opt"><span class="lt">C.</span><ruby>荷<rt>に</rt></ruby>送人である<ruby>荷主<rt>にぬし</rt></ruby><ruby>会社<rt>かいしゃ</rt></ruby>の<ruby>名称<rt>めいしょう</rt></ruby>が<ruby>側面<rt>そくめん</rt></ruby>に<ruby>書<rt>か</rt></ruby>かれているかだけ<span class="vi">Chỉ đọc tên công ty chủ hàng gửi hàng dán trên thành container</span></li><li class="opt"><span class="lt">D.</span><ruby>計量<rt>けいりょう</rt></ruby><ruby>器<rt>き</rt></ruby>での<ruby>計量<rt>けいりょう</rt></ruby>を<ruby>省略<rt>しょうりゃく</rt></ruby>し<ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>の<ruby>目測<rt>もくそく</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>だけで<ruby>搭載<rt>とうさい</rt></ruby><ruby>判断<rt>はんだん</rt></ruby><span class="vi">Bỏ qua bước cân điện tử và chỉ ước lượng trọng lượng bằng mắt</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 ULD</span><span class="kw">🔑 コンテナ・パレット</span><span class="kw">🔑 LIR</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> ULD bị cong đáy hoặc rách lưới sẽ kẹt con lăn sàn máy bay và không khóa được chốt — bắt buộc kiểm tra tình trạng kỹ thuật trước khi xếp.
-            <div class="ja">🇯🇵 ベースが曲がったULDは貨物室ローラーに引っ掛かり破損・ロック不能となるため「サービスアビリティ点検」が必須です。</div>
+            <div class="ja">🇯🇵 ベースが<ruby>曲<rt>ま</rt></ruby>がったULDは<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>ローラーに<ruby>引っ掛<rt>ひっか</rt></ruby>かり<ruby>破損<rt>はそん</rt></ruby>・ロック<ruby>不能<rt>ふのう</rt></ruby>となるため「サービスアビリティ<ruby>点検<rt>てんけん</rt></ruby>」が<ruby>必須<rt>ひっす</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -199,15 +205,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 7 / 12</span>
           <span class="q-id">Q84 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 日本の輸出入航空貨物の通関手続きで使用される電子情報処理システムはどれか？</div>
+        <div class="q-ja">🇯🇵 <ruby>日本<rt>にっぽん</rt></ruby>の<ruby>輸出入<rt>ゆしゅつにゅう</rt></ruby><ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>の<ruby>通関<rt>つうかん</rt></ruby><ruby>手続<rt>てつづ</rt></ruby>きで<ruby>使用<rt>しよう</rt></ruby>される<ruby>電子<rt>でんし</rt></ruby><ruby>情報<rt>じょうほう</rt></ruby><ruby>処理<rt>しょり</rt></ruby>システムはどれか？</div>
         <div class="q-vi">🇻🇳 Hệ thống thông quan điện tử dùng cho thủ tục xuất nhập khẩu hàng hóa hàng không tại Nhật Bản là hệ thống nào?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>NACCS（輸出入・港湾関連情報処理システム）<span class="vi">NACCS (Hệ thống thông quan điện tử Nhật Bản)</span></li><li class="opt"><span class="lt">B.</span>PAPI（滑走路進入角指示灯システム）<span class="vi">PAPI (Hệ thống đèn chỉ góc tiếp cận hạ cánh)</span></li><li class="opt"><span class="lt">C.</span>TCAS（航空機衝突防止装置システム）<span class="vi">TCAS (Hệ thống cảnh báo tránh va chạm trên không)</span></li><li class="opt"><span class="lt">D.</span>ATIS（飛行場情報放送業務システム）<span class="vi">ATIS (Hệ thống phát thanh thông tin sân bay tự động)</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>NACCS（<ruby>輸出入<rt>ゆしゅつにゅう</rt></ruby>・<ruby>港湾<rt>こうわん</rt></ruby><ruby>関連<rt>かんれん</rt></ruby><ruby>情報<rt>じょうほう</rt></ruby><ruby>処理<rt>しょり</rt></ruby>システム）<span class="vi">NACCS (Hệ thống thông quan điện tử Nhật Bản)</span></li><li class="opt"><span class="lt">B.</span>PAPI（<ruby>滑走<rt>かっそう</rt></ruby><ruby>路<rt>ろ</rt></ruby><ruby>進入<rt>しんにゅう</rt></ruby><ruby>角<rt>かく</rt></ruby><ruby>指示<rt>しじ</rt></ruby><ruby>灯<rt>とう</rt></ruby>システム）<span class="vi">PAPI (Hệ thống đèn chỉ góc tiếp cận hạ cánh)</span></li><li class="opt"><span class="lt">C.</span>TCAS（<ruby>航空<rt>こうくう</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>衝突<rt>しょうとつ</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby><ruby>装置<rt>そうち</rt></ruby>システム）<span class="vi">TCAS (Hệ thống cảnh báo tránh va chạm trên không)</span></li><li class="opt"><span class="lt">D.</span>ATIS（<ruby>飛行<rt>ひこう</rt></ruby><ruby>場<rt>じょう</rt></ruby><ruby>情報<rt>じょうほう</rt></ruby><ruby>放送<rt>ほうそう</rt></ruby><ruby>業務<rt>ぎょうむ</rt></ruby>システム）<span class="vi">ATIS (Hệ thống phát thanh thông tin sân bay tự động)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 NACCS</span><span class="kw">🔑 輸出入・港湾関連情報処理システム</span><span class="kw">🔑 ナックス</span></div>
+          <div class="kws"><span class="kw">🔑 NACCS</span><span class="kw">🔑 <ruby>輸出入<rt>ゆしゅつにゅう</rt></ruby>・<ruby>港湾<rt>こうわん</rt></ruby><ruby>関連<rt>かんれん</rt></ruby><ruby>情報<rt>じょうほう</rt></ruby><ruby>処理<rt>しょり</rt></ruby>システム</span><span class="kw">🔑 ナックス</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> NACCS là hệ thống hải quan điện tử quốc gia của Nhật Bản dùng quản lý kho ngoại quan và tờ khai xuất/nhập khẩu.
-            <div class="ja">🇯🇵 日本の税関申告・保税搬入・輸出入許可管理はNACCS（ナックス）を通じて電子的に処理されます。</div>
+            <div class="ja">🇯🇵 <ruby>日本<rt>にっぽん</rt></ruby>の<ruby>税関<rt>ぜいかん</rt></ruby><ruby>申告<rt>しんこく</rt></ruby>・<ruby>保税<rt>ほぜい</rt></ruby><ruby>搬入<rt>はんにゅう</rt></ruby>・<ruby>輸出入<rt>ゆしゅつにゅう</rt></ruby><ruby>許可<rt>きょか</rt></ruby><ruby>管理<rt>かんり</rt></ruby>はNACCS（ナックス）を<ruby>通<rt>つう</rt></ruby>じて<ruby>電子<rt>でんし</rt></ruby><ruby>的<rt>てき</rt></ruby>に<ruby>処理<rt>しょり</rt></ruby>されます。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -217,15 +223,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 8 / 12</span>
           <span class="q-id">Q85 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 特殊取扱コード（SHC）のうち「AVI」「PER」「VAL」「HEA」の意味の組み合わせとして正しいものは？</div>
+        <div class="q-ja">🇯🇵 <ruby>特殊<rt>とくしゅ</rt></ruby><ruby>取扱<rt>とりあつかい</rt></ruby>コード（SHC）のうち「AVI」「PER」「VAL」「HEA」の<ruby>意味<rt>いみ</rt></ruby>の<ruby>組み合<rt>くみあ</rt></ruby>わせとして<ruby>正<rt>ただ</rt></ruby>しいものは？</div>
         <div class="q-vi">🇻🇳 Tổ hợp giải nghĩa đúng của các mã xử lý đặc biệt (SHC) &quot;AVI&quot;, &quot;PER&quot;, &quot;VAL&quot;, &quot;HEA&quot; là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>AVI＝生動物、PER＝生鮮品、VAL＝貴重品、HEA＝重量物<span class="vi">AVI=Động vật sống, PER=Tươi sống, VAL=Giá trị cao, HEA=Siêu nặng</span></li><li class="opt"><span class="lt">B.</span>AVI＝航空燃料、PER＝旅客、VAL＝手荷物、HEA＝暖房機器<span class="vi">AVI=Nhiên liệu bay, PER=Hành khách, VAL=Hành lý, HEA=Máy sưởi</span></li><li class="opt"><span class="lt">C.</span>AVI＝危険物、PER＝郵便物、VAL＝生鮮野菜、HEA＝医薬品<span class="vi">AVI=Hàng nguy hiểm, PER=Bưu phẩm, VAL=Rau quả, HEA=Dược phẩm</span></li><li class="opt"><span class="lt">D.</span>4つともすべて一般ドライカーゴを表す同義の別名コード<span class="vi">Cả 4 mã đều là tên gọi khác nhau của hàng khô thông thường</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>AVI＝<ruby>生動物<rt>せいどうぶつ</rt></ruby>、PER＝<ruby>生鮮<rt>せいせん</rt></ruby><ruby>品<rt>ひん</rt></ruby>、VAL＝<ruby>貴重<rt>きちょう</rt></ruby><ruby>品<rt>ひん</rt></ruby>、HEA＝<ruby>重量<rt>じゅうりょう</rt></ruby><ruby>物<rt>ぶつ</rt></ruby><span class="vi">AVI=Động vật sống, PER=Tươi sống, VAL=Giá trị cao, HEA=Siêu nặng</span></li><li class="opt"><span class="lt">B.</span>AVI＝<ruby>航空<rt>こうくう</rt></ruby><ruby>燃料<rt>ねんりょう</rt></ruby>、PER＝<ruby>旅客<rt>りょかく</rt></ruby>、VAL＝<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>、HEA＝<ruby>暖房<rt>だんぼう</rt></ruby><ruby>機器<rt>きき</rt></ruby><span class="vi">AVI=Nhiên liệu bay, PER=Hành khách, VAL=Hành lý, HEA=Máy sưởi</span></li><li class="opt"><span class="lt">C.</span>AVI＝<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>、PER＝<ruby>郵便<rt>ゆうびん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>、VAL＝<ruby>生鮮<rt>せいせん</rt></ruby><ruby>野菜<rt>やさい</rt></ruby>、HEA＝<ruby>医薬<rt>いやく</rt></ruby><ruby>品<rt>ひん</rt></ruby><span class="vi">AVI=Hàng nguy hiểm, PER=Bưu phẩm, VAL=Rau quả, HEA=Dược phẩm</span></li><li class="opt"><span class="lt">D.</span>4つともすべて<ruby>一般<rt>いっぱん</rt></ruby>ドライカーゴを<ruby>表<rt>あらわ</rt></ruby>す<ruby>同義<rt>どうぎ</rt></ruby>の<ruby>別名<rt>べつめい</rt></ruby>コード<span class="vi">Cả 4 mã đều là tên gọi khác nhau của hàng khô thông thường</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 SHC</span><span class="kw">🔑 AVI</span><span class="kw">🔑 PER</span><span class="kw">🔑 VAL</span><span class="kw">🔑 HEA</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> Mã 3 chữ SHC giúp nhân viên kho và sân đỗ áp dụng đúng quy trình bảo quản lạnh, an ninh, thông gió hoặc chia tải.
-            <div class="ja">🇯🇵 SHC（Special Handling Code）は3文字コードで貨物室の温度管理・警備・隔離・搭載優先順位を決定します。</div>
+            <div class="ja">🇯🇵 SHC（Special Handling Code）は3<ruby>文字<rt>もじ</rt></ruby>コードで<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>の<ruby>温度<rt>おんど</rt></ruby><ruby>管理<rt>かんり</rt></ruby>・<ruby>警備<rt>けいび</rt></ruby>・<ruby>隔離<rt>かくり</rt></ruby>・<ruby>搭載<rt>とうさい</rt></ruby><ruby>優先<rt>ゆうせん</rt></ruby><ruby>順位<rt>じゅんい</rt></ruby>を<ruby>決定<rt>けってい</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -235,15 +241,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 9 / 12</span>
           <span class="q-id">Q91 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 ANA/JEAE規格における「AKH（LD-3-46 / LD3-45）」コンテナの寸法・最大総重量・対象機種として正しいものは？</div>
+        <div class="q-ja">🇯🇵 ANA/JEAE<ruby>規格<rt>きかく</rt></ruby>における「AKH（LD-3-46 / LD3-45）」コンテナの<ruby>寸法<rt>すんぽう</rt></ruby>・<ruby>最大<rt>さいだい</rt></ruby><ruby>総<rt>そう</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>・<ruby>対象<rt>たいしょう</rt></ruby><ruby>機種<rt>きしゅ</rt></ruby>として<ruby>正<rt>ただ</rt></ruby>しいものは？</div>
         <div class="q-vi">🇻🇳 Thông số kích thước, trọng lượng gộp tối đa (Max Gross) và dòng tàu bay chuẩn của container &quot;AKH (LD-3-46)&quot; theo tài liệu JEAE/ANA là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>高さ114cm・最大1,134kg（A320最大7個 / A321最大10個）<span class="vi">Cao 114 cm · Max 1.134 kg (vừa A320 tối đa 7 / A321 tối đa 10)</span></li><li class="opt"><span class="lt">B.</span>高さ244cm・最大6,803kg（貨物専用機メインデッキ専用規格）<span class="vi">Cao 244 cm · Max 6.803 kg (chỉ dùng khoang chính tàu chở hàng)</span></li><li class="opt"><span class="lt">C.</span>高さ163cm・最大5,102kg（B737-800型機貨物室専用サイズ）<span class="vi">Cao 163 cm · Max 5.102 kg (chuyên dùng cho hầm hàng B737-800)</span></li><li class="opt"><span class="lt">D.</span>高さ90cm・最大500kg（小型プロペラ機のバルク貨物室専用）<span class="vi">Cao 90 cm · Max 500 kg (chỉ dùng cho máy bay cánh quạt nhỏ)</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>高<rt>たか</rt></ruby>さ114cm・<ruby>最大<rt>さいだい</rt></ruby>1,134kg（A320<ruby>最大<rt>さいだい</rt></ruby>7<ruby>個<rt>こ</rt></ruby> / A321<ruby>最大<rt>さいだい</rt></ruby>10<ruby>個<rt>こ</rt></ruby>）<span class="vi">Cao 114 cm · Max 1.134 kg (vừa A320 tối đa 7 / A321 tối đa 10)</span></li><li class="opt"><span class="lt">B.</span><ruby>高<rt>たか</rt></ruby>さ244cm・<ruby>最大<rt>さいだい</rt></ruby>6,803kg（<ruby>貨物<rt>かもつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby><ruby>機<rt>き</rt></ruby>メインデッキ<ruby>専用<rt>せんよう</rt></ruby><ruby>規格<rt>きかく</rt></ruby>）<span class="vi">Cao 244 cm · Max 6.803 kg (chỉ dùng khoang chính tàu chở hàng)</span></li><li class="opt"><span class="lt">C.</span><ruby>高<rt>たか</rt></ruby>さ163cm・<ruby>最大<rt>さいだい</rt></ruby>5,102kg（B737-800<ruby>型<rt>がた</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby>サイズ）<span class="vi">Cao 163 cm · Max 5.102 kg (chuyên dùng cho hầm hàng B737-800)</span></li><li class="opt"><span class="lt">D.</span><ruby>高<rt>たか</rt></ruby>さ90cm・<ruby>最大<rt>さいだい</rt></ruby>500kg（<ruby>小型<rt>こがた</rt></ruby>プロペラ<ruby>機<rt>き</rt></ruby>のバルク<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby>）<span class="vi">Cao 90 cm · Max 500 kg (chỉ dùng cho máy bay cánh quạt nhỏ)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 ANA</span><span class="kw">🔑 JEAE</span><span class="kw">🔑 AKH</span><span class="kw">🔑 LD-3</span><span class="kw">🔑 LD</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> AKH cao 114 cm, Tare ~95 kg, Max Gross 1.134 kg (2.500 lbs), lắp vừa hầm bụng A320 (7 vị trí) &amp; A321 (10 vị trí). B737 không chở được ULD.
-            <div class="ja">🇯🇵 AKH（LD-3-46）は底面156×153cm・高さ114cm・自重約95kg・最大総重量1,134kg（2,500lbs）で、A320/A321に搭載可能です（B737はバルク積みのみ）。</div>
+            <div class="ja">🇯🇵 AKH（LD-3-46）は<ruby>底面<rt>ていめん</rt></ruby>156×153cm・<ruby>高<rt>たか</rt></ruby>さ114cm・<ruby>自重<rt>じちょう</rt></ruby><ruby>約<rt>やく</rt></ruby>95kg・<ruby>最大<rt>さいだい</rt></ruby><ruby>総<rt>そう</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>1,134kg（2,500lbs）で、A320/A321に<ruby>搭載<rt>とうさい</rt></ruby><ruby>可能<rt>かのう</rt></ruby>です（B737はバルク<ruby>積<rt>つ</rt></ruby>みのみ）。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -253,15 +259,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 10 / 12</span>
           <span class="q-id">Q92 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 大型パレット「PMC（96×125インチ / 244×318cm）」のロアデッキ（旅客機下部貨物室）およびメインデッキ（貨物専用機主貨物室）の最大総重量は？</div>
+        <div class="q-ja">🇯🇵 <ruby>大型<rt>おおがた</rt></ruby>パレット「PMC（96×125インチ / 244×318cm）」のロアデッキ（<ruby>旅客<rt>りょかく</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>下部<rt>かぶ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>）およびメインデッキ（<ruby>貨物<rt>かもつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>主<rt>しゅ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>）の<ruby>最大<rt>さいだい</rt></ruby><ruby>総<rt>そう</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Trọng lượng gộp tối đa (Max Gross Weight) của mâm Pallet &quot;PMC (244×318 cm / 96×125 in)&quot; ở hầm dưới (Lower Deck) và khoang chính tàu hàng (Main Deck) là bao nhiêu?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>ロア最大5,102kg(H163cm)・メイン最大6,803kg(H244cm)<span class="vi">Lower Deck max 5.102 kg (163cm) · Main Deck max 6.803 kg (244cm)</span></li><li class="opt"><span class="lt">B.</span>ロアデッキ・メインデッキとも一律最大1,587kg(高さ163cm共通)<span class="vi">Cả Lower Deck và Main Deck đều giới hạn tối đa 1.587 kg như nhau</span></li><li class="opt"><span class="lt">C.</span>ロアデッキ最大10,000kg(H244cm)・メインデッキ最大2,000kg<span class="vi">Lower Deck tối đa 10.000 kg (244cm) · Main Deck tối đa 2.000 kg</span></li><li class="opt"><span class="lt">D.</span>ロアデッキ最大1,134kg(H114cm)・メインデッキ最大3,175kg<span class="vi">Lower Deck tối đa 1.134 kg (114cm) · Main Deck tối đa 3.175 kg</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>ロア<ruby>最大<rt>さいだい</rt></ruby>5,102kg(H163cm)・メイン<ruby>最大<rt>さいだい</rt></ruby>6,803kg(H244cm)<span class="vi">Lower Deck max 5.102 kg (163cm) · Main Deck max 6.803 kg (244cm)</span></li><li class="opt"><span class="lt">B.</span>ロアデッキ・メインデッキとも<ruby>一律<rt>いちりつ</rt></ruby><ruby>最大<rt>さいだい</rt></ruby>1,587kg(<ruby>高<rt>たか</rt></ruby>さ163cm<ruby>共通<rt>きょうつう</rt></ruby>)<span class="vi">Cả Lower Deck và Main Deck đều giới hạn tối đa 1.587 kg như nhau</span></li><li class="opt"><span class="lt">C.</span>ロアデッキ<ruby>最大<rt>さいだい</rt></ruby>10,000kg(H244cm)・メインデッキ<ruby>最大<rt>さいだい</rt></ruby>2,000kg<span class="vi">Lower Deck tối đa 10.000 kg (244cm) · Main Deck tối đa 2.000 kg</span></li><li class="opt"><span class="lt">D.</span>ロアデッキ<ruby>最大<rt>さいだい</rt></ruby>1,134kg(H114cm)・メインデッキ<ruby>最大<rt>さいだい</rt></ruby>3,175kg<span class="vi">Lower Deck tối đa 1.134 kg (114cm) · Main Deck tối đa 3.175 kg</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 PMC</span><span class="kw">🔑 旅客機下部貨物室</span><span class="kw">🔑 貨物専用機主貨物室</span><span class="kw">🔑 自重110kg</span><span class="kw">🔑 高さ163cm</span></div>
+          <div class="kws"><span class="kw">🔑 PMC</span><span class="kw">🔑 <ruby>旅客<rt>りょかく</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>下部<rt>かぶ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby></span><span class="kw">🔑 <ruby>貨物<rt>かもつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>主<rt>しゅ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby></span><span class="kw">🔑 <ruby>自重<rt>じちょう</rt></ruby>110kg</span><span class="kw">🔑 <ruby>高<rt>たか</rt></ruby>さ163cm</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> Theo ANA Dimension Guide (sws_ii_GH trang 117): PMC nặng 110 kg, hầm dưới tối đa 5.102 kg (11.250 lbs), khoang chính tàu hàng tối đa 6.803 kg (15.000 lbs).
-            <div class="ja">🇯🇵 PMC（自重110kg）はB777/B787/A350等のロアデッキで最大5,102kg（高さ163cm）、B767F/B777Fメインデッキで最大6,803kg（高さ244cm）まで搭載できます。</div>
+            <div class="ja">🇯🇵 PMC（<ruby>自重<rt>じちょう</rt></ruby>110kg）はB777/B787/A350<ruby>等<rt>とう</rt></ruby>のロアデッキで<ruby>最大<rt>さいだい</rt></ruby>5,102kg（<ruby>高<rt>たか</rt></ruby>さ163cm）、B767F/B777Fメインデッキで<ruby>最大<rt>さいだい</rt></ruby>6,803kg（<ruby>高<rt>たか</rt></ruby>さ244cm）まで<ruby>搭載<rt>とうさい</rt></ruby>できます。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -271,15 +277,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 11 / 12</span>
           <span class="q-id">Q93 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 ハーフ幅パレット「PLA（153×318cm）」と20フィート大型パレット「PGA（244×606cm）」の最大総重量の組み合わせとして正しいものは？</div>
+        <div class="q-ja">🇯🇵 ハーフ<ruby>幅<rt>はば</rt></ruby>パレット「PLA（153×318cm）」と20フィート<ruby>大型<rt>おおがた</rt></ruby>パレット「PGA（244×606cm）」の<ruby>最大<rt>さいだい</rt></ruby><ruby>総<rt>そう</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>の<ruby>組み合<rt>くみあ</rt></ruby>わせとして<ruby>正<rt>ただ</rt></ruby>しいものは？</div>
         <div class="q-vi">🇻🇳 Tổ hợp trọng lượng tối đa (Max Gross) đúng của Pallet nửa bề rộng &quot;PLA (153×318 cm)&quot; và Siêu Pallet 20-ft &quot;PGA (244×606 cm)&quot; là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>PLA＝3,175kg（B777は2,449kg） ／ PGA＝11,339kg（高さ299cm）<span class="vi">PLA = 3.175 kg (B777: 2.449 kg) / PGA = 11.339 kg (cao 299 cm)</span></li><li class="opt"><span class="lt">B.</span>PLA＝500kg（B737貨物室専用） ／ PGA＝1,587kg（高さ163cm専用）<span class="vi">PLA = 500 kg (chuyên dùng B737) / PGA = 1.587 kg (cao 163 cm)</span></li><li class="opt"><span class="lt">C.</span>PLA＝6,803kg（B777F貨物機専用） ／ PGA＝3,175kg（高さ244cm専用）<span class="vi">PLA = 6.803 kg (chuyên dùng B777F) / PGA = 3.175 kg (cao 244 cm)</span></li><li class="opt"><span class="lt">D.</span>PLAもPGAも構造上まったく同じ最大総重量1,134kgに統一されている<span class="vi">Cả hai loại PLA và PGA đều giới hạn tối đa 1.134 kg như nhau</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>PLA＝3,175kg（B777は2,449kg） ／ PGA＝11,339kg（<ruby>高<rt>たか</rt></ruby>さ299cm）<span class="vi">PLA = 3.175 kg (B777: 2.449 kg) / PGA = 11.339 kg (cao 299 cm)</span></li><li class="opt"><span class="lt">B.</span>PLA＝500kg（B737<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby>） ／ PGA＝1,587kg（<ruby>高<rt>たか</rt></ruby>さ163cm<ruby>専用<rt>せんよう</rt></ruby>）<span class="vi">PLA = 500 kg (chuyên dùng B737) / PGA = 1.587 kg (cao 163 cm)</span></li><li class="opt"><span class="lt">C.</span>PLA＝6,803kg（B777F<ruby>貨物<rt>かもつ</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>専用<rt>せんよう</rt></ruby>） ／ PGA＝3,175kg（<ruby>高<rt>たか</rt></ruby>さ244cm<ruby>専用<rt>せんよう</rt></ruby>）<span class="vi">PLA = 6.803 kg (chuyên dùng B777F) / PGA = 3.175 kg (cao 244 cm)</span></li><li class="opt"><span class="lt">D.</span>PLAもPGAも<ruby>構造<rt>こうぞう</rt></ruby><ruby>上<rt>じょう</rt></ruby>まったく<ruby>同<rt>おな</rt></ruby>じ<ruby>最大<rt>さいだい</rt></ruby><ruby>総<rt>そう</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>1,134kgに<ruby>統一<rt>とういつ</rt></ruby>されている<span class="vi">Cả hai loại PLA và PGA đều giới hạn tối đa 1.134 kg như nhau</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 PLA</span><span class="kw">🔑 PGA</span><span class="kw">🔑 153×318cm</span><span class="kw">🔑 244×606cm</span><span class="kw">🔑 B777は2,449kg</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> PLA (60.4×125 in, Tare 100 kg) đạt 3.175 kg; PGA 20-ft (96×238.5 in, Tare 500 kg) đạt 11.339 kg trên khoang chính B777F.
-            <div class="ja">🇯🇵 PLAは60.4×125インチ（自重100kg、最大3,175kg）、PGAは96×238.5インチ（自重500kg、B777Fメインデッキ最大11,339kg）です。</div>
+            <div class="ja">🇯🇵 PLAは60.4×125インチ（<ruby>自重<rt>じちょう</rt></ruby>100kg、<ruby>最大<rt>さいだい</rt></ruby>3,175kg）、PGAは96×238.5インチ（<ruby>自重<rt>じちょう</rt></ruby>500kg、B777Fメインデッキ<ruby>最大<rt>さいだい</rt></ruby>11,339kg）です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -289,15 +295,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 12 / 12</span>
           <span class="q-id">Q94 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 ULDビルドアップで軽量カートン貨物を「手積み（Hand Stacking）」する際、荷崩れと貨物破損を防ぐ正しい積み方は？</div>
+        <div class="q-ja">🇯🇵 ULDビルドアップで<ruby>軽量<rt>けいりょう</rt></ruby>カートン<ruby>貨物<rt>かもつ</rt></ruby>を「<ruby>手<rt>て</rt></ruby><ruby>積<rt>つ</rt></ruby>み（Hand Stacking）」する<ruby>際<rt>さい</rt></ruby>、<ruby>荷崩<rt>にくず</rt></ruby>れと<ruby>貨物<rt>かもつ</rt></ruby><ruby>破損<rt>はそん</rt></ruby>を<ruby>防<rt>ふせ</rt></ruby>ぐ<ruby>正<rt>ただ</rt></ruby>しい<ruby>積<rt>つ</rt></ruby>み<ruby>方<rt>かた</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Khi xếp tay (手積み) các thùng hàng nhẹ lên ULD, nguyên tắc xếp đúng chuẩn giáo trình để chống đổ sập (荷崩れ防止) và tránh móp vỡ là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>重下軽上・レンガ積み（2箱にまたぐ）で隙間なく天地無用厳守<span class="vi">Nặng dưới-nhẹ trên, xếp gạch gối 2 kiện, khít khe &amp; đúng chiều</span></li><li class="opt"><span class="lt">B.</span>軽い箱を最下段に置き、同じ縦列だけに真っ直ぐ棒積みする<span class="vi">Đặt thùng nhẹ nhất xuống đáy rồi chồng thẳng từng cột độc lập</span></li><li class="opt"><span class="lt">C.</span>天地無用の箱でも空き隙間があれば横倒しにして押し込む<span class="vi">Xoay ngang thùng có nhãn mũi tên để nhét cho vừa khoảng trống</span></li><li class="opt"><span class="lt">D.</span>コンター枠から多少はみ出してもネットで強く締め込んで固定<span class="vi">Cho hàng nhô ra ngoài khung Contour rồi siết lưới thật căng</span></li></ul>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>重<rt>じゅう</rt></ruby><ruby>下<rt>か</rt></ruby><ruby>軽<rt>けい</rt></ruby><ruby>上<rt>じょう</rt></ruby>・レンガ<ruby>積<rt>つ</rt></ruby>み（2<ruby>箱<rt>ばこ</rt></ruby>にまたぐ）で<ruby>隙間<rt>すきま</rt></ruby>なく<ruby>天地<rt>てんち</rt></ruby><ruby>無用<rt>むよう</rt></ruby><ruby>厳守<rt>げんしゅ</rt></ruby><span class="vi">Nặng dưới-nhẹ trên, xếp gạch gối 2 kiện, khít khe &amp; đúng chiều</span></li><li class="opt"><span class="lt">B.</span><ruby>軽<rt>かる</rt></ruby>い<ruby>箱<rt>ばこ</rt></ruby>を<ruby>最<rt>さい</rt></ruby><ruby>下段<rt>げだん</rt></ruby>に<ruby>置<rt>お</rt></ruby>き、<ruby>同<rt>おな</rt></ruby>じ<ruby>縦列<rt>じゅうれつ</rt></ruby>だけに<ruby>真っ直<rt>まっす</rt></ruby>ぐ<ruby>棒<rt>ぼう</rt></ruby><ruby>積<rt>つ</rt></ruby>みする<span class="vi">Đặt thùng nhẹ nhất xuống đáy rồi chồng thẳng từng cột độc lập</span></li><li class="opt"><span class="lt">C.</span><ruby>天地<rt>てんち</rt></ruby><ruby>無用<rt>むよう</rt></ruby>の<ruby>箱<rt>ばこ</rt></ruby>でも<ruby>空<rt>あ</rt></ruby>き<ruby>隙間<rt>すきま</rt></ruby>があれば<ruby>横倒<rt>よこだお</rt></ruby>しにして<ruby>押し込<rt>おしこ</rt></ruby>む<span class="vi">Xoay ngang thùng có nhãn mũi tên để nhét cho vừa khoảng trống</span></li><li class="opt"><span class="lt">D.</span>コンター<ruby>枠<rt>わく</rt></ruby>から<ruby>多少<rt>たしょう</rt></ruby>はみ<ruby>出<rt>だ</rt></ruby>してもネットで<ruby>強<rt>つよ</rt></ruby>く<ruby>締め込<rt>しめこ</rt></ruby>んで<ruby>固定<rt>こてい</rt></ruby><span class="vi">Cho hàng nhô ra ngoài khung Contour rồi siết lưới thật căng</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 ULD</span><span class="kw">🔑 Hand Stacking</span><span class="kw">🔑 2箱にまたぐ</span><span class="kw">🔑 荷崩れ防止</span><span class="kw">🔑 オーバーハング</span></div>
+          <div class="kws"><span class="kw">🔑 ULD</span><span class="kw">🔑 Hand Stacking</span><span class="kw">🔑 2<ruby>箱<rt>ばこ</rt></ruby>にまたぐ</span><span class="kw">🔑 <ruby>荷崩<rt>にくず</rt></ruby>れ<ruby>防止<rt>ぼうし</rt></ruby></span><span class="kw">🔑 オーバーハング</span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> Giáo trình JEAE quy định rõ: Nặng dưới - Nhẹ trên, đặt kiện trên gối qua 2 kiện dưới để khóa khối hàng, tuân thủ Care Marks và không vượt khung Contour.
-            <div class="ja">🇯🇵 特定技能教材の基本：「重下軽上」「2つの梱包に重ねるように積む（荷崩れ防止）」「ケアマーク厳守」「コンター（オーバーハング）逸脱ゼロ」。</div>
+            <div class="ja">🇯🇵 <ruby>特定技能<rt>とくていぎのう</rt></ruby><ruby>教材<rt>きょうざい</rt></ruby>の<ruby>基本<rt>きほん</rt></ruby>：「<ruby>重<rt>じゅう</rt></ruby><ruby>下<rt>か</rt></ruby><ruby>軽<rt>けい</rt></ruby><ruby>上<rt>じょう</rt></ruby>」「2つの<ruby>梱包<rt>こんぽう</rt></ruby>に<ruby>重<rt>かさ</rt></ruby>ねるように<ruby>積<rt>つ</rt></ruby>む（<ruby>荷崩<rt>にくず</rt></ruby>れ<ruby>防止<rt>ぼうし</rt></ruby>）」「ケアマーク<ruby>厳守<rt>げんしゅ</rt></ruby>」「コンター（オーバーハング）<ruby>逸脱<rt>いつだつ</rt></ruby>ゼロ」。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.</div>
         </div>
@@ -312,6 +318,12 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
       const on = document.body.classList.toggle('live-mode');
       document.getElementById('btn-live').classList.toggle('active', on);
       if (!on) document.querySelectorAll('.q-card.revealed').forEach(c => c.classList.remove('revealed'));
+    }
+    function toggleRuby() {
+      const hidden = document.body.classList.toggle('hide-ruby');
+      const btn = document.getElementById('btn-ruby');
+      btn.classList.toggle('active', !hidden);
+      btn.textContent = hidden ? '🔤 Furigana: TẮT' : '🔤 Furigana: BẬT';
     }
   </script>
 </body>

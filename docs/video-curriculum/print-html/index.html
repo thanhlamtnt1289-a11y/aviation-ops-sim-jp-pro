@@ -21,26 +21,31 @@ body.font-lg { font-size: 19px; }
 .ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
 .ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
 .ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
-.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.ep-head .ja { opacity: 0.94; font-size: 0.96em; line-height: 2.05; }
+.ep-head .ja rt { color: #7dd3fc; }
+ruby { ruby-position: over; ruby-align: center; }
+rt { font-size: 0.58em; font-weight: 600; color: #0369a1; letter-spacing: 0.02em; user-select: none; }
+body.hide-ruby rt { display: none; }
 .script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
 .script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
 .q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
 .q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
 .q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
 .q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
-.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-ja { font-weight: 700; font-size: 1.08em; line-height: 2.1; margin-bottom: 6px; }
 .q-vi { color: var(--muted); margin-bottom: 12px; }
 .opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
-.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt { padding: 10px 12px 9px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; line-height: 2.05; }
 .opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
-.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; line-height: 1.45; margin-left: 22px; margin-top: 2px; }
 .opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
 .opt.correct .lt { color: var(--ok-ink); }
 .ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
 .kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 4px 8px 2px; border-radius: 6px; line-height: 1.9; }
 .exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
-.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.exp .ja { font-size: 0.92em; color: #065f46; margin-top: 6px; line-height: 2.05; }
+.exp .ja rt { color: #047857; }
 .cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
 .reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
 /* Live-recording hide-answer mode */
@@ -82,79 +87,79 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
         <a class="ep-tile" href="T01-TG1-turnaround-p1.html">
           <div class="meta">T01 · Tokutei 1 · 15 câu · ~19 phút</div>
           <div class="t">Turnaround &amp; GSE — Phần 1: Tiếp cận tàu bay, chèn bánh &amp; an toàn bãi đỗ</div>
-          <div class="sub">ターンアラウンド・GSE①：機体接近・輪止め・スポット安全</div>
+          <div class="sub" style="line-height:1.95;">ターンアラウンド・GSE①：<ruby>機体<rt>きたい</rt></ruby><ruby>接近<rt>せっきん</rt></ruby>・<ruby>輪止<rt>わど</rt></ruby>め・スポット<ruby>安全<rt>あんぜん</rt></ruby></div>
         </a>
         <a class="ep-tile" href="T02-TG1-turnaround-p2.html">
           <div class="meta">T02 · Tokutei 1 · 15 câu · ~19 phút</div>
           <div class="t">Turnaround &amp; GSE — Phần 2: Marshaller, PBB, kéo đẩy &amp; vận hành GSE</div>
-          <div class="sub">ターンアラウンド・GSE②：マーシャリング・PBB・プッシュバック</div>
+          <div class="sub" style="line-height:1.95;">ターンアラウンド・GSE②：マーシャリング・PBB・プッシュバック</div>
         </a>
         <a class="ep-tile" href="T03-TG1-pax.html">
           <div class="meta">T03 · Tokutei 1 · 14 câu · ~18 phút</div>
           <div class="t">Dịch vụ Hành khách (Passenger Service) — Trọn bộ 14 câu</div>
-          <div class="sub">旅客サービス（チェックイン・搭乗・特別配慮）全14問</div>
+          <div class="sub" style="line-height:1.95;"><ruby>旅客<rt>りょかく</rt></ruby>サービス（チェックイン・<ruby>搭乗<rt>とうじょう</rt></ruby>・<ruby>特別<rt>とくべつ</rt></ruby><ruby>配慮<rt>はいりょ</rt></ruby>）<ruby>全<rt>ぜん</rt></ruby>14<ruby>問<rt>もん</rt></ruby></div>
         </a>
         <a class="ep-tile" href="T04-TG1-cargo-p1.html">
           <div class="meta">T04 · Tokutei 1 · 12 câu · ~15 phút</div>
           <div class="t">Hàng hóa, ULD &amp; DGR — Phần 1: Phân loại ULD, xếp tải &amp; chằng buộc</div>
-          <div class="sub">貨物・ULD・危険物①：ULD規格・積付・ネット固定</div>
+          <div class="sub" style="line-height:1.95;"><ruby>貨物<rt>かもつ</rt></ruby>・ULD・<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>①：ULD<ruby>規格<rt>きかく</rt></ruby>・<ruby>積付<rt>つみつけ</rt></ruby>・ネット<ruby>固定<rt>こてい</rt></ruby></div>
         </a>
         <a class="ep-tile" href="T05-TG1-cargo-p2.html">
           <div class="meta">T05 · Tokutei 1 · 12 câu · ~15 phút</div>
           <div class="t">Hàng hóa, ULD &amp; DGR — Phần 2: Hàng nguy hiểm (DGR), nhãn dán &amp; cách ly</div>
-          <div class="sub">貨物・ULD・危険物②：危険物分類・ラベル・隔離ルール</div>
+          <div class="sub" style="line-height:1.95;"><ruby>貨物<rt>かもつ</rt></ruby>・ULD・<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>②：<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby><ruby>分類<rt>ぶんるい</rt></ruby>・ラベル・<ruby>隔離<rt>かくり</rt></ruby>ルール</div>
         </a>
         <a class="ep-tile" href="T06-TG1-cargo-p3.html">
           <div class="meta">T06 · Tokutei 1 · 12 câu · ~15 phút</div>
           <div class="t">Hàng hóa, ULD &amp; DGR — Phần 3: Hàng đặc biệt, động vật sống &amp; thực chiến</div>
-          <div class="sub">貨物・ULD・危険物③：特殊貨物・生動物・現場対応</div>
+          <div class="sub" style="line-height:1.95;"><ruby>貨物<rt>かもつ</rt></ruby>・ULD・<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>③：<ruby>特殊<rt>とくしゅ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>・<ruby>生動物<rt>せいどうぶつ</rt></ruby>・<ruby>現場<rt>げんば</rt></ruby><ruby>対応<rt>たいおう</rt></ruby></div>
         </a>
         <a class="ep-tile" href="T07-TG1-wb.html">
           <div class="meta">T07 · Tokutei 1 · 14 câu · ~18 phút</div>
           <div class="t">Trọng lượng &amp; Trọng tâm (Weight &amp; Balance) — Trọn bộ 14 câu</div>
-          <div class="sub">重量重心計算（W&amp;B：MAC・トリム・制限重量）全14問</div>
+          <div class="sub" style="line-height:1.95;"><ruby>重量<rt>じゅうりょう</rt></ruby><ruby>重心<rt>じゅうしん</rt></ruby><ruby>計算<rt>けいさん</rt></ruby>（W&amp;B：MAC・トリム・<ruby>制限<rt>せいげん</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>）<ruby>全<rt>ぜん</rt></ruby>14<ruby>問<rt>もん</rt></ruby></div>
         </a>
         <a class="ep-tile" href="T08-TG1-safety-p1.html">
           <div class="meta">T08 · Tokutei 1 · 12 câu · ~15 phút</div>
           <div class="t">Pháp luật &amp; An toàn sân đỗ (SMS/FOD) — Phần 1: Luật lái xe &amp; quy tắc đường sân đỗ</div>
-          <div class="sub">法令・安全①：制限区域内車両運転・優先ルール・速度制限</div>
+          <div class="sub" style="line-height:1.95;"><ruby>法令<rt>ほうれい</rt></ruby>・<ruby>安全<rt>あんぜん</rt></ruby>①：<ruby>制限<rt>せいげん</rt></ruby><ruby>区域<rt>くいき</rt></ruby><ruby>内<rt>ない</rt></ruby><ruby>車両<rt>しゃりょう</rt></ruby><ruby>運転<rt>うんてん</rt></ruby>・<ruby>優先<rt>ゆうせん</rt></ruby>ルール・<ruby>速度<rt>そくど</rt></ruby><ruby>制限<rt>せいげん</rt></ruby></div>
         </a>
         <a class="ep-tile" href="T09-TG1-safety-p2.html">
           <div class="meta">T09 · Tokutei 1 · 12 câu · ~15 phút</div>
           <div class="t">Pháp luật &amp; An toàn sân đỗ (SMS/FOD) — Phần 2: FOD, Jet Blast &amp; SMS</div>
-          <div class="sub">法令・安全②：FOD対策・ジェットブラスト・SMS報告文化</div>
+          <div class="sub" style="line-height:1.95;"><ruby>法令<rt>ほうれい</rt></ruby>・<ruby>安全<rt>あんぜん</rt></ruby>②：FOD<ruby>対策<rt>たいさく</rt></ruby>・ジェットブラスト・SMS<ruby>報告<rt>ほうこく</rt></ruby><ruby>文化<rt>ぶんか</rt></ruby></div>
         </a></div>
     <h2 style="margin-top:28px;">Phần II — Tokutei Ginou 2 Nâng cao (6 Tập · 60 Câu)</h2>
     <div class="grid-index">
         <a class="ep-tile" href="T10-TG2-loadcontrol.html">
           <div class="meta">T10 · Tokutei 2 · 12 câu · ~15 phút</div>
           <div class="t">Tokutei 2 — Load Control, LMC, Trim Sheet &amp; NOTOC (12 câu)</div>
-          <div class="sub">特定技能2号①：ロードコントロール・LMC・NOTOC（12問）</div>
+          <div class="sub" style="line-height:1.95;"><ruby>特定技能<rt>とくていぎのう</rt></ruby><ruby>2号<rt>2ごう</rt></ruby>①：ロードコントロール・LMC・NOTOC（12<ruby>問<rt>もん</rt></ruby>）</div>
         </a>
         <a class="ep-tile" href="T11-TG2-leadership.html">
           <div class="meta">T11 · Tokutei 2 · 10 câu · ~12 phút</div>
           <div class="t">Tokutei 2 — Quản lý nhóm &amp; Điều phối ca trực (Leadership · 10 câu)</div>
-          <div class="sub">特定技能2号②：チーム統括・シフト管理・後輩指導（10問）</div>
+          <div class="sub" style="line-height:1.95;"><ruby>特定技能<rt>とくていぎのう</rt></ruby><ruby>2号<rt>2ごう</rt></ruby>②：チーム<ruby>統括<rt>とうかつ</rt></ruby>・シフト<ruby>管理<rt>かんり</rt></ruby>・<ruby>後輩<rt>こうはい</rt></ruby><ruby>指導<rt>しどう</rt></ruby>（10<ruby>問<rt>もん</rt></ruby>）</div>
         </a>
         <a class="ep-tile" href="T12-TG2-safety-sms.html">
           <div class="meta">T12 · Tokutei 2 · 10 câu · ~12 phút</div>
           <div class="t">Tokutei 2 — Hệ thống Quản lý An toàn nâng cao (SMS &amp; Just Culture · 10 câu)</div>
-          <div class="sub">特定技能2号③：SMS・ジャストカルチャー・ヒヤリハット分析（10問）</div>
+          <div class="sub" style="line-height:1.95;"><ruby>特定技能<rt>とくていぎのう</rt></ruby><ruby>2号<rt>2ごう</rt></ruby>③：SMS・ジャストカルチャー・ヒヤリハット<ruby>分析<rt>ぶんせき</rt></ruby>（10<ruby>問<rt>もん</rt></ruby>）</div>
         </a>
         <a class="ep-tile" href="T13-TG2-irregular.html">
           <div class="meta">T13 · Tokutei 2 · 10 câu · ~12 phút</div>
           <div class="t">Tokutei 2 — Xử lý tình huống bất thường (Irregular Ops · 10 câu)</div>
-          <div class="sub">特定技能2号④：イレギュラー運航対応（遅延・欠航・ダイバート）（10問）</div>
+          <div class="sub" style="line-height:1.95;"><ruby>特定技能<rt>とくていぎのう</rt></ruby><ruby>2号<rt>2ごう</rt></ruby>④：イレギュラー<ruby>運航<rt>うんこう</rt></ruby><ruby>対応<rt>たいおう</rt></ruby>（<ruby>遅延<rt>ちえん</rt></ruby>・<ruby>欠航<rt>けっこう</rt></ruby>・ダイバート）（10<ruby>問<rt>もん</rt></ruby>）</div>
         </a>
         <a class="ep-tile" href="T14-TG2-winter-wx.html">
           <div class="meta">T14 · Tokutei 2 · 8 câu · ~10 phút</div>
           <div class="t">Tokutei 2 — Thời tiết xấu &amp; Vận hành mùa đông (De-icing / Sét / Gió · 8 câu)</div>
-          <div class="sub">特定技能2号⑤：悪天候・冬季運航（除防氷・雷・強風）（8問）</div>
+          <div class="sub" style="line-height:1.95;"><ruby>特定技能<rt>とくていぎのう</rt></ruby><ruby>2号<rt>2ごう</rt></ruby>⑤：<ruby>悪<rt>あく</rt></ruby><ruby>天候<rt>てんこう</rt></ruby>・<ruby>冬季<rt>とうき</rt></ruby><ruby>運航<rt>うんこう</rt></ruby>（<ruby>除防氷<rt>じょぼうひょう</rt></ruby>・<ruby>雷<rt>かみなり</rt></ruby>・<ruby>強風<rt>きょうふう</rt></ruby>）（8<ruby>問<rt>もん</rt></ruby>）</div>
         </a>
         <a class="ep-tile" href="T15-TG2-dgr-advanced.html">
           <div class="meta">T15 · Tokutei 2 · 10 câu · ~12 phút</div>
           <div class="t">Tokutei 2 — Hàng nguy hiểm nâng cao (DGR Advanced · 10 câu)</div>
-          <div class="sub">特定技能2号⑥：危険物上級（リチウム電池・漏洩緊急対応）（10問）</div>
+          <div class="sub" style="line-height:1.95;"><ruby>特定技能<rt>とくていぎのう</rt></ruby><ruby>2号<rt>2ごう</rt></ruby>⑥：<ruby>危険<rt>きけん</rt></ruby><ruby>物上<rt>ぶつじょう</rt></ruby><ruby>級<rt>きゅう</rt></ruby>（リチウム<ruby>電池<rt>でんち</rt></ruby>・<ruby>漏洩<rt>ろうえい</rt></ruby><ruby>緊急<rt>きんきゅう</rt></ruby><ruby>対応<rt>たいおう</rt></ruby>）（10<ruby>問<rt>もん</rt></ruby>）</div>
         </a></div>
   </main>
 </body>
