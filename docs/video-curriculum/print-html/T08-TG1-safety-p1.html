@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>T08 · Pháp luật &amp; An toàn sân đỗ (SMS/FOD) — Phần 1: Luật lái xe &amp; quy tắc đường sân đỗ</title>
+  <style>
+:root {
+  --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
+  --accent: #0369a1; --ok-bg: #ecfdf5; --ok-bd: #10b981; --ok-ink: #065f46;
+  --cue-bg: #fffbeb; --cue-bd: #f59e0b; --kw-bg: #e0f2fe; --border: #cbd5e1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
+body.font-lg { font-size: 19px; }
+.toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar .spacer { flex: 1; }
+.wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
+.ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+.ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
+.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
+.script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
+.q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
+.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
+.q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-vi { color: var(--muted); margin-bottom: 12px; }
+.opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
+.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
+.opt.correct .lt { color: var(--ok-ink); }
+.ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
+.reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
+/* Live-recording hide-answer mode */
+body.live-mode .q-card:not(.revealed) .ans-block { display: none; }
+body.live-mode .q-card:not(.revealed) .opt.correct { background: #f8fafc; border-color: #e2e8f0; }
+body.live-mode .q-card:not(.revealed) .opt.correct .lt { color: var(--accent); }
+body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
+.grid-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.ep-tile { display: block; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; transition: border-color 0.15s, transform 0.15s; }
+.ep-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+.ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+@media print {
+  .toolbar, .reveal-btn { display: none !important; }
+  body { background: #fff; font-size: 11.5pt; }
+  body.live-mode .ans-block { display: block !important; }
+  .wrap { max-width: 100%; margin: 0; padding: 0; }
+  .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
+  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="index.html">📚 Mục lục 15 tập</a>
+    <a href="T07-TG1-wb.html">← T07</a>
+    <a href="T09-TG1-safety-p2.html">T09 →</a>
+    <span class="spacer"></span>
+    <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
+    <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
+    <button class="primary" onclick="window.print()">🖨 In / Lưu PDF A4</button>
+  </div>
+  <main class="wrap">
+    <header class="ep-head">
+      <div class="badge">Tokutei 1 · T08 · 12 câu · ~15 phút</div>
+      <h1>Pháp luật &amp; An toàn sân đỗ (SMS/FOD) — Phần 1: Luật lái xe &amp; quy tắc đường sân đỗ</h1>
+      <div class="ja">法令・安全①：制限区域内車両運転・優先ルール・速度制限</div>
+    </header>
+    <section class="script-box">
+      <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
+      <div>"Tập 08 bước vào phần Pháp luật &amp; An toàn — 12 câu đầu tập trung vào quy tắc lái xe trong khu vực hạn chế sân bay: giới hạn tốc độ 30/15 km/h, nhường đường máy bay, khu vực ERA/ABL và quy định kéo toa dolly!"</div>
+    </section>
+    
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 1 / 12</span>
+          <span class="q-id">Q25 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 空港ランプ上の「FOD（Foreign Object Debris）」が航空機にもたらす最大のリスクはどれか？</div>
+        <div class="q-vi">🇻🇳 Rủi ro lớn nhất mà vật thể lạ FOD trên sân đỗ gây ra cho tàu bay là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>旅客チェックイン手続の所要時間が大幅に延びる<span class="vi">Kéo dài thời gian làm thủ tục check-in tại quầy</span></li><li class="opt correct"><span class="lt">B.</span>エンジン吸込によるブレード破損やタイヤパンク<span class="vi">Hút vào động cơ gây hỏng cánh quạt hoặc nổ lốp</span></li><li class="opt"><span class="lt">C.</span>客室内の機内Wi-Fiおよび通信速度が低下する<span class="vi">Làm giảm tốc độ kết nối Wi-Fi trong khoang khách</span></li><li class="opt"><span class="lt">D.</span>ケータリング搭載と機内食サービス全体が遅れる<span class="vi">Làm chậm tiến độ chất xếp suất ăn lên máy bay</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 FOD</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Chỉ một con ốc nhỏ hay mảnh nhựa bị hút vào động cơ phản lực cũng có thể gây hư hỏng nghiêm trọng hoặc nổ lốp khi chạy đà.
+            <div class="ja">🇯🇵 小さなボルト1本やプラスチック片でもジェットエンジンに吸い込まれると深刻な損傷・運航停止につながります。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 2 / 12</span>
+          <span class="q-id">Q26 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 空港の制限区域（ランプ・エプロン）内でGSE車両を運転する際の最優先ルールは？</div>
+        <div class="q-vi">🇻🇳 Nguyên tắc ưu tiên cao nhất khi điều khiển xe GSE trong khu vực sân đỗ (apron) là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>急いで給油へ向かう大型燃料車両が空港内で常に最優先<span class="vi">Xe tra dầu đang chạy gấp luôn được ưu tiên cao nhất ở sân</span></li><li class="opt correct"><span class="lt">B.</span>すべての状況で航空機（タキシー・牽引含む）が最優先<span class="vi">Trong mọi tình huống tàu bay (lăn/kéo) luôn ưu tiên số 1</span></li><li class="opt"><span class="lt">C.</span>総重量が大きく車体の長い大型GSEが常に最優先される<span class="vi">Các xe GSE cỡ lớn, trọng tải nặng luôn được ưu tiên vượt trước</span></li><li class="opt"><span class="lt">D.</span>制限速度は一般道路と同じ時速60km/hが標準基準である<span class="vi">Giới hạn tốc độ áp dụng giống đường công cộng 60 km/h</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 GSE</span><span class="kw">🔑 ランプ・エプロン</span><span class="kw">🔑 タキシー・牽引含む</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Trên sân đỗ, tàu bay luôn có quyền ưu tiên tuyệt đối (Yield to Aircraft).
+            <div class="ja">🇯🇵 ランプ内は「航空機最優先（Aircraft always has right of way）」が鉄則です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 3 / 12</span>
+          <span class="q-id">Q27 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 ベルトローダー等のGSE車両を航空機へ接近・後退させる際に必須の安全手順はどれか？</div>
+        <div class="q-vi">🇻🇳 Quy trình an toàn bắt buộc khi lùi hoặc điều khiển xe GSE áp sát vào thân tàu bay là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>窓を閉めバックモニターだけを見て一気に機体へ接近<span class="vi">Đóng kín cửa kính và nhìn camera lùi áp sát thật nhanh</span></li><li class="opt correct"><span class="lt">B.</span>機体手前で停止しブレーキ確認後、誘導員に従い徐行<span class="vi">Dừng kiểm tra phanh trước vạch, tiến chậm theo xi-nhan</span></li><li class="opt"><span class="lt">C.</span>機体へ軽くゴムバンパーを接触させて停止位置を決める<span class="vi">Cho đệm cao su chạm nhẹ vào vỏ tàu rồi mới đạp phanh</span></li><li class="opt"><span class="lt">D.</span>エンジン回転数を上げて素早く所定位置まで一気に付ける<span class="vi">Tăng ga lùi nhanh vào sát cửa hầm hàng tiết kiệm giờ</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 GSE</span><span class="kw">🔑 Brake Check</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Bắt buộc phanh thử trước vùng tiếp cận (Brake Check) và tuân theo tín hiệu người xi-nhan để tuyệt đối tránh va quẹt thân tàu bay.
+            <div class="ja">🇯🇵 機体接触防止のため「手前でのブレーキ点検停止（Brake Check）」とガイドマン誘導・バンパー確認が不可欠です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 4 / 12</span>
+          <span class="q-id">Q28 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 SMS（安全管理システム）における「公正な文化（Just Culture）」の説明として正しいものは？</div>
+        <div class="q-vi">🇻🇳 Mô tả đúng về &quot;Văn hóa Công bằng&quot; (Just Culture) trong Hệ thống Quản lý An toàn (SMS) là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>故意の規則違反や破壊行為でも一切の責任を問わない<span class="vi">Miễn trừ trách nhiệm kể cả hành vi cố ý phá hoại quy định</span></li><li class="opt correct"><span class="lt">B.</span>誠実なミスを処罰せず学び、故意・重過失とは区別<span class="vi">Không phạt lỗi vô ý để học hỏi, tách bạch với cố ý vi phạm</span></li><li class="opt"><span class="lt">C.</span>ミスを報告した作業員の氏名を全員公表して厳罰化<span class="vi">Công khai tên nhân viên báo cáo lỗi và phạt nặng kỷ luật</span></li><li class="opt"><span class="lt">D.</span>ヒヤリハットや安全報告書の提出そのものを禁止する<span class="vi">Cấm nhân viên gửi báo cáo sự cố suýt xảy ra (near-miss)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 SMS</span><span class="kw">🔑 安全管理システム</span><span class="kw">🔑 Just Culture</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Just Culture tạo niềm tin để nhân viên mạnh dạn báo cáo mối nguy và suýt xảy ra tai nạn, giúp hệ thống phòng ngừa trước khi tai nạn thật xảy ra.
+            <div class="ja">🇯🇵 Just Cultureは現場からの正直なハザード・ヒヤリハット報告を促し、組織全体の事故予防力を高めるSMSの核です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 5 / 12</span>
+          <span class="q-id">Q29 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 日本の民間航空の安全規制・運航監督を担う中央省庁および部局はどれか？</div>
+        <div class="q-vi">🇻🇳 Cơ quan trung ương chịu trách nhiệm quản lý và giám sát an toàn hàng không dân dụng tại Nhật Bản là cơ quan nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>国土交通省 航空局（MLIT / JCAB）<span class="vi">Cục Hàng không — Bộ MLIT (JCAB)</span></li><li class="opt"><span class="lt">B.</span>農林水産省 動物・植物検疫管理担当部局<span class="vi">Bộ Nông Lâm Ngư nghiệp Nhật Bản</span></li><li class="opt"><span class="lt">C.</span>財務省 関税局および全国空港税関監視部<span class="vi">Tổng cục Hải quan — Bộ Tài chính</span></li><li class="opt"><span class="lt">D.</span>環境省 空港周辺航空騒音・大気保全監視局<span class="vi">Bộ Môi trường Nhật Bản (MOE)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 MLIT</span><span class="kw">🔑 JCAB</span><span class="kw">🔑 MLIT / JCAB</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Cục Hàng không Nhật Bản (JCAB) trực thuộc Bộ MLIT chịu trách nhiệm thực thi Luật Hàng không (航空法).
+            <div class="ja">🇯🇵 日本の航空法に基づく監督・許認可・安全基準策定は国土交通省航空局（JCAB）が所管します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 6 / 12</span>
+          <span class="q-id">Q30 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 作業中に航空機の外板に軽微な傷をつけた可能性がある場合、最初に取るべき行動は？</div>
+        <div class="q-vi">🇻🇳 Trong lúc thao tác nếu nghi ngờ thiết bị đã làm xước nhẹ vỏ máy bay, hành động đầu tiên phải làm là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>軽微な塗装剥がれだけなのでそのまま定刻通り出発させる<span class="vi">Chỉ xước sơn nhẹ ngoài vỏ nên cứ cho tàu bay cất cánh</span></li><li class="opt correct"><span class="lt">B.</span>直ちに作業を停止し、監督者および整備部門へ事実報告<span class="vi">Dừng ngay việc và báo trung thực cho Giám sát &amp; Bảo dưỡng</span></li><li class="opt"><span class="lt">C.</span>勤務終了後に業務日誌へメモだけ残して帰宅する<span class="vi">Đợi hết ca làm việc mới ghi chú lại vào sổ bàn giao ca</span></li><li class="opt"><span class="lt">D.</span>周囲に気づかれないよう自分で補修塗料を塗って直す<span class="vi">Tự lấy sơn chấm phủ lên vết xước để tránh bị phạt</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 B787等</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Đặc biệt trên thân vỏ composite (như B787), vết va nhỏ bên ngoài có thể gây tách lớp kết cấu bên trong — bắt buộc dừng và báo Maintenance ngay!
+            <div class="ja">🇯🇵 複合材機体（B787等）は外見上わずかな傷でも内部剥離が起きている可能性があり、即時報告と整備点検が絶対原則です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 7 / 12</span>
+          <span class="q-id">Q39 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】滑走路手前の誘導路上に描かれた「実線2本＋破線2本（黄色）」の標識の意味は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Vạch sơn vàng gồm 2 vạch liền + 2 vạch đứt ngang đường lăn trước đường băng có ý nghĩa gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>滑走路一時停止線 — 管制許可なく実線側から越境厳禁<span class="vi">Vạch dừng đường băng — CẤM vượt từ phía vạch liền khi chưa lệnh</span></li><li class="opt"><span class="lt">B.</span>GSE車両専用の高速ショートカット走行レーンの境界線<span class="vi">Làn đường chạy nhanh dành riêng cho các phương tiện GSE trên sân</span></li><li class="opt"><span class="lt">C.</span>スポット内の航空機前輪を停止させるノーズギア停止線<span class="vi">Vạch dừng bánh mũi máy bay tại vị trí đỗ trong sân đỗ tàu bay</span></li><li class="opt"><span class="lt">D.</span>ターミナルビルとスポットを結ぶ地上職員用の横断歩道<span class="vi">Vạch sang đường dành cho nhân viên mặt đất đi bộ qua đường lăn</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 黄色</span><span class="kw">🔑 Runway Incursion</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Vạch Hold Short ngăn xâm nhập đường băng: cấm tuyệt đối vượt qua từ phía 2 vạch liền nếu chưa có huấn lệnh Đài không lưu.
+            <div class="ja">🇯🇵 実線側から進入する場合、管制塔の明確な許可なしに越えることは滑走路誤進入（Runway Incursion）となり厳禁です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `sign_holdshort` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 8 / 12</span>
+          <span class="q-id">Q40 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】赤地に白文字で「36-18」と書かれた飛行場標識の区分はどれか？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Biển báo nền ĐỎ chữ TRẮNG ghi &quot;36-18&quot; tại sân bay thuộc loại biển báo nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>必須指示標識 — 滑走路進入境界を示す<span class="vi">Biển Bắt buộc — Ranh giới cấm vào đường băng 36-18</span></li><li class="opt"><span class="lt">B.</span>現在位置標識 — 走行中の誘導路名を示す<span class="vi">Biển Vị trí — Cho biết tên đường lăn đang đi</span></li><li class="opt"><span class="lt">C.</span>方向案内標識 — ターミナルへの進行方向<span class="vi">Biển Chỉ hướng — Hướng rẽ vào khu vực nhà ga</span></li><li class="opt"><span class="lt">D.</span>駐車場案内標識 — 車両待機エリアの入口<span class="vi">Biển Bãi đỗ — Lối vào khu tập kết xe mặt đất</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 NO</span><span class="kw">🔑 ENTRY</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Nền đỏ chữ trắng là biển Bắt buộc (Mandatory Sign) cảnh báo ranh giới đường băng/khu vực cấm.
+            <div class="ja">🇯🇵 赤地に白文字は「必須指示標識（滑走路進入禁止境界・NO ENTRY等）」で、無許可通過は重大違反です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `sign_rwy_mand` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 9 / 12</span>
+          <span class="q-id">Q41 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】黒地に黄色文字・黄色枠で「A」と書かれた標識の意味は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Biển báo nền ĐEN chữ VÀNG viền vàng ghi chữ &quot;A&quot; có ý nghĩa gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>現在走行中の誘導路Aを示す位置標識<span class="vi">Biển vị trí: Đang đứng trên Đường lăn A</span></li><li class="opt"><span class="lt">B.</span>滑走路36への即時進入を許可する標識<span class="vi">Cho phép tàu bay đi thẳng vào đường băng</span></li><li class="opt"><span class="lt">C.</span>火災・落雷時の屋外作業員緊急避難口<span class="vi">Lối thoát hiểm khẩn cấp khi có sét đánh</span></li><li class="opt"><span class="lt">D.</span>GSE牽引車やドーリーの指定駐車エリア<span class="vi">Khu vực đỗ xe kéo GSE và đoàn Dolly</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Quy tắc nhớ chuẩn ICAO: Nền đen chữ vàng = Biển vị trí bạn đang đứng (&quot;Black square, you&#x27;re there&quot; — Đường lăn A).
+            <div class="ja">🇯🇵 「黒地に黄色文字＝現在位置（Black square, you&#x27;re there）」と覚えます。誘導路A上にいることを示します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `sign_twy_loc` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 10 / 12</span>
+          <span class="q-id">Q42 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】駐機スポットを囲む赤色の実線（ERA境界線）に対するGSE車両の正しい対応は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Khi lái xe GSE tiến tới vạch đỏ ERA bao quanh vị trí đỗ tàu bay, hành động đúng là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>赤線外で停止し、ビーコン消灯・ブレーキ点検後徐行進入<span class="vi">Dừng ngoài vạch đỏ, kiểm tra Beacon OFF &amp; phanh rồi mới vào</span></li><li class="opt"><span class="lt">B.</span>制限速度30km/hを維持したまま合図なしで一気に進入<span class="vi">Giữ nguyên tốc độ 30 km/h lao thẳng vào vị trí phục vụ</span></li><li class="opt"><span class="lt">C.</span>到着前の空き時間なら赤線内のERAに車両を待機駐車<span class="vi">Tranh thủ lúc tàu chưa tới đỗ sẵn xe bên trong vạch đỏ</span></li><li class="opt"><span class="lt">D.</span>移動時間短縮のため赤線を無視して主翼の下を横断<span class="vi">Bỏ qua vạch đỏ và chạy tắt thẳng qua dưới gầm cánh</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 ERA</span><span class="kw">🔑 GSE</span><span class="kw">🔑 ERA境界線</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Vùng ERA phải luôn trống sạch trước khi máy bay vào/ra; xe GSE muốn vào bắt buộc dừng thử phanh bên ngoài và chờ Beacon OFF.
+            <div class="ja">🇯🇵 ERA（Equipment Restraint Area）内は機体到着前・出発前に完全に空け、進入時は必ず一時停止・ブレーキ点検を行います。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `sign_era_red` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 11 / 12</span>
+          <span class="q-id">Q43 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】エプロン路面上の黄・赤マーキング「HYDRANT FUEL PIT」の上における厳禁事項は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nắp hố tiếp nhiên liệu ngầm &quot;HYDRANT FUEL PIT&quot; sơn vàng/đỏ trên sân đỗ có quy định cấm gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>ピット上への駐停車・重量物載置・火気使用の厳禁<span class="vi">Cấm đỗ xe đè lên, cấm đặt vật nặng hoặc dùng lửa gần hố</span></li><li class="opt"><span class="lt">B.</span>小雨や霧などの悪天候時における航空機への給油禁止<span class="vi">Cấm thực hiện tra nạp nhiên liệu khi trời có mưa nhẹ</span></li><li class="opt"><span class="lt">C.</span>ピット蓋から半径10m以内への給油車自体の接近禁止<span class="vi">Cấm xe tra dầu Hydrant Servicer tiến vào gần nắp hố</span></li><li class="opt"><span class="lt">D.</span>夜間照明がない状態でのピット点検・作業の全面禁止<span class="vi">Cấm kiểm tra bảo dưỡng nắp hố vào khung giờ ban ngày</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 HYDRAN</span><span class="kw">🔑 FUEL</span><span class="kw">🔑 PIT</span><span class="kw">🔑 EFSO</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Không bao giờ đỗ xe/để hàng đè lên nắp hố Hydrant hoặc che khuất nút ngắt nhiên liệu khẩn cấp (EFSO).
+            <div class="ja">🇯🇵 ハイドラントピットと緊急遮断ボタン（EFSO）周辺は常に車両・機材を置かず即座に遮断できるよう確保します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `sign_hydrant` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 12 / 12</span>
+          <span class="q-id">Q44 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】滑走路脇の進入角指示灯（PAPI）が「白2灯・赤2灯」を示している状態の意味は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Hệ thống đèn PAPI cạnh đường băng hiển thị &quot;2 Trắng – 2 Đỏ&quot; cho biết tàu bay đang ở trạng thái nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>適正な進入角（On Glide Path / 約3°）<span class="vi">Đúng góc trượt chuẩn (On Glide Path ~3°)</span></li><li class="opt"><span class="lt">B.</span>進入高度が規定より高すぎる状態（4灯とも白表示）<span class="vi">Tàu bay đang bay quá cao (4 đèn màu trắng)</span></li><li class="opt"><span class="lt">C.</span>進入高度が規定より低すぎる状態（4灯とも赤表示）<span class="vi">Tàu bay đang bay quá thấp (4 đèn màu đỏ)</span></li><li class="opt"><span class="lt">D.</span>滑走路が点検・積雪のため現在閉鎖中を示す表示<span class="vi">Đường băng đang tạm đóng cửa (Closed)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 PAPI</span><span class="kw">🔑 約3°</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> PAPI chuẩn: 2 trắng 2 đỏ = đúng góc trượt ~3° (4 trắng = quá cao, 4 đỏ = quá thấp).
+            <div class="ja">🇯🇵 PAPIは白2・赤2が適正（約3°）。白が多いと高すぎ、赤が多いと低すぎを意味します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `sign_papi_ok` trong app để chỉ trực tiếp trên màn hình. Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.</div>
+        </div>
+      </article>
+    <section class="script-box">
+      <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
+      <div>"Nắm chắc luật lái xe sân đỗ không chỉ để đậu thi mà còn để đi làm ở Nhật an toàn tuyệt đối. Hẹn gặp bạn ở Tập 09 — tập cuối cùng của Tokutei 1!"</div>
+    </section>
+  </main>
+  <script>
+    function toggleLive() {
+      const on = document.body.classList.toggle('live-mode');
+      document.getElementById('btn-live').classList.toggle('active', on);
+      if (!on) document.querySelectorAll('.q-card.revealed').forEach(c => c.classList.remove('revealed'));
+    }
+  </script>
+</body>
+</html>

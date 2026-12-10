@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>T04 · Hàng hóa, ULD &amp; DGR — Phần 1: Phân loại ULD, xếp tải &amp; chằng buộc</title>
+  <style>
+:root {
+  --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
+  --accent: #0369a1; --ok-bg: #ecfdf5; --ok-bd: #10b981; --ok-ink: #065f46;
+  --cue-bg: #fffbeb; --cue-bd: #f59e0b; --kw-bg: #e0f2fe; --border: #cbd5e1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
+body.font-lg { font-size: 19px; }
+.toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar .spacer { flex: 1; }
+.wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
+.ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+.ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
+.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
+.script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
+.q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
+.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
+.q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-vi { color: var(--muted); margin-bottom: 12px; }
+.opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
+.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
+.opt.correct .lt { color: var(--ok-ink); }
+.ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
+.reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
+/* Live-recording hide-answer mode */
+body.live-mode .q-card:not(.revealed) .ans-block { display: none; }
+body.live-mode .q-card:not(.revealed) .opt.correct { background: #f8fafc; border-color: #e2e8f0; }
+body.live-mode .q-card:not(.revealed) .opt.correct .lt { color: var(--accent); }
+body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
+.grid-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.ep-tile { display: block; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; transition: border-color 0.15s, transform 0.15s; }
+.ep-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+.ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+@media print {
+  .toolbar, .reveal-btn { display: none !important; }
+  body { background: #fff; font-size: 11.5pt; }
+  body.live-mode .ans-block { display: block !important; }
+  .wrap { max-width: 100%; margin: 0; padding: 0; }
+  .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
+  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="index.html">📚 Mục lục 15 tập</a>
+    <a href="T03-TG1-pax.html">← T03</a>
+    <a href="T05-TG1-cargo-p2.html">T05 →</a>
+    <span class="spacer"></span>
+    <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
+    <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
+    <button class="primary" onclick="window.print()">🖨 In / Lưu PDF A4</button>
+  </div>
+  <main class="wrap">
+    <header class="ep-head">
+      <div class="badge">Tokutei 1 · T04 · 12 câu · ~15 phút</div>
+      <h1>Hàng hóa, ULD &amp; DGR — Phần 1: Phân loại ULD, xếp tải &amp; chằng buộc</h1>
+      <div class="ja">貨物・ULD・危険物①：ULD規格・積付・ネット固定</div>
+    </header>
+    <section class="script-box">
+      <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
+      <div>"Bước sang Tập 04 — phần Hàng hóa &amp; ULD (36 câu, chia 3 tập cho dễ học). Trong tập 1 này, mình giải 12 câu đầu về các mã thùng AKE/PMC, kiểm tra thùng hư hỏng, lưới chằng buộc và nguyên tắc xếp hàng an toàn!"</div>
+    </section>
+    
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 1 / 12</span>
+          <span class="q-id">Q13 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 航空貨物（IATA基準）の容積重量（Volume Weight, kg）を求める標準計算式はどれか？</div>
+        <div class="q-vi">🇻🇳 Công thức chuẩn IATA để tính Trọng lượng quy đổi theo thể tích (Volume Weight, kg) cho hàng hóa hàng không là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>縦×横×高さ(cm) ÷ 1,000<span class="vi">Dài × Rộng × Cao (cm) ÷ 1,000</span></li><li class="opt correct"><span class="lt">B.</span>縦×横×高さ(cm) ÷ 6,000<span class="vi">Dài × Rộng × Cao (cm) ÷ 6,000</span></li><li class="opt"><span class="lt">C.</span>縦×横×高さ(cm) × 6,000<span class="vi">Dài × Rộng × Cao (cm) × 6,000</span></li><li class="opt"><span class="lt">D.</span>(縦＋横＋高さ)(cm) ÷ 60<span class="vi">(Dài + Rộng + Cao)(cm) ÷ 60</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 IATA</span><span class="kw">🔑 IATA基準</span><span class="kw">🔑 Volume Weight, kg</span><span class="kw">🔑 Gross Weight</span><span class="kw">🔑 Chargeable Weight</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Chuẩn IATA chia thể tích (cm³) cho 6,000 rồi lấy giá trị lớn hơn giữa Gross Weight và Volume Weight làm Chargeable Weight.
+            <div class="ja">🇯🇵 IATA標準では 1kg = 6,000 cm³ と換算し、実重量（Gross Weight）と容積重量の大きい方を請求重量（Chargeable Weight）とします。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 2 / 12</span>
+          <span class="q-id">Q14 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 AWB（航空貨物運送状）のシリアル番号8桁において、末尾1桁のチェックデジット検証方式は？</div>
+        <div class="q-vi">🇻🇳 Chữ số thứ 8 (check digit) trong dãy số Serial 8 chữ số của Air Waybill (AWB) được kiểm tra theo quy tắc nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>前7桁を7で割った余り（Mod-7）<span class="vi">Số dư của 7 chữ số đầu chia cho 7 (Mod-7)</span></li><li class="opt"><span class="lt">B.</span>前7桁を合計した数値の末尾1桁<span class="vi">Chữ số hàng đơn vị của tổng 7 chữ số đầu</span></li><li class="opt"><span class="lt">C.</span>前7桁を10で割った余り（Mod-10）<span class="vi">Số dư của 7 chữ số đầu chia 10 (Mod-10)</span></li><li class="opt"><span class="lt">D.</span>航空会社ごとに任意で振る乱数1桁<span class="vi">Số ngẫu nhiên do từng hãng tự chọn gán vào</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 AWB</span><span class="kw">🔑 航空貨物運送状</span><span class="kw">🔑 Mod-7</span><span class="kw">🔑 IATA</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Số AWB gồm 3 số Prefix + 8 số Serial, trong đó chữ số thứ 8 bằng (7 chữ số đầu) mod 7.
+            <div class="ja">🇯🇵 IATA AWB番号は「3桁プレフィックス − 8桁シリアル」で構成され、8桁目は前7桁を7で割った余り（Mod-7）と一致します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 3 / 12</span>
+          <span class="q-id">Q15 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 ワイドボディ機（B787・B777等）の下部貨物室で最も広く使われるハーフサイズコンテナのULDコードは？</div>
+        <div class="q-vi">🇻🇳 Mã ULD của loại container nửa khoang phổ biến nhất ở hầm dưới máy bay thân rộng (B787/B777) là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>AKE（LD3）<span class="vi">AKE (LD3)</span></li><li class="opt"><span class="lt">B.</span>PMC（パレット）<span class="vi">PMC (Pallet)</span></li><li class="opt"><span class="lt">C.</span>GPU<span class="vi">GPU</span></li><li class="opt"><span class="lt">D.</span>PBB<span class="vi">PBB</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 ULD</span><span class="kw">🔑 B787・B777等</span><span class="kw">🔑 AKE</span><span class="kw">🔑 LD</span><span class="kw">🔑 LD3</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> AKE (LD-3) là container chuẩn của máy bay thân rộng; AKH (giáo trình ghi LD-46) là container thấp cho A320/A321; PMC là pallet phẳng.
+            <div class="ja">🇯🇵 AKE（LD-3）はワイドボディ機の標準コンテナです。なおA320/A321向けの低床コンテナはAKH（教材表記LD-46）です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 4 / 12</span>
+          <span class="q-id">Q16 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 ドライアイス（UN1845 / Class 9）の梱包・輸送において絶対に守るべき条件はどれか？</div>
+        <div class="q-vi">🇻🇳 Điều kiện bắt buộc khi đóng gói và vận chuyển Đá khô (UN1845 / Class 9) bằng đường hàng không là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>CO2ガスが漏れないよう完全密閉の金属容器に厳重に入れる<span class="vi">Đóng kín khí tuyệt đối vào thùng kim loại không cho thoát CO2</span></li><li class="opt correct"><span class="lt">B.</span>換気可能な容器を使いClass 9表示と正味重量を明記<span class="vi">Dùng thùng thoát khí, dán nhãn Class 9 &amp; ghi rõ khối lượng tịnh</span></li><li class="opt"><span class="lt">C.</span>危険物非該当のためUN番号や重量表示は一切不要である<span class="vi">Không phải hàng nguy hiểm nên không cần nhãn hay ghi trọng lượng</span></li><li class="opt"><span class="lt">D.</span>貨物室ではなく客室の頭上収納棚へそのまま安全に保管<span class="vi">Cất trực tiếp trên hộc hành lý phía trên đầu khoang khách</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 UN</span><span class="kw">🔑 UN1845 / Class 9</span><span class="kw">🔑 NOTOC</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Đóng kín đá khô sẽ gây nổ thùng do khí CO2 thăng hoa. Bắt buộc bao bì thoát khí, dán nhãn đúng chuẩn và báo NOTOC.
+            <div class="ja">🇯🇵 密閉容器にドライアイスを入れると気化膨張で破裂します。通気構造＋Class 9/UN1845/正味重量表示＋NOTOC確認が必要です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 5 / 12</span>
+          <span class="q-id">Q17 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 オレンジ色の「CAO（Cargo Aircraft Only）」ラベルが貼られた危険物貨物の正しい扱いは？</div>
+        <div class="q-vi">🇻🇳 Hàng nguy hiểm có dán nhãn cam &quot;CAO (Cargo Aircraft Only)&quot; phải được xử lý như thế nào?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>旅客便の後部バルク貨物室であれば搭載が許可される<span class="vi">Được phép xếp vào hầm rời phía sau của máy bay chở khách</span></li><li class="opt correct"><span class="lt">B.</span>旅客便への搭載厳禁であり貨物専用機のみで輸送する<span class="vi">Cấm tuyệt đối lên tàu khách, chỉ chở trên tàu hàng chuyên dụng</span></li><li class="opt"><span class="lt">C.</span>オレンジ色のラベルを剥がせば旅客便へ積み込める<span class="vi">Chỉ cần bóc nhãn màu cam là có thể xếp lên chuyến chở khách</span></li><li class="opt"><span class="lt">D.</span>内容量が5kg未満の小口貨物なら旅客便で輸送できる<span class="vi">Nếu kiện hàng nhẹ dưới 5 kg thì vẫn chở được trên tàu khách</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 CAO</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Nhãn CAO quy định nghiêm ngặt chỉ bay tàu hàng chuyên dụng (Freighter), tuyệt đối cấm lên chuyến bay chở khách.
+            <div class="ja">🇯🇵 CAOラベル貨物は旅客機搭載禁止です。いかなる理由でも旅客便へ積み込んではなりません。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 6 / 12</span>
+          <span class="q-id">Q18 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 危険物や生動物などの特殊貨物を搭載した際、機長（PIC）へ搭載位置・種類を通知する公式書類は？</div>
+        <div class="q-vi">🇻🇳 Tài liệu chính thức thông báo cho Cơ trưởng về loại hàng nguy hiểm/đặc biệt và vị trí xếp trên tàu bay gọi là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>NOTOC（Notification to Captain）<span class="vi">NOTOC (Notification to Captain)</span></li><li class="opt"><span class="lt">B.</span>Boarding Pass（搭乗券・ゲート控）<span class="vi">Boarding Pass (Thẻ lên tàu)</span></li><li class="opt"><span class="lt">C.</span>Pax Manifest（搭乗旅客名簿・座席一覧）<span class="vi">Pax Manifest (Danh sách khách)</span></li><li class="opt"><span class="lt">D.</span>Baggage Claim Tag（受託手荷物引換証控）<span class="vi">Baggage Claim Tag (Thẻ hành lý)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 PIC</span><span class="kw">🔑 NOTOC</span><span class="kw">🔑 UN</span><span class="kw">🔑 消火・対応</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> NOTOC cung cấp thông tin vị trí hầm, mã UN, số lượng hàng nguy hiểm/đặc biệt để cơ trưởng xử lý nếu có tình huống khẩn cấp.
+            <div class="ja">🇯🇵 NOTOCは緊急時の機長判断（消火・対応）に不可欠であり、搭載位置・UN番号・数量等を正確に伝達します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 7 / 12</span>
+          <span class="q-id">Q47 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】オレンジ色の菱形に数字「1」が記載された危険物ラベルの分類は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi màu CAM có số &quot;1&quot; theo IATA DGR biểu thị nhóm hàng nguy hiểm nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 1：火薬類（Explosives）<span class="vi">Class 1: Chất nổ (Explosives)</span></li><li class="opt"><span class="lt">B.</span>Class 3：引火性液体（Flammables）<span class="vi">Class 3: Chất lỏng dễ cháy (Flammables)</span></li><li class="opt"><span class="lt">C.</span>Class 7：放射性物質（Radioactive）<span class="vi">Class 7: Chất phóng xạ (Radioactive)</span></li><li class="opt"><span class="lt">D.</span>Class 8：腐食性物質（Corrosives）<span class="vi">Class 8: Chất ăn mòn (Corrosives)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 Explosives</span><span class="kw">🔑 花火・弾薬等</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Class 1 (màu cam) là Chất nổ (Explosives), phần lớn bị cấm tuyệt đối trên máy bay chở khách.
+            <div class="ja">🇯🇵 オレンジ菱形のClass 1は火薬類（花火・弾薬等）で、多くは旅客機搭載禁止です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c1` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 8 / 12</span>
+          <span class="q-id">Q48 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】赤色菱形・炎マーク・数字「3」のラベルが示す危険物分類は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi ĐỎ có ngọn lửa và số &quot;3&quot; biểu thị nhóm hàng nguy hiểm nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 3：引火性液体（アルコール・塗料等）<span class="vi">Class 3: Chất lỏng dễ cháy (cồn, sơn...)</span></li><li class="opt"><span class="lt">B.</span>Class 2.2：非引火性・非毒性の高圧ガス容器<span class="vi">Class 2.2: Khí nén không cháy không độc</span></li><li class="opt"><span class="lt">C.</span>Class 5.1：酸化性物質（酸素を供給する物質）<span class="vi">Class 5.1: Chất oxy hóa (tăng cường cháy)</span></li><li class="opt"><span class="lt">D.</span>Class 9：その他の有害性物質（雑品・リチウム等）<span class="vi">Class 9: Hàng nguy hiểm khác (tổng hợp)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 アルコール・塗料等</span><span class="kw">🔑 Class 3</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Hình thoi đỏ + ngọn lửa + số 3 là Chất lỏng dễ cháy (Class 3).
+            <div class="ja">🇯🇵 赤菱形＋炎＋数字3は引火性液体（Class 3）です。液漏れ・梱包損傷があれば即受託拒否します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c3` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 9 / 12</span>
+          <span class="q-id">Q49 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】赤白の縦縞模様に炎マーク・数字「4」のラベルの意味は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi sọc dọc ĐỎ–TRẮNG có ngọn lửa và số &quot;4&quot; biểu thị nhóm nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 4.1：可燃性固体（マッチ等）<span class="vi">Class 4.1: Chất rắn dễ cháy (Flammable Solids)</span></li><li class="opt"><span class="lt">B.</span>Class 6.1：毒物（Toxic Substances）<span class="vi">Class 6.1: Chất độc hại (Toxic Substances)</span></li><li class="opt"><span class="lt">C.</span>Class 8：腐食性物質（Corrosives）<span class="vi">Class 8: Chất ăn mòn kim loại (Corrosives)</span></li><li class="opt"><span class="lt">D.</span>Class 2.1：引火性ガス（Flammable Gas）<span class="vi">Class 2.1: Chất khí dễ cháy (Flammable Gas)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 マッチ等</span><span class="kw">🔑 可燃性固体</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Sọc dọc đỏ-trắng + số 4 là Chất rắn dễ cháy (Class 4.1 Flammable Solids).
+            <div class="ja">🇯🇵 赤白縦縞はClass 4.1（可燃性固体）を示します。摩擦や熱で容易に発火するため取扱注意です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c4` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 10 / 12</span>
+          <span class="q-id">Q50 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】黄色菱形に「円の上に炎」マーク・数字「5.1」のラベルの意味は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi VÀNG có biểu tượng &quot;ngọn lửa trên vòng tròn O&quot; và số &quot;5.1&quot; là nhóm nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 5.1：酸化性物質（燃焼を激化）<span class="vi">Class 5.1: Chất oxy hóa (kích thích cháy)</span></li><li class="opt"><span class="lt">B.</span>Class 7：放射性物質（Radioactive）<span class="vi">Class 7: Chất phóng xạ (Radioactive)</span></li><li class="opt"><span class="lt">C.</span>Class 1：火薬類（Explosives）<span class="vi">Class 1: Chất nổ công nghiệp (Explosives)</span></li><li class="opt"><span class="lt">D.</span>Class 9：ドライアイス（Dry Ice）<span class="vi">Class 9: Đá khô làm lạnh (Dry Ice)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 燃焼を激化</span><span class="kw">🔑 O＝Oxygen</span><span class="kw">🔑 Segregation</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Vòng tròn chữ O (Oxygen) có ngọn lửa trên nền vàng = Class 5.1 Chất oxy hóa, cần cách ly (Segregation) với chất dễ cháy.
+            <div class="ja">🇯🇵 黄色菱形＋円上の炎（O＝Oxygen）はClass 5.1酸化性物質。可燃物や引火性液体との隔離（Segregation）が必要です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c5` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 11 / 12</span>
+          <span class="q-id">Q51 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】白地菱形にドクロマーク・数字「6」のラベルが示す分類は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi TRẮNG có biểu tượng đầu lâu xương chéo và số &quot;6&quot; biểu thị nhóm nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 6.1：毒物（食品・生動物と隔離）<span class="vi">Class 6.1: Chất độc (tách thực phẩm &amp; AVI)</span></li><li class="opt"><span class="lt">B.</span>Class 8：腐食性物質（Corrosives）<span class="vi">Class 8: Chất ăn mòn kim loại (Corrosives)</span></li><li class="opt"><span class="lt">C.</span>Class 2.2：非引火性ガス（Gas）<span class="vi">Class 2.2: Khí nén không cháy (Gas)</span></li><li class="opt"><span class="lt">D.</span>Class 3：引火性液体（Flammables）<span class="vi">Class 3: Chất lỏng dễ cháy (Flammables)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 食品・生動物と隔離</span><span class="kw">🔑 AVI</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Class 6.1 (Chất độc) bắt buộc tách biệt khỏi thực phẩm (Foodstuff) và động vật sống (AVI).
+            <div class="ja">🇯🇵 Class 6.1毒物は食料品や生動物（AVI）と同じコンテナ・隣接位置へ混載しない隔離ルールがあります。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c6` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 12 / 12</span>
+          <span class="q-id">Q52 · cargo</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】上半分が白（試験管から金属・手へ滴下）、下半分が黒・数字「8」のラベルの意味は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi nửa trên TRẮNG (ống nghiệm nhỏ giọt ăn mòn tay &amp; kim loại), nửa dưới ĐEN số &quot;8&quot; là nhóm nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 8：腐食性物質（アルミ腐食リスク）<span class="vi">Class 8: Chất ăn mòn (hỏng vỏ nhôm máy bay)</span></li><li class="opt"><span class="lt">B.</span>Class 9：磁性物質（Magnetized）<span class="vi">Class 9: Vật liệu từ tính (Magnetized)</span></li><li class="opt"><span class="lt">C.</span>Class 5.2：有機過酸化物（Peroxides）<span class="vi">Class 5.2: Peroxit hữu cơ (Peroxides)</span></li><li class="opt"><span class="lt">D.</span>Class 2.1：引火性ガス（Flammable Gas）<span class="vi">Class 2.1: Khí dễ cháy nổ (Flammable Gas)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 試験管から金属・手へ滴下</span><span class="kw">🔑 アルミ腐食リスク</span><span class="kw">🔑 酸・アルカリ等</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Class 8 (Chất ăn mòn) nếu rò rỉ sẽ phá hủy khung nhôm và hệ thống dây điện tàu bay cực nhanh.
+            <div class="ja">🇯🇵 Class 8腐食性物質（酸・アルカリ等）は漏洩すると航空機のアルミ合金や配線を激しく腐食させるため極めて危険です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c8` trong app để chỉ trực tiếp trên màn hình. Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.</div>
+        </div>
+      </article>
+    <section class="script-box">
+      <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
+      <div>"Kết thúc 12 câu đầu phần Hàng hóa! Bạn nhớ phân biệt kỹ AKE (container) với PMC (pallet) nhé. Hẹn gặp bạn ở Tập 05 chuyên sâu về Hàng nguy hiểm DGR!"</div>
+    </section>
+  </main>
+  <script>
+    function toggleLive() {
+      const on = document.body.classList.toggle('live-mode');
+      document.getElementById('btn-live').classList.toggle('active', on);
+      if (!on) document.querySelectorAll('.q-card.revealed').forEach(c => c.classList.remove('revealed'));
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>T09 · Pháp luật &amp; An toàn sân đỗ (SMS/FOD) — Phần 2: FOD, Jet Blast &amp; SMS</title>
+  <style>
+:root {
+  --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
+  --accent: #0369a1; --ok-bg: #ecfdf5; --ok-bd: #10b981; --ok-ink: #065f46;
+  --cue-bg: #fffbeb; --cue-bd: #f59e0b; --kw-bg: #e0f2fe; --border: #cbd5e1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
+body.font-lg { font-size: 19px; }
+.toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar .spacer { flex: 1; }
+.wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
+.ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+.ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
+.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
+.script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
+.q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
+.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
+.q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-vi { color: var(--muted); margin-bottom: 12px; }
+.opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
+.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
+.opt.correct .lt { color: var(--ok-ink); }
+.ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
+.reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
+/* Live-recording hide-answer mode */
+body.live-mode .q-card:not(.revealed) .ans-block { display: none; }
+body.live-mode .q-card:not(.revealed) .opt.correct { background: #f8fafc; border-color: #e2e8f0; }
+body.live-mode .q-card:not(.revealed) .opt.correct .lt { color: var(--accent); }
+body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
+.grid-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.ep-tile { display: block; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; transition: border-color 0.15s, transform 0.15s; }
+.ep-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+.ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+@media print {
+  .toolbar, .reveal-btn { display: none !important; }
+  body { background: #fff; font-size: 11.5pt; }
+  body.live-mode .ans-block { display: block !important; }
+  .wrap { max-width: 100%; margin: 0; padding: 0; }
+  .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
+  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="index.html">📚 Mục lục 15 tập</a>
+    <a href="T08-TG1-safety-p1.html">← T08</a>
+    <a href="T10-TG2-loadcontrol.html">T10 →</a>
+    <span class="spacer"></span>
+    <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
+    <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
+    <button class="primary" onclick="window.print()">🖨 In / Lưu PDF A4</button>
+  </div>
+  <main class="wrap">
+    <header class="ep-head">
+      <div class="badge">Tokutei 1 · T09 · 12 câu · ~15 phút</div>
+      <h1>Pháp luật &amp; An toàn sân đỗ (SMS/FOD) — Phần 2: FOD, Jet Blast &amp; SMS</h1>
+      <div class="ja">法令・安全②：FOD対策・ジェットブラスト・SMS報告文化</div>
+    </header>
+    <section class="script-box">
+      <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
+      <div>"Chào mừng đến Tập 09 — 12 câu cuối cùng khép lại trọn bộ 118 câu Tokutei 1! Hôm nay chúng ta chốt gọn các câu về vật thể lạ FOD, vùng nguy hiểm Jet Blast, an toàn cháy nổ khi tra dầu và văn hóa báo cáo SMS!"</div>
+    </section>
+    
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 1 / 12</span>
+          <span class="q-id">Q45 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】赤丸に白い横棒の標識（NO ENTRY）が設置されている場所での正しい行動は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Gặp biển báo tròn đỏ gạch ngang trắng (NO ENTRY) tại khu vực sân đỗ/đường lăn, tài xế GSE phải làm gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>進入厳禁 — 指定の構内通路へ迂回する<span class="vi">CẤM ĐI VÀO — đi vòng đúng tuyến quy định</span></li><li class="opt"><span class="lt">B.</span>周囲に航空機がいなければそのまま通過可<span class="vi">Không thấy tàu bay quanh đó thì đi qua được</span></li><li class="opt"><span class="lt">C.</span>ハザードランプを点滅させれば進入可能<span class="vi">Bật đèn cảnh báo Hazard lên là được phép vào</span></li><li class="opt"><span class="lt">D.</span>運航便が少ない深夜帯のみ通行が許可される<span class="vi">Chỉ được phép đi qua vào khung giờ ban đêm</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 NO</span><span class="kw">🔑 ENTRY</span><span class="kw">🔑 NO ENTRY</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Biển NO ENTRY cấm tuyệt đối đi vào nhằm ngăn đi ngược chiều hoặc xâm nhập đường lăn/đường băng.
+            <div class="ja">🇯🇵 NO ENTRY標識は一方通行逆走や滑走路・誘導路への誤進入を防ぐ絶対禁止標識です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `sign_noentry` trong app để chỉ trực tiếp trên màn hình. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 2 / 12</span>
+          <span class="q-id">Q46 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 【図版問題】白い破線と白実線で区画された「構内車両通路（Service Road）」走行時の原則は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Khi lái xe trên tuyến đường nội bộ (Service Road) kẻ vạch trắng trong sân bay, nguyên tắc đúng là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>白線内を厳守し、制限速度と停止線・航空機最優先を守る<span class="vi">Đi đúng trong làn vạch trắng, đúng tốc độ và nhường tàu bay</span></li><li class="opt"><span class="lt">B.</span>近道のため駐機スポット内を斜めにショートカットして走る<span class="vi">Chạy tắt chéo qua giữa bãi đỗ máy bay để rút ngắn đường</span></li><li class="opt"><span class="lt">C.</span>見通しが良い直線区間では制限速度なしで自由に走行する<span class="vi">Trên đoạn đường thẳng thoáng không cần giữ giới hạn tốc độ</span></li><li class="opt"><span class="lt">D.</span>周囲に機体がいなければ誘導路側へ自由に出入りしてよい<span class="vi">Không có máy bay thì được chạy tự do sang đường lăn</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 Service Road</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Xe GSE bắt buộc đi đúng làn Service Road, cấm đi tắt qua spot hoặc dưới cánh tàu bay.
+            <div class="ja">🇯🇵 構内車両は原則として白線のサービスロードを走行し、スポット内や翼下のショートカットは厳禁です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `sign_apron_road` trong app để chỉ trực tiếp trên màn hình.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 3 / 12</span>
+          <span class="q-id">Q86 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 ランプ内を走行中に「航空機がタキシー（自走）または牽引（Towing）で前方を横切ろうとしている」時の行動は？</div>
+        <div class="q-vi">🇻🇳 Khi đang lái xe GSE trên đường nội bộ thấy máy bay đang tự lăn (taxi) hoặc đang được kéo (towing) cắt ngang phía trước, phải làm gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>十分な距離を取って手前で完全停止し通過完了まで待機<span class="vi">Dừng hẳn từ khoảng cách an toàn, nhường tàu bay qua hết mới đi</span></li><li class="opt"><span class="lt">B.</span>警笛を短く鳴らして周囲へ知らせた上で先に横断する<span class="vi">Bấm còi xe báo hiệu rồi tăng tốc chạy qua trước mũi tàu bay</span></li><li class="opt"><span class="lt">C.</span>移動時間を短縮するため主翼の下を素早くくぐり抜ける<span class="vi">Lách nhanh qua bên dưới cánh tàu bay để rút ngắn quãng đường</span></li><li class="opt"><span class="lt">D.</span>スピードを上げて機首の誘導員より前方を横切り抜ける<span class="vi">Đạp ga vọt lên cắt ngang phía trước người dẫn tàu Marshaller</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 自走</span><span class="kw">🔑 Towing</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Tàu bay có điểm mù lớn và không thể phanh gấp — xe GSE tuyệt đối dừng nhường từ xa.
+            <div class="ja">🇯🇵 航空機は急停止できず視界にも死角が多いため、地上車両は必ず十分な距離で停止・譲歩します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 4 / 12</span>
+          <span class="q-id">Q87 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 ジェットエンジン運転中（赤色ビーコン点灯中）の「インテーク（吸込）危険区域」と「ジェットブラスト（後方噴流）」の特徴は？</div>
+        <div class="q-vi">🇻🇳 Đặc điểm của Vùng hút (Intake Danger Zone) phía trước và Luồng phản lực (Jet Blast) phía sau động cơ đang nổ là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>前方十数mは吸込危険、後方数十〜百m超は高温噴流危険<span class="vi">Trước chục mét có lực hút; sau hàng chục-trăm mét có gió nóng</span></li><li class="opt"><span class="lt">B.</span>エンジン外側から1m以上離れていれば前後とも完全に安全<span class="vi">Chỉ cần đứng cách vỏ động cơ 1 m là an toàn cả trước lẫn sau</span></li><li class="opt"><span class="lt">C.</span>後方ジェットブラストだけ危険で前方の吸込危険はない<span class="vi">Chỉ luồng thổi phía sau nguy hiểm, cửa hút phía trước an toàn</span></li><li class="opt"><span class="lt">D.</span>地上アイドリング出力中であれば前後とも危険は生じない<span class="vi">Khi động cơ nổ không tải (Idle) thì hoàn toàn không nguy hiểm</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 赤色ビーコン点灯中</span><span class="kw">🔑 吸込</span><span class="kw">🔑 後方噴流</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Ngay cả ở chế độ nổ không tải (Idle), lực hút trước và luồng thổi sau động cơ vẫn cực kỳ nguy hiểm.
+            <div class="ja">🇯🇵 アイドリング状態でも大型機の吸込力・後方ブラストは極めて危険で、赤色ビーコン点灯中は絶対接近禁止です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 5 / 12</span>
+          <span class="q-id">Q88 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 日本の航空法に基づく「航空事故」と「重大インシデント（事故につながる恐れのある事態）」の調査を行う国の専門機関は？</div>
+        <div class="q-vi">🇻🇳 Cơ quan chuyên trách của Nhật Bản điều tra &quot;Tai nạn hàng không&quot; và &quot;Sự cố nghiêm trọng&quot; (重大インシデント) là cơ quan nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>運輸安全委員会（JTSB：Japan Transport Safety Board）<span class="vi">Ủy ban An toàn Giao thông Vận tải Nhật Bản (JTSB)</span></li><li class="opt"><span class="lt">B.</span>日本郵政グループ（航空郵便物・国内貨物輸送監理部門）<span class="vi">Tập đoàn Bưu chính Nhật Bản (Bộ phận giám sát bưu phẩm)</span></li><li class="opt"><span class="lt">C.</span>気象庁（航空気象・火山灰・台風監視観測担当部門のみ）<span class="vi">Cơ quan Khí tượng Nhật Bản (chỉ quan trắc thời tiết bay)</span></li><li class="opt"><span class="lt">D.</span>総務省（空港構内無線局免許・電波監理担当部局のみ）<span class="vi">Bộ Nội vụ &amp; Truyền thông (chỉ cấp phép tần số vô tuyến)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 事故につながる恐れのある事態</span><span class="kw">🔑 JTSB</span><span class="kw">🔑 責任追及ではなく安全向上が目的</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> JTSB (Ủy ban An toàn Giao thông Nhật Bản) điều tra độc lập để tìm nguyên nhân gốc và khuyến cáo phòng ngừa tái diễn.
+            <div class="ja">🇯🇵 JTSBは事故・重大インシデントの原因究明と再発防止勧告を独立して行います（責任追及ではなく安全向上が目的）。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 6 / 12</span>
+          <span class="q-id">Q89 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 地上支援車両（GSE）から離れる際（降車時）に必須の「逸走防止措置」はどれか？</div>
+        <div class="q-vi">🇻🇳 Biện pháp bắt buộc chống trôi xe (逸走防止) khi tài xế rời khỏi ghế lái xe GSE trên sân đỗ là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>シフトP/N・パーキングブレーキ・エンジン停止・必要時輪止め<span class="vi">Về số P/N, kéo chặt phanh tay, tắt máy &amp; đặt chèn khi cần</span></li><li class="opt"><span class="lt">B.</span>エンジンをアイドリングで掛けたままドアだけ閉めて降車<span class="vi">Để nguyên động cơ nổ không tải và chỉ đóng cửa xe rồi rời đi</span></li><li class="opt"><span class="lt">C.</span>平らなコンクリート駐機場であれば駐車ブレーキ操作は不要<span class="vi">Trên mặt sân bê tông bằng phẳng thì không cần kéo phanh tay</span></li><li class="opt"><span class="lt">D.</span>転がり防止のためステアリングハンドルだけ少し切っておく<span class="vi">Chỉ cần đánh lái vô-lăng sang một góc nhỏ là xe không trôi</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 GSE</span><span class="kw">🔑 降車時</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Xe tự trôi đâm vào máy bay là tai nạn sân đỗ cực kỳ nghiêm trọng — rời xe luôn phải kéo phanh tay và về số đúng.
+            <div class="ja">🇯🇵 無人車両の逸走による航空機接触は典型的な重大ランプ事故です。降車時のパーキングブレーキ・輪止め確認を徹底します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 7 / 12</span>
+          <span class="q-id">Q90 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 特定技能（航空：空港グランドハンドリング）の現場で、作業手順が不明確・異常を感じた際の最も正しい判断は？</div>
+        <div class="q-vi">🇻🇳 Tại hiện trường mặt đất (特定技能 Hàng không), khi gặp tình huống không chắc chắn quy trình hoặc thấy dấu hiệu bất thường, cách xử lý đúng nhất là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>自己判断せず「止まる・呼ぶ・待つ」を徹底し監督者へ確認<span class="vi">Không làm cảm tính — thực hiện &#x27;Dừng · Gọi · Chờ&#x27; báo Giám sát</span></li><li class="opt"><span class="lt">B.</span>定時出発の遅延を防ぐため推測のまま急いで作業を完了させる<span class="vi">Đoán đại làm thật nhanh cho kịp giờ cất cánh khỏi bị trễ chuyến</span></li><li class="opt"><span class="lt">C.</span>小さな疑問であれば同僚や監督者にも報告せず一人で処理<span class="vi">Tự xử lý âm thầm một mình không báo cho đồng đội hay cấp trên</span></li><li class="opt"><span class="lt">D.</span>判断を先送りして次の交代便のスタッフへそのまま引き継ぐ<span class="vi">Lờ đi để mặc cho nhân viên ca làm việc tiếp theo tự giải quyết</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 航空：空港グランドハンドリング</span><span class="kw">🔑 安全最優先</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Trong hàng không, An toàn luôn đứng trên Đúng giờ (Safety First) — hễ nghi ngờ là &quot;Dừng · Gọi · Chờ&quot; (Tomaru, Yobu, Matsu).
+            <div class="ja">🇯🇵 航空業界の合言葉は「Safety First（安全最優先）」と「迷ったら止まる・呼ぶ・待つ」。定時性より安全が常に上位です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 8 / 12</span>
+          <span class="q-id">Q101 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 B787のコックピットからの「前方死角」および機長からの「主翼端位置の目測誤差」として教材に示されている数値は？</div>
+        <div class="q-vi">🇻🇳 Theo giáo trình an toàn JEAE, khoảng &quot;điểm mù ngay trước mũi&quot; của B787 và &quot;sai số ước lượng vị trí đầu cánh bằng mắt&quot; từ ghế Cơ trưởng là bao nhiêu?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>前方死角約15m・主翼端誤差約±3m（自走機40m内横断禁止）<span class="vi">Điểm mù mũi ~15 m · sai số cánh ±3 m (cấm cắt trong 40 m)</span></li><li class="opt"><span class="lt">B.</span>コックピットからは機首下も翼端も死角ゼロ・誤差ゼロ<span class="vi">Từ buồng lái nhìn rõ dưới mũi và đầu cánh không có sai số</span></li><li class="opt"><span class="lt">C.</span>前方死角約1m・主翼端の目測誤差約±10cmと非常に正確<span class="vi">Điểm mù trước mũi chỉ ~1 m · sai số đầu cánh chỉ khoảng ±10 cm</span></li><li class="opt"><span class="lt">D.</span>後方だけが見えず機首の真下や前脚は運転席から直視可能<span class="vi">Chỉ khuất phía sau đuôi, còn bánh mũi nhìn thấy trực tiếp rõ</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 自走機40m内横断禁止</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Từ buồng lái B787 không thể nhìn thấy vùng 15 m dưới mũi và đầu cánh vát cong có sai số mắt tới ±3 m, nên bắt buộc phải có Marshaller &amp; Wing Walker.
+            <div class="ja">🇯🇵 コックピットからは機首下約15mが見えず、後退角のある主翼端位置も約3mの誤差が生じるため、マーシャラーとウイングウォーカーが不可欠です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 9 / 12</span>
+          <span class="q-id">Q102 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 B777クラスのエンジン「アイドリング（地上回転）時」の後方ジェットブラスト危険距離・吸込力・ウォッチマン離隔基準は？</div>
+        <div class="q-vi">🇻🇳 Với tàu bay cỡ lớn B777 đang nổ không tải (Idle), vùng nguy hiểm Jet Blast phía sau, lực hút vào cửa nạp và khoảng cách đứng của Watchman là bao nhiêu?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>後方約53.4m・吸込力約140kg・監視員は外側5m以上離隔<span class="vi">Sau ~53,4 m · hút Idle ~140 kg · Watchman đứng cách ≥ 5 m</span></li><li class="opt"><span class="lt">B.</span>後方3mだけ離れれば安全でアイドル時吸込力は5kg程度<span class="vi">Chỉ cần tránh phía sau 3 m, lực hút lúc nổ Idle chỉ khoảng 5 kg</span></li><li class="opt"><span class="lt">C.</span>異常監視のためエンジンカウル真横1mに立って監視する<span class="vi">Đứng sát ngay bên hông vỏ động cơ cách 1 m để dễ quan sát</span></li><li class="opt"><span class="lt">D.</span>アイドリング中ならインテーク前を歩いて横断しても安全<span class="vi">Đang chạy không tải Idle thì đi bộ qua trước miệng hút vẫn an toàn</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 地上回転</span><span class="kw">🔑 15ft</span><span class="kw">🔑 約140kgの吸引力</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Chỉ ở mức ga Idle, động cơ B777 đã hút người với lực ~140 kg (trong 4,6 m trước miệng hút) và thổi gió nóng 25 m/s xa 53,4 m phía sau!
+            <div class="ja">🇯🇵 B777-200アイドル時でも前方4.6m（15ft）以内は吸込危険（約140kgの吸引力）、後方53.4mは25m/sの高温噴流となります。エンジン外側5m以内立入禁止！</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 10 / 12</span>
+          <span class="q-id">Q106 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 安全管理における「ハインリッヒの法則（1:29:300）」とヒューマンファクター「SHELLモデル」の説明として正しいものは？</div>
+        <div class="q-vi">🇻🇳 Giải thích nào ĐÚNG về &quot;Quy luật Heinrich (1:29:300)&quot; và mô hình yếu tố con người &quot;SHELL&quot; trong quản lý an toàn hàng không?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>1:29:300の法則、SHELLは手順・機材・環境・人間の頭文字<span class="vi">Tỷ lệ 1:29:300; SHELL = Quy trình·Thiết bị·Môi trường·Con người</span></li><li class="opt"><span class="lt">B.</span>300件の重大事故の背後にヒヤリハットが1件だけ発生している法則<span class="vi">Sau 300 vụ tai nạn nghiêm trọng mới có 1 sự cố suýt xảy ra</span></li><li class="opt"><span class="lt">C.</span>SHELLとは航空燃料や潤滑油を供給する国際メーカーの略称である<span class="vi">SHELL là tên gọi chuẩn của hãng cung cấp nhiên liệu sân bay</span></li><li class="opt"><span class="lt">D.</span>ヒューマンエラーは個人の気合いと根性だけで100%確実に防げる<span class="vi">Sai sót con người chỉ cần nhắc nhở tinh thần là hết 100%</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 SHELL</span><span class="kw">🔑 1:29:300</span><span class="kw">🔑 ヒヤリハット</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Theo giáo trình, tỷ lệ tai nạn : sự cố (ヒヤリハット) : lỗi nhỏ = 1 : 29 : 300. Xử lý từ các lỗi nhỏ và ヒヤリハット, đồng thời giảm bất cập giữa Con người (L) với Quy trình (S), Thiết bị (H), Môi trường (E) và người khác (L) là cốt lõi phòng ngừa tai nạn.
+            <div class="ja">🇯🇵 教材ではアクシデント：インシデント（ヒヤリハット）：マイナー・エラー＝1：29：300。数の多いマイナー・エラーやヒヤリハットに対策すること、また中心の人間（L）と手順（S）・機材（H）・環境（E）・他の人間（L）との接点の不整合を減らすことが事故防止の核心です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 11 / 12</span>
+          <span class="q-id">Q107 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 安全設計の考え方である「フェールセーフ（Fail-Safe）」と「フールプルーフ（Fool-Proof）」の違いとして正しいものは？</div>
+        <div class="q-vi">🇻🇳 Sự khác biệt chính xác giữa hai nguyên lý thiết kế an toàn &quot;Fail-Safe&quot; và &quot;Fool-Proof&quot; trong giáo trình an toàn là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>フェールセーフ＝故障時安全側作動 ／ フールプルーフ＝誤操作防止<span class="vi">Fail-Safe = hỏng về an toàn / Fool-Proof = chống thao tác nhầm</span></li><li class="opt"><span class="lt">B.</span>フェールセーフもフールプルーフも故障時は安全ロックを解除<span class="vi">Cả Fail-Safe và Fool-Proof đều tự mở khóa khi thiết bị hỏng</span></li><li class="opt"><span class="lt">C.</span>フェールセーフ＝作業員罰則制度 ／ フールプルーフ＝残業制度<span class="vi">Fail-Safe là quy chế phạt tiền, Fool-Proof là chế độ tăng ca</span></li><li class="opt"><span class="lt">D.</span>両者とも一般工業向けで航空機やGSEには使われていない<span class="vi">Cả hai nguyên lý này không được áp dụng trên xe GSE sân đỗ</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 Fail-Safe</span><span class="kw">🔑 Fool-Proof</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Ví dụ: nhả bàn đạp Deadman xe tự phanh dừng là Fail-Safe; chưa hạ chân chống Outriggers thì không bấm nâng thùng xe suất ăn được là Fool-Proof!
+            <div class="ja">🇯🇵 例：デッドマンブレーキを離すと自動停止するのがフェールセーフ、アウトリガー未張出ではリフトが上がらないインターロックがフールプルーフです。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 12 / 12</span>
+          <span class="q-id">Q108 · safety</span>
+        </div>
+        <div class="q-ja">🇯🇵 労働安全衛生規則に基づく「高所作業」の墜落防止基準および高所作業車運転資格として正しいものは？</div>
+        <div class="q-vi">🇻🇳 Theo Quy tắc An toàn Vệ sinh Lao động Nhật Bản trong giáo trình JEAE, quy định chống ngã khi làm việc trên cao và bằng lái xe nâng người (高所作業車) là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>高さ2m以上で安全帯要（2〜10m特別教育・10m以上技能講習）<span class="vi">Cao ≥ 2 m cần dây đai (2–10 m 特別教育 · ≥ 10 m 技能講習)</span></li><li class="opt"><span class="lt">B.</span>高さ5m未満の軽作業であればヘルメットも安全帯も不要<span class="vi">Dưới 5 m thì không cần đội mũ bảo hiểm hay đeo dây an toàn</span></li><li class="opt"><span class="lt">C.</span>高さ15mのデアイシングカーでも無資格のまま運転操作可<span class="vi">Xe phun tẩy băng cao 15 m không cần bằng lái chuyên môn</span></li><li class="opt"><span class="lt">D.</span>高所ではフルハーネスではなく普通のロープを腰に巻けば可<span class="vi">Trên cao chỉ cần buộc dây thừng thường ngang hông là đạt</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Sàn xe High-Lift Loader, xe suất ăn hay trên cánh tàu bay đều cao ≥ 2 m — bắt buộc dựng lan can bảo vệ hoặc móc dây đai an toàn Full Harness!
+            <div class="ja">🇯🇵 機体主翼上やハイリフト・デアイシング作業など「2m以上」は高所作業に該当し、手すり設置やフルハーネス着用が法令で義務付けられています。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.</div>
+        </div>
+      </article>
+    <section class="script-box">
+      <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
+      <div>"Chúc mừng bạn đã đi hết 118 câu Tokutei 1! Từ Tập 10 trở đi, chúng ta nâng cấp lên bộ 60 câu Tokutei 2 dành cho cấp tổ trưởng và nhân sự chuyên sâu!"</div>
+    </section>
+  </main>
+  <script>
+    function toggleLive() {
+      const on = document.body.classList.toggle('live-mode');
+      document.getElementById('btn-live').classList.toggle('active', on);
+      if (!on) document.querySelectorAll('.q-card.revealed').forEach(c => c.classList.remove('revealed'));
+    }
+  </script>
+</body>
+</html>

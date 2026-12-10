@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+"""
+Generate complete Video-Recording Exam-Solving Curriculum (Markdown + Print-PDF/Teleprompter HTML)
+directly from the app's bilingual quiz banks:
+  - src/data/quizBank.js     (Tokutei Ginou 1: 118 questions -> 9 episodes)
+  - src/data/quizBankTg2.js  (Tokutei Ginou 2:  60 questions -> 6 episodes)
+Total: 15 episodes, 178 questions, 100% coverage.
+
+Outputs under docs/video-curriculum/:
+  - 00-MUC-LUC-VA-HUONG-DAN-QUAY.md
+  - episodes/T01-*.md ... T15-*.md
+  - print-html/index.html + T01-*.html ... T15-*.html (optimized for A4 PDF export & live screen-recording)
+"""
+import html
+import json
+import re
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT / "docs" / "video-curriculum"
+EP_DIR = OUT_DIR / "episodes"
+HTML_DIR = OUT_DIR / "print-html"
+JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc"
+
+# 1. Extract exact JSON from JS modules via jsc (zero regex parsing errors!)
+dump_js = """
+import { QUIZ_BANK } from './src/data/quizBank.js';
+import { QUIZ_BANK_TG2 } from './src/data/quizBankTg2.js';
+print(JSON.stringify({ tg1: QUIZ_BANK, tg2: QUIZ_BANK_TG2 }));
+"""
+raw = subprocess.check_output([JSC, "-m", "-e", dump_js], cwd=str(ROOT)).decode("utf-8")
+data = json.loads(raw)
+tg1 = data["tg1"]
+tg2 = data["tg2"]
+
+by_topic_1 = {}
+for q in tg1:
+    by_topic_1.setdefault(q["topic"], []).append(q)
+
+by_topic_2 = {}
+for q in tg2:
+    by_topic_2.setdefault(q["topic"], []).append(q)
+
+EPISODES = [
+    # --- TOKUTEI 1 (9 episodes, 118 questions) ---
+    {
+        "code": "T01", "level": "Tokutei 1", "slug": "T01-TG1-turnaround-p1",
+        "title": "Turnaround & GSE — Phần 1: Tiếp cận tàu bay, chèn bánh & an toàn bãi đỗ",
+        "titleJa": "ターンアラウンド・GSE①：機体接近・輪止め・スポット安全",
+        "hook": "Chào các bạn! Hôm nay chúng ta mở màn chuỗi giải đề Tokutei Hàng không (Ground Handling) với 15 câu nền tảng nhất về Turnaround và an toàn bãi đỗ. Đây là phần ra thi cực nhiều vì liên quan trực tiếp đến sinh mạng và an toàn tàu bay. Các bạn chuẩn bị giấy bút, mỗi câu mình dừng 3 giây để các bạn tự chọn trước nhé!",
+        "cta": "Vừa rồi là 15 câu đầu tiên của phần Turnaround & GSE! Bạn làm đúng bao nhiêu trên 15 câu? Bình luận điểm số bên dưới và đón xem Tập 02 về tín hiệu Marshaller và xe mặt đất nhé!",
+        "questions": by_topic_1["turnaround"][:15],
+    },
+    {
+        "code": "T02", "level": "Tokutei 1", "slug": "T02-TG1-turnaround-p2",
+        "title": "Turnaround & GSE — Phần 2: Marshaller, PBB, kéo đẩy & vận hành GSE",
+        "titleJa": "ターンアラウンド・GSE②：マーシャリング・PBB・プッシュバック",
+        "hook": "Chào mừng các bạn quay lại Tập 02! Hôm nay mình giải nốt 15 câu phần Turnaround & GSE — tập trung vào tín hiệu tay Marshaller, cầu ống lồng PBB, quy trình Pushback và các loại xe chuyên dụng. Có rất nhiều câu kèm hình minh họa dễ nhầm, cùng phân tích kỹ từng đáp án nhé!",
+        "cta": "Xong trọn bộ 30 câu Turnaround & GSE rồi! Nhớ bấm Lưu video để ôn lại trước ngày thi, hẹn gặp bạn ở Tập 03 — Dịch vụ Hành khách!",
+        "questions": by_topic_1["turnaround"][15:],
+    },
+    {
+        "code": "T03", "level": "Tokutei 1", "slug": "T03-TG1-pax",
+        "title": "Dịch vụ Hành khách (Passenger Service) — Trọn bộ 14 câu",
+        "titleJa": "旅客サービス（チェックイン・搭乗・特別配慮）全14問",
+        "hook": "Tập 03 hôm nay là trọn bộ 14 câu phần Dịch vụ Hành khách: thủ tục check-in, hành lý ký gửi, hỗ trợ khách đặc biệt (xe lăn, trẻ em đi một mình) và xử lý boarding. Phần này nhiều từ vựng tiếng Nhật chuyên ngành, mình sẽ chỉ mẹo bắt từ khóa cực nhanh!",
+        "cta": "14 câu phần Hành khách đã xong gọn! Tập sau (Tập 04) chúng ta bước sang phần nặng ký nhất đề thi: Hàng hóa, ULD & Hàng nguy hiểm DGR!",
+        "questions": by_topic_1["pax"],
+    },
+    {
+        "code": "T04", "level": "Tokutei 1", "slug": "T04-TG1-cargo-p1",
+        "title": "Hàng hóa, ULD & DGR — Phần 1: Phân loại ULD, xếp tải & chằng buộc",
+        "titleJa": "貨物・ULD・危険物①：ULD規格・積付・ネット固定",
+        "hook": "Bước sang Tập 04 — phần Hàng hóa & ULD (36 câu, chia 3 tập cho dễ học). Trong tập 1 này, mình giải 12 câu đầu về các mã thùng AKE/PMC, kiểm tra thùng hư hỏng, lưới chằng buộc và nguyên tắc xếp hàng an toàn!",
+        "cta": "Kết thúc 12 câu đầu phần Hàng hóa! Bạn nhớ phân biệt kỹ AKE (container) với PMC (pallet) nhé. Hẹn gặp bạn ở Tập 05 chuyên sâu về Hàng nguy hiểm DGR!",
+        "questions": by_topic_1["cargo"][:12],
+    },
+    {
+        "code": "T05", "level": "Tokutei 1", "slug": "T05-TG1-cargo-p2",
+        "title": "Hàng hóa, ULD & DGR — Phần 2: Hàng nguy hiểm (DGR), nhãn dán & cách ly",
+        "titleJa": "貨物・ULD・危険物②：危険物分類・ラベル・隔離ルール",
+        "hook": "Tập 05 là phần cực kỳ quan trọng: 12 câu về Hàng nguy hiểm (DGR), bảng phân loại 9 nhóm, nhãn dán, pin Lithium và quy tắc cách ly hàng hóa. Chỉ cần thuộc mẹo từ khóa trong tập này là bạn ăn trọn điểm phần DGR!",
+        "cta": "Rất tuyệt! Bạn đã nắm chắc khung DGR cơ bản. Cùng sang Tập 06 để xử lý nốt 12 câu cuối phần Hàng hóa nhé!",
+        "questions": by_topic_1["cargo"][12:24],
+    },
+    {
+        "code": "T06", "level": "Tokutei 1", "slug": "T06-TG1-cargo-p3",
+        "title": "Hàng hóa, ULD & DGR — Phần 3: Hàng đặc biệt, động vật sống & thực chiến",
+        "titleJa": "貨物・ULD・危険物③：特殊貨物・生動物・現場対応",
+        "hook": "Tập 06 khép lại 36 câu phần Hàng hóa với 12 câu thực chiến về hàng tươi sống, đá khô (Dry Ice), động vật sống (AVI) và xử lý bất thường trong kho hàng sân bay!",
+        "cta": "Chúc mừng bạn đã hoàn thành 100% 36 câu phần Hàng hóa! Tập 07 tiếp theo là phần ai cũng ngại nhưng cực dễ lấy điểm nếu biết công thức: Weight & Balance!",
+        "questions": by_topic_1["cargo"][24:],
+    },
+    {
+        "code": "T07", "level": "Tokutei 1", "slug": "T07-TG1-wb",
+        "title": "Trọng lượng & Trọng tâm (Weight & Balance) — Trọn bộ 14 câu",
+        "titleJa": "重量重心計算（W&B：MAC・トリム・制限重量）全14問",
+        "hook": "Đừng sợ phần Weight & Balance! Trong Tập 07 này, mình sẽ giải trọn bộ 14 câu W&B (MTOW, MZFW, CG, %MAC, hậu quả lệch mũi/lệch đuôi) theo cách trực quan nhất — không cần giỏi toán vẫn hiểu bản chất 100%!",
+        "cta": "14 câu Weight & Balance thực ra rất logic phải không nào? Tập 08 & 09 sẽ là 24 câu Pháp luật & An toàn sân đỗ (SMS/FOD) để khép lại trọn bộ Tokutei 1!",
+        "questions": by_topic_1["wb"],
+    },
+    {
+        "code": "T08", "level": "Tokutei 1", "slug": "T08-TG1-safety-p1",
+        "title": "Pháp luật & An toàn sân đỗ (SMS/FOD) — Phần 1: Luật lái xe & quy tắc đường sân đỗ",
+        "titleJa": "法令・安全①：制限区域内車両運転・優先ルール・速度制限",
+        "hook": "Tập 08 bước vào phần Pháp luật & An toàn — 12 câu đầu tập trung vào quy tắc lái xe trong khu vực hạn chế sân bay: giới hạn tốc độ 30/15 km/h, nhường đường máy bay, khu vực ERA/ABL và quy định kéo toa dolly!",
+        "cta": "Nắm chắc luật lái xe sân đỗ không chỉ để đậu thi mà còn để đi làm ở Nhật an toàn tuyệt đối. Hẹn gặp bạn ở Tập 09 — tập cuối cùng của Tokutei 1!",
+        "questions": by_topic_1["safety"][:12],
+    },
+    {
+        "code": "T09", "level": "Tokutei 1", "slug": "T09-TG1-safety-p2",
+        "title": "Pháp luật & An toàn sân đỗ (SMS/FOD) — Phần 2: FOD, Jet Blast & SMS",
+        "titleJa": "法令・安全②：FOD対策・ジェットブラスト・SMS報告文化",
+        "hook": "Chào mừng đến Tập 09 — 12 câu cuối cùng khép lại trọn bộ 118 câu Tokutei 1! Hôm nay chúng ta chốt gọn các câu về vật thể lạ FOD, vùng nguy hiểm Jet Blast, an toàn cháy nổ khi tra dầu và văn hóa báo cáo SMS!",
+        "cta": "Chúc mừng bạn đã đi hết 118 câu Tokutei 1! Từ Tập 10 trở đi, chúng ta nâng cấp lên bộ 60 câu Tokutei 2 dành cho cấp tổ trưởng và nhân sự chuyên sâu!",
+        "questions": by_topic_1["safety"][12:],
+    },
+    # --- TOKUTEI 2 (6 episodes, 60 questions) ---
+    {
+        "code": "T10", "level": "Tokutei 2", "slug": "T10-TG2-loadcontrol",
+        "title": "Tokutei 2 — Load Control, LMC, Trim Sheet & NOTOC (12 câu)",
+        "titleJa": "特定技能2号①：ロードコントロール・LMC・NOTOC（12問）",
+        "hook": "Bắt đầu chuỗi Tokutei 2 nâng cao! Tập 10 gồm 12 câu tình huống thực tế về Load Control: xử lý thay đổi giờ chót LMC, sai lệch tải trọng, giới hạn sàn hầm hàng và biên bản NOTOC cho cơ trưởng!",
+        "cta": "Xong 12 câu Load Control của Tokutei 2! Hẹn gặp bạn ở Tập 11 về kỹ năng quản lý nhóm và điều phối ca trực (Leadership)!",
+        "questions": by_topic_2["tg2_loadcontrol"],
+    },
+    {
+        "code": "T11", "level": "Tokutei 2", "slug": "T11-TG2-leadership",
+        "title": "Tokutei 2 — Quản lý nhóm & Điều phối ca trực (Leadership · 10 câu)",
+        "titleJa": "特定技能2号②：チーム統括・シフト管理・後輩指導（10問）",
+        "hook": "Lên Tokutei 2 là bạn đã ở vai trò tổ trưởng / người điều phối hiện trường. Tập 11 giải 10 câu tình huống quản lý đội nhóm, phân công nhân lực giờ cao điểm, đào tạo nhân viên mới và xử lý áp lực đúng giờ (OTP)!",
+        "cta": "10 câu Leadership đã xong — luôn nhớ nguyên tắc vàng của ngành hàng không: An toàn luôn đứng trên Đúng giờ (Safety First)! Hẹn bạn ở Tập 12 về SMS nâng cao!",
+        "questions": by_topic_2["tg2_leadership"],
+    },
+    {
+        "code": "T12", "level": "Tokutei 2", "slug": "T12-TG2-safety-sms",
+        "title": "Tokutei 2 — Hệ thống Quản lý An toàn nâng cao (SMS & Just Culture · 10 câu)",
+        "titleJa": "特定技能2号③：SMS・ジャストカルチャー・ヒヤリハット分析（10問）",
+        "hook": "Tập 12 là 10 câu chuyên sâu về SMS (Safety Management System): mô hình lát phô mai Thụy Sĩ, Just Culture, phân tích Hiyari-Hatto và đánh giá rủi ro trước khi sự cố xảy ra!",
+        "cta": "Xong Tập 12! Tập 13 tiếp theo cực kỳ thú vị: xử lý các tình huống bất thường (Irregular Ops) như hủy chuyến, hỏng máy bay AOG và chuyển hướng sân bay!",
+        "questions": by_topic_2["tg2_safety_sms"],
+    },
+    {
+        "code": "T13", "level": "Tokutei 2", "slug": "T13-TG2-irregular",
+        "title": "Tokutei 2 — Xử lý tình huống bất thường (Irregular Ops · 10 câu)",
+        "titleJa": "特定技能2号④：イレギュラー運航対応（遅延・欠航・ダイバート）（10問）",
+        "hook": "Thực tế đi làm sân bay không phải lúc nào cũng êm đẹp — Tập 13 giải 10 câu Irregular Ops: đổi cửa gấp, máy bay hỏng kỹ thuật AOG, hành lý thất lạc sát giờ bay và phối hợp liên bộ phận khi delay dây chuyền!",
+        "cta": "Bạn đã nắm chắc phản xạ xử lý Irregular Ops rồi! Tập 14 tiếp theo dành riêng cho thời tiết cực đoan và vận hành mùa đông ở Nhật!",
+        "questions": by_topic_2["tg2_irregular"],
+    },
+    {
+        "code": "T14", "level": "Tokutei 2", "slug": "T14-TG2-winter-wx",
+        "title": "Tokutei 2 — Thời tiết xấu & Vận hành mùa đông (De-icing / Sét / Gió · 8 câu)",
+        "titleJa": "特定技能2号⑤：悪天候・冬季運航（除防氷・雷・強風）（8問）",
+        "hook": "Tập 14 gồm 8 câu về vận hành trong thời tiết khắc nghiệt tại sân bay Nhật: quy trình phun chống đóng băng De-icing/Anti-icing, Holdover Time, cảnh báo sét đánh trên sân đỗ và giới hạn gió giật của PBB/xe nâng!",
+        "cta": "8 câu thời tiết xấu quá thực tế phải không? Hẹn gặp bạn ở Tập 15 — tập cuối cùng của cả bộ giáo trình 178 câu: Hàng nguy hiểm DGR nâng cao!",
+        "questions": by_topic_2["tg2_winter_wx"],
+    },
+    {
+        "code": "T15", "level": "Tokutei 2", "slug": "T15-TG2-dgr-advanced",
+        "title": "Tokutei 2 — Hàng nguy hiểm nâng cao (DGR Advanced · 10 câu)",
+        "titleJa": "特定技能2号⑥：危険物上級（リチウム電池・漏洩緊急対応）（10問）",
+        "hook": "Chào mừng đến Tập 15 — tập cuối cùng khép lại trọn bộ 178 câu Tokutei 1 & 2! Hôm nay chúng ta chinh phục 10 câu DGR nâng cao: pin Lithium, quy trình khẩn cấp khi rò rỉ hóa chất, bảng ERG và trách nhiệm báo cáo cơ quan chức năng!",
+        "cta": "Chúc mừng bạn đã hoàn thành trọn vẹn 15 tập — 178 câu hỏi Tokutei Hàng không (Ground Handling)! Chúc bạn ôn tập thật vững và đỗ kỳ thi với điểm số cao nhất!",
+        "questions": by_topic_2["tg2_dgr_advanced"],
+    },
+]
+
+LETTERS = ["A", "B", "C", "D"]
+
+
+def extract_keywords(q):
+    """Extract concise Japanese + Vietnamese keywords from question & correct answer for teleprompter highlights."""
+    kws = []
+    # Pull parenthesized Japanese terms or technical uppercase acronyms (e.g., LMC, PBB, FOD, ERA, ULD, NOTOC, MTOW)
+    for txt in (q["qJa"], q["optsJa"][q["ans"]], q["expJa"]):
+        for m in re.findall(r"[A-Z]{2,6}(?:-[A-Z0-9]+)?", txt):
+            if m not in kws and m not in ("OK", "NG"):
+                kws.append(m)
+        for m in re.findall(r"（([^）]{2,18})）", txt):
+            if m not in kws:
+                kws.append(m)
+    return kws[:5]
+
+
+def make_director_cue(q, idx_in_ep, total_in_ep):
+    cues = ["Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả."]
+    if q.get("visual"):
+        cues.append(f"🖼️ Mở hình minh họa `{q['visual']}` trong app để chỉ trực tiếp trên màn hình.")
+    if idx_in_ep == 0:
+        cues.append("Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.")
+    elif idx_in_ep == total_in_ep - 1:
+        cues.append("Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.")
+    return " ".join(cues)
+
+
+def build_episode_md(ep):
+    qs = ep["questions"]
+    est_min = max(10, round(len(qs) * 1.25))
+    lines = [
+        f"# {ep['code']} · {ep['title']}",
+        f"> **{ep['level']}** · `{ep['titleJa']}` · **{len(qs)} câu** · Thời lượng quay dự kiến: **~{est_min} phút**",
+        "",
+        "## 🎬 Lời mở đầu (Intro / Hook ~20–30 giây)",
+        f"> \"{ep['hook']}\"",
+        "",
+        "---",
+        "",
+    ]
+    for i, q in enumerate(qs):
+        ans_letter = LETTERS[q["ans"]]
+        kws = extract_keywords(q)
+        kw_str = " · ".join(f"`{k}`" for k in kws) if kws else "`Đọc kỹ yêu cầu câu hỏi`"
+        cue = make_director_cue(q, i, len(qs))
+
+        lines.append(f"## Câu {i + 1}/{len(qs)} (`{q['id']}`)")
+        lines.append("")
+        lines.append(f"**🇯🇵 Đề gốc:** {q['qJa']}")
+        lines.append(f"**🇻🇳 Dịch nhanh:** {q['qVi']}")
+        lines.append("")
+        for oi, (oja, ovi) in enumerate(zip(q["optsJa"], q["optsVi"])):
+            mark = " ✅" if oi == q["ans"] else ""
+            lines.append(f"- **{LETTERS[oi]}.** {oja}  ")
+            lines.append(f"  *{ovi}*{mark}")
+        lines.append("")
+        lines.append(f"**🔑 Từ khóa ăn điểm:** {kw_str}")
+        lines.append(f"**✅ Đáp án đúng:** **{ans_letter}** — {q['optsVi'][q['ans']]}")
+        lines.append("")
+        lines.append("**🎙 Kịch bản giảng (đọc khi quay):**")
+        lines.append(f"- **Chốt ý chính:** {q['expVi']}")
+        lines.append(f"- **Giải thích tiếng Nhật (để học viên quen thuật ngữ):** {q['expJa']}")
+        wrong_letters = [LETTERS[oi] for oi in range(len(q["optsVi"])) if oi != q["ans"]]
+        lines.append(f"- **Mẹo loại trừ ({', '.join(wrong_letters)}):**")
+        for oi in range(len(q["optsVi"])):
+            if oi == q["ans"]:
+                continue
+            lines.append(f"  - *Loại {LETTERS[oi]}:* \"{q['optsVi'][oi]}\" — sai/không đúng ưu tiên an toàn hoặc quy chuẩn vận hành so với yêu cầu đề bài.")
+        lines.append(f"- **🎬 Ghi chú quay:** {cue}")
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+
+    lines.append("## 🏁 Lời kết tập (Outro & CTA ~15 giây)")
+    lines.append(f"> \"{ep['cta']}\"")
+    lines.append("")
+    return "\n".join(lines)
+
+
+HTML_CSS = """
+:root {
+  --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
+  --accent: #0369a1; --ok-bg: #ecfdf5; --ok-bd: #10b981; --ok-ink: #065f46;
+  --cue-bg: #fffbeb; --cue-bd: #f59e0b; --kw-bg: #e0f2fe; --border: #cbd5e1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
+body.font-lg { font-size: 19px; }
+.toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar .spacer { flex: 1; }
+.wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
+.ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+.ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
+.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
+.script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
+.q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
+.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
+.q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-vi { color: var(--muted); margin-bottom: 12px; }
+.opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
+.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
+.opt.correct .lt { color: var(--ok-ink); }
+.ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
+.reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
+/* Live-recording hide-answer mode */
+body.live-mode .q-card:not(.revealed) .ans-block { display: none; }
+body.live-mode .q-card:not(.revealed) .opt.correct { background: #f8fafc; border-color: #e2e8f0; }
+body.live-mode .q-card:not(.revealed) .opt.correct .lt { color: var(--accent); }
+body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
+.grid-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.ep-tile { display: block; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; transition: border-color 0.15s, transform 0.15s; }
+.ep-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+.ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+@media print {
+  .toolbar, .reveal-btn { display: none !important; }
+  body { background: #fff; font-size: 11.5pt; }
+  body.live-mode .ans-block { display: block !important; }
+  .wrap { max-width: 100%; margin: 0; padding: 0; }
+  .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
+  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+"""
+
+
+def esc(s):
+    return html.escape(str(s or ""))
+
+
+def build_episode_html(ep, prev_ep, next_ep):
+    qs = ep["questions"]
+    est_min = max(10, round(len(qs) * 1.25))
+    cards = []
+    for i, q in enumerate(qs):
+        kws = extract_keywords(q)
+        kw_html = "".join(f'<span class="kw">🔑 {esc(k)}</span>' for k in kws)
+        cue = make_director_cue(q, i, len(qs))
+        opts_html = []
+        for oi, (oja, ovi) in enumerate(zip(q["optsJa"], q["optsVi"])):
+            cls = "opt correct" if oi == q["ans"] else "opt"
+            opts_html.append(
+                f'<li class="{cls}"><span class="lt">{LETTERS[oi]}.</span>{esc(oja)}'
+                f'<span class="vi">{esc(ovi)}</span></li>'
+            )
+        cards.append(f"""
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu {i + 1} / {len(qs)}</span>
+          <span class="q-id">{esc(q['id'])} · {esc(q['topic'])}</span>
+        </div>
+        <div class="q-ja">🇯🇵 {esc(q['qJa'])}</div>
+        <div class="q-vi">🇻🇳 {esc(q['qVi'])}</div>
+        <ul class="opts">{''.join(opts_html)}</ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws">{kw_html}</div>
+          <div class="exp">
+            <strong>✅ Đáp án {LETTERS[q['ans']]}:</strong> {esc(q['expVi'])}
+            <div class="ja">🇯🇵 {esc(q['expJa'])}</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> {esc(cue)}</div>
+        </div>
+      </article>""")
+
+    nav_prev = f'<a href="{prev_ep["slug"]}.html">← {prev_ep["code"]}</a>' if prev_ep else ""
+    nav_next = f'<a href="{next_ep["slug"]}.html">{next_ep["code"]} →</a>' if next_ep else ""
+
+    return f"""<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{esc(ep['code'])} · {esc(ep['title'])}</title>
+  <style>{HTML_CSS}</style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="index.html">📚 Mục lục 15 tập</a>
+    {nav_prev}
+    {nav_next}
+    <span class="spacer"></span>
+    <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
+    <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
+    <button class="primary" onclick="window.print()">🖨 In / Lưu PDF A4</button>
+  </div>
+  <main class="wrap">
+    <header class="ep-head">
+      <div class="badge">{esc(ep['level'])} · {esc(ep['code'])} · {len(qs)} câu · ~{est_min} phút</div>
+      <h1>{esc(ep['title'])}</h1>
+      <div class="ja">{esc(ep['titleJa'])}</div>
+    </header>
+    <section class="script-box">
+      <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
+      <div>"{esc(ep['hook'])}"</div>
+    </section>
+    {''.join(cards)}
+    <section class="script-box">
+      <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
+      <div>"{esc(ep['cta'])}"</div>
+    </section>
+  </main>
+  <script>
+    function toggleLive() {{
+      const on = document.body.classList.toggle('live-mode');
+      document.getElementById('btn-live').classList.toggle('active', on);
+      if (!on) document.querySelectorAll('.q-card.revealed').forEach(c => c.classList.remove('revealed'));
+    }}
+  </script>
+</body>
+</html>
+"""
+
+
+def build_master_md():
+    total_q = sum(len(ep["questions"]) for ep in EPISODES)
+    total_min = sum(max(10, round(len(ep["questions"]) * 1.25)) for ep in EPISODES)
+    lines = [
+        "# Giáo trình & Kịch bản Quay Video Giải Đề Thi Tokutei Hàng Không (Ground Handling)",
+        "",
+        f"> **Tổng quy mô:** **15 Tập video** · **{total_q} câu hỏi song ngữ Nhật–Việt** (100% ngân hàng câu hỏi của app: **118 câu Tokutei 1** + **60 câu Tokutei 2**) · Tổng thời lượng dự kiến: **~{total_min} phút (~{total_min/60:.1f} giờ)**.",
+        "",
+        "## 1. Cách sử dụng bộ giáo trình khi quay video",
+        "",
+        "1. **Cách 1 — Quay màn hình trực tiếp (khuyên dùng):** Mở [print-html/index.html](print-html/index.html) bằng Chrome/Safari, chọn tập cần quay, bấm nút **`🎥 Chế độ Quay (Ẩn đáp án)`** và **`🔠 Cỡ chữ to`**. Khi giải xong mỗi câu, bấm **`👁 Hiện đáp án & kịch bản giải`** ngay trên màn hình!",
+        "2. **Cách 2 — In giấy A4 / Đọc trên iPad để quay mặt trực diện:** Mở từng tập trong `print-html/` rồi bấm **`🖨 In / Lưu PDF A4`** (`Cmd+P` → Save as PDF). Bố cục tự ngắt trang không cắt đôi câu hỏi.",
+        "3. **Cách 3 — Đọc kịch bản Markdown:** Mở trực tiếp các file trong `episodes/` bằng VS Code / Obsidian / Notion.",
+        "",
+        "## 2. Nhịp quay chuẩn cho mỗi câu (~60–75 giây/câu)",
+        "",
+        "1. **0–15 giây:** Đọc đề tiếng Nhật (nhấn mạnh từ khóa `キーワード`) + dịch nhanh tiếng Việt.",
+        "2. **15–20 giây:** Đọc lướt 4 phương án A/B/C/D, dừng **3 giây** cho người xem tự chọn.",
+        "3. **20–45 giây:** Loại trừ nhanh các đáp án sai bẫy, chốt đáp án đúng.",
+        "4. **45–70 giây:** Giải thích bản chất & liên hệ tình huống thực tế tại sân bay Nhật (chèn bánh, beacon đỏ, ERA, ULD, W&B…).",
+        "",
+        "## 3. Mục lục 15 Tập Video",
+        "",
+        "| Tập | Cấp độ | Chủ đề | Số câu | Thời lượng | File Markdown | Bản in / Quay HTML |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for ep in EPISODES:
+        n = len(ep["questions"])
+        est = max(10, round(n * 1.25))
+        lines.append(
+            f"| **{ep['code']}** | {ep['level']} | {ep['title']} | {n} | ~{est} phút | "
+            f"[{ep['slug']}.md](episodes/{ep['slug']}.md) | [{ep['slug']}.html](print-html/{ep['slug']}.html) |"
+        )
+    lines.extend([
+        "",
+        "## 4. Checklist trước khi bấm nút Quay (REC)",
+        "",
+        "- [ ] Bật chế độ Không làm phiền (Do Not Disturb) trên máy tính / điện thoại.",
+        "- [ ] Kiểm tra mic thu âm (test thử 10 giây nghe lại xem có tiếng quạt/ồn không).",
+        "- [ ] Mở sẵn app 3D (tab Sân bay 3D / Turnaround / W&B) ở cửa sổ bên cạnh cho các câu có ghi chú `🖼️`.",
+        "- [ ] Đặt ly nước bên cạnh và giữ nhịp nói đều, rõ từ khóa tiếng Nhật.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def build_index_html():
+    tiles_tg1 = []
+    tiles_tg2 = []
+    for ep in EPISODES:
+        n = len(ep["questions"])
+        est = max(10, round(n * 1.25))
+        tile = f"""
+        <a class="ep-tile" href="{ep['slug']}.html">
+          <div class="meta">{esc(ep['code'])} · {esc(ep['level'])} · {n} câu · ~{est} phút</div>
+          <div class="t">{esc(ep['title'])}</div>
+          <div class="sub">{esc(ep['titleJa'])}</div>
+        </a>"""
+        if ep["level"] == "Tokutei 1":
+            tiles_tg1.append(tile)
+        else:
+            tiles_tg2.append(tile)
+
+    return f"""<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giáo trình Quay Video Giải Đề Tokutei Hàng Không (15 Tập · 178 Câu)</title>
+  <style>{HTML_CSS}</style>
+</head>
+<body>
+  <div class="toolbar">
+    <strong>🎬 Giáo trình Quay Video Giải Đề Tokutei Hàng Không</strong>
+    <span class="spacer"></span>
+    <span style="font-size:13px;opacity:0.85;">15 Tập · 178 Câu (TG1: 118 · TG2: 60)</span>
+  </div>
+  <main class="wrap">
+    <header class="ep-head">
+      <div class="badge">GROUND HANDLING · TOKUTEI GINOU 1 &amp; 2</div>
+      <h1>Bộ Giáo Trình &amp; Kịch Bản Vừa Quay Vừa Giải Đề (15 Tập)</h1>
+      <div class="ja">Chọn từng tập bên dưới để mở chế độ Quay màn hình (ẩn/hiện đáp án live) hoặc bấm In / Lưu PDF A4.</div>
+    </header>
+    <h2>Phần I — Tokutei Ginou 1 (9 Tập · 118 Câu)</h2>
+    <div class="grid-index">{''.join(tiles_tg1)}</div>
+    <h2 style="margin-top:28px;">Phần II — Tokutei Ginou 2 Nâng cao (6 Tập · 60 Câu)</h2>
+    <div class="grid-index">{''.join(tiles_tg2)}</div>
+  </main>
+</body>
+</html>
+"""
+
+
+def main():
+    EP_DIR.mkdir(parents=True, exist_ok=True)
+    HTML_DIR.mkdir(parents=True, exist_ok=True)
+
+    (OUT_DIR / "00-MUC-LUC-VA-HUONG-DAN-QUAY.md").write_text(build_master_md(), encoding="utf-8")
+    (HTML_DIR / "index.html").write_text(build_index_html(), encoding="utf-8")
+
+    total_written = 0
+    for idx, ep in enumerate(EPISODES):
+        prev_ep = EPISODES[idx - 1] if idx > 0 else None
+        next_ep = EPISODES[idx + 1] if idx + 1 < len(EPISODES) else None
+        (EP_DIR / f"{ep['slug']}.md").write_text(build_episode_md(ep), encoding="utf-8")
+        (HTML_DIR / f"{ep['slug']}.html").write_text(build_episode_html(ep, prev_ep, next_ep), encoding="utf-8")
+        total_written += len(ep["questions"])
+
+    print(f"Generated 15 episodes ({total_written} questions: TG1={len(tg1)}, TG2={len(tg2)}) in {OUT_DIR}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>T07 · Trọng lượng &amp; Trọng tâm (Weight &amp; Balance) — Trọn bộ 14 câu</title>
+  <style>
+:root {
+  --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
+  --accent: #0369a1; --ok-bg: #ecfdf5; --ok-bd: #10b981; --ok-ink: #065f46;
+  --cue-bg: #fffbeb; --cue-bd: #f59e0b; --kw-bg: #e0f2fe; --border: #cbd5e1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
+body.font-lg { font-size: 19px; }
+.toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar .spacer { flex: 1; }
+.wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
+.ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+.ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
+.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
+.script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
+.q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
+.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
+.q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-vi { color: var(--muted); margin-bottom: 12px; }
+.opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
+.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
+.opt.correct .lt { color: var(--ok-ink); }
+.ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
+.reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
+/* Live-recording hide-answer mode */
+body.live-mode .q-card:not(.revealed) .ans-block { display: none; }
+body.live-mode .q-card:not(.revealed) .opt.correct { background: #f8fafc; border-color: #e2e8f0; }
+body.live-mode .q-card:not(.revealed) .opt.correct .lt { color: var(--accent); }
+body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
+.grid-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.ep-tile { display: block; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; transition: border-color 0.15s, transform 0.15s; }
+.ep-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+.ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+@media print {
+  .toolbar, .reveal-btn { display: none !important; }
+  body { background: #fff; font-size: 11.5pt; }
+  body.live-mode .ans-block { display: block !important; }
+  .wrap { max-width: 100%; margin: 0; padding: 0; }
+  .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
+  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="index.html">📚 Mục lục 15 tập</a>
+    <a href="T06-TG1-cargo-p3.html">← T06</a>
+    <a href="T08-TG1-safety-p1.html">T08 →</a>
+    <span class="spacer"></span>
+    <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
+    <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
+    <button class="primary" onclick="window.print()">🖨 In / Lưu PDF A4</button>
+  </div>
+  <main class="wrap">
+    <header class="ep-head">
+      <div class="badge">Tokutei 1 · T07 · 14 câu · ~18 phút</div>
+      <h1>Trọng lượng &amp; Trọng tâm (Weight &amp; Balance) — Trọn bộ 14 câu</h1>
+      <div class="ja">重量重心計算（W&amp;B：MAC・トリム・制限重量）全14問</div>
+    </header>
+    <section class="script-box">
+      <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
+      <div>"Đừng sợ phần Weight &amp; Balance! Trong Tập 07 này, mình sẽ giải trọn bộ 14 câu W&amp;B (MTOW, MZFW, CG, %MAC, hậu quả lệch mũi/lệch đuôi) theo cách trực quan nhất — không cần giỏi toán vẫn hiểu bản chất 100%!"</div>
+    </section>
+    
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 1 / 14</span>
+          <span class="q-id">Q19 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 航空機の重量重心計算における ZFW（無燃料重量）の正しい定義式はどれか？</div>
+        <div class="q-vi">🇻🇳 Công thức đúng của ZFW (Zero Fuel Weight — Trọng lượng không nhiên liệu) là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>ZFW = DOW + 搭載予定ブロック燃料総重量<span class="vi">ZFW = DOW + Nhiên liệu nạp (Block Fuel)</span></li><li class="opt correct"><span class="lt">B.</span>ZFW = DOW + ペイロード（有償搭載量）<span class="vi">ZFW = DOW + Payload (Tải thương mại)</span></li><li class="opt"><span class="lt">C.</span>ZFW = TOW + 地上タキシー消費予定燃料<span class="vi">ZFW = TOW + Nhiên liệu lăn (Taxi Fuel)</span></li><li class="opt"><span class="lt">D.</span>ZFW = LW − フライトトリップ消費予定燃料<span class="vi">ZFW = LW − Nhiên liệu chặng bay (Trip)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 ZFW</span><span class="kw">🔑 無燃料重量</span><span class="kw">🔑 DOW</span><span class="kw">🔑 有償搭載量</span><span class="kw">🔑 MZFW</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> ZFW = DOW + Payload. Giới hạn MZFW bảo vệ kết cấu cánh máy bay khỏi lực uốn quá mức khi không có trọng lượng nhiên liệu đè trong cánh.
+            <div class="ja">🇯🇵 ZFW = DOW（運航自重）+ Payload（有償搭載量）。主翼の曲げ応力構造制限（MZFW）を確認するための重要値です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 2 / 14</span>
+          <span class="q-id">Q20 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 離陸重量（TOW）と着陸重量（LW）を求める正しい式はどれか？</div>
+        <div class="q-vi">🇻🇳 Công thức tính TOW (Takeoff Weight) và LW (Landing Weight) đúng là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>TOW = ZFW + ブロック燃料 − タキシー燃料 ／ LW = TOW − トリップ燃料<span class="vi">TOW = ZFW + Block Fuel − Taxi Fuel | LW = TOW − Trip Fuel</span></li><li class="opt"><span class="lt">B.</span>TOW = ZFW + トリップ燃料 − タキシー燃料 ／ LW = TOW + タキシー燃料<span class="vi">TOW = ZFW + Trip Fuel − Taxi Fuel | LW = TOW + Taxi Fuel</span></li><li class="opt"><span class="lt">C.</span>TOW = DOW + タキシー燃料 + トリップ燃料 ／ LW = ZFW − ブロック燃料<span class="vi">TOW = DOW + Taxi Fuel + Trip Fuel | LW = ZFW − Block Fuel</span></li><li class="opt"><span class="lt">D.</span>TOW = MZFW + MLW − ブロック燃料 ／ LW = TOW − ブロック燃料<span class="vi">TOW = MZFW + MLW − Block Fuel | LW = TOW − Block Fuel</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 TOW</span><span class="kw">🔑 LW</span><span class="kw">🔑 ZFW</span><span class="kw">🔑 Block</span><span class="kw">🔑 Taxi</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> TOW trừ đi nhiên liệu lăn (Taxi Fuel); LW trừ tiếp nhiên liệu tiêu thụ suốt hành trình bay (Trip Fuel).
+            <div class="ja">🇯🇵 離陸時はランプ燃料（Block）から地上走行分（Taxi）を引いた燃料が残り、着陸時はそこから飛行消費分（Trip）を引きます。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 3 / 14</span>
+          <span class="q-id">Q21 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 CG位置（%MAC）の正しい計算式はどれか？（LEMAC＝平均空力翼弦前縁、MAC＝翼弦長）</div>
+        <div class="q-vi">🇻🇳 Công thức tính vị trí trọng tâm theo %MAC là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>%MAC = (CG_arm + LEMAC) × MAC（全翼弦長の乗算）<span class="vi">%MAC = (CG_arm + LEMAC) × MAC (nhân chiều dài dây cung)</span></li><li class="opt correct"><span class="lt">B.</span>%MAC = (CG_arm − LEMAC) / MAC × 100<span class="vi">%MAC = (CG_arm − LEMAC) / MAC × 100</span></li><li class="opt"><span class="lt">C.</span>%MAC = (LEMAC − CG_arm) / CG_arm × 100（基準比）<span class="vi">%MAC = (LEMAC − CG_arm) / CG_arm × 100 (tỷ lệ gốc)</span></li><li class="opt"><span class="lt">D.</span>%MAC = (ΣMoment × MAC) / Total_Weight × 100<span class="vi">%MAC = (ΣMoment × MAC) / Total_Weight × 100</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 CG</span><span class="kw">🔑 MAC</span><span class="kw">🔑 LEMAC</span><span class="kw">🔑 %MAC</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Trước tiên tính CG_arm = ΣMoment / ΣWeight, sau đó quy đổi %MAC = (CG_arm − LEMAC) / MAC × 100.
+            <div class="ja">🇯🇵 まず CG_arm = ΣMoment / ΣWeight を求め、%MAC = (CG_arm − LEMAC) / MAC × 100 で算出します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 4 / 14</span>
+          <span class="q-id">Q22 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 重心が後方限界（Aft CG Limit）を超過した場合に生じる代表的な危険はどれか？</div>
+        <div class="q-vi">🇻🇳 Nguy cơ điển hình khi trọng tâm máy bay vượt quá giới hạn sau (Aft CG Limit) là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>縦安定性の低下・失速回復困難・地上での尻もち<span class="vi">Giảm ổn định dọc, khó cứu thất tốc &amp; nguy cơ chúi đuôi</span></li><li class="opt"><span class="lt">B.</span>飛行中の燃料消費量が低下し航続距離が大きく伸びる<span class="vi">Tiêu hao nhiên liệu khi bay giảm xuống giúp bay xa hơn</span></li><li class="opt"><span class="lt">C.</span>主翼の揚力が急増して着陸時の必要滑走路長が短くなる<span class="vi">Lực nâng cánh tăng mạnh giúp rút ngắn cự ly hạ cánh</span></li><li class="opt"><span class="lt">D.</span>前輪の接地荷重のみが増加し前脚のタイヤだけが損傷<span class="vi">Chỉ làm tăng tải lên càng mũi gây quá tải bánh mũi</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 CG</span><span class="kw">🔑 Aft CG Limit</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> CG quá sau làm mất ổn định dọc khi bay, rất nguy hiểm khi thất tốc, và dễ gây lật đuôi (tail-tipping) khi bốc xếp sai thứ tự.
+            <div class="ja">🇯🇵 後方重心過多は飛行中の操縦安定性を著しく損ない、また地上でも搭載順序ミスにより尻もち事故を起こします。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 5 / 14</span>
+          <span class="q-id">Q23 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 ZFWがMZFWを超過している場合、超過を解消できる正しい対策はどれか？</div>
+        <div class="q-vi">🇻🇳 Khi ZFW đang vượt quá MZFW, biện pháp nào sau đây thực sự giải quyết được lỗi vượt MZFW?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>搭載予定のブロック燃料を削減して総重量を下げる<span class="vi">Giảm bớt lượng nhiên liệu (Block Fuel) để hạ tổng tải</span></li><li class="opt correct"><span class="lt">B.</span>旅客・手荷物・貨物等のペイロードを削減する<span class="vi">Giảm tải thương mại Payload (dỡ bớt hàng/hành lý/khách)</span></li><li class="opt"><span class="lt">C.</span>タキシー消費燃料の計画値を多めに設定して増やす<span class="vi">Tăng thêm lượng nhiên liệu lăn (Taxi Fuel) trong kế hoạch</span></li><li class="opt"><span class="lt">D.</span>後部バルク室の貨物を前部貨物室へ移し替える<span class="vi">Chỉ chuyển bớt hàng từ hầm sau lên hầm trước cân bằng</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 ZFW</span><span class="kw">🔑 MZFW</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> ZFW không bao gồm nhiên liệu và tổng trọng lượng không đổi khi chỉ chuyển hàng giữa các hầm, nên bắt buộc phải giảm Payload.
+            <div class="ja">🇯🇵 ZFWには燃料が含まれないため、燃料削減や貨物室間の移載だけではZFW自体は減りません。ペイロード削減が必要です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 6 / 14</span>
+          <span class="q-id">Q24 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 Load Sheet確定後に発生した少数の乗客変更や遅着荷物の増減を記録・修正する手続きを何と呼ぶか？</div>
+        <div class="q-vi">🇻🇳 Thủ tục ghi nhận thay đổi nhỏ về hành khách/hành lý giờ chót sau khi đã phát hành Load Sheet gọi là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>LMC（Last Minute Change）<span class="vi">LMC (Last Minute Change)</span></li><li class="opt"><span class="lt">B.</span>MCT（Minimum Connecting Time）<span class="vi">MCT (Minimum Connecting Time)</span></li><li class="opt"><span class="lt">C.</span>ETD（Estimated Time of Departure）<span class="vi">ETD (Estimated Time of Departure)</span></li><li class="opt"><span class="lt">D.</span>FOD（Foreign Object Debris）<span class="vi">FOD (Foreign Object Debris)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 LMC</span><span class="kw">🔑 Last Minute Change</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> LMC cho phép cập nhật thay đổi giờ chót trong ngưỡng quy định lên Load Sheet và báo cơ trưởng; vượt ngưỡng phải lập lại Load Sheet.
+            <div class="ja">🇯🇵 LMCは規定範囲内の直前増減をLoad Sheetに追記し機長へ報告する手続きです。規定値を超える場合はLoad Sheet再作成が必要です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 7 / 14</span>
+          <span class="q-id">Q55 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 A321neoやB777-300ERのような胴体延長機で、離陸時に最も注意すべき重心逸脱リスクは？</div>
+        <div class="q-vi">🇻🇳 Trên các dòng thân kéo dài như A321neo hoặc B777-300ER, rủi ro nguy hiểm nhất khi CG lệch sau lúc cất cánh là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>テールストライク（離陸時の尾部滑走路接触）<span class="vi">Quệt đuôi xuống đường băng khi cất cánh (Tail-Strike)</span></li><li class="opt"><span class="lt">B.</span>主翼表面への急速な氷結と失速（Wing Icing）<span class="vi">Đóng băng bề mặt cánh gây mất lực nâng đột ngột</span></li><li class="opt"><span class="lt">C.</span>燃料タンクの片側偏りによる枯渇（Fuel Starve）<span class="vi">Cạn nhiên liệu cục bộ ở thùng cánh giữa chuyến</span></li><li class="opt"><span class="lt">D.</span>駐機場でのPBB搭乗橋の脱離不能（PBB Jam）<span class="vi">Kẹt cứng ống lồng PBB không thể rút ra khi đẩy lùi</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 ER</span><span class="kw">🔑 離陸時の尾部滑走路接触</span><span class="kw">🔑 CG</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Tàu bay thân dài có góc chạm đuôi rất nhỏ (~9.7°–9.8°); CG quá sau khiến mũi ngóc nhanh gây Tail-Strike.
+            <div class="ja">🇯🇵 胴体延長機は離陸時の尾部接地限界角が9.7°〜9.8°と小さく、後方CGや過大トリムで容易にテールストライクを起こします。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 8 / 14</span>
+          <span class="q-id">Q56 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 B777F貨物専用機で「後部から先に積み込む」または「前部から先に降ろす」と起こりやすい重大事故は？</div>
+        <div class="q-vi">🇻🇳 Trên máy bay chở hàng B777F, nếu &quot;xếp từ đuôi trước&quot; hoặc &quot;dỡ từ mũi trước&quot; sẽ dễ xảy ra tai nạn gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>駐機中テールティッピング（尻もち：機首浮き尾部激突）<span class="vi">Sập đuôi tại sân đỗ (Tail-Tipping: nhấc mũi, đập đuôi)</span></li><li class="opt"><span class="lt">B.</span>主脚および前脚タイヤ内部の急激な空気圧の異常上昇現象<span class="vi">Tăng áp suất bất thường bên trong lốp càng chính &amp; càng mũi</span></li><li class="opt"><span class="lt">C.</span>貨物作業中の客室メインキャビン照明の突然の全消灯現象<span class="vi">Mất điện toàn bộ hệ thống đèn chiếu sáng khoang hành khách</span></li><li class="opt"><span class="lt">D.</span>操縦席のVHF無線機とトランスポンダーの系統同時故障<span class="vi">Hỏng đồng thời hệ thống bộ đàm VHF và bộ phát đáp buồng lái</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 尻もち：機首浮き尾部激突</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Nguyên tắc vàng: Xếp từ hầm trước ra sau, dỡ từ hầm sau lên trước (Load Fwd First, Unload Aft First) và chống Tail Stand.
+            <div class="ja">🇯🇵 原則は「前部から積み、後部から降ろす（Load Forward First, Unload Aft First）」。貨物機はテールスタンドを必ず使用します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 9 / 14</span>
+          <span class="q-id">Q57 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 外気温（OAT）が35℃以上の高温や、追い風（Tailwind）・積雪路面（Snow）の条件が離陸性能に与える影響は？</div>
+        <div class="q-vi">🇻🇳 Điều kiện nhiệt độ ngoài trời cao (OAT &gt;35°C), gió xuôi (Tailwind) hoặc đường băng tuyết ảnh hưởng thế nào đến cất cánh?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>空気密度・制動力低下で必要滑走路長が延びMTOW低下<span class="vi">Giảm mật độ khí &amp; bám phanh → tăng cự ly chạy đà, giảm MTOW</span></li><li class="opt"><span class="lt">B.</span>空気抵抗が減るため必要滑走路長が短くなり増載可能<span class="vi">Giảm lực cản không khí → rút ngắn cự ly chạy đà và tăng tải</span></li><li class="opt"><span class="lt">C.</span>機体エンジン性能や離陸速度V1・MTOWに一切影響なし<span class="vi">Không gây ảnh hưởng gì tới các tốc độ V hay giới hạn MTOW</span></li><li class="opt"><span class="lt">D.</span>使用燃料の比重が変わりZFWが自動的に減少する<span class="vi">Làm thay đổi tỷ trọng nhiên liệu khiến ZFW tự động giảm xuống</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 OAT</span><span class="kw">🔑 Tailwind</span><span class="kw">🔑 Snow</span><span class="kw">🔑 MTOW</span><span class="kw">🔑 低密度空気</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Trời nóng (không khí loãng), gió xuôi và mặt băng ướt/tuyết đều kéo dài cự ly chạy đà và hạ thấp Performance-Limited MTOW.
+            <div class="ja">🇯🇵 高温（低密度空気）・追い風・濡れ/積雪路面はいずれも離陸距離を伸ばし、構造MTOWより低い性能制限MTOWが適用されます。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 10 / 14</span>
+          <span class="q-id">Q58 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 離陸時の速度「V1」「VR」「V2」のうち、「離陸決心速度（これを超えたら原則離陸中止せず離陸を継続）」はどれか？</div>
+        <div class="q-vi">🇻🇳 Trong các tốc độ cất cánh V1, VR, V2, tốc độ nào là &quot;Tốc độ quyết định cất cánh&quot; (vượt qua là tiếp tục cất cánh)?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>V1（離陸決心速度 / Decision Speed）<span class="vi">V1 (Tốc độ quyết định cất cánh)</span></li><li class="opt"><span class="lt">B.</span>VR（ローテーション速度 / Rotation）<span class="vi">VR (Tốc độ kéo mũi rời đường băng)</span></li><li class="opt"><span class="lt">C.</span>V2（離陸安全速度 / Safety Speed）<span class="vi">V2 (Tốc độ leo cao an toàn một động cơ)</span></li><li class="opt"><span class="lt">D.</span>VREF（進入基準速度 / Approach Ref）<span class="vi">VREF (Tốc độ chuẩn tiếp cận hạ cánh)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 VR</span><span class="kw">🔑 RTO</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> V1 là giới hạn cuối để hủy cất cánh dừng an toàn trong đường băng; quá V1 phải tiếp tục cất cánh.
+            <div class="ja">🇯🇵 V1は離陸中止（RTO）して滑走路内に停止できる上限速度。V1超過後はエンジン故障でも離陸継続します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 11 / 14</span>
+          <span class="q-id">Q59 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 ロードシート作成後に貨物1,500kgを後部貨物室へ追加搭載したが、ロードコントローラーへ未報告のまま出発した場合の危険は？</div>
+        <div class="q-vi">🇻🇳 Sau khi xong Load Sheet, chất thêm 1,500 kg vào hầm sau nhưng QUÊN báo Load Control (lỗi LMC) sẽ gây nguy hiểm gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>誤ったCG・トリムとV速度設定で離陸時急ピッチや失速<span class="vi">Cài sai CG, góc Trim &amp; V-speed → dễ ngóc đầu gắt / thất tốc</span></li><li class="opt"><span class="lt">B.</span>重心変化で燃料消費が少し減るだけで運航上の問題はない<span class="vi">Chỉ làm giảm nhẹ lượng tiêu hao nhiên liệu nên vẫn an toàn</span></li><li class="opt"><span class="lt">C.</span>到着空港に着陸した後に重量書類を精算すればそれでよい<span class="vi">Hạ cánh tới sân bay đích rồi khai bổ sung vào sổ là được</span></li><li class="opt"><span class="lt">D.</span>自動操縦装置がローテーション時にすべてを自動補正する<span class="vi">Hệ thống lái tự động sẽ tự bù góc cân bằng khi cất cánh</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 CG</span><span class="kw">🔑 LMC</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Quên báo LMC là nguyên nhân trực tiếp gây cài sai Stabilizer Trim và tai nạn cất cánh nghiêm trọng.
+            <div class="ja">🇯🇵 未報告LMCはトリム誤設定の主因であり、世界の重大航空事故でも繰り返し原因となっている厳禁行為です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 12 / 14</span>
+          <span class="q-id">Q60 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 Boeing 737-800（バルク専用機）とAirbus A320（コンテナ対応機）の貨物室GSEの正しい組み合わせは？</div>
+        <div class="q-vi">🇻🇳 Sự kết hợp GSE hầm hàng đúng chuẩn giữa Boeing 737-800 (hầm rời) và Airbus A320 (hầm container AKH + Bulk) là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>B737-800は全室ベルト、A320はAKHローデッキ＋バルクベルト<span class="vi">B737-800 dùng toàn bộ Belt; A320 dùng Low-Loader (AKH) + Belt</span></li><li class="opt"><span class="lt">B.</span>両機種とも貨物専用機用の大型メインデッキローダーを使用<span class="vi">Cả hai dòng tàu đều dùng Main-Deck Loader 5.2m của tàu hàng</span></li><li class="opt"><span class="lt">C.</span>B737-800には前後にローデッキ・ハイリフトローダーを2台配置<span class="vi">B737-800 dùng 2 xe Low-Deck High-Loader cho cả hầm trước và sau</span></li><li class="opt"><span class="lt">D.</span>両機種とも客室L1側のPBB搭乗橋経由でコンテナを直接搭載<span class="vi">Cả hai dòng tàu đều đưa container qua ống lồng PBB bên mạn trái</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 GSE</span><span class="kw">🔑 バルク専用機</span><span class="kw">🔑 コンテナ対応機</span><span class="kw">🔑 AKH</span><span class="kw">🔑 バラ積み</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> B737 xếp rời dùng Belt Loader; A320 dùng Low-Deck High-Lift Loader cho container AKH và Belt Loader cho hầm Bulk.
+            <div class="ja">🇯🇵 B737系はバルク（バラ積み）構造のためベルトローダー専用。A320のAKHコンテナ室にはローデッキローダーを使います。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 13 / 14</span>
+          <span class="q-id">Q61 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 ZFW（無燃料重量）がMZFWを超過した際、燃料を減らすことでMZFW超過を解消できるか？</div>
+        <div class="q-vi">🇻🇳 Khi ZFW vượt quá MZFW, việc hút bớt nhiên liệu có giải quyết được lỗi vượt MZFW không?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>解消不可（ZFWは燃料を含まないためペイロード削減が必須）<span class="vi">KHÔNG thể (ZFW không gồm xăng — bắt buộc giảm Payload)</span></li><li class="opt"><span class="lt">B.</span>搭載予定ブロック燃料を半分に減らせばZFW超過は解消できる<span class="vi">Có thể giải quyết bằng cách hút bớt một nửa lượng nhiên liệu</span></li><li class="opt"><span class="lt">C.</span>地上走行用のタキシー燃料を増やせばZFWの数値を下げられる<span class="vi">Tăng lượng nhiên liệu lăn (Taxi Fuel) sẽ làm giảm được ZFW</span></li><li class="opt"><span class="lt">D.</span>飛行消費予定のトリップ燃料だけ減らせばZFWは確実に下がる<span class="vi">Chỉ cần cắt giảm Trip Fuel dự kiến là hết lỗi vượt MZFW</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 ZFW</span><span class="kw">🔑 MZFW</span><span class="kw">🔑 無燃料重量</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> MZFW bảo vệ kết cấu uốn gốc cánh khi không có tải nhiên liệu cánh — chỉ giảm Payload mới hạ được ZFW.
+            <div class="ja">🇯🇵 MZFWは主翼付け根の曲げ強度を守るための上限であり、燃料を含まない重量制限です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 14 / 14</span>
+          <span class="q-id">Q62 · wb</span>
+        </div>
+        <div class="q-ja">🇯🇵 水平安定板トリム（Stabilizer Trim / THS）を離陸前に設定する主な目的は？</div>
+        <div class="q-vi">🇻🇳 Mục đích chính của việc cài đặt góc Trim cánh đuôi ngang (THS / Stabilizer Trim) theo %MAC trước khi cất cánh là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>実CGに応じて離陸機首上げ時の操舵力を適正化し安定上昇<span class="vi">Cân bằng lực lái khi nâng mũi theo %MAC để cất cánh ổn định</span></li><li class="opt"><span class="lt">B.</span>巡航中の客室内の空調温度と気圧を快適に一定に保つため<span class="vi">Giữ ổn định nhiệt độ điều hòa và áp suất trong khoang khách</span></li><li class="opt"><span class="lt">C.</span>着陸時や地上走行時の主脚ブレーキ制動力を強めるため<span class="vi">Tăng lực hãm phanh của càng chính khi hạ cánh và lăn bánh</span></li><li class="opt"><span class="lt">D.</span>飛行中の管制塔とのVHF無線通信の受信感度を上げるため<span class="vi">Tăng độ nhạy thu phát sóng bộ đàm VHF với Đài không lưu</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 THS</span><span class="kw">🔑 CG</span><span class="kw">🔑 Nose Up</span><span class="kw">🔑 Nose Down</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> CG càng trước cần Trim Nose-Up nhiều hơn; CG càng sau cần giảm Nose-Up (hoặc Nose-Down) để không bị ngóc đầu đột ngột.
+            <div class="ja">🇯🇵 CGが前寄りなら機首上げ側（Nose Up）、後寄りなら機首下げ側（Nose Down）へ正しくTHSを設定します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.</div>
+        </div>
+      </article>
+    <section class="script-box">
+      <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
+      <div>"14 câu Weight &amp; Balance thực ra rất logic phải không nào? Tập 08 &amp; 09 sẽ là 24 câu Pháp luật &amp; An toàn sân đỗ (SMS/FOD) để khép lại trọn bộ Tokutei 1!"</div>
+    </section>
+  </main>
+  <script>
+    function toggleLive() {
+      const on = document.body.classList.toggle('live-mode');
+      document.getElementById('btn-live').classList.toggle('active', on);
+      if (!on) document.querySelectorAll('.q-card.revealed').forEach(c => c.classList.remove('revealed'));
+    }
+  </script>
+</body>
+</html>

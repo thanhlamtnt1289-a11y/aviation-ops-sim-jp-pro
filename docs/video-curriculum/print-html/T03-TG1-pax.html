@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>T03 · Dịch vụ Hành khách (Passenger Service) — Trọn bộ 14 câu</title>
+  <style>
+:root {
+  --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
+  --accent: #0369a1; --ok-bg: #ecfdf5; --ok-bd: #10b981; --ok-ink: #065f46;
+  --cue-bg: #fffbeb; --cue-bd: #f59e0b; --kw-bg: #e0f2fe; --border: #cbd5e1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
+body.font-lg { font-size: 19px; }
+.toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar .spacer { flex: 1; }
+.wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
+.ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+.ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
+.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
+.script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
+.q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
+.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
+.q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-vi { color: var(--muted); margin-bottom: 12px; }
+.opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
+.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
+.opt.correct .lt { color: var(--ok-ink); }
+.ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
+.reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
+/* Live-recording hide-answer mode */
+body.live-mode .q-card:not(.revealed) .ans-block { display: none; }
+body.live-mode .q-card:not(.revealed) .opt.correct { background: #f8fafc; border-color: #e2e8f0; }
+body.live-mode .q-card:not(.revealed) .opt.correct .lt { color: var(--accent); }
+body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
+.grid-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.ep-tile { display: block; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; transition: border-color 0.15s, transform 0.15s; }
+.ep-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+.ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+@media print {
+  .toolbar, .reveal-btn { display: none !important; }
+  body { background: #fff; font-size: 11.5pt; }
+  body.live-mode .ans-block { display: block !important; }
+  .wrap { max-width: 100%; margin: 0; padding: 0; }
+  .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
+  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="index.html">📚 Mục lục 15 tập</a>
+    <a href="T02-TG1-turnaround-p2.html">← T02</a>
+    <a href="T04-TG1-cargo-p1.html">T04 →</a>
+    <span class="spacer"></span>
+    <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
+    <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
+    <button class="primary" onclick="window.print()">🖨 In / Lưu PDF A4</button>
+  </div>
+  <main class="wrap">
+    <header class="ep-head">
+      <div class="badge">Tokutei 1 · T03 · 14 câu · ~18 phút</div>
+      <h1>Dịch vụ Hành khách (Passenger Service) — Trọn bộ 14 câu</h1>
+      <div class="ja">旅客サービス（チェックイン・搭乗・特別配慮）全14問</div>
+    </header>
+    <section class="script-box">
+      <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
+      <div>"Tập 03 hôm nay là trọn bộ 14 câu phần Dịch vụ Hành khách: thủ tục check-in, hành lý ký gửi, hỗ trợ khách đặc biệt (xe lăn, trẻ em đi một mình) và xử lý boarding. Phần này nhiều từ vựng tiếng Nhật chuyên ngành, mình sẽ chỉ mẹo bắt từ khóa cực nhanh!"</div>
+    </section>
+    
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 1 / 14</span>
+          <span class="q-id">Q07 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 預け入れ手荷物の単体重量上限として、労働安全上多くの航空会社が採用している基準は？</div>
+        <div class="q-vi">🇻🇳 Giới hạn trọng lượng tối đa cho 1 kiện hành lý ký gửi đơn lẻ nhằm bảo vệ sức khỏe nhân viên bốc xếp thường là bao nhiêu?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>15 kg<span class="vi">15 kg</span></li><li class="opt"><span class="lt">B.</span>20 kg<span class="vi">20 kg</span></li><li class="opt correct"><span class="lt">C.</span>32 kg<span class="vi">32 kg</span></li><li class="opt"><span class="lt">D.</span>50 kg<span class="vi">50 kg</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 HEAVY</span><span class="kw">🔑 分割または貨物扱い</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án C:</strong> Trên 23 kg cần dán thẻ HEAVY; vượt quá 32 kg/kiện thường không nhận ký gửi để đảm bảo an toàn lao động.
+            <div class="ja">🇯🇵 23kg超でHEAVYタグ貼付、32kg超は地上係員の腰痛防止・安全のため単体受託不可（分割または貨物扱い）が一般的です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 2 / 14</span>
+          <span class="q-id">Q08 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 非常口座席（Exit Row）に原則として着席できない旅客はどれか？</div>
+        <div class="q-vi">🇻🇳 Đối tượng hành khách nào theo nguyên tắc KHÔNG được xếp ngồi ở hàng ghế thoát hiểm (非常口座席)?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>日本語または英語で乗務員の指示を理解できる健康な成人客<span class="vi">Người lớn khỏe mạnh hiểu được hướng dẫn tiếng Nhật hoặc tiếng Anh</span></li><li class="opt correct"><span class="lt">B.</span>緊急脱出時に他の旅客の援助ができない車椅子・幼児客<span class="vi">Khách xe lăn (PRM) hoặc khách đi cùng trẻ sơ sinh không thể trợ giúp</span></li><li class="opt"><span class="lt">C.</span>国内線の航空機に初めて搭乗する健康で自立可能な成人客<span class="vi">Người lớn khỏe mạnh lần đầu tiên đi chuyến bay nội địa tại Nhật</span></li><li class="opt"><span class="lt">D.</span>窓側の景色を見るため指定を希望する単独のビジネス客<span class="vi">Khách công tác đi một mình muốn chọn ngồi hàng ghế sát cửa sổ</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 Exit Row</span><span class="kw">🔑 国交省通達・各社規程</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Hàng ghế thoát hiểm chỉ dành cho người có đủ sức khỏe, năng lực hiểu hướng dẫn và hỗ trợ mở cửa thoát hiểm khi khẩn cấp.
+            <div class="ja">🇯🇵 非常口座席は緊急時に非常口開放・脱出援助を行える旅客に限定されます（国交省通達・各社規程）。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 3 / 14</span>
+          <span class="q-id">Q09 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 車椅子支援コード（SSR）のうち、階段昇降も機内歩行もできず、機内用車椅子（アイルチェア）が必要な区分は？</div>
+        <div class="q-vi">🇻🇳 Trong các mã hỗ trợ xe lăn SSR, mã nào chỉ hành khách không tự đi lại được và cần xe lăn lối đi (aisle chair) tận ghế?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>WCHR<span class="vi">WCHR</span></li><li class="opt"><span class="lt">B.</span>WCHS<span class="vi">WCHS</span></li><li class="opt correct"><span class="lt">C.</span>WCHC<span class="vi">WCHC</span></li><li class="opt"><span class="lt">D.</span>BLND<span class="vi">BLND</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 SSR</span><span class="kw">🔑 アイルチェア</span><span class="kw">🔑 WCHC</span><span class="kw">🔑 WCHR</span><span class="kw">🔑 WCHS</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án C:</strong> WCHR = cần hỗ trợ quãng xa; WCHS = không đi cầu thang được; WCHC = cần hỗ trợ hoàn toàn tới tận ghế (Cabin).
+            <div class="ja">🇯🇵 WCHR=長距離のみ不可、WCHS=階段不可、WCHC=完全介助（Cabin seatまで介助・機内車椅子必要）。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 4 / 14</span>
+          <span class="q-id">Q10 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 搭乗口で規格外キャリーバッグを貨物室預け（ゲートチェック）にする際、必ず取り出すべき物品は？</div>
+        <div class="q-vi">🇻🇳 Khi chuyển vali xách tay quá khổ sang ký gửi tại cửa lên tàu (gate-check), bắt buộc phải lấy vật gì ra khỏi vali?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>着替え用の衣類および洗面用のタオル類<span class="vi">Quần áo thay đổi và khăn tắm cá nhân trong vali</span></li><li class="opt correct"><span class="lt">B.</span>モバイルバッテリーおよび予備リチウム電池<span class="vi">Sạc dự phòng và pin Lithium-ion rời dự phòng</span></li><li class="opt"><span class="lt">C.</span>機内で飲み終えた空のプラスチック製水筒<span class="vi">Bình nước nhựa rỗng đã uống hết trước khi lên máy bay</span></li><li class="opt"><span class="lt">D.</span>目的地周辺の紙製観光ガイドブックおよび地図<span class="vi">Sách hướng dẫn du lịch và bản đồ giấy tại điểm đến</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 ゲートチェック</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Pin lithium rời / sạc dự phòng bị cấm tuyệt đối trong hầm hàng do nguy cơ cháy nhiệt không thể dập trực tiếp.
+            <div class="ja">🇯🇵 予備リチウム電池・モバイルバッテリーは熱暴走火災のリスクがあるため貨物室預け入れ厳禁です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 5 / 14</span>
+          <span class="q-id">Q11 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 チェックイン済み旅客が搭乗しなかった場合（No-Show）、その旅客の預け入れ手荷物はどう扱うか？</div>
+        <div class="q-vi">🇻🇳 Nếu hành khách đã gửi hành lý nhưng không lên máy bay (No-Show), phải xử lý hành lý ký gửi của họ thế nào?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>そのまま搭載した状態で目的地空港まで責任を持って輸送する<span class="vi">Giữ nguyên trong hầm hàng và chở thẳng tới sân bay đích</span></li><li class="opt correct"><span class="lt">B.</span>保安規則（PPBM）に基づき機体から必ず取り降ろす<span class="vi">Theo quy tắc PPBM, bắt buộc tìm và dỡ khỏi tàu bay ngay</span></li><li class="opt"><span class="lt">C.</span>翌日出発する同一路線の便へ無断でそのまま積み替える<span class="vi">Tự ý chuyển sang chuyến bay ngày hôm sau không cần báo</span></li><li class="opt"><span class="lt">D.</span>空港の廃棄物処理場へ持ち込み直ちにルール通り処分する<span class="vi">Đưa ngay ra khu xử lý rác thải sân bay để tiêu hủy</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 No-Show</span><span class="kw">🔑 PPBM</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> Nguyên tắc PPBM cấm vận chuyển hành lý không đi cùng chủ trên chuyến bay để ngăn ngừa nguy cơ an ninh.
+            <div class="ja">🇯🇵 PPBM（Positive Passenger Baggage Matching：旅客と手荷物の照合）により、本人が搭乗しない無主手荷物の搭載は保安上禁止されています。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 6 / 14</span>
+          <span class="q-id">Q12 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 乗継便（Connection）の成立可否を判断する最低乗継時間を示す略語はどれか？</div>
+        <div class="q-vi">🇻🇳 Từ viết tắt chỉ &quot;Thời gian nối chuyến tối thiểu&quot; để đánh giá khách có kịp chuyến nối tiếp không là gì?</div>
+        <ul class="opts"><li class="opt"><span class="lt">A.</span>MAC<span class="vi">MAC</span></li><li class="opt correct"><span class="lt">B.</span>MCT<span class="vi">MCT</span></li><li class="opt"><span class="lt">C.</span>LIR<span class="vi">LIR</span></li><li class="opt"><span class="lt">D.</span>FOD<span class="vi">FOD</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 Connection</span><span class="kw">🔑 MCT</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án B:</strong> MCT = Minimum Connecting Time (Thời gian nối chuyến tối thiểu quy định riêng cho từng sân bay và tuyến bay).
+            <div class="ja">🇯🇵 MCT（Minimum Connecting Time）は空港・国内線/国際線ごとに設定された最低乗継時間です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 7 / 14</span>
+          <span class="q-id">Q73 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 国際線で「乗客はチェックイン済みだが搭乗口に現れず未搭乗（No-show）」となった場合、預け入れ手荷物への正しい処置は？</div>
+        <div class="q-vi">🇻🇳 Trên chuyến quốc tế, hành khách đã check-in ký gửi hành lý nhưng không ra cửa khởi hành (No-show) — quy tắc PPBM yêu cầu gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>PPBM原則に基づき出発前に必ず当該手荷物を機体から取卸す<span class="vi">Theo PPBM bắt buộc tìm và dỡ hành lý đó khỏi tàu trước khi bay</span></li><li class="opt"><span class="lt">B.</span>タグ番号が付いていればそのまま目的地空港まで輸送する<span class="vi">Nếu đã có thẻ hành lý hợp lệ thì cứ chở thẳng đến sân bay đích</span></li><li class="opt"><span class="lt">C.</span>機長へ報告せず手荷物タグだけ剥がして貨物室に残す<span class="vi">Chỉ cần xé bỏ thẻ hành lý rồi để nguyên trong hầm bay tiếp</span></li><li class="opt"><span class="lt">D.</span>同行者または同じ便の別旅客の荷物として紐づけ直す<span class="vi">Gán tạm mã hành lý đó sang tên một hành khách khác cùng chuyến</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 No-show</span><span class="kw">🔑 PPBM</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Quy tắc an ninh hàng không PPBM nghiêm cấm chở hành lý ký gửi mà chủ nhân không có mặt trên cùng chuyến bay.
+            <div class="ja">🇯🇵 航空保安上の最重要原則（PPBM）により、搭乗していない旅客の預け手荷物をそのまま輸送することは原則禁止です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 8 / 14</span>
+          <span class="q-id">Q74 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 モバイルバッテリー（予備のリチウムイオン電池 100Wh以下）の航空輸送ルールとして正しいものは？</div>
+        <div class="q-vi">🇻🇳 Quy định vận chuyển sạc dự phòng (pin Lithium-ion rời ≤100Wh) đối với hành khách là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>預け入れ厳禁。短絡防止処置をして必ず機内持込で携行<span class="vi">Cấm ký gửi hầm hàng; bọc chống chập &amp; mang xách tay lên cabin</span></li><li class="opt"><span class="lt">B.</span>衝撃保護のため必ず硬質スーツケースに入れて預け入れる<span class="vi">Bắt buộc xếp vào vali vỏ cứng để ký gửi xuống hầm hàng dưới</span></li><li class="opt"><span class="lt">C.</span>容量100Wh以下であれば個数制限なく預け入れ可能である<span class="vi">Nếu dưới 100Wh thì được ký gửi không giới hạn số lượng viên</span></li><li class="opt"><span class="lt">D.</span>火災リスクがあるため機内持込も預け入れも全面禁止<span class="vi">Do nguy cơ cháy nên cấm hoàn toàn cả xách tay lẫn ký gửi</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Pin dự phòng phải mang lên cabin để tiếp viên phát hiện và dập lửa kịp thời nếu quá nhiệt; cấm ký gửi hầm hàng.
+            <div class="ja">🇯🇵 予備リチウム電池は発火時に客室乗務員が即時消火できるよう、預け入れ厳禁・機内持込のみと定められています。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 9 / 14</span>
+          <span class="q-id">Q75 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 車椅子支援コード「WCHR」「WCHS」「WCHC」のうち、機内座席まで完全に介助・機内用車椅子が必要な旅客コードは？</div>
+        <div class="q-vi">🇻🇳 Trong 3 mã SSR hỗ trợ xe lăn WCHR, WCHS, WCHC, mã nào chỉ hành khách cần hỗ trợ hoàn toàn và cần xe lăn chuyên dụng trong cabin?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>WCHC（Cabin Seat — 完全介助・機内車椅子必要）<span class="vi">WCHC (Cabin Seat — hỗ trợ hoàn toàn tới tận ghế)</span></li><li class="opt"><span class="lt">B.</span>WCHR（Ramp — 長距離歩行のみ困難・階段昇降可）<span class="vi">WCHR (Ramp — chỉ cần xe đẩy đoạn xa trên sân đỗ)</span></li><li class="opt"><span class="lt">C.</span>WCHS（Steps — 階段のみ不可・機内歩行は可能）<span class="vi">WCHS (Steps — không tự leo thang, đi lại trong cabin được)</span></li><li class="opt"><span class="lt">D.</span>UMNR（Unaccompanied Minor — 一人旅の小児）<span class="vi">UMNR (Unaccompanied Minor — trẻ em đi một mình)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 WCHR</span><span class="kw">🔑 WCHS</span><span class="kw">🔑 WCHC</span><span class="kw">🔑 距離</span><span class="kw">🔑 階段</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Mẹo nhớ: R=Ramp (đường xa), S=Steps (cầu thang), C=Cabin (tận ghế ngồi — cần xe lăn lối đi hẹp Aisle Chair).
+            <div class="ja">🇯🇵 R=Ramp（距離）、S=Steps（階段）、C=Cabin（座席まで完全介助）と覚えます。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 10 / 14</span>
+          <span class="q-id">Q76 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 非常口座席（Exit Row）にアサイン（指定）できない旅客の組み合わせとして正しいものは？</div>
+        <div class="q-vi">🇻🇳 Nhóm hành khách nào KHÔNG được phép xếp ngồi tại Hàng ghế Cửa thoát hiểm (Exit Row / 非常口座席)?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>15歳未満・幼児同伴・援助要PRM・脱出援助に同意不可の客<span class="vi">Trẻ &lt;15 tuổi, khách kèm em bé, PRM hoặc không đồng ý hỗ trợ</span></li><li class="opt"><span class="lt">B.</span>日本語と英語の両方の会話を流暢に理解できる健康な成人客<span class="vi">Người lớn khỏe mạnh hiểu thành thạo cả tiếng Nhật và tiếng Anh</span></li><li class="opt"><span class="lt">C.</span>大きな手荷物をカウンターで預け終えた健康な単独旅客<span class="vi">Hành khách đi một mình đã ký gửi xong toàn bộ hành lý cỡ lớn</span></li><li class="opt"><span class="lt">D.</span>窓側座席を指定してビジネス出張に向かう健康な成人旅客<span class="vi">Khách đi công tác khỏe mạnh chọn ngồi hàng ghế ngay bên cửa sổ</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 Exit Row</span><span class="kw">🔑 指定</span><span class="kw">🔑 PRM</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Ghế Exit Row chỉ dành cho hành khách đủ thể lực, hiểu hướng dẫn và đồng ý hỗ trợ mở cửa thoát hiểm khi khẩn cấp.
+            <div class="ja">🇯🇵 非常口座席は緊急脱出時にドア開放や他旅客の誘導を援助できる健常かつ条件を満たす旅客のみ指定可能です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 11 / 14</span>
+          <span class="q-id">Q77 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 チェックイン時に預け入れ手荷物1個が「36kg」だった場合の正しい対応は？（労働安全基準32kg上限）</div>
+        <div class="q-vi">🇻🇳 Tại quầy check-in, 1 kiện hành lý ký gửi nặng 36 kg (vượt ngưỡng an toàn lao động 32 kg/kiện), nhân viên xử lý thế nào?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>32kg上限超過のため2個へ分割するか航空貨物扱いとする<span class="vi">Vượt ngưỡng 32 kg → yêu cầu chia 2 kiện hoặc gửi dạng Cargo</span></li><li class="opt"><span class="lt">B.</span>作業員2名で運ぶため「HEAVY」タグを貼ってそのまま受託<span class="vi">Dán thêm thẻ cảnh báo HEAVY rồi vẫn nhận nguyên kiện 36 kg</span></li><li class="opt"><span class="lt">C.</span>規定外の超過手荷物料金を追加徴収すれば1個で搭載可<span class="vi">Thu thêm phí hành lý quá cân tại quầy rồi xếp lên bình thường</span></li><li class="opt"><span class="lt">D.</span>貨物室への積込を避け客室の頭上収納棚へ持ち込ませる<span class="vi">Cho hành khách tự xách kiện 36 kg lên hộc hành lý khoang khách</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 労働安全基準32kg上限</span><span class="kw">🔑 70lb</span><span class="kw">🔑 分割または貨物扱い</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Giới hạn 32 kg/kiện bảo vệ sức khỏe nhân viên bốc xếp — bắt buộc chia kiện hoặc làm thủ tục Cargo.
+            <div class="ja">🇯🇵 多くの航空会社・国際基準で単体32kg（70lb）超の手荷物は作業員の腰痛・負傷防止のため受託不可（分割または貨物扱い）です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 12 / 14</span>
+          <span class="q-id">Q78 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 乗継便（Connection）の予約確認で用いられる「MCT」の正式名称と意味は？</div>
+        <div class="q-vi">🇻🇳 Thuật ngữ &quot;MCT&quot; trong nghiệp vụ hành khách nối chuyến (乗継) viết tắt của từ gì và có nghĩa là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Minimum Connecting Time（最低乗継時間）<span class="vi">Minimum Connecting Time (Thời gian nối chuyến tối thiểu)</span></li><li class="opt"><span class="lt">B.</span>Maximum Cargo Tonnage（最大貨物積載重量）<span class="vi">Maximum Cargo Tonnage (Tổng tải hàng hóa tối đa)</span></li><li class="opt"><span class="lt">C.</span>Manual Check-in Terminal（手動搭乗手続端末）<span class="vi">Manual Check-in Terminal (Quầy làm thủ tục thủ công)</span></li><li class="opt"><span class="lt">D.</span>Main Cabin Temperature（主客室標準空調温度）<span class="vi">Main Cabin Temperature (Nhiệt độ khoang khách chính)</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 MCT</span><span class="kw">🔑 Connection</span><span class="kw">🔑 最低乗継時間</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Nếu thời gian giữa hai chuyến ngắn hơn MCT thì hành khách/hành lý không kịp nối chuyến, phải xử lý đổi chuyến.
+            <div class="ja">🇯🇵 乗継時間がMCTを下回る場合は乗継不可となり、便振替・代替手配を検討する必要があります。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 13 / 14</span>
+          <span class="q-id">Q79 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 満席オーバーブッキング（Overbooking）発生時に航空会社が最初に実施する標準手順は？</div>
+        <div class="q-vi">🇻🇳 Khi xảy ra bán quá chỗ (Overbooking) trên chuyến bay, bước tiêu chuẩn đầu tiên hãng hàng không thực hiện là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>協力金や振替便を提示し自発的な便変更協力者を募る<span class="vi">Kêu gọi khách tình nguyện đổi chuyến kèm bồi thường &amp; vé mới</span></li><li class="opt"><span class="lt">B.</span>最後にチェックインした乗客を説明なしで強制降機させる<span class="vi">Hủy vé và mời thẳng hành khách check-in cuối cùng xuống tàu</span></li><li class="opt"><span class="lt">C.</span>短距離路線であれば通路に立席のまま搭乗を許可する<span class="vi">Nếu chặng bay ngắn thì cho phép hành khách đứng trên lối đi</span></li><li class="opt"><span class="lt">D.</span>客室乗務員用のジャンプシートに一般旅客を着席させる<span class="vi">Xếp hành khách thương mại ngồi tạm vào ghế Jumpseat tiếp viên</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 Overbooking</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Luôn ưu tiên kêu gọi khách tình nguyện đổi chuyến (Volunteer) với chế độ bồi thường trước khi áp dụng biện pháp bắt buộc.
+            <div class="ja">🇯🇵 まずは自発的協力者（Voluntary Denied Boarding）を募り、協力金・食事券・ホテル・振替便を手配するのが国際標準です。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
+        </div>
+      </article>
+      <article class="q-card">
+        <div class="q-top">
+          <span class="q-num">Câu 14 / 14</span>
+          <span class="q-id">Q110 · pax</span>
+        </div>
+        <div class="q-ja">🇯🇵 旅客機ドアの開閉操作において、地上係員が外部からドアを開ける前にコックピット／客室乗務員と必ず確認すべき最重要事項は？</div>
+        <div class="q-vi">🇻🇳 Trước khi nhân viên mặt đất mở cửa hành khách từ bên ngoài, điều tối quan trọng BẮT BUỘC phải xác nhận qua ô kính cửa với Tiếp viên là gì?</div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>DISARMED確認とノック合図（サムズアップ）を得てから開扉<span class="vi">Xác nhận DISARMED &amp; ra hiệu qua ô kính rồi mới mở cửa</span></li><li class="opt"><span class="lt">B.</span>確認や合図を省略し外ハンドルを一気に引き上げてすぐ開扉<span class="vi">Bỏ qua bước gõ cửa và kéo mạnh tay nắm ngoài mở ngay lập tức</span></li><li class="opt"><span class="lt">C.</span>作業を急ぐためPBBを装着する前に客室ドアを全開にしておく<span class="vi">Mở toang cửa hành khách trước khi đưa cầu PBB hoặc xe thang vào</span></li><li class="opt"><span class="lt">D.</span>到着直後のエンジン回転中でも迅速に外側からドアを開扉<span class="vi">Mở cửa hành khách ngay cả khi động cơ tàu bay vẫn đang quay</span></li></ul>
+        <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
+        <div class="ans-block">
+          <div class="kws"><span class="kw">🔑 DISARM</span><span class="kw">🔑 ED</span><span class="kw">🔑 サムズアップ</span></div>
+          <div class="exp">
+            <strong>✅ Đáp án A:</strong> Nổ phao trượt thoát hiểm ngoài ý muốn có thể hất văng nhân viên gây tử vong và làm hủy chuyến bay — luôn kiểm tra kỹ chế độ Disarmed trước khi chạm tay nắm cửa!
+            <div class="ja">🇯🇵 スライド暴発（インアドバーテント・スライド・デプロイメント）は作業員の死亡・重傷および大幅欠航を招く重大事故です。必ずディスアーム確認後に開扉します。</div>
+          </div>
+          <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.</div>
+        </div>
+      </article>
+    <section class="script-box">
+      <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
+      <div>"14 câu phần Hành khách đã xong gọn! Tập sau (Tập 04) chúng ta bước sang phần nặng ký nhất đề thi: Hàng hóa, ULD &amp; Hàng nguy hiểm DGR!"</div>
+    </section>
+  </main>
+  <script>
+    function toggleLive() {
+      const on = document.body.classList.toggle('live-mode');
+      document.getElementById('btn-live').classList.toggle('active', on);
+      if (!on) document.querySelectorAll('.q-card.revealed').forEach(c => c.classList.remove('revealed'));
+    }
+  </script>
+</body>
+</html>

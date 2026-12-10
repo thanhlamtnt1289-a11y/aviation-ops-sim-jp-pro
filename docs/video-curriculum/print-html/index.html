@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giáo trình Quay Video Giải Đề Tokutei Hàng Không (15 Tập · 178 Câu)</title>
+  <style>
+:root {
+  --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
+  --accent: #0369a1; --ok-bg: #ecfdf5; --ok-bd: #10b981; --ok-ink: #065f46;
+  --cue-bg: #fffbeb; --cue-bd: #f59e0b; --kw-bg: #e0f2fe; --border: #cbd5e1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
+body.font-lg { font-size: 19px; }
+.toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar .spacer { flex: 1; }
+.wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
+.ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+.ep-head .badge { display: inline-block; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.ep-head h1 { margin: 4px 0 6px; font-size: 1.45em; }
+.ep-head .ja { opacity: 0.88; font-size: 0.92em; }
+.script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
+.script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
+.q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
+.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
+.q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-ja { font-weight: 700; font-size: 1.08em; margin-bottom: 4px; }
+.q-vi { color: var(--muted); margin-bottom: 12px; }
+.opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
+.opt { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.opt .lt { font-weight: 800; color: var(--accent); margin-right: 6px; }
+.opt .vi { display: block; color: var(--muted); font-size: 0.92em; margin-left: 22px; }
+.opt.correct { background: var(--ok-bg); border-color: var(--ok-bd); }
+.opt.correct .lt { color: var(--ok-ink); }
+.ans-block { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.kws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.kw { background: var(--kw-bg); color: #075985; font-weight: 700; font-size: 0.85em; padding: 2px 8px; border-radius: 6px; }
+.exp { background: var(--ok-bg); border-left: 4px solid var(--ok-bd); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.exp .ja { font-size: 0.9em; color: #065f46; margin-top: 4px; }
+.cue { background: var(--cue-bg); border-left: 4px solid var(--cue-bd); border-radius: 8px; padding: 8px 12px; font-size: 0.9em; color: #78350f; }
+.reveal-btn { display: none; margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); font-weight: 700; cursor: pointer; }
+/* Live-recording hide-answer mode */
+body.live-mode .q-card:not(.revealed) .ans-block { display: none; }
+body.live-mode .q-card:not(.revealed) .opt.correct { background: #f8fafc; border-color: #e2e8f0; }
+body.live-mode .q-card:not(.revealed) .opt.correct .lt { color: var(--accent); }
+body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
+.grid-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.ep-tile { display: block; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; transition: border-color 0.15s, transform 0.15s; }
+.ep-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+.ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+@media print {
+  .toolbar, .reveal-btn { display: none !important; }
+  body { background: #fff; font-size: 11.5pt; }
+  body.live-mode .ans-block { display: block !important; }
+  .wrap { max-width: 100%; margin: 0; padding: 0; }
+  .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
+  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <strong>🎬 Giáo trình Quay Video Giải Đề Tokutei Hàng Không</strong>
+    <span class="spacer"></span>
+    <span style="font-size:13px;opacity:0.85;">15 Tập · 178 Câu (TG1: 118 · TG2: 60)</span>
+  </div>
+  <main class="wrap">
+    <header class="ep-head">
+      <div class="badge">GROUND HANDLING · TOKUTEI GINOU 1 &amp; 2</div>
+      <h1>Bộ Giáo Trình &amp; Kịch Bản Vừa Quay Vừa Giải Đề (15 Tập)</h1>
+      <div class="ja">Chọn từng tập bên dưới để mở chế độ Quay màn hình (ẩn/hiện đáp án live) hoặc bấm In / Lưu PDF A4.</div>
+    </header>
+    <h2>Phần I — Tokutei Ginou 1 (9 Tập · 118 Câu)</h2>
+    <div class="grid-index">
+        <a class="ep-tile" href="T01-TG1-turnaround-p1.html">
+          <div class="meta">T01 · Tokutei 1 · 15 câu · ~19 phút</div>
+          <div class="t">Turnaround &amp; GSE — Phần 1: Tiếp cận tàu bay, chèn bánh &amp; an toàn bãi đỗ</div>
+          <div class="sub">ターンアラウンド・GSE①：機体接近・輪止め・スポット安全</div>
+        </a>
+        <a class="ep-tile" href="T02-TG1-turnaround-p2.html">
+          <div class="meta">T02 · Tokutei 1 · 15 câu · ~19 phút</div>
+          <div class="t">Turnaround &amp; GSE — Phần 2: Marshaller, PBB, kéo đẩy &amp; vận hành GSE</div>
+          <div class="sub">ターンアラウンド・GSE②：マーシャリング・PBB・プッシュバック</div>
+        </a>
+        <a class="ep-tile" href="T03-TG1-pax.html">
+          <div class="meta">T03 · Tokutei 1 · 14 câu · ~18 phút</div>
+          <div class="t">Dịch vụ Hành khách (Passenger Service) — Trọn bộ 14 câu</div>
+          <div class="sub">旅客サービス（チェックイン・搭乗・特別配慮）全14問</div>
+        </a>
+        <a class="ep-tile" href="T04-TG1-cargo-p1.html">
+          <div class="meta">T04 · Tokutei 1 · 12 câu · ~15 phút</div>
+          <div class="t">Hàng hóa, ULD &amp; DGR — Phần 1: Phân loại ULD, xếp tải &amp; chằng buộc</div>
+          <div class="sub">貨物・ULD・危険物①：ULD規格・積付・ネット固定</div>
+        </a>
+        <a class="ep-tile" href="T05-TG1-cargo-p2.html">
+          <div class="meta">T05 · Tokutei 1 · 12 câu · ~15 phút</div>
+          <div class="t">Hàng hóa, ULD &amp; DGR — Phần 2: Hàng nguy hiểm (DGR), nhãn dán &amp; cách ly</div>
+          <div class="sub">貨物・ULD・危険物②：危険物分類・ラベル・隔離ルール</div>
+        </a>
+        <a class="ep-tile" href="T06-TG1-cargo-p3.html">
+          <div class="meta">T06 · Tokutei 1 · 12 câu · ~15 phút</div>
+          <div class="t">Hàng hóa, ULD &amp; DGR — Phần 3: Hàng đặc biệt, động vật sống &amp; thực chiến</div>
+          <div class="sub">貨物・ULD・危険物③：特殊貨物・生動物・現場対応</div>
+        </a>
+        <a class="ep-tile" href="T07-TG1-wb.html">
+          <div class="meta">T07 · Tokutei 1 · 14 câu · ~18 phút</div>
+          <div class="t">Trọng lượng &amp; Trọng tâm (Weight &amp; Balance) — Trọn bộ 14 câu</div>
+          <div class="sub">重量重心計算（W&amp;B：MAC・トリム・制限重量）全14問</div>
+        </a>
+        <a class="ep-tile" href="T08-TG1-safety-p1.html">
+          <div class="meta">T08 · Tokutei 1 · 12 câu · ~15 phút</div>
+          <div class="t">Pháp luật &amp; An toàn sân đỗ (SMS/FOD) — Phần 1: Luật lái xe &amp; quy tắc đường sân đỗ</div>
+          <div class="sub">法令・安全①：制限区域内車両運転・優先ルール・速度制限</div>
+        </a>
+        <a class="ep-tile" href="T09-TG1-safety-p2.html">
+          <div class="meta">T09 · Tokutei 1 · 12 câu · ~15 phút</div>
+          <div class="t">Pháp luật &amp; An toàn sân đỗ (SMS/FOD) — Phần 2: FOD, Jet Blast &amp; SMS</div>
+          <div class="sub">法令・安全②：FOD対策・ジェットブラスト・SMS報告文化</div>
+        </a></div>
+    <h2 style="margin-top:28px;">Phần II — Tokutei Ginou 2 Nâng cao (6 Tập · 60 Câu)</h2>
+    <div class="grid-index">
+        <a class="ep-tile" href="T10-TG2-loadcontrol.html">
+          <div class="meta">T10 · Tokutei 2 · 12 câu · ~15 phút</div>
+          <div class="t">Tokutei 2 — Load Control, LMC, Trim Sheet &amp; NOTOC (12 câu)</div>
+          <div class="sub">特定技能2号①：ロードコントロール・LMC・NOTOC（12問）</div>
+        </a>
+        <a class="ep-tile" href="T11-TG2-leadership.html">
+          <div class="meta">T11 · Tokutei 2 · 10 câu · ~12 phút</div>
+          <div class="t">Tokutei 2 — Quản lý nhóm &amp; Điều phối ca trực (Leadership · 10 câu)</div>
+          <div class="sub">特定技能2号②：チーム統括・シフト管理・後輩指導（10問）</div>
+        </a>
+        <a class="ep-tile" href="T12-TG2-safety-sms.html">
+          <div class="meta">T12 · Tokutei 2 · 10 câu · ~12 phút</div>
+          <div class="t">Tokutei 2 — Hệ thống Quản lý An toàn nâng cao (SMS &amp; Just Culture · 10 câu)</div>
+          <div class="sub">特定技能2号③：SMS・ジャストカルチャー・ヒヤリハット分析（10問）</div>
+        </a>
+        <a class="ep-tile" href="T13-TG2-irregular.html">
+          <div class="meta">T13 · Tokutei 2 · 10 câu · ~12 phút</div>
+          <div class="t">Tokutei 2 — Xử lý tình huống bất thường (Irregular Ops · 10 câu)</div>
+          <div class="sub">特定技能2号④：イレギュラー運航対応（遅延・欠航・ダイバート）（10問）</div>
+        </a>
+        <a class="ep-tile" href="T14-TG2-winter-wx.html">
+          <div class="meta">T14 · Tokutei 2 · 8 câu · ~10 phút</div>
+          <div class="t">Tokutei 2 — Thời tiết xấu &amp; Vận hành mùa đông (De-icing / Sét / Gió · 8 câu)</div>
+          <div class="sub">特定技能2号⑤：悪天候・冬季運航（除防氷・雷・強風）（8問）</div>
+        </a>
+        <a class="ep-tile" href="T15-TG2-dgr-advanced.html">
+          <div class="meta">T15 · Tokutei 2 · 10 câu · ~12 phút</div>
+          <div class="t">Tokutei 2 — Hàng nguy hiểm nâng cao (DGR Advanced · 10 câu)</div>
+          <div class="sub">特定技能2号⑥：危険物上級（リチウム電池・漏洩緊急対応）（10問）</div>
+        </a></div>
+  </main>
+</body>
+</html>
