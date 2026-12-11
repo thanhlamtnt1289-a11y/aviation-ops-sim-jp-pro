@@ -59,14 +59,42 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
 .ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
 .ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+/* Clickable technical terms & popup modal */
+.term { border-bottom: 2px dotted #0284c7; background: rgba(14,165,233,0.09); border-radius: 4px; padding: 0 2px; cursor: pointer; transition: background 0.14s, color 0.14s; }
+.term[data-img="1"] { border-bottom: 2px solid #0d9488; background: rgba(20,184,166,0.11); }
+.term:hover, .term:focus { background: #bae6fd; color: #0c4a6e; outline: none; }
+.term[data-img="1"]:hover, .term[data-img="1"]:focus { background: #99f6e4; color: #134e4a; }
+.ep-head .term { background: rgba(56,189,248,0.2); border-bottom-color: #7dd3fc; color: #fff; }
+.term-hint { display: inline-flex; align-items: center; gap: 6px; font-size: 0.86em; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 6px 12px; border-radius: 9px; margin-bottom: 14px; }
+.q-visual { margin: 10px 0 12px; padding: 10px; background: #0f172a; border-radius: 10px; text-align: center; }
+.q-visual svg { max-width: 100%; height: auto; }
+.term-modal-bg { position: fixed; inset: 0; z-index: 999; background: rgba(15,23,42,0.58); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; padding: 16px; }
+.term-modal-bg.open { display: flex; }
+.term-modal { width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; background: #fff; color: #0f172a; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); border: 1.5px solid #cbd5e1; animation: tmPop 0.15s ease-out; }
+@keyframes tmPop { from { opacity: 0; transform: scale(0.95) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.tm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 18px 12px; background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px 14px 0 0; }
+.tm-cat { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; background: #38bdf8; color: #082f49; padding: 2px 8px; border-radius: 99px; margin-bottom: 6px; }
+.tm-ja { font-size: 1.25em; font-weight: 800; line-height: 2.0; }
+.tm-ja rt { color: #7dd3fc; }
+.tm-sub { font-size: 0.88em; opacity: 0.88; margin-top: 2px; }
+.tm-close { appearance: none; border: none; background: rgba(255,255,255,0.16); color: #fff; width: 32px; height: 32px; border-radius: 8px; font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+.tm-close:hover { background: rgba(255,255,255,0.28); }
+.tm-body { padding: 16px 18px 18px; }
+.tm-vi { font-size: 1.02em; line-height: 1.6; color: #0f172a; background: #f0f9ff; border-left: 4px solid #0284c7; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+.tm-vis { background: #0b1324; border-radius: 10px; padding: 10px; margin-bottom: 12px; text-align: center; }
+.tm-vis svg { max-width: 100%; height: auto; }
+.tm-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tm-speak { appearance: none; border: 1.5px solid #0284c7; background: #e0f2fe; color: #0369a1; border-radius: 8px; padding: 7px 12px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+.tm-speak:hover { background: #bae6fd; }
 @media print {
-  .toolbar, .reveal-btn { display: none !important; }
+  .toolbar, .reveal-btn, .term-hint, .term-modal-bg { display: none !important; }
+  .term, .term[data-img="1"] { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
   body { background: #fff; font-size: 11.5pt; }
   body.live-mode .ans-block { display: block !important; }
   .wrap { max-width: 100%; margin: 0; padding: 0; }
   .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
-  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .opt.correct, .exp, .cue, .kw, .q-visual { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
 </head>
@@ -85,11 +113,12 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
     <header class="ep-head">
       <div class="badge">Tokutei 1 · T04 · 12 câu · ~15 phút</div>
       <h1>Hàng hóa, ULD &amp; DGR — Phần 1: Phân loại ULD, xếp tải &amp; chằng buộc</h1>
-      <div class="ja"><ruby>貨物<rt>かもつ</rt></ruby>・ULD・<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>①：ULD<ruby>規格<rt>きかく</rt></ruby>・<ruby>積付<rt>つみつけ</rt></ruby>・ネット<ruby>固定<rt>こてい</rt></ruby></div>
+      <div class="ja"><ruby>貨物<rt>かもつ</rt></ruby>・<span class="term" role="button" tabindex="0" data-term="D044" data-img="1">ULD</span>・<span class="term" role="button" tabindex="0" data-term="D047" data-img="1"><ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby></span>①：<span class="term" role="button" tabindex="0" data-term="D044" data-img="1">ULD</span><ruby>規格<rt>きかく</rt></ruby>・<ruby>積付<rt>つみつけ</rt></ruby>・ネット<ruby>固定<rt>こてい</rt></ruby></div>
     </header>
+    <div class="term-hint">💡 <strong>Mẹo giảng bài:</strong> Bấm trực tiếp vào các từ chuyên ngành có gạch chân <span style="border-bottom:2px solid #0d9488;font-weight:700;">xanh ngọc</span> (có hình minh họa) hoặc <span style="border-bottom:2px dotted #0284c7;font-weight:700;">xanh dương</span> để bật box giải thích + phát âm tiếng Nhật ngay trên màn hình!</div>
     <section class="script-box">
       <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
-      <div>"Bước sang Tập 04 — phần Hàng hóa &amp; ULD (36 câu, chia 3 tập cho dễ học). Trong tập 1 này, mình giải 12 câu đầu về các mã thùng AKE/PMC, kiểm tra thùng hư hỏng, lưới chằng buộc và nguyên tắc xếp hàng an toàn!"</div>
+      <div>"Bước sang Tập 04 — phần Hàng hóa &amp; <span class="term" role="button" tabindex="0" data-term="D044" data-img="1">ULD</span> (36 câu, chia 3 tập cho dễ học). Trong tập 1 này, mình giải 12 câu đầu về các mã thùng <span class="term" role="button" tabindex="0" data-term="E03" data-img="1">AKE</span>/<span class="term" role="button" tabindex="0" data-term="E04" data-img="1">PMC</span>, kiểm tra thùng hư hỏng, lưới chằng buộc và nguyên tắc xếp hàng an toàn!"</div>
     </section>
     
       <article class="q-card">
@@ -97,15 +126,16 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 1 / 12</span>
           <span class="q-id">Q13 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 <ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>（IATA<ruby>基準<rt>きじゅん</rt></ruby>）の<ruby>容積<rt>ようせき</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>（Volume Weight, kg）を<ruby>求<rt>もと</rt></ruby>める<ruby>標準<rt>ひょうじゅん</rt></ruby><ruby>計算<rt>けいさん</rt></ruby><ruby>式<rt>しき</rt></ruby>はどれか？</div>
+        <div class="q-ja">🇯🇵 <ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>（IATA<ruby>基準<rt>きじゅん</rt></ruby>）の<span class="term" role="button" tabindex="0" data-term="D045"><ruby>容積<rt>ようせき</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby></span>（Volume Weight, kg）を<ruby>求<rt>もと</rt></ruby>める<ruby>標準<rt>ひょうじゅん</rt></ruby><ruby>計算<rt>けいさん</rt></ruby><ruby>式<rt>しき</rt></ruby>はどれか？</div>
         <div class="q-vi">🇻🇳 Công thức chuẩn IATA để tính Trọng lượng quy đổi theo thể tích (Volume Weight, kg) cho hàng hóa hàng không là gì?</div>
+        
         <ul class="opts"><li class="opt"><span class="lt">A.</span><ruby>縦<rt>たて</rt></ruby>×<ruby>横<rt>よこ</rt></ruby>×<ruby>高<rt>たか</rt></ruby>さ(cm) ÷ 1,000<span class="vi">Dài × Rộng × Cao (cm) ÷ 1,000</span></li><li class="opt correct"><span class="lt">B.</span><ruby>縦<rt>たて</rt></ruby>×<ruby>横<rt>よこ</rt></ruby>×<ruby>高<rt>たか</rt></ruby>さ(cm) ÷ 6,000<span class="vi">Dài × Rộng × Cao (cm) ÷ 6,000</span></li><li class="opt"><span class="lt">C.</span><ruby>縦<rt>たて</rt></ruby>×<ruby>横<rt>よこ</rt></ruby>×<ruby>高<rt>たか</rt></ruby>さ(cm) × 6,000<span class="vi">Dài × Rộng × Cao (cm) × 6,000</span></li><li class="opt"><span class="lt">D.</span>(<ruby>縦<rt>たて</rt></ruby>＋<ruby>横<rt>よこ</rt></ruby>＋<ruby>高<rt>たか</rt></ruby>さ)(cm) ÷ 60<span class="vi">(Dài + Rộng + Cao)(cm) ÷ 60</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 IATA</span><span class="kw">🔑 IATA<ruby>基準<rt>きじゅん</rt></ruby></span><span class="kw">🔑 Volume Weight, kg</span><span class="kw">🔑 Gross Weight</span><span class="kw">🔑 Chargeable Weight</span></div>
           <div class="exp">
             <strong>✅ Đáp án B:</strong> Chuẩn IATA chia thể tích (cm³) cho 6,000 rồi lấy giá trị lớn hơn giữa Gross Weight và Volume Weight làm Chargeable Weight.
-            <div class="ja">🇯🇵 IATA<ruby>標準<rt>ひょうじゅん</rt></ruby>では 1kg = 6,000 cm³ と<ruby>換算<rt>かんさん</rt></ruby>し、<ruby>実<rt>じつ</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>（Gross Weight）と<ruby>容積<rt>ようせき</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>の<ruby>大<rt>おお</rt></ruby>きい<ruby>方<rt>ほう</rt></ruby>を<ruby>請求<rt>せいきゅう</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>（Chargeable Weight）とします。</div>
+            <div class="ja">🇯🇵 IATA<ruby>標準<rt>ひょうじゅん</rt></ruby>では 1kg = 6,000 cm³ と<ruby>換算<rt>かんさん</rt></ruby>し、<ruby>実<rt>じつ</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>（Gross Weight）と<span class="term" role="button" tabindex="0" data-term="D045"><ruby>容積<rt>ようせき</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby></span>の<ruby>大<rt>おお</rt></ruby>きい<ruby>方<rt>ほう</rt></ruby>を<span class="term" role="button" tabindex="0" data-term="D046"><ruby>請求<rt>せいきゅう</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby></span>（Chargeable Weight）とします。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
         </div>
@@ -115,15 +145,16 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 2 / 12</span>
           <span class="q-id">Q14 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 AWB（<ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>運送<rt>うんそう</rt></ruby><ruby>状<rt>じょう</rt></ruby>）のシリアル<ruby>番号<rt>ばんごう</rt></ruby>8<ruby>桁<rt>けた</rt></ruby>において、<ruby>末尾<rt>まつび</rt></ruby>1<ruby>桁<rt>けた</rt></ruby>のチェックデジット<ruby>検証<rt>けんしょう</rt></ruby><ruby>方式<rt>ほうしき</rt></ruby>は？</div>
-        <div class="q-vi">🇻🇳 Chữ số thứ 8 (check digit) trong dãy số Serial 8 chữ số của Air Waybill (AWB) được kiểm tra theo quy tắc nào?</div>
+        <div class="q-ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D043">AWB</span>（<span class="term" role="button" tabindex="0" data-term="D043"><ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>運送<rt>うんそう</rt></ruby><ruby>状<rt>じょう</rt></ruby></span>）のシリアル<ruby>番号<rt>ばんごう</rt></ruby>8<ruby>桁<rt>けた</rt></ruby>において、<ruby>末尾<rt>まつび</rt></ruby>1<ruby>桁<rt>けた</rt></ruby>のチェックデジット<ruby>検証<rt>けんしょう</rt></ruby><ruby>方式<rt>ほうしき</rt></ruby>は？</div>
+        <div class="q-vi">🇻🇳 Chữ số thứ 8 (check digit) trong dãy số Serial 8 chữ số của Air Waybill (<span class="term" role="button" tabindex="0" data-term="D043">AWB</span>) được kiểm tra theo quy tắc nào?</div>
+        
         <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>前<rt>まえ</rt></ruby>7<ruby>桁<rt>けた</rt></ruby>を7で<ruby>割<rt>わ</rt></ruby>った<ruby>余<rt>あま</rt></ruby>り（Mod-7）<span class="vi">Số dư của 7 chữ số đầu chia cho 7 (Mod-7)</span></li><li class="opt"><span class="lt">B.</span><ruby>前<rt>まえ</rt></ruby>7<ruby>桁<rt>けた</rt></ruby>を<ruby>合計<rt>ごうけい</rt></ruby>した<ruby>数値<rt>すうち</rt></ruby>の<ruby>末尾<rt>まつび</rt></ruby>1<ruby>桁<rt>けた</rt></ruby><span class="vi">Chữ số hàng đơn vị của tổng 7 chữ số đầu</span></li><li class="opt"><span class="lt">C.</span><ruby>前<rt>まえ</rt></ruby>7<ruby>桁<rt>けた</rt></ruby>を10で<ruby>割<rt>わ</rt></ruby>った<ruby>余<rt>あま</rt></ruby>り（Mod-10）<span class="vi">Số dư của 7 chữ số đầu chia 10 (Mod-10)</span></li><li class="opt"><span class="lt">D.</span><ruby>航空<rt>こうくう</rt></ruby><ruby>会社<rt>かいしゃ</rt></ruby>ごとに<ruby>任意<rt>にんい</rt></ruby>で<ruby>振<rt>ふ</rt></ruby>る<ruby>乱数<rt>らんすう</rt></ruby>1<ruby>桁<rt>けた</rt></ruby><span class="vi">Số ngẫu nhiên do từng hãng tự chọn gán vào</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 AWB</span><span class="kw">🔑 <ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>運送<rt>うんそう</rt></ruby><ruby>状<rt>じょう</rt></ruby></span><span class="kw">🔑 Mod-7</span><span class="kw">🔑 IATA</span></div>
+          <div class="kws"><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D043">AWB</span></span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D043"><ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>運送<rt>うんそう</rt></ruby><ruby>状<rt>じょう</rt></ruby></span></span><span class="kw">🔑 Mod-7</span><span class="kw">🔑 IATA</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Số AWB gồm 3 số Prefix + 8 số Serial, trong đó chữ số thứ 8 bằng (7 chữ số đầu) mod 7.
-            <div class="ja">🇯🇵 IATA AWB<ruby>番号<rt>ばんごう</rt></ruby>は「3<ruby>桁<rt>けた</rt></ruby>プレフィックス − 8<ruby>桁<rt>けた</rt></ruby>シリアル」で<ruby>構成<rt>こうせい</rt></ruby>され、8<ruby>桁<rt>けた</rt></ruby><ruby>目<rt>め</rt></ruby>は<ruby>前<rt>まえ</rt></ruby>7<ruby>桁<rt>けた</rt></ruby>を7で<ruby>割<rt>わ</rt></ruby>った<ruby>余<rt>あま</rt></ruby>り（Mod-7）と<ruby>一致<rt>いっち</rt></ruby>します。</div>
+            <strong>✅ Đáp án A:</strong> Số <span class="term" role="button" tabindex="0" data-term="D043">AWB</span> gồm 3 số Prefix + 8 số Serial, trong đó chữ số thứ 8 bằng (7 chữ số đầu) mod 7.
+            <div class="ja">🇯🇵 IATA <span class="term" role="button" tabindex="0" data-term="D043">AWB</span><ruby>番号<rt>ばんごう</rt></ruby>は「3<ruby>桁<rt>けた</rt></ruby>プレフィックス − 8<ruby>桁<rt>けた</rt></ruby>シリアル」で<ruby>構成<rt>こうせい</rt></ruby>され、8<ruby>桁<rt>けた</rt></ruby><ruby>目<rt>め</rt></ruby>は<ruby>前<rt>まえ</rt></ruby>7<ruby>桁<rt>けた</rt></ruby>を7で<ruby>割<rt>わ</rt></ruby>った<ruby>余<rt>あま</rt></ruby>り（Mod-7）と<ruby>一致<rt>いっち</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -133,15 +164,16 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 3 / 12</span>
           <span class="q-id">Q15 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 ワイドボディ<ruby>機<rt>き</rt></ruby>（B787・B777<ruby>等<rt>とう</rt></ruby>）の<ruby>下部<rt>かぶ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>で<ruby>最<rt>もっと</rt></ruby>も<ruby>広<rt>ひろ</rt></ruby>く<ruby>使<rt>つか</rt></ruby>われるハーフサイズコンテナのULDコードは？</div>
-        <div class="q-vi">🇻🇳 Mã ULD của loại container nửa khoang phổ biến nhất ở hầm dưới máy bay thân rộng (B787/B777) là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>AKE（LD3）<span class="vi">AKE (LD3)</span></li><li class="opt"><span class="lt">B.</span>PMC（パレット）<span class="vi">PMC (Pallet)</span></li><li class="opt"><span class="lt">C.</span>GPU<span class="vi">GPU</span></li><li class="opt"><span class="lt">D.</span>PBB<span class="vi">PBB</span></li></ul>
+        <div class="q-ja">🇯🇵 ワイドボディ<ruby>機<rt>き</rt></ruby>（B787・B777<ruby>等<rt>とう</rt></ruby>）の<ruby>下部<rt>かぶ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>で<ruby>最<rt>もっと</rt></ruby>も<ruby>広<rt>ひろ</rt></ruby>く<ruby>使<rt>つか</rt></ruby>われるハーフサイズコンテナの<span class="term" role="button" tabindex="0" data-term="D044" data-img="1">ULD</span>コードは？</div>
+        <div class="q-vi">🇻🇳 Mã <span class="term" role="button" tabindex="0" data-term="D044" data-img="1">ULD</span> của loại container nửa khoang phổ biến nhất ở hầm dưới máy bay thân rộng (B787/B777) là gì?</div>
+        
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="E03" data-img="1">AKE</span>（<span class="term" role="button" tabindex="0" data-term="E03" data-img="1">LD3</span>）<span class="vi"><span class="term" role="button" tabindex="0" data-term="E03" data-img="1">AKE</span> (<span class="term" role="button" tabindex="0" data-term="E03" data-img="1">LD3</span>)</span></li><li class="opt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="E04" data-img="1">PMC</span>（パレット）<span class="vi"><span class="term" role="button" tabindex="0" data-term="E04" data-img="1">PMC</span> (Pallet)</span></li><li class="opt"><span class="lt">C.</span><span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span><span class="vi"><span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span></span></li><li class="opt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span><span class="vi"><span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span></span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 ULD</span><span class="kw">🔑 B787・B777<ruby>等<rt>とう</rt></ruby></span><span class="kw">🔑 AKE</span><span class="kw">🔑 LD</span><span class="kw">🔑 LD3</span></div>
+          <div class="kws"><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D044" data-img="1">ULD</span></span><span class="kw">🔑 B787・B777<ruby>等<rt>とう</rt></ruby></span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="E03" data-img="1">AKE</span></span><span class="kw">🔑 LD</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="E03" data-img="1">LD3</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> AKE (LD-3) là container chuẩn của máy bay thân rộng; AKH (giáo trình ghi LD-46) là container thấp cho A320/A321; PMC là pallet phẳng.
-            <div class="ja">🇯🇵 AKE（LD-3）はワイドボディ<ruby>機<rt>き</rt></ruby>の<ruby>標準<rt>ひょうじゅん</rt></ruby>コンテナです。なおA320/A321<ruby>向<rt>む</rt></ruby>けの<ruby>低床<rt>ていしょう</rt></ruby>コンテナはAKH（<ruby>教材<rt>きょうざい</rt></ruby><ruby>表記<rt>ひょうき</rt></ruby>LD-46）です。</div>
+            <strong>✅ Đáp án A:</strong> <span class="term" role="button" tabindex="0" data-term="E03" data-img="1">AKE</span> (LD-3) là container chuẩn của máy bay thân rộng; AKH (giáo trình ghi LD-46) là container thấp cho A320/A321; <span class="term" role="button" tabindex="0" data-term="E04" data-img="1">PMC</span> là pallet phẳng.
+            <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="E03" data-img="1">AKE</span>（LD-3）はワイドボディ<ruby>機<rt>き</rt></ruby>の<ruby>標準<rt>ひょうじゅん</rt></ruby>コンテナです。なおA320/A321<ruby>向<rt>む</rt></ruby>けの<ruby>低床<rt>ていしょう</rt></ruby>コンテナはAKH（<ruby>教材<rt>きょうざい</rt></ruby><ruby>表記<rt>ひょうき</rt></ruby>LD-46）です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -151,15 +183,16 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 4 / 12</span>
           <span class="q-id">Q16 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 ドライアイス（UN1845 / Class 9）の<ruby>梱包<rt>こんぽう</rt></ruby>・<ruby>輸送<rt>ゆそう</rt></ruby>において<ruby>絶対<rt>ぜったい</rt></ruby>に<ruby>守<rt>まも</rt></ruby>るべき<ruby>条件<rt>じょうけん</rt></ruby>はどれか？</div>
-        <div class="q-vi">🇻🇳 Điều kiện bắt buộc khi đóng gói và vận chuyển Đá khô (UN1845 / Class 9) bằng đường hàng không là gì?</div>
-        <ul class="opts"><li class="opt"><span class="lt">A.</span>CO2ガスが<ruby>漏<rt>も</rt></ruby>れないよう<ruby>完全<rt>かんぜん</rt></ruby><ruby>密閉<rt>みっぺい</rt></ruby>の<ruby>金属<rt>きんぞく</rt></ruby><ruby>容器<rt>ようき</rt></ruby>に<ruby>厳重<rt>げんじゅう</rt></ruby>に<ruby>入<rt>い</rt></ruby>れる<span class="vi">Đóng kín khí tuyệt đối vào thùng kim loại không cho thoát CO2</span></li><li class="opt correct"><span class="lt">B.</span><ruby>換気<rt>かんき</rt></ruby><ruby>可能<rt>かのう</rt></ruby>な<ruby>容器<rt>ようき</rt></ruby>を<ruby>使<rt>つか</rt></ruby>いClass 9<ruby>表示<rt>ひょうじ</rt></ruby>と<ruby>正味<rt>しょうみ</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>を<ruby>明記<rt>めいき</rt></ruby><span class="vi">Dùng thùng thoát khí, dán nhãn Class 9 &amp; ghi rõ khối lượng tịnh</span></li><li class="opt"><span class="lt">C.</span><ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby><ruby>非<rt>ひ</rt></ruby><ruby>該当<rt>がいとう</rt></ruby>のためUN<ruby>番号<rt>ばんごう</rt></ruby>や<ruby>重量<rt>じゅうりょう</rt></ruby><ruby>表示<rt>ひょうじ</rt></ruby>は<ruby>一切<rt>いっさい</rt></ruby><ruby>不要<rt>ふよう</rt></ruby>である<span class="vi">Không phải hàng nguy hiểm nên không cần nhãn hay ghi trọng lượng</span></li><li class="opt"><span class="lt">D.</span><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>ではなく<ruby>客室<rt>きゃくしつ</rt></ruby>の<ruby>頭上<rt>ずじょう</rt></ruby><ruby>収納<rt>しゅうのう</rt></ruby><ruby>棚<rt>たな</rt></ruby>へそのまま<ruby>安全<rt>あんぜん</rt></ruby>に<ruby>保管<rt>ほかん</rt></ruby><span class="vi">Cất trực tiếp trên hộc hành lý phía trên đầu khoang khách</span></li></ul>
+        <div class="q-ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="E08" data-img="1">ドライアイス</span>（<span class="term" role="button" tabindex="0" data-term="E08" data-img="1">UN1845</span> / <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>）の<ruby>梱包<rt>こんぽう</rt></ruby>・<ruby>輸送<rt>ゆそう</rt></ruby>において<ruby>絶対<rt>ぜったい</rt></ruby>に<ruby>守<rt>まも</rt></ruby>るべき<ruby>条件<rt>じょうけん</rt></ruby>はどれか？</div>
+        <div class="q-vi">🇻🇳 Điều kiện bắt buộc khi đóng gói và vận chuyển Đá khô (<span class="term" role="button" tabindex="0" data-term="E08" data-img="1">UN1845</span> / <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>) bằng đường hàng không là gì?</div>
+        
+        <ul class="opts"><li class="opt"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="E08" data-img="1">CO2</span>ガスが<ruby>漏<rt>も</rt></ruby>れないよう<ruby>完全<rt>かんぜん</rt></ruby><ruby>密閉<rt>みっぺい</rt></ruby>の<ruby>金属<rt>きんぞく</rt></ruby><ruby>容器<rt>ようき</rt></ruby>に<ruby>厳重<rt>げんじゅう</rt></ruby>に<ruby>入<rt>い</rt></ruby>れる<span class="vi">Đóng kín khí tuyệt đối vào thùng kim loại không cho thoát <span class="term" role="button" tabindex="0" data-term="E08" data-img="1">CO2</span></span></li><li class="opt correct"><span class="lt">B.</span><ruby>換気<rt>かんき</rt></ruby><ruby>可能<rt>かのう</rt></ruby>な<ruby>容器<rt>ようき</rt></ruby>を<ruby>使<rt>つか</rt></ruby>い<span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span><ruby>表示<rt>ひょうじ</rt></ruby>と<ruby>正味<rt>しょうみ</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>を<ruby>明記<rt>めいき</rt></ruby><span class="vi">Dùng thùng thoát khí, dán nhãn <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span> &amp; ghi rõ khối lượng tịnh</span></li><li class="opt"><span class="lt">C.</span><span class="term" role="button" tabindex="0" data-term="D047" data-img="1"><ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby></span><ruby>非<rt>ひ</rt></ruby><ruby>該当<rt>がいとう</rt></ruby>のためUN<ruby>番号<rt>ばんごう</rt></ruby>や<ruby>重量<rt>じゅうりょう</rt></ruby><ruby>表示<rt>ひょうじ</rt></ruby>は<ruby>一切<rt>いっさい</rt></ruby><ruby>不要<rt>ふよう</rt></ruby>である<span class="vi">Không phải hàng nguy hiểm nên không cần nhãn hay ghi trọng lượng</span></li><li class="opt"><span class="lt">D.</span><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>ではなく<ruby>客室<rt>きゃくしつ</rt></ruby>の<ruby>頭上<rt>ずじょう</rt></ruby><ruby>収納<rt>しゅうのう</rt></ruby><ruby>棚<rt>たな</rt></ruby>へそのまま<ruby>安全<rt>あんぜん</rt></ruby>に<ruby>保管<rt>ほかん</rt></ruby><span class="vi">Cất trực tiếp trên hộc hành lý phía trên đầu khoang khách</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 UN</span><span class="kw">🔑 UN1845 / Class 9</span><span class="kw">🔑 NOTOC</span></div>
+          <div class="kws"><span class="kw">🔑 UN</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="E08" data-img="1">UN1845</span> / <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span></span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D049" data-img="1">NOTOC</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Đóng kín đá khô sẽ gây nổ thùng do khí CO2 thăng hoa. Bắt buộc bao bì thoát khí, dán nhãn đúng chuẩn và báo NOTOC.
-            <div class="ja">🇯🇵 <ruby>密閉<rt>みっぺい</rt></ruby><ruby>容器<rt>ようき</rt></ruby>にドライアイスを<ruby>入<rt>い</rt></ruby>れると<ruby>気化<rt>きか</rt></ruby><ruby>膨張<rt>ぼうちょう</rt></ruby>で<ruby>破裂<rt>はれつ</rt></ruby>します。<ruby>通気<rt>つうき</rt></ruby><ruby>構造<rt>こうぞう</rt></ruby>＋Class 9/UN1845/<ruby>正味<rt>しょうみ</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby><ruby>表示<rt>ひょうじ</rt></ruby>＋NOTOC<ruby>確認<rt>かくにん</rt></ruby>が<ruby>必要<rt>ひつよう</rt></ruby>です。</div>
+            <strong>✅ Đáp án B:</strong> Đóng kín đá khô sẽ gây nổ thùng do khí <span class="term" role="button" tabindex="0" data-term="E08" data-img="1">CO2</span> thăng hoa. Bắt buộc bao bì thoát khí, dán nhãn đúng chuẩn và báo <span class="term" role="button" tabindex="0" data-term="D049" data-img="1">NOTOC</span>.
+            <div class="ja">🇯🇵 <ruby>密閉<rt>みっぺい</rt></ruby><ruby>容器<rt>ようき</rt></ruby>に<span class="term" role="button" tabindex="0" data-term="E08" data-img="1">ドライアイス</span>を<ruby>入<rt>い</rt></ruby>れると<ruby>気化<rt>きか</rt></ruby><ruby>膨張<rt>ぼうちょう</rt></ruby>で<ruby>破裂<rt>はれつ</rt></ruby>します。<ruby>通気<rt>つうき</rt></ruby><ruby>構造<rt>こうぞう</rt></ruby>＋<span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>/<span class="term" role="button" tabindex="0" data-term="E08" data-img="1">UN1845</span>/<ruby>正味<rt>しょうみ</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby><ruby>表示<rt>ひょうじ</rt></ruby>＋<span class="term" role="button" tabindex="0" data-term="D049" data-img="1">NOTOC</span><ruby>確認<rt>かくにん</rt></ruby>が<ruby>必要<rt>ひつよう</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -169,15 +202,16 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 5 / 12</span>
           <span class="q-id">Q17 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 オレンジ<ruby>色<rt>いろ</rt></ruby>の「CAO（Cargo Aircraft Only）」ラベルが<ruby>貼<rt>は</rt></ruby>られた<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>の<ruby>正<rt>ただ</rt></ruby>しい<ruby>扱<rt>あつか</rt></ruby>いは？</div>
-        <div class="q-vi">🇻🇳 Hàng nguy hiểm có dán nhãn cam &quot;CAO (Cargo Aircraft Only)&quot; phải được xử lý như thế nào?</div>
+        <div class="q-ja">🇯🇵 オレンジ<ruby>色<rt>いろ</rt></ruby>の「<span class="term" role="button" tabindex="0" data-term="D050" data-img="1">CAO</span>（Cargo Aircraft Only）」ラベルが<ruby>貼<rt>は</rt></ruby>られた<span class="term" role="button" tabindex="0" data-term="D047" data-img="1"><ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby></span><ruby>貨物<rt>かもつ</rt></ruby>の<ruby>正<rt>ただ</rt></ruby>しい<ruby>扱<rt>あつか</rt></ruby>いは？</div>
+        <div class="q-vi">🇻🇳 Hàng nguy hiểm có dán nhãn cam &quot;<span class="term" role="button" tabindex="0" data-term="D050" data-img="1">CAO</span> (Cargo Aircraft Only)&quot; phải được xử lý như thế nào?</div>
+        
         <ul class="opts"><li class="opt"><span class="lt">A.</span><ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>の<ruby>後部<rt>こうぶ</rt></ruby>バルク<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>であれば<ruby>搭載<rt>とうさい</rt></ruby>が<ruby>許可<rt>きょか</rt></ruby>される<span class="vi">Được phép xếp vào hầm rời phía sau của máy bay chở khách</span></li><li class="opt correct"><span class="lt">B.</span><ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>への<ruby>搭載<rt>とうさい</rt></ruby><ruby>厳禁<rt>げんきん</rt></ruby>であり<ruby>貨物<rt>かもつ</rt></ruby><ruby>専用<rt>せんよう</rt></ruby><ruby>機<rt>き</rt></ruby>のみで<ruby>輸送<rt>ゆそう</rt></ruby>する<span class="vi">Cấm tuyệt đối lên tàu khách, chỉ chở trên tàu hàng chuyên dụng</span></li><li class="opt"><span class="lt">C.</span>オレンジ<ruby>色<rt>いろ</rt></ruby>のラベルを<ruby>剥<rt>は</rt></ruby>がせば<ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>へ<ruby>積み込<rt>つみこ</rt></ruby>める<span class="vi">Chỉ cần bóc nhãn màu cam là có thể xếp lên chuyến chở khách</span></li><li class="opt"><span class="lt">D.</span><ruby>内容<rt>ないよう</rt></ruby><ruby>量<rt>りょう</rt></ruby>が5kg<ruby>未満<rt>みまん</rt></ruby>の<ruby>小口<rt>こぐち</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>なら<ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>で<ruby>輸送<rt>ゆそう</rt></ruby>できる<span class="vi">Nếu kiện hàng nhẹ dưới 5 kg thì vẫn chở được trên tàu khách</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 CAO</span></div>
+          <div class="kws"><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D050" data-img="1">CAO</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Nhãn CAO quy định nghiêm ngặt chỉ bay tàu hàng chuyên dụng (Freighter), tuyệt đối cấm lên chuyến bay chở khách.
-            <div class="ja">🇯🇵 CAOラベル<ruby>貨物<rt>かもつ</rt></ruby>は<ruby>旅客<rt>りょかく</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>搭載<rt>とうさい</rt></ruby><ruby>禁止<rt>きんし</rt></ruby>です。いかなる<ruby>理由<rt>りゆう</rt></ruby>でも<ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>へ<ruby>積み込<rt>つみこ</rt></ruby>んではなりません。</div>
+            <strong>✅ Đáp án B:</strong> Nhãn <span class="term" role="button" tabindex="0" data-term="D050" data-img="1">CAO</span> quy định nghiêm ngặt chỉ bay tàu hàng chuyên dụng (Freighter), tuyệt đối cấm lên chuyến bay chở khách.
+            <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D050" data-img="1">CAO</span>ラベル<ruby>貨物<rt>かもつ</rt></ruby>は<ruby>旅客<rt>りょかく</rt></ruby><ruby>機<rt>き</rt></ruby><ruby>搭載<rt>とうさい</rt></ruby><ruby>禁止<rt>きんし</rt></ruby>です。いかなる<ruby>理由<rt>りゆう</rt></ruby>でも<ruby>旅客<rt>りょかく</rt></ruby><ruby>便<rt>びん</rt></ruby>へ<ruby>積み込<rt>つみこ</rt></ruby>んではなりません。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -187,15 +221,16 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 6 / 12</span>
           <span class="q-id">Q18 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 <ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>や<ruby>生動物<rt>せいどうぶつ</rt></ruby>などの<ruby>特殊<rt>とくしゅ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>を<ruby>搭載<rt>とうさい</rt></ruby>した<ruby>際<rt>さい</rt></ruby>、<ruby>機長<rt>きちょう</rt></ruby>（PIC）へ<ruby>搭載<rt>とうさい</rt></ruby><ruby>位置<rt>いち</rt></ruby>・<ruby>種類<rt>しゅるい</rt></ruby>を<ruby>通知<rt>つうち</rt></ruby>する<ruby>公式<rt>こうしき</rt></ruby><ruby>書類<rt>しょるい</rt></ruby>は？</div>
+        <div class="q-ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D047" data-img="1"><ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby></span>や<ruby>生動物<rt>せいどうぶつ</rt></ruby>などの<ruby>特殊<rt>とくしゅ</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby>を<ruby>搭載<rt>とうさい</rt></ruby>した<ruby>際<rt>さい</rt></ruby>、<ruby>機長<rt>きちょう</rt></ruby>（PIC）へ<ruby>搭載<rt>とうさい</rt></ruby><ruby>位置<rt>いち</rt></ruby>・<ruby>種類<rt>しゅるい</rt></ruby>を<ruby>通知<rt>つうち</rt></ruby>する<ruby>公式<rt>こうしき</rt></ruby><ruby>書類<rt>しょるい</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Tài liệu chính thức thông báo cho Cơ trưởng về loại hàng nguy hiểm/đặc biệt và vị trí xếp trên tàu bay gọi là gì?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>NOTOC（Notification to Captain）<span class="vi">NOTOC (Notification to Captain)</span></li><li class="opt"><span class="lt">B.</span>Boarding Pass（<ruby>搭乗<rt>とうじょう</rt></ruby><ruby>券<rt>けん</rt></ruby>・ゲート<ruby>控<rt>ひかえ</rt></ruby>）<span class="vi">Boarding Pass (Thẻ lên tàu)</span></li><li class="opt"><span class="lt">C.</span>Pax Manifest（<ruby>搭乗<rt>とうじょう</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby><ruby>名簿<rt>めいぼ</rt></ruby>・<ruby>座席<rt>ざせき</rt></ruby><ruby>一覧<rt>いちらん</rt></ruby>）<span class="vi">Pax Manifest (Danh sách khách)</span></li><li class="opt"><span class="lt">D.</span>Baggage Claim Tag（<ruby>受託<rt>じゅたく</rt></ruby><ruby>手<rt>しゅ</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby><ruby>引換<rt>ひきかえ</rt></ruby><ruby>証<rt>しょう</rt></ruby><ruby>控<rt>ひかえ</rt></ruby>）<span class="vi">Baggage Claim Tag (Thẻ hành lý)</span></li></ul>
+        
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="D049" data-img="1">NOTOC</span>（Notification to Captain）<span class="vi"><span class="term" role="button" tabindex="0" data-term="D049" data-img="1">NOTOC</span> (Notification to Captain)</span></li><li class="opt"><span class="lt">B.</span>Boarding Pass（<ruby>搭乗<rt>とうじょう</rt></ruby><ruby>券<rt>けん</rt></ruby>・ゲート<ruby>控<rt>ひかえ</rt></ruby>）<span class="vi">Boarding Pass (Thẻ lên tàu)</span></li><li class="opt"><span class="lt">C.</span>Pax Manifest（<ruby>搭乗<rt>とうじょう</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby><ruby>名簿<rt>めいぼ</rt></ruby>・<ruby>座席<rt>ざせき</rt></ruby><ruby>一覧<rt>いちらん</rt></ruby>）<span class="vi">Pax Manifest (Danh sách khách)</span></li><li class="opt"><span class="lt">D.</span>Baggage Claim Tag（<ruby>受託<rt>じゅたく</rt></ruby><ruby>手<rt>しゅ</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby><ruby>引換<rt>ひきかえ</rt></ruby><ruby>証<rt>しょう</rt></ruby><ruby>控<rt>ひかえ</rt></ruby>）<span class="vi">Baggage Claim Tag (Thẻ hành lý)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 PIC</span><span class="kw">🔑 NOTOC</span><span class="kw">🔑 UN</span><span class="kw">🔑 <ruby>消火<rt>しょうか</rt></ruby>・<ruby>対応<rt>たいおう</rt></ruby></span></div>
+          <div class="kws"><span class="kw">🔑 PIC</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D049" data-img="1">NOTOC</span></span><span class="kw">🔑 UN</span><span class="kw">🔑 <ruby>消火<rt>しょうか</rt></ruby>・<ruby>対応<rt>たいおう</rt></ruby></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> NOTOC cung cấp thông tin vị trí hầm, mã UN, số lượng hàng nguy hiểm/đặc biệt để cơ trưởng xử lý nếu có tình huống khẩn cấp.
-            <div class="ja">🇯🇵 NOTOCは<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>時<rt>じ</rt></ruby>の<ruby>機長<rt>きちょう</rt></ruby><ruby>判断<rt>はんだん</rt></ruby>（<ruby>消火<rt>しょうか</rt></ruby>・<ruby>対応<rt>たいおう</rt></ruby>）に<ruby>不可欠<rt>ふかけつ</rt></ruby>であり、<ruby>搭載<rt>とうさい</rt></ruby><ruby>位置<rt>いち</rt></ruby>・UN<ruby>番号<rt>ばんごう</rt></ruby>・<ruby>数量<rt>すうりょう</rt></ruby><ruby>等<rt>とう</rt></ruby>を<ruby>正確<rt>せいかく</rt></ruby>に<ruby>伝達<rt>でんたつ</rt></ruby>します。</div>
+            <strong>✅ Đáp án A:</strong> <span class="term" role="button" tabindex="0" data-term="D049" data-img="1">NOTOC</span> cung cấp thông tin vị trí hầm, mã UN, số lượng hàng nguy hiểm/đặc biệt để cơ trưởng xử lý nếu có tình huống khẩn cấp.
+            <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D049" data-img="1">NOTOC</span>は<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>時<rt>じ</rt></ruby>の<ruby>機長<rt>きちょう</rt></ruby><ruby>判断<rt>はんだん</rt></ruby>（<ruby>消火<rt>しょうか</rt></ruby>・<ruby>対応<rt>たいおう</rt></ruby>）に<ruby>不可欠<rt>ふかけつ</rt></ruby>であり、<ruby>搭載<rt>とうさい</rt></ruby><ruby>位置<rt>いち</rt></ruby>・UN<ruby>番号<rt>ばんごう</rt></ruby>・<ruby>数量<rt>すうりょう</rt></ruby><ruby>等<rt>とう</rt></ruby>を<ruby>正確<rt>せいかく</rt></ruby>に<ruby>伝達<rt>でんたつ</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
@@ -205,8 +240,17 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 7 / 12</span>
           <span class="q-id">Q47 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】オレンジ<ruby>色<rt>いろ</rt></ruby>の<ruby>菱形<rt>ひしがた</rt></ruby>に<ruby>数字<rt>すうじ</rt></ruby>「1」が<ruby>記載<rt>きさい</rt></ruby>された<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>ラベルの<ruby>分類<rt>ぶんるい</rt></ruby>は？</div>
-        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi màu CAM có số &quot;1&quot; theo IATA DGR biểu thị nhóm hàng nguy hiểm nào?</div>
+        <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】オレンジ<ruby>色<rt>いろ</rt></ruby>の<ruby>菱形<rt>ひしがた</rt></ruby>に<ruby>数字<rt>すうじ</rt></ruby>「1」が<ruby>記載<rt>きさい</rt></ruby>された<span class="term" role="button" tabindex="0" data-term="D047" data-img="1"><ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby></span>ラベルの<ruby>分類<rt>ぶんるい</rt></ruby>は？</div>
+        <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi màu CAM có số &quot;1&quot; theo IATA <span class="term" role="button" tabindex="0" data-term="D047" data-img="1">DGR</span> biểu thị nhóm hàng nguy hiểm nào?</div>
+        <div class="q-visual">
+        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
+          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
+          <polygon points="110,12 156,58 110,104 64,58" fill="#F97316" stroke="#111" stroke-width="2.5"/>
+          
+          <text x="110" y="54" text-anchor="middle" font-size="10" font-weight="800" fill="#111">EXPLOSIVE</text>
+          <text x="110" y="66" text-anchor="middle" font-size="9" font-weight="700" fill="#111">火薬類</text>
+          <text x="110" y="89" text-anchor="middle" font-size="15" font-weight="900" fill="#111">1</text>
+        </svg></div>
         <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 1：<ruby>火薬<rt>かやく</rt></ruby><ruby>類<rt>るい</rt></ruby>（Explosives）<span class="vi">Class 1: Chất nổ (Explosives)</span></li><li class="opt"><span class="lt">B.</span>Class 3：<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>液体<rt>えきたい</rt></ruby>（Flammables）<span class="vi">Class 3: Chất lỏng dễ cháy (Flammables)</span></li><li class="opt"><span class="lt">C.</span>Class 7：<ruby>放射<rt>ほうしゃ</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（Radioactive）<span class="vi">Class 7: Chất phóng xạ (Radioactive)</span></li><li class="opt"><span class="lt">D.</span>Class 8：<ruby>腐食<rt>ふしょく</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（Corrosives）<span class="vi">Class 8: Chất ăn mòn (Corrosives)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
@@ -223,9 +267,18 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <span class="q-num">Câu 8 / 12</span>
           <span class="q-id">Q48 · cargo</span>
         </div>
-        <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>赤色<rt>せきしょく</rt></ruby><ruby>菱形<rt>りょうけい</rt></ruby>・<ruby>炎<rt>ほのお</rt></ruby>マーク・<ruby>数字<rt>すうじ</rt></ruby>「3」のラベルが<ruby>示<rt>しめ</rt></ruby>す<ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby><ruby>分類<rt>ぶんるい</rt></ruby>は？</div>
+        <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>赤色<rt>せきしょく</rt></ruby><ruby>菱形<rt>りょうけい</rt></ruby>・<ruby>炎<rt>ほのお</rt></ruby>マーク・<ruby>数字<rt>すうじ</rt></ruby>「3」のラベルが<ruby>示<rt>しめ</rt></ruby>す<span class="term" role="button" tabindex="0" data-term="D047" data-img="1"><ruby>危険<rt>きけん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby></span><ruby>分類<rt>ぶんるい</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi ĐỎ có ngọn lửa và số &quot;3&quot; biểu thị nhóm hàng nguy hiểm nào?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 3：<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>液体<rt>えきたい</rt></ruby>（アルコール・<ruby>塗料<rt>とりょう</rt></ruby><ruby>等<rt>とう</rt></ruby>）<span class="vi">Class 3: Chất lỏng dễ cháy (cồn, sơn...)</span></li><li class="opt"><span class="lt">B.</span>Class 2.2：<ruby>非<rt>ひ</rt></ruby><ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby>・<ruby>非<rt>ひ</rt></ruby><ruby>毒性<rt>どくせい</rt></ruby>の<ruby>高圧<rt>こうあつ</rt></ruby>ガス<ruby>容器<rt>ようき</rt></ruby><span class="vi">Class 2.2: Khí nén không cháy không độc</span></li><li class="opt"><span class="lt">C.</span>Class 5.1：<ruby>酸化<rt>さんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（<ruby>酸素<rt>さんそ</rt></ruby>を<ruby>供給<rt>きょうきゅう</rt></ruby>する<ruby>物質<rt>ぶっしつ</rt></ruby>）<span class="vi">Class 5.1: Chất oxy hóa (tăng cường cháy)</span></li><li class="opt"><span class="lt">D.</span>Class 9：その<ruby>他<rt>た</rt></ruby>の<ruby>有害<rt>ゆうがい</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（<ruby>雑品<rt>ざっぴん</rt></ruby>・リチウム<ruby>等<rt>とう</rt></ruby>）<span class="vi">Class 9: Hàng nguy hiểm khác (tổng hợp)</span></li></ul>
+        <div class="q-visual">
+        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
+          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
+          <polygon points="110,12 156,58 110,104 64,58" fill="#DC2626" stroke="#111" stroke-width="2.5"/>
+          
+          <text x="110" y="54" text-anchor="middle" font-size="10" font-weight="800" fill="#FFF">FLAMMABLE</text>
+          <text x="110" y="66" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF">LIQUID 🔥</text>
+          <text x="110" y="89" text-anchor="middle" font-size="15" font-weight="900" fill="#FFF">3</text>
+        </svg></div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 3：<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>液体<rt>えきたい</rt></ruby>（アルコール・<ruby>塗料<rt>とりょう</rt></ruby><ruby>等<rt>とう</rt></ruby>）<span class="vi">Class 3: Chất lỏng dễ cháy (cồn, sơn...)</span></li><li class="opt"><span class="lt">B.</span>Class 2.2：<ruby>非<rt>ひ</rt></ruby><ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby>・<ruby>非<rt>ひ</rt></ruby><ruby>毒性<rt>どくせい</rt></ruby>の<ruby>高圧<rt>こうあつ</rt></ruby>ガス<ruby>容器<rt>ようき</rt></ruby><span class="vi">Class 2.2: Khí nén không cháy không độc</span></li><li class="opt"><span class="lt">C.</span>Class 5.1：<ruby>酸化<rt>さんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（<ruby>酸素<rt>さんそ</rt></ruby>を<ruby>供給<rt>きょうきゅう</rt></ruby>する<ruby>物質<rt>ぶっしつ</rt></ruby>）<span class="vi">Class 5.1: Chất oxy hóa (tăng cường cháy)</span></li><li class="opt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>：その<ruby>他<rt>た</rt></ruby>の<ruby>有害<rt>ゆうがい</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（<ruby>雑品<rt>ざっぴん</rt></ruby>・リチウム<ruby>等<rt>とう</rt></ruby>）<span class="vi"><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>: Hàng nguy hiểm khác (tổng hợp)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 アルコール・<ruby>塗料<rt>とりょう</rt></ruby><ruby>等<rt>とう</rt></ruby></span><span class="kw">🔑 Class 3</span></div>
@@ -243,13 +296,22 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>赤白<rt>あかしろ</rt></ruby>の<ruby>縦縞<rt>たてじま</rt></ruby><ruby>模様<rt>もよう</rt></ruby>に<ruby>炎<rt>ほのお</rt></ruby>マーク・<ruby>数字<rt>すうじ</rt></ruby>「4」のラベルの<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi sọc dọc ĐỎ–TRẮNG có ngọn lửa và số &quot;4&quot; biểu thị nhóm nào?</div>
+        <div class="q-visual">
+        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
+          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
+          <polygon points="110,12 156,58 110,104 64,58" fill="#FFF" stroke="#111" stroke-width="2.5"/>
+          <line x1="88" y1="34" x2="88" y2="82" stroke="#DC2626" stroke-width="6"/><line x1="103" y1="19" x2="103" y2="97" stroke="#DC2626" stroke-width="6"/><line x1="117" y1="19" x2="117" y2="97" stroke="#DC2626" stroke-width="6"/><line x1="132" y1="34" x2="132" y2="82" stroke="#DC2626" stroke-width="6"/><rect x="76" y="42" width="68" height="28" fill="#FFF" fill-opacity="0.88"/>
+          <text x="110" y="54" text-anchor="middle" font-size="10" font-weight="800" fill="#111">FLAMMABLE</text>
+          <text x="110" y="66" text-anchor="middle" font-size="9" font-weight="700" fill="#111">SOLID 🔥</text>
+          <text x="110" y="89" text-anchor="middle" font-size="15" font-weight="900" fill="#111">4</text>
+        </svg></div>
         <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 4.1：<ruby>可燃<rt>かねん</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>固体<rt>こたい</rt></ruby>（マッチ<ruby>等<rt>とう</rt></ruby>）<span class="vi">Class 4.1: Chất rắn dễ cháy (Flammable Solids)</span></li><li class="opt"><span class="lt">B.</span>Class 6.1：<ruby>毒物<rt>どくぶつ</rt></ruby>（Toxic Substances）<span class="vi">Class 6.1: Chất độc hại (Toxic Substances)</span></li><li class="opt"><span class="lt">C.</span>Class 8：<ruby>腐食<rt>ふしょく</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（Corrosives）<span class="vi">Class 8: Chất ăn mòn kim loại (Corrosives)</span></li><li class="opt"><span class="lt">D.</span>Class 2.1：<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby>ガス（Flammable Gas）<span class="vi">Class 2.1: Chất khí dễ cháy (Flammable Gas)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 マッチ<ruby>等<rt>とう</rt></ruby></span><span class="kw">🔑 <ruby>可燃<rt>かねん</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>固体<rt>こたい</rt></ruby></span></div>
           <div class="exp">
             <strong>✅ Đáp án A:</strong> Sọc dọc đỏ-trắng + số 4 là Chất rắn dễ cháy (Class 4.1 Flammable Solids).
-            <div class="ja">🇯🇵 <ruby>赤白<rt>あかしろ</rt></ruby><ruby>縦縞<rt>たてじま</rt></ruby>はClass 4.1（<ruby>可燃<rt>かねん</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>固体<rt>こたい</rt></ruby>）を<ruby>示<rt>しめ</rt></ruby>します。<ruby>摩擦<rt>まさつ</rt></ruby>や<ruby>熱<rt>ねつ</rt></ruby>で<ruby>容易<rt>ようい</rt></ruby>に<ruby>発火<rt>はっか</rt></ruby>するため<ruby>取扱<rt>とりあつかい</rt></ruby><ruby>注意<rt>ちゅうい</rt></ruby>です。</div>
+            <div class="ja">🇯🇵 <ruby>赤白<rt>あかしろ</rt></ruby><ruby>縦縞<rt>たてじま</rt></ruby>はClass 4.1（<ruby>可燃<rt>かねん</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>固体<rt>こたい</rt></ruby>）を<ruby>示<rt>しめ</rt></ruby>します。<ruby>摩擦<rt>まさつ</rt></ruby>や<ruby>熱<rt>ねつ</rt></ruby>で<ruby>容易<rt>ようい</rt></ruby>に<ruby>発火<rt>はっか</rt></ruby>するため<span class="term" role="button" tabindex="0" data-term="D068"><ruby>取扱<rt>とりあつかい</rt></ruby><ruby>注意<rt>ちゅうい</rt></ruby></span>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c4` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
@@ -261,13 +323,22 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>黄色<rt>きいろ</rt></ruby><ruby>菱形<rt>ひしがた</rt></ruby>に「<ruby>円<rt>えん</rt></ruby>の<ruby>上<rt>うえ</rt></ruby>に<ruby>炎<rt>ほのお</rt></ruby>」マーク・<ruby>数字<rt>すうじ</rt></ruby>「5.1」のラベルの<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi VÀNG có biểu tượng &quot;ngọn lửa trên vòng tròn O&quot; và số &quot;5.1&quot; là nhóm nào?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 5.1：<ruby>酸化<rt>さんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（<ruby>燃焼<rt>ねんしょう</rt></ruby>を<ruby>激化<rt>げきか</rt></ruby>）<span class="vi">Class 5.1: Chất oxy hóa (kích thích cháy)</span></li><li class="opt"><span class="lt">B.</span>Class 7：<ruby>放射<rt>ほうしゃ</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（Radioactive）<span class="vi">Class 7: Chất phóng xạ (Radioactive)</span></li><li class="opt"><span class="lt">C.</span>Class 1：<ruby>火薬<rt>かやく</rt></ruby><ruby>類<rt>るい</rt></ruby>（Explosives）<span class="vi">Class 1: Chất nổ công nghiệp (Explosives)</span></li><li class="opt"><span class="lt">D.</span>Class 9：ドライアイス（Dry Ice）<span class="vi">Class 9: Đá khô làm lạnh (Dry Ice)</span></li></ul>
+        <div class="q-visual">
+        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
+          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
+          <polygon points="110,12 156,58 110,104 64,58" fill="#FACC15" stroke="#111" stroke-width="2.5"/>
+          <circle cx="110" cy="36" r="7" fill="none" stroke="#111" stroke-width="2"/>
+          <text x="110" y="54" text-anchor="middle" font-size="10" font-weight="800" fill="#111">OXIDIZER</text>
+          <text x="110" y="66" text-anchor="middle" font-size="9" font-weight="700" fill="#111">🔥 over O</text>
+          <text x="110" y="89" text-anchor="middle" font-size="15" font-weight="900" fill="#111">5.1</text>
+        </svg></div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 5.1：<ruby>酸化<rt>さんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（<ruby>燃焼<rt>ねんしょう</rt></ruby>を<ruby>激化<rt>げきか</rt></ruby>）<span class="vi">Class 5.1: Chất oxy hóa (kích thích cháy)</span></li><li class="opt"><span class="lt">B.</span>Class 7：<ruby>放射<rt>ほうしゃ</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（Radioactive）<span class="vi">Class 7: Chất phóng xạ (Radioactive)</span></li><li class="opt"><span class="lt">C.</span>Class 1：<ruby>火薬<rt>かやく</rt></ruby><ruby>類<rt>るい</rt></ruby>（Explosives）<span class="vi">Class 1: Chất nổ công nghiệp (Explosives)</span></li><li class="opt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>：<span class="term" role="button" tabindex="0" data-term="E08" data-img="1">ドライアイス</span>（<span class="term" role="button" tabindex="0" data-term="E08" data-img="1">Dry Ice</span>）<span class="vi"><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>: Đá khô làm lạnh (<span class="term" role="button" tabindex="0" data-term="E08" data-img="1">Dry Ice</span>)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
-          <div class="kws"><span class="kw">🔑 <ruby>燃焼<rt>ねんしょう</rt></ruby>を<ruby>激化<rt>げきか</rt></ruby></span><span class="kw">🔑 O＝Oxygen</span><span class="kw">🔑 Segregation</span></div>
+          <div class="kws"><span class="kw">🔑 <ruby>燃焼<rt>ねんしょう</rt></ruby>を<ruby>激化<rt>げきか</rt></ruby></span><span class="kw">🔑 O＝Oxygen</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D118">Segregation</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Vòng tròn chữ O (Oxygen) có ngọn lửa trên nền vàng = Class 5.1 Chất oxy hóa, cần cách ly (Segregation) với chất dễ cháy.
-            <div class="ja">🇯🇵 <ruby>黄色<rt>きいろ</rt></ruby><ruby>菱形<rt>ひしがた</rt></ruby>＋<ruby>円上<rt>えんじょう</rt></ruby>の<ruby>炎<rt>ほのお</rt></ruby>（O＝Oxygen）はClass 5.1<ruby>酸化<rt>さんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>。<ruby>可燃<rt>かねん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>や<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>液体<rt>えきたい</rt></ruby>との<ruby>隔離<rt>かくり</rt></ruby>（Segregation）が<ruby>必要<rt>ひつよう</rt></ruby>です。</div>
+            <strong>✅ Đáp án A:</strong> Vòng tròn chữ O (Oxygen) có ngọn lửa trên nền vàng = Class 5.1 Chất oxy hóa, cần cách ly (<span class="term" role="button" tabindex="0" data-term="D118">Segregation</span>) với chất dễ cháy.
+            <div class="ja">🇯🇵 <ruby>黄色<rt>きいろ</rt></ruby><ruby>菱形<rt>ひしがた</rt></ruby>＋<ruby>円上<rt>えんじょう</rt></ruby>の<ruby>炎<rt>ほのお</rt></ruby>（O＝Oxygen）はClass 5.1<ruby>酸化<rt>さんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>。<ruby>可燃<rt>かねん</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>や<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>液体<rt>えきたい</rt></ruby>との<ruby>隔離<rt>かくり</rt></ruby>（<span class="term" role="button" tabindex="0" data-term="D118">Segregation</span>）が<ruby>必要<rt>ひつよう</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `dgr_c5` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
@@ -279,6 +350,15 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>白地<rt>しろじ</rt></ruby><ruby>菱形<rt>ひしがた</rt></ruby>にドクロマーク・<ruby>数字<rt>すうじ</rt></ruby>「6」のラベルが<ruby>示<rt>しめ</rt></ruby>す<ruby>分類<rt>ぶんるい</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi TRẮNG có biểu tượng đầu lâu xương chéo và số &quot;6&quot; biểu thị nhóm nào?</div>
+        <div class="q-visual">
+        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
+          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
+          <polygon points="110,12 156,58 110,104 64,58" fill="#FFF" stroke="#111" stroke-width="2.5"/>
+          
+          <text x="110" y="54" text-anchor="middle" font-size="10" font-weight="800" fill="#111">TOXIC ☠</text>
+          <text x="110" y="66" text-anchor="middle" font-size="9" font-weight="700" fill="#111">POISON</text>
+          <text x="110" y="89" text-anchor="middle" font-size="15" font-weight="900" fill="#111">6</text>
+        </svg></div>
         <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 6.1：<ruby>毒物<rt>どくぶつ</rt></ruby>（<ruby>食品<rt>しょくひん</rt></ruby>・<ruby>生動物<rt>せいどうぶつ</rt></ruby>と<ruby>隔離<rt>かくり</rt></ruby>）<span class="vi">Class 6.1: Chất độc (tách thực phẩm &amp; AVI)</span></li><li class="opt"><span class="lt">B.</span>Class 8：<ruby>腐食<rt>ふしょく</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（Corrosives）<span class="vi">Class 8: Chất ăn mòn kim loại (Corrosives)</span></li><li class="opt"><span class="lt">C.</span>Class 2.2：<ruby>非<rt>ひ</rt></ruby><ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby>ガス（Gas）<span class="vi">Class 2.2: Khí nén không cháy (Gas)</span></li><li class="opt"><span class="lt">D.</span>Class 3：<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>液体<rt>えきたい</rt></ruby>（Flammables）<span class="vi">Class 3: Chất lỏng dễ cháy (Flammables)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
@@ -297,7 +377,16 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>上<rt>じょう</rt></ruby><ruby>半分<rt>はんぶん</rt></ruby>が<ruby>白<rt>しろ</rt></ruby>（<ruby>試験<rt>しけん</rt></ruby><ruby>管<rt>かん</rt></ruby>から<ruby>金属<rt>きんぞく</rt></ruby>・<ruby>手<rt>て</rt></ruby>へ<ruby>滴下<rt>てきか</rt></ruby>）、<ruby>下<rt>した</rt></ruby><ruby>半分<rt>はんぶん</rt></ruby>が<ruby>黒<rt>くろ</rt></ruby>・<ruby>数字<rt>すうじ</rt></ruby>「8」のラベルの<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] Nhãn hình thoi nửa trên TRẮNG (ống nghiệm nhỏ giọt ăn mòn tay &amp; kim loại), nửa dưới ĐEN số &quot;8&quot; là nhóm nào?</div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 8：<ruby>腐食<rt>ふしょく</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（アルミ<ruby>腐食<rt>ふしょく</rt></ruby>リスク）<span class="vi">Class 8: Chất ăn mòn (hỏng vỏ nhôm máy bay)</span></li><li class="opt"><span class="lt">B.</span>Class 9：<ruby>磁性<rt>じせい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（Magnetized）<span class="vi">Class 9: Vật liệu từ tính (Magnetized)</span></li><li class="opt"><span class="lt">C.</span>Class 5.2：<ruby>有機<rt>ゆうき</rt></ruby><ruby>過<rt>か</rt></ruby><ruby>酸化<rt>さんか</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>（Peroxides）<span class="vi">Class 5.2: Peroxit hữu cơ (Peroxides)</span></li><li class="opt"><span class="lt">D.</span>Class 2.1：<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby>ガス（Flammable Gas）<span class="vi">Class 2.1: Khí dễ cháy nổ (Flammable Gas)</span></li></ul>
+        <div class="q-visual">
+        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
+          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
+          <polygon points="110,12 156,58 110,104 64,58" fill="#FFF" stroke="#111" stroke-width="2.5"/>
+          <polygon points="156,58 110,104 64,58" fill="#111"/>
+          <text x="110" y="44" text-anchor="middle" font-size="10" font-weight="800" fill="#111">🧪 → 🖐/⬛</text>
+          <text x="110" y="72" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FFF">CORROSIVE</text>
+          <text x="110" y="92" text-anchor="middle" font-size="15" font-weight="900" fill="#FFF">8</text>
+        </svg></div>
+        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Class 8：<ruby>腐食<rt>ふしょく</rt></ruby><ruby>性<rt>せい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（アルミ<ruby>腐食<rt>ふしょく</rt></ruby>リスク）<span class="vi">Class 8: Chất ăn mòn (hỏng vỏ nhôm máy bay)</span></li><li class="opt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>：<ruby>磁性<rt>じせい</rt></ruby><ruby>物質<rt>ぶっしつ</rt></ruby>（Magnetized）<span class="vi"><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Class 9</span>: Vật liệu từ tính (Magnetized)</span></li><li class="opt"><span class="lt">C.</span>Class 5.2：<ruby>有機<rt>ゆうき</rt></ruby><ruby>過<rt>か</rt></ruby><ruby>酸化<rt>さんか</rt></ruby><ruby>物<rt>ぶつ</rt></ruby>（Peroxides）<span class="vi">Class 5.2: Peroxit hữu cơ (Peroxides)</span></li><li class="opt"><span class="lt">D.</span>Class 2.1：<ruby>引火<rt>いんか</rt></ruby><ruby>性<rt>せい</rt></ruby>ガス（Flammable Gas）<span class="vi">Class 2.1: Khí dễ cháy nổ (Flammable Gas)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 <ruby>試験<rt>しけん</rt></ruby><ruby>管<rt>かん</rt></ruby>から<ruby>金属<rt>きんぞく</rt></ruby>・<ruby>手<rt>て</rt></ruby>へ<ruby>滴下<rt>てきか</rt></ruby></span><span class="kw">🔑 アルミ<ruby>腐食<rt>ふしょく</rt></ruby>リスク</span><span class="kw">🔑 <ruby>酸<rt>さん</rt></ruby>・アルカリ<ruby>等<rt>とう</rt></ruby></span></div>
@@ -310,7 +399,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
       </article>
     <section class="script-box">
       <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
-      <div>"Kết thúc 12 câu đầu phần Hàng hóa! Bạn nhớ phân biệt kỹ AKE (container) với PMC (pallet) nhé. Hẹn gặp bạn ở Tập 05 chuyên sâu về Hàng nguy hiểm DGR!"</div>
+      <div>"Kết thúc 12 câu đầu phần Hàng hóa! Bạn nhớ phân biệt kỹ <span class="term" role="button" tabindex="0" data-term="E03" data-img="1">AKE</span> (container) với <span class="term" role="button" tabindex="0" data-term="E04" data-img="1">PMC</span> (pallet) nhé. Hẹn gặp bạn ở Tập 05 chuyên sâu về Hàng nguy hiểm <span class="term" role="button" tabindex="0" data-term="D047" data-img="1">DGR</span>!"</div>
     </section>
   </main>
   <script>
@@ -326,5 +415,6 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
       btn.textContent = hidden ? '🔤 Furigana: TẮT' : '🔤 Furigana: BẬT';
     }
   </script>
+  <script src="glossary.js"></script>
 </body>
 </html>

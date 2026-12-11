@@ -15,7 +15,11 @@ import html
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from video_glossary_visuals import CUSTOM_SVGS, EXTRA_TERMS, resolve_visual_key
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "docs" / "video-curriculum"
@@ -25,14 +29,22 @@ JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Help
 
 # 1. Extract exact JSON from JS modules via jsc (zero regex parsing errors!)
 dump_js = """
-import { QUIZ_BANK } from './src/data/quizBank.js';
+import { QUIZ_BANK, renderQuizVisualSvg } from './src/data/quizBank.js';
 import { QUIZ_BANK_TG2 } from './src/data/quizBankTg2.js';
-print(JSON.stringify({ tg1: QUIZ_BANK, tg2: QUIZ_BANK_TG2 }));
+import { OPS_DICTIONARY } from './src/data/dictionary.js';
+const visKeys = [...new Set(QUIZ_BANK.map(q => q.visual).filter(Boolean))];
+const visuals = {};
+for (const k of visKeys) {
+  visuals[k] = renderQuizVisualSvg(k);
+}
+print(JSON.stringify({ tg1: QUIZ_BANK, tg2: QUIZ_BANK_TG2, dictionary: OPS_DICTIONARY, visuals }));
 """
 raw = subprocess.check_output([JSC, "-m", "-e", dump_js], cwd=str(ROOT)).decode("utf-8")
 data = json.loads(raw)
 tg1 = data["tg1"]
 tg2 = data["tg2"]
+APP_DICTIONARY = data["dictionary"]
+ALL_VISUALS = {**data["visuals"], **CUSTOM_SVGS}
 
 by_topic_1 = {}
 for q in tg1:
@@ -335,6 +347,102 @@ FileHandle.standardOutput.write(out)
 """
 
 FURIGANA_CACHE = {}
+GLOSSARY_ITEMS = {}
+TERM_PATTERNS = []  # list of (compiled_regex, term_id, has_visual)
+
+
+def _extract_aliases(item):
+    aliases = list(item.get("aliases", []))
+    ja = item["ja"]
+    # Base Japanese before full-width parenthesis
+    base = re.split(r"[（(／/＆&]", ja)[0].strip()
+    if len(base) >= 2:
+        aliases.append(base)
+    # Parenthesized terms: e.g. （PBB）, （チョーク）, （MTOW）
+    for m in re.findall(r"（([^）]+)）|\(([^)]+)\)", ja):
+        inner = (m[0] or m[1]).strip()
+        for part in re.split(r"[／/・,:：]", inner):
+            p = part.strip()
+            if len(p) >= 2 and not re.match(r"^[0-9]+", p):
+                aliases.append(p)
+    # Also pick clean English acronyms/phrases from en field if uppercase acronym
+    for m in re.findall(r"\b[A-Z][A-Z0-9]{1,5}\b", item.get("en", "")):
+        if m not in ("OK", "NG", "OR", "TO", "IN", "ON", "OF", "NO", "ID", "AC"):
+            aliases.append(m)
+    # Filter overly generic or noisy aliases
+    skip = {"パス", "作業", "制限", "確認", "点検", "安全", "管理", "基準", "規定", "対応", "報告", "運転", "優先", "速度", "区域", "誘導", "車両", "離陸", "着陸", "TI"}
+    cleaned = []
+    for a in aliases:
+        a = a.strip()
+        if not a or a in skip:
+            continue
+        if re.match(r"^[A-Za-z0-9%\- ]+$", a) and len(a) < 2:
+            continue
+        if len(a) < 2:
+            continue
+        if a not in cleaned:
+            cleaned.append(a)
+    return cleaned
+
+
+def build_glossary():
+    all_raw = []
+    for idx, d in enumerate(APP_DICTIONARY):
+        vkey = resolve_visual_key(d["ja"], d.get("en", ""))
+        all_raw.append({
+            "id": f"D{idx + 1:03d}",
+            "cat": d["cat"],
+            "ja": d["ja"],
+            "kana": d.get("kana", ""),
+            "en": d.get("en", ""),
+            "vi": d["vi"],
+            "visual": vkey if vkey in ALL_VISUALS else None,
+            "aliases": _extract_aliases(d),
+        })
+    for idx, d in enumerate(EXTRA_TERMS):
+        vkey = d.get("visual")
+        all_raw.append({
+            "id": f"E{idx + 1:02d}",
+            "cat": d["cat"],
+            "ja": d["ja"],
+            "kana": d.get("kana", ""),
+            "en": d.get("en", ""),
+            "vi": d["vi"],
+            "visual": vkey if vkey in ALL_VISUALS else None,
+            "aliases": _extract_aliases(d),
+        })
+
+    alias_to_id = {}
+    for entry in all_raw:
+        GLOSSARY_ITEMS[entry["id"]] = entry
+        for al in entry["aliases"]:
+            key = al.lower() if re.match(r"^[A-Za-z0-9%\- ]+$", al) else al
+            # Prefer entries with visual diagrams if duplicate alias
+            if key not in alias_to_id or (entry["visual"] and not GLOSSARY_ITEMS[alias_to_id[key]]["visual"]):
+                alias_to_id[key] = entry["id"]
+
+    # Sort longest-first so "最大無燃料重量" matches before "無燃料重量", "MTOW" before "TOW"
+    pairs = []
+    for entry in all_raw:
+        for al in entry["aliases"]:
+            key = al.lower() if re.match(r"^[A-Za-z0-9%\- ]+$", al) else al
+            if alias_to_id.get(key) != entry["id"]:
+                continue
+            pairs.append((al, entry["id"], bool(entry["visual"])))
+    pairs.sort(key=lambda x: len(x[0]), reverse=True)
+
+    seen_al = set()
+    for al, tid, has_vis in pairs:
+        if al in seen_al:
+            continue
+        seen_al.add(al)
+        if re.match(r"^[A-Za-z0-9%\- ]+$", al):
+            # Word boundaries for Latin/acronym terms so "CG" or "HOT" never matches inside Vietnamese words
+            flags = 0 if al.isupper() and len(al) <= 4 else re.IGNORECASE
+            pat = re.compile(r"(?<![A-Za-z0-9])" + re.escape(al) + r"(?![A-Za-z0-9])", flags)
+        else:
+            pat = re.compile(re.escape(al))
+        TERM_PATTERNS.append((pat, tid, has_vis))
 
 
 def build_furigana_cache():
@@ -347,6 +455,8 @@ def build_furigana_cache():
             unique_ja.add(q["expJa"])
             for kw in extract_keywords(q):
                 unique_ja.add(kw)
+    for entry in GLOSSARY_ITEMS.values():
+        unique_ja.add(entry["ja"])
     payload = {
         "texts": sorted(unique_ja),
         "overrides": [[k, v] for k, v in AVIATION_FURIGANA_OVERRIDES],
@@ -360,6 +470,71 @@ def build_furigana_cache():
 
 def ruby_ja(text):
     return FURIGANA_CACHE.get(text, html.escape(str(text or "")))
+
+
+_RUBY_UNIT_RE = re.compile(r"<ruby>(.*?)<rt>.*?</rt></ruby>|&[a-zA-Z#0-9]+;|.", re.DOTALL)
+
+
+def linkify_ruby_html(ruby_html):
+    """Wrap glossary terms inside already-ruby-annotated HTML without ever splitting <ruby> tags."""
+    units = []  # list of (plain_text, html_piece, plain_start, plain_end)
+    p_pos = 0
+    for m in _RUBY_UNIT_RE.finditer(ruby_html):
+        raw_piece = m.group(0)
+        if raw_piece.startswith("<ruby>"):
+            plain = html.unescape(m.group(1))
+        elif raw_piece.startswith("&"):
+            plain = html.unescape(raw_piece)
+        else:
+            plain = raw_piece
+        units.append((plain, raw_piece, p_pos, p_pos + len(plain)))
+        p_pos += len(plain)
+
+    full_plain = "".join(u[0] for u in units)
+    if not full_plain:
+        return ruby_html
+
+    # Map plain char index -> unit start / unit end boundary
+    start_to_u = {u[2]: idx for idx, u in enumerate(units)}
+    end_to_u = {u[3]: idx for idx, u in enumerate(units)}
+
+    occupied = [False] * len(units)
+    spans = []  # (u_start, u_end_inclusive, tid, has_vis)
+
+    for pat, tid, has_vis in TERM_PATTERNS:
+        for m in pat.finditer(full_plain):
+            s, e = m.start(), m.end()
+            if s not in start_to_u or e not in end_to_u:
+                continue
+            us, ue = start_to_u[s], end_to_u[e]
+            if any(occupied[k] for k in range(us, ue + 1)):
+                continue
+            for k in range(us, ue + 1):
+                occupied[k] = True
+            spans.append((us, ue, tid, has_vis))
+
+    if not spans:
+        return ruby_html
+
+    spans.sort(key=lambda x: x[0])
+    out = []
+    cur = 0
+    for us, ue, tid, has_vis in spans:
+        while cur < us:
+            out.append(units[cur][1])
+            cur += 1
+        inner = "".join(units[k][1] for k in range(us, ue + 1))
+        img_attr = ' data-img="1"' if has_vis else ""
+        out.append(f'<span class="term" role="button" tabindex="0" data-term="{tid}"{img_attr}>{inner}</span>')
+        cur = ue + 1
+    while cur < len(units):
+        out.append(units[cur][1])
+        cur += 1
+    return "".join(out)
+
+
+def linkify_plain_html(text):
+    return linkify_ruby_html(html.escape(str(text or "")))
 
 
 def extract_keywords(q):
@@ -494,14 +669,42 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
 .ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
 .ep-tile .sub { font-size: 12.5px; color: var(--muted); }
+/* Clickable technical terms & popup modal */
+.term { border-bottom: 2px dotted #0284c7; background: rgba(14,165,233,0.09); border-radius: 4px; padding: 0 2px; cursor: pointer; transition: background 0.14s, color 0.14s; }
+.term[data-img="1"] { border-bottom: 2px solid #0d9488; background: rgba(20,184,166,0.11); }
+.term:hover, .term:focus { background: #bae6fd; color: #0c4a6e; outline: none; }
+.term[data-img="1"]:hover, .term[data-img="1"]:focus { background: #99f6e4; color: #134e4a; }
+.ep-head .term { background: rgba(56,189,248,0.2); border-bottom-color: #7dd3fc; color: #fff; }
+.term-hint { display: inline-flex; align-items: center; gap: 6px; font-size: 0.86em; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 6px 12px; border-radius: 9px; margin-bottom: 14px; }
+.q-visual { margin: 10px 0 12px; padding: 10px; background: #0f172a; border-radius: 10px; text-align: center; }
+.q-visual svg { max-width: 100%; height: auto; }
+.term-modal-bg { position: fixed; inset: 0; z-index: 999; background: rgba(15,23,42,0.58); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; padding: 16px; }
+.term-modal-bg.open { display: flex; }
+.term-modal { width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; background: #fff; color: #0f172a; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); border: 1.5px solid #cbd5e1; animation: tmPop 0.15s ease-out; }
+@keyframes tmPop { from { opacity: 0; transform: scale(0.95) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.tm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 18px 12px; background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px 14px 0 0; }
+.tm-cat { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; background: #38bdf8; color: #082f49; padding: 2px 8px; border-radius: 99px; margin-bottom: 6px; }
+.tm-ja { font-size: 1.25em; font-weight: 800; line-height: 2.0; }
+.tm-ja rt { color: #7dd3fc; }
+.tm-sub { font-size: 0.88em; opacity: 0.88; margin-top: 2px; }
+.tm-close { appearance: none; border: none; background: rgba(255,255,255,0.16); color: #fff; width: 32px; height: 32px; border-radius: 8px; font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+.tm-close:hover { background: rgba(255,255,255,0.28); }
+.tm-body { padding: 16px 18px 18px; }
+.tm-vi { font-size: 1.02em; line-height: 1.6; color: #0f172a; background: #f0f9ff; border-left: 4px solid #0284c7; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+.tm-vis { background: #0b1324; border-radius: 10px; padding: 10px; margin-bottom: 12px; text-align: center; }
+.tm-vis svg { max-width: 100%; height: auto; }
+.tm-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tm-speak { appearance: none; border: 1.5px solid #0284c7; background: #e0f2fe; color: #0369a1; border-radius: 8px; padding: 7px 12px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+.tm-speak:hover { background: #bae6fd; }
 @media print {
-  .toolbar, .reveal-btn { display: none !important; }
+  .toolbar, .reveal-btn, .term-hint, .term-modal-bg { display: none !important; }
+  .term, .term[data-img="1"] { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
   body { background: #fff; font-size: 11.5pt; }
   body.live-mode .ans-block { display: block !important; }
   .wrap { max-width: 100%; margin: 0; padding: 0; }
   .ep-head { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .q-card { box-shadow: none; border-color: #94a3b8; margin-bottom: 12px; }
-  .opt.correct, .exp, .cue, .kw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .opt.correct, .exp, .cue, .kw, .q-visual { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 """
 
@@ -516,14 +719,17 @@ def build_episode_html(ep, prev_ep, next_ep):
     cards = []
     for i, q in enumerate(qs):
         kws = extract_keywords(q)
-        kw_html = "".join(f'<span class="kw">🔑 {ruby_ja(k)}</span>' for k in kws)
+        kw_html = "".join(f'<span class="kw">🔑 {linkify_ruby_html(ruby_ja(k))}</span>' for k in kws)
         cue = make_director_cue(q, i, len(qs))
+        vis_html = ""
+        if q.get("visual") and q["visual"] in ALL_VISUALS:
+            vis_html = f'<div class="q-visual">{ALL_VISUALS[q["visual"]]}</div>'
         opts_html = []
         for oi, (oja, ovi) in enumerate(zip(q["optsJa"], q["optsVi"])):
             cls = "opt correct" if oi == q["ans"] else "opt"
             opts_html.append(
-                f'<li class="{cls}"><span class="lt">{LETTERS[oi]}.</span>{ruby_ja(oja)}'
-                f'<span class="vi">{esc(ovi)}</span></li>'
+                f'<li class="{cls}"><span class="lt">{LETTERS[oi]}.</span>{linkify_ruby_html(ruby_ja(oja))}'
+                f'<span class="vi">{linkify_plain_html(ovi)}</span></li>'
             )
         cards.append(f"""
       <article class="q-card">
@@ -531,15 +737,16 @@ def build_episode_html(ep, prev_ep, next_ep):
           <span class="q-num">Câu {i + 1} / {len(qs)}</span>
           <span class="q-id">{esc(q['id'])} · {esc(q['topic'])}</span>
         </div>
-        <div class="q-ja">🇯🇵 {ruby_ja(q['qJa'])}</div>
-        <div class="q-vi">🇻🇳 {esc(q['qVi'])}</div>
+        <div class="q-ja">🇯🇵 {linkify_ruby_html(ruby_ja(q['qJa']))}</div>
+        <div class="q-vi">🇻🇳 {linkify_plain_html(q['qVi'])}</div>
+        {vis_html}
         <ul class="opts">{''.join(opts_html)}</ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws">{kw_html}</div>
           <div class="exp">
-            <strong>✅ Đáp án {LETTERS[q['ans']]}:</strong> {esc(q['expVi'])}
-            <div class="ja">🇯🇵 {ruby_ja(q['expJa'])}</div>
+            <strong>✅ Đáp án {LETTERS[q['ans']]}:</strong> {linkify_plain_html(q['expVi'])}
+            <div class="ja">🇯🇵 {linkify_ruby_html(ruby_ja(q['expJa']))}</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> {esc(cue)}</div>
         </div>
@@ -571,16 +778,17 @@ def build_episode_html(ep, prev_ep, next_ep):
     <header class="ep-head">
       <div class="badge">{esc(ep['level'])} · {esc(ep['code'])} · {len(qs)} câu · ~{est_min} phút</div>
       <h1>{esc(ep['title'])}</h1>
-      <div class="ja">{ruby_ja(ep['titleJa'])}</div>
+      <div class="ja">{linkify_ruby_html(ruby_ja(ep['titleJa']))}</div>
     </header>
+    <div class="term-hint">💡 <strong>Mẹo giảng bài:</strong> Bấm trực tiếp vào các từ chuyên ngành có gạch chân <span style="border-bottom:2px solid #0d9488;font-weight:700;">xanh ngọc</span> (có hình minh họa) hoặc <span style="border-bottom:2px dotted #0284c7;font-weight:700;">xanh dương</span> để bật box giải thích + phát âm tiếng Nhật ngay trên màn hình!</div>
     <section class="script-box">
       <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
-      <div>"{esc(ep['hook'])}"</div>
+      <div>"{linkify_plain_html(ep['hook'])}"</div>
     </section>
     {''.join(cards)}
     <section class="script-box">
       <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
-      <div>"{esc(ep['cta'])}"</div>
+      <div>"{linkify_plain_html(ep['cta'])}"</div>
     </section>
   </main>
   <script>
@@ -596,8 +804,118 @@ def build_episode_html(ep, prev_ep, next_ep):
       btn.textContent = hidden ? '🔤 Furigana: TẮT' : '🔤 Furigana: BẬT';
     }}
   </script>
+  <script src="glossary.js"></script>
 </body>
 </html>
+"""
+
+
+def build_glossary_js():
+    cat_labels = {
+        "ramp": "Sân đỗ · Ramp & GSE",
+        "cargo": "Hàng hóa · ULD & DGR",
+        "wb": "Trọng lượng & Trọng tâm (W&B)",
+        "pax": "Dịch vụ Hành khách",
+        "safety": "An toàn · Pháp luật & SMS",
+    }
+    gloss_out = {}
+    for tid, e in GLOSSARY_ITEMS.items():
+        gloss_out[tid] = {
+            "cat": cat_labels.get(e["cat"], e["cat"]),
+            "ja": e["ja"],
+            "jaRuby": ruby_ja(e["ja"]),
+            "kana": e["kana"],
+            "en": e["en"],
+            "vi": e["vi"],
+            "visual": e["visual"],
+        }
+    return f"""/* Interactive Aviation Glossary & Visual Popover for Video-Recording Curriculum */
+(function () {{
+  const GLOSSARY = {json.dumps(gloss_out, ensure_ascii=False)};
+  const VISUALS = {json.dumps(ALL_VISUALS, ensure_ascii=False)};
+
+  const bg = document.createElement('div');
+  bg.className = 'term-modal-bg';
+  bg.innerHTML = `
+    <div class="term-modal" role="dialog" aria-modal="true">
+      <div class="tm-head">
+        <div>
+          <div class="tm-cat" id="tm-cat"></div>
+          <div class="tm-ja" id="tm-ja"></div>
+          <div class="tm-sub" id="tm-sub"></div>
+        </div>
+        <button class="tm-close" id="tm-close" aria-label="Đóng">✕</button>
+      </div>
+      <div class="tm-body">
+        <div class="tm-vis" id="tm-vis" style="display:none;"></div>
+        <div class="tm-vi" id="tm-vi"></div>
+        <div class="tm-actions">
+          <button class="tm-speak" id="tm-speak">🔊 Đọc phát âm tiếng Nhật</button>
+          <span style="font-size:12px;color:#64748b;">Nhấn ESC hoặc ra ngoài để đóng</span>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  let currentJa = '';
+  function openTerm(id) {{
+    const item = GLOSSARY[id];
+    if (!item) return;
+    currentJa = item.kana || item.ja;
+    document.getElementById('tm-cat').textContent = item.cat;
+    document.getElementById('tm-ja').innerHTML = item.jaRuby;
+    const subParts = [];
+    if (item.kana) subParts.push(item.kana);
+    if (item.en) subParts.push(item.en);
+    document.getElementById('tm-sub').textContent = subParts.join(' · ');
+    document.getElementById('tm-vi').textContent = item.vi;
+
+    const visBox = document.getElementById('tm-vis');
+    if (item.visual && VISUALS[item.visual]) {{
+      visBox.innerHTML = VISUALS[item.visual];
+      visBox.style.display = 'block';
+    }} else {{
+      visBox.innerHTML = '';
+      visBox.style.display = 'none';
+    }}
+    bg.classList.add('open');
+  }}
+
+  function closeTerm() {{
+    bg.classList.remove('open');
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }}
+
+  document.getElementById('tm-close').addEventListener('click', closeTerm);
+  bg.addEventListener('click', function (e) {{
+    if (e.target === bg) closeTerm();
+  }});
+  document.addEventListener('keydown', function (e) {{
+    if (e.key === 'Escape' && bg.classList.contains('open')) closeTerm();
+  }});
+  document.getElementById('tm-speak').addEventListener('click', function () {{
+    if (!window.speechSynthesis || !currentJa) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(currentJa);
+    u.lang = 'ja-JP';
+    u.rate = 0.92;
+    window.speechSynthesis.speak(u);
+  }});
+
+  document.addEventListener('click', function (e) {{
+    const el = e.target.closest('.term[data-term]');
+    if (!el) return;
+    e.stopPropagation();
+    openTerm(el.getAttribute('data-term'));
+  }});
+  document.addEventListener('keydown', function (e) {{
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest('.term[data-term]');
+    if (!el) return;
+    e.preventDefault();
+    openTerm(el.getAttribute('data-term'));
+  }});
+}})();
 """
 
 
@@ -695,12 +1013,14 @@ def build_index_html():
 
 
 def main():
+    build_glossary()
     build_furigana_cache()
     EP_DIR.mkdir(parents=True, exist_ok=True)
     HTML_DIR.mkdir(parents=True, exist_ok=True)
 
     (OUT_DIR / "00-MUC-LUC-VA-HUONG-DAN-QUAY.md").write_text(build_master_md(), encoding="utf-8")
     (HTML_DIR / "index.html").write_text(build_index_html(), encoding="utf-8")
+    (HTML_DIR / "glossary.js").write_text(build_glossary_js(), encoding="utf-8")
 
     total_written = 0
     for idx, ep in enumerate(EPISODES):
@@ -710,7 +1030,10 @@ def main():
         (HTML_DIR / f"{ep['slug']}.html").write_text(build_episode_html(ep, prev_ep, next_ep), encoding="utf-8")
         total_written += len(ep["questions"])
 
-    print(f"Generated 15 episodes ({total_written} questions: TG1={len(tg1)}, TG2={len(tg2)}) in {OUT_DIR}")
+    print(
+        f"Generated 15 episodes ({total_written} questions: TG1={len(tg1)}, TG2={len(tg2)}), "
+        f"{len(GLOSSARY_ITEMS)} glossary terms, {len(ALL_VISUALS)} SVG visuals in {OUT_DIR}"
+    )
 
 
 if __name__ == "__main__":
