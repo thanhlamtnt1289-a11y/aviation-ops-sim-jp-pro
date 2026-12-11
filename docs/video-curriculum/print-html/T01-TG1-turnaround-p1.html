@@ -14,8 +14,12 @@
 body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
 body.font-lg { font-size: 19px; }
 .toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
-.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar a, .toolbar button, .toolbar select { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar select { background: #1e293b; max-width: 210px; }
+.toolbar select option { background: #0f172a; color: #fff; }
 .toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar button.stop-btn { background: #dc2626; border-color: #f87171; display: none; }
+.toolbar button.stop-btn.show { display: inline-block; }
 .toolbar .spacer { flex: 1; }
 .wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
 .ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
@@ -29,9 +33,17 @@ body.hide-ruby rt { display: none; }
 .script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
 .script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
 .q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
-.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
 .q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
 .q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-tts-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tts-btn { appearance: none; border: 1px solid #bae6fd; background: #f0f9ff; color: #0369a1; border-radius: 7px; padding: 4px 9px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background 0.14s, transform 0.1s; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.tts-btn:hover { background: #bae6fd; }
+.tts-btn.playing { background: #0284c7; color: #fff; border-color: #0284c7; }
+.tts-btn.mini { padding: 2px 7px; font-size: 12px; margin-left: 8px; }
+.tts-speaking { box-shadow: 0 0 0 2.5px #38bdf8 !important; background: #e0f2fe !important; border-radius: 9px; transition: box-shadow 0.15s, background 0.15s; }
+.opt-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.opt-ja-txt { flex: 1; }
 .q-ja { font-weight: 700; font-size: 1.08em; line-height: 2.1; margin-bottom: 6px; }
 .q-vi { color: var(--muted); margin-bottom: 12px; }
 .opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
@@ -101,7 +113,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .tm-speak { appearance: none; border: 1.5px solid #0284c7; background: #e0f2fe; color: #0369a1; border-radius: 8px; padding: 7px 12px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
 .tm-speak:hover { background: #bae6fd; }
 @media print {
-  .toolbar, .reveal-btn, .term-hint, .term-modal-bg { display: none !important; }
+  .toolbar, .reveal-btn, .term-hint, .term-modal-bg, .q-tts-bar, .tts-btn { display: none !important; }
   .term, .term[data-img="1"] { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
   body { background: #fff; font-size: 11.5pt; }
   body.live-mode .ans-block { display: block !important; }
@@ -118,6 +130,13 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
     
     <a href="T02-TG1-turnaround-p2.html">T02 →</a>
     <span class="spacer"></span>
+    <select id="ja-voice-select" title="Chọn giọng đọc tiếng Nhật tự nhiên"></select>
+    <select id="ja-rate-select" title="Tốc độ đọc tiếng Nhật">
+      <option value="0.85">⏱ 0.85x Chậm</option>
+      <option value="0.95" selected>⏱ 0.95x Chuẩn</option>
+      <option value="1.05">⏱ 1.05x Nhanh</option>
+    </select>
+    <button id="btn-stop-tts" class="stop-btn" title="Dừng đọc (ESC)">⏹ Dừng đọc</button>
     <button id="btn-ruby" class="active" onclick="toggleRuby()">🔤 Furigana: BẬT</button>
     <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
     <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
@@ -135,124 +154,208 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
       <div>"Chào các bạn! Hôm nay chúng ta mở màn chuỗi giải đề Tokutei Hàng không (Ground Handling) với 15 câu nền tảng nhất về Turnaround và an toàn bãi đỗ. Đây là phần ra thi cực nhiều vì liên quan trực tiếp đến sinh mạng và an toàn tàu bay. Các bạn chuẩn bị giấy bút, mỗi câu mình dừng 3 giây để các bạn tự chọn trước nhé!"</div>
     </section>
     
-      <article class="q-card">
+      <article class="q-card" data-qja="航空機がスポットに停止した後、作業員が機体へ接近してよい最も重要な確認事項はどれか？" data-ans="0" data-expja="赤色衝突防止灯（Anti-collision Beacon）点灯中はエンジン稼働中または始動直前を意味し、接近厳禁です。">
         <div class="q-top">
-          <span class="q-num">Câu 1 / 15</span>
-          <span class="q-id">Q01 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 1 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q01 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>航空<rt>こうくう</rt></ruby><ruby>機<rt>き</rt></ruby>がスポットに<ruby>停止<rt>ていし</rt></ruby>した<ruby>後<rt>あと</rt></ruby>、<ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>が<ruby>機体<rt>きたい</rt></ruby>へ<ruby>接近<rt>せっきん</rt></ruby>してよい<ruby>最<rt>もっと</rt></ruby>も<ruby>重要<rt>じゅうよう</rt></ruby>な<ruby>確認<rt>かくにん</rt></ruby><ruby>事項<rt>じこう</rt></ruby>はどれか？</div>
         <div class="q-vi">🇻🇳 Sau khi tàu bay dừng tại bãi đỗ, điều kiện an toàn quan trọng nhất trước khi nhân viên tiếp cận là gì?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>エンジン<ruby>停止<rt>ていし</rt></ruby>および<span class="term" role="button" tabindex="0" data-term="D005" data-img="1"><ruby>衝突<rt>しょうとつ</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby><ruby>灯<rt>とう</rt></ruby></span>（<ruby>赤<rt>あか</rt></ruby><span class="term" role="button" tabindex="0" data-term="D005" data-img="1">ビーコン</span>）の<ruby>消灯<rt>しょうとう</rt></ruby><ruby>確認<rt>かくにん</rt></ruby><span class="vi">Động cơ dừng hẳn và đèn chống va chạm (beacon đỏ) tắt</span></li><li class="opt"><span class="lt">B.</span><ruby>客室<rt>きゃくしつ</rt></ruby><ruby>窓<rt>まど</rt></ruby>のシェードがすべて<ruby>開<rt>ひら</rt></ruby>いて<ruby>客室<rt>きゃくしつ</rt></ruby><ruby>照明<rt>しょうめい</rt></ruby>が<ruby>点灯<rt>てんとう</rt></ruby><ruby>中<rt>ちゅう</rt></ruby><span class="vi">Toàn bộ rèm cửa sổ khoang khách mở và đèn trần đã bật</span></li><li class="opt"><span class="lt">C.</span><ruby>給油<rt>きゅうゆ</rt></ruby><ruby>車<rt>しゃ</rt></ruby>がスポットへ<ruby>到着<rt>とうちゃく</rt></ruby>し<span class="term" role="button" tabindex="0" data-term="D013" data-img="1">アース<ruby>接続<rt>せつぞく</rt></ruby></span>を<ruby>完了<rt>かんりょう</rt></ruby>した<ruby>状態<rt>じょうたい</rt></ruby><span class="vi">Xe tra dầu đã vào bãi đỗ và kẹp xong dây tiếp địa an toàn</span></li><li class="opt"><span class="lt">D.</span><ruby>搭乗<rt>とうじょう</rt></ruby><ruby>口<rt>くち</rt></ruby>の<ruby>案内<rt>あんない</rt></ruby><ruby>放送<rt>ほうそう</rt></ruby>が<ruby>始<rt>はじ</rt></ruby>まり<span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span>の<ruby>接近<rt>せっきん</rt></ruby><ruby>準備<rt>じゅんび</rt></ruby>が<ruby>整<rt>ととの</rt></ruby>った<ruby>状態<rt>じょうたい</rt></ruby><span class="vi">Loa cửa khởi hành phát thông báo và <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> chuẩn bị tiến vào</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="エンジン停止および衝突防止灯（赤ビーコン）の消灯確認"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>エンジン<ruby>停止<rt>ていし</rt></ruby>および<span class="term" role="button" tabindex="0" data-term="D005" data-img="1"><ruby>衝突<rt>しょうとつ</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby><ruby>灯<rt>とう</rt></ruby></span>（<ruby>赤<rt>あか</rt></ruby><span class="term" role="button" tabindex="0" data-term="D005" data-img="1">ビーコン</span>）の<ruby>消灯<rt>しょうとう</rt></ruby><ruby>確認<rt>かくにん</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Động cơ dừng hẳn và đèn chống va chạm (beacon đỏ) tắt</span></li><li class="opt" data-ja="客室窓のシェードがすべて開いて客室照明が点灯中"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>客室<rt>きゃくしつ</rt></ruby><ruby>窓<rt>まど</rt></ruby>のシェードがすべて<ruby>開<rt>ひら</rt></ruby>いて<ruby>客室<rt>きゃくしつ</rt></ruby><ruby>照明<rt>しょうめい</rt></ruby>が<ruby>点灯<rt>てんとう</rt></ruby><ruby>中<rt>ちゅう</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Toàn bộ rèm cửa sổ khoang khách mở và đèn trần đã bật</span></li><li class="opt" data-ja="給油車がスポットへ到着しアース接続を完了した状態"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>給油<rt>きゅうゆ</rt></ruby><ruby>車<rt>しゃ</rt></ruby>がスポットへ<ruby>到着<rt>とうちゃく</rt></ruby>し<span class="term" role="button" tabindex="0" data-term="D013" data-img="1">アース<ruby>接続<rt>せつぞく</rt></ruby></span>を<ruby>完了<rt>かんりょう</rt></ruby>した<ruby>状態<rt>じょうたい</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Xe tra dầu đã vào bãi đỗ và kẹp xong dây tiếp địa an toàn</span></li><li class="opt" data-ja="搭乗口の案内放送が始まりPBBの接近準備が整った状態"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>搭乗<rt>とうじょう</rt></ruby><ruby>口<rt>くち</rt></ruby>の<ruby>案内<rt>あんない</rt></ruby><ruby>放送<rt>ほうそう</rt></ruby>が<ruby>始<rt>はじ</rt></ruby>まり<span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span>の<ruby>接近<rt>せっきん</rt></ruby><ruby>準備<rt>じゅんび</rt></ruby>が<ruby>整<rt>ととの</rt></ruby>った<ruby>状態<rt>じょうたい</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Loa cửa khởi hành phát thông báo và <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> chuẩn bị tiến vào</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 <ruby>赤<rt>あか</rt></ruby><span class="term" role="button" tabindex="0" data-term="D005" data-img="1">ビーコン</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Đèn beacon đỏ sáng báo hiệu động cơ đang chạy hoặc sắp khởi động — tuyệt đối cấm tiếp cận.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Đèn beacon đỏ sáng báo hiệu động cơ đang chạy hoặc sắp khởi động — tuyệt đối cấm tiếp cận.</div>
             <div class="ja">🇯🇵 <ruby>赤色<rt>せきしょく</rt></ruby><span class="term" role="button" tabindex="0" data-term="D005" data-img="1"><ruby>衝突<rt>しょうとつ</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby><ruby>灯<rt>とう</rt></ruby></span>（Anti-collision Beacon）<ruby>点灯<rt>てんとう</rt></ruby><ruby>中<rt>ちゅう</rt></ruby>はエンジン<ruby>稼働<rt>かどう</rt></ruby><ruby>中<rt>ちゅう</rt></ruby>または<ruby>始動<rt>しどう</rt></ruby><ruby>直前<rt>ちょくぜん</rt></ruby>を<ruby>意味<rt>いみ</rt></ruby>し、<ruby>接近<rt>せっきん</rt></ruby><ruby>厳禁<rt>げんきん</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="駐機直後に最も優先して実施し、航空機の不意の移動を防ぐ基本作業はどれか？" data-ans="1" data-expja="輪止め設置（チョックオン）は駐機誘導完了後の最優先安全作業であり、他のGSE接近の前提条件です。">
         <div class="q-top">
-          <span class="q-num">Câu 2 / 15</span>
-          <span class="q-id">Q02 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 2 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q02 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>駐機<rt>ちゅうき</rt></ruby><ruby>直後<rt>ちょくご</rt></ruby>に<ruby>最<rt>もっと</rt></ruby>も<ruby>優先<rt>ゆうせん</rt></ruby>して<ruby>実施<rt>じっし</rt></ruby>し、<ruby>航空<rt>こうくう</rt></ruby><ruby>機<rt>き</rt></ruby>の<ruby>不意<rt>ふい</rt></ruby>の<ruby>移動<rt>いどう</rt></ruby>を<ruby>防<rt>ふせ</rt></ruby>ぐ<ruby>基本<rt>きほん</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>はどれか？</div>
         <div class="q-vi">🇻🇳 Thao tác cơ bản cần thực hiện ưu tiên hàng đầu ngay sau khi máy bay dừng hẳn để chống trôi bánh là gì?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span><ruby>客室<rt>きゃくしつ</rt></ruby><ruby>内<rt>ない</rt></ruby>の<ruby>定期<rt>ていき</rt></ruby><ruby>清掃<rt>せいそう</rt></ruby>およびゴミ<ruby>回収<rt>かいしゅう</rt></ruby>の<ruby>開始<rt>かいし</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby><span class="vi">Bắt đầu dọn vệ sinh và thu gom rác khoang khách</span></li><li class="opt correct"><span class="lt">B.</span><ruby>主脚<rt>しゅきゃく</rt></ruby>・<ruby>前脚<rt>ぜんきゃく</rt></ruby>への<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span>（チョック）<ruby>設置<rt>せっち</rt></ruby><span class="vi">Đặt chèn bánh máy bay (<span class="term" role="button" tabindex="0" data-term="D003" data-img="1">輪止め</span> / Chock On)</span></li><li class="opt"><span class="lt">C.</span><ruby>飲料<rt>いんりょう</rt></ruby><ruby>水<rt>すい</rt></ruby>タンクへの<ruby>清水<rt>しみず</rt></ruby><ruby>補給<rt>ほきゅう</rt></ruby>と<ruby>水質<rt>すいしつ</rt></ruby><ruby>確認<rt>かくにん</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby><span class="vi">Cấp nước sạch sinh hoạt vào bồn chứa tàu bay</span></li><li class="opt"><span class="lt">D.</span><ruby>前後<rt>ぜんご</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>ドアの<ruby>完全<rt>かんぜん</rt></ruby><ruby>閉鎖<rt>へいさ</rt></ruby>と<ruby>施錠<rt>せじょう</rt></ruby><ruby>確認<rt>かくにん</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby><span class="vi">Kiểm tra đóng kín toàn bộ cửa hầm hàng trước sau</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="客室内の定期清掃およびゴミ回収の開始作業"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>客室<rt>きゃくしつ</rt></ruby><ruby>内<rt>ない</rt></ruby>の<ruby>定期<rt>ていき</rt></ruby><ruby>清掃<rt>せいそう</rt></ruby>およびゴミ<ruby>回収<rt>かいしゅう</rt></ruby>の<ruby>開始<rt>かいし</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Bắt đầu dọn vệ sinh và thu gom rác khoang khách</span></li><li class="opt correct" data-ja="主脚・前脚への輪止め（チョック）設置"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>主脚<rt>しゅきゃく</rt></ruby>・<ruby>前脚<rt>ぜんきゃく</rt></ruby>への<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span>（チョック）<ruby>設置<rt>せっち</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Đặt chèn bánh máy bay (<span class="term" role="button" tabindex="0" data-term="D003" data-img="1">輪止め</span> / Chock On)</span></li><li class="opt" data-ja="飲料水タンクへの清水補給と水質確認作業"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>飲料<rt>いんりょう</rt></ruby><ruby>水<rt>すい</rt></ruby>タンクへの<ruby>清水<rt>しみず</rt></ruby><ruby>補給<rt>ほきゅう</rt></ruby>と<ruby>水質<rt>すいしつ</rt></ruby><ruby>確認<rt>かくにん</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Cấp nước sạch sinh hoạt vào bồn chứa tàu bay</span></li><li class="opt" data-ja="前後貨物室ドアの完全閉鎖と施錠確認作業"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>前後<rt>ぜんご</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>ドアの<ruby>完全<rt>かんぜん</rt></ruby><ruby>閉鎖<rt>へいさ</rt></ruby>と<ruby>施錠<rt>せじょう</rt></ruby><ruby>確認<rt>かくにん</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Kiểm tra đóng kín toàn bộ cửa hầm hàng trước sau</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 チョック</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="E01" data-img="1">GSE</span></span><span class="kw">🔑 チョックオン</span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Chèn bánh (Chock On) là bước an toàn tiên quyết trước khi kết nối <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>, <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> hay các xe <span class="term" role="button" tabindex="0" data-term="E01" data-img="1">GSE</span> khác.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Chèn bánh (Chock On) là bước an toàn tiên quyết trước khi kết nối <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>, <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> hay các xe <span class="term" role="button" tabindex="0" data-term="E01" data-img="1">GSE</span> khác.</div>
             <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>設置<rt>せっち</rt></ruby>（チョックオン）は<span class="term" role="button" tabindex="0" data-term="D002" data-img="1"><ruby>駐機<rt>ちゅうき</rt></ruby><ruby>誘導<rt>ゆうどう</rt></ruby></span><ruby>完了<rt>かんりょう</rt></ruby><ruby>後<rt>ご</rt></ruby>の<ruby>最<rt>さい</rt></ruby><ruby>優先<rt>ゆうせん</rt></ruby><ruby>安全<rt>あんぜん</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>であり、<ruby>他<rt>た</rt></ruby>の<span class="term" role="button" tabindex="0" data-term="E01" data-img="1">GSE</span><ruby>接近<rt>せっきん</rt></ruby>の<ruby>前提<rt>ぜんてい</rt></ruby><ruby>条件<rt>じょうけん</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="日本のグランドハンドリング現場で行われる「指差呼称（しさこしょう）」の主な目的はどれか？" data-ans="1" data-expja="対象を指差し声に出して確認することで意識レベルを高め、ドア閉鎖・輪止め撤去・周囲安全の確認漏れを防ぎます。">
         <div class="q-top">
-          <span class="q-num">Câu 3 / 15</span>
-          <span class="q-id">Q03 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 3 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q03 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>日本<rt>にっぽん</rt></ruby>のグランドハンドリング<ruby>現場<rt>げんば</rt></ruby>で<ruby>行<rt>おこな</rt></ruby>われる「<span class="term" role="button" tabindex="0" data-term="D001"><ruby>指差呼称<rt>しさこしょう</rt></ruby></span>（しさこしょう）」の<ruby>主<rt>おも</rt></ruby>な<ruby>目的<rt>もくてき</rt></ruby>はどれか？</div>
         <div class="q-vi">🇻🇳 Mục đích chính của thao tác &quot;Chỉ tay hô lớn xác nhận&quot; (<span class="term" role="button" tabindex="0" data-term="D001">指差呼称</span>) tại sân đỗ Nhật Bản là gì?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span>ランプ<ruby>作業<rt>さぎょう</rt></ruby>の<ruby>所要<rt>しょよう</rt></ruby><ruby>時間<rt>じかん</rt></ruby>を<ruby>大幅<rt>おおはば</rt></ruby>に<ruby>短縮<rt>たんしゅく</rt></ruby>するため<span class="vi">Nhằm rút ngắn đáng kể thời gian quay đầu tàu bay tại bãi</span></li><li class="opt correct"><span class="lt">B.</span><ruby>思い込<rt>おもいこ</rt></ruby>みや<ruby>見落<rt>みお</rt></ruby>としによる<ruby>人的<rt>じんてき</rt></ruby>ミスを<ruby>防止<rt>ぼうし</rt></ruby>するため<span class="vi">Ngăn ngừa sai sót do con người như chủ quan, bỏ sót</span></li><li class="opt"><span class="lt">C.</span><ruby>空港<rt>くうこう</rt></ruby>エプロンの<ruby>騒音<rt>そうおん</rt></ruby>レベルを<ruby>正確<rt>せいかく</rt></ruby>に<ruby>測定<rt>そくてい</rt></ruby>するため<span class="vi">Đo chính xác mức độ tiếng ồn trên sân đỗ tàu bay</span></li><li class="opt"><span class="lt">D.</span><ruby>搭乗<rt>とうじょう</rt></ruby>する<ruby>旅客<rt>りょかく</rt></ruby>へ<ruby>安全<rt>あんぜん</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>の<ruby>演出<rt>えんしゅつ</rt></ruby>を<ruby>見<rt>み</rt></ruby>せて<ruby>安心<rt>あんしん</rt></ruby>させるため<span class="vi">Tạo hình ảnh chuyên nghiệp phục vụ hành khách yên tâm hơn</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="ランプ作業の所要時間を大幅に短縮するため"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>ランプ<ruby>作業<rt>さぎょう</rt></ruby>の<ruby>所要<rt>しょよう</rt></ruby><ruby>時間<rt>じかん</rt></ruby>を<ruby>大幅<rt>おおはば</rt></ruby>に<ruby>短縮<rt>たんしゅく</rt></ruby>するため</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Nhằm rút ngắn đáng kể thời gian quay đầu tàu bay tại bãi</span></li><li class="opt correct" data-ja="思い込みや見落としによる人的ミスを防止するため"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>思い込<rt>おもいこ</rt></ruby>みや<ruby>見落<rt>みお</rt></ruby>としによる<ruby>人的<rt>じんてき</rt></ruby>ミスを<ruby>防止<rt>ぼうし</rt></ruby>するため</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Ngăn ngừa sai sót do con người như chủ quan, bỏ sót</span></li><li class="opt" data-ja="空港エプロンの騒音レベルを正確に測定するため"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>空港<rt>くうこう</rt></ruby>エプロンの<ruby>騒音<rt>そうおん</rt></ruby>レベルを<ruby>正確<rt>せいかく</rt></ruby>に<ruby>測定<rt>そくてい</rt></ruby>するため</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Đo chính xác mức độ tiếng ồn trên sân đỗ tàu bay</span></li><li class="opt" data-ja="搭乗する旅客へ安全作業の演出を見せて安心させるため"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>搭乗<rt>とうじょう</rt></ruby>する<ruby>旅客<rt>りょかく</rt></ruby>へ<ruby>安全<rt>あんぜん</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>の<ruby>演出<rt>えんしゅつ</rt></ruby>を<ruby>見<rt>み</rt></ruby>せて<ruby>安心<rt>あんしん</rt></ruby>させるため</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Tạo hình ảnh chuyên nghiệp phục vụ hành khách yên tâm hơn</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 しさこしょう</span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Chỉ tay kết hợp đọc lớn giúp tăng độ tập trung, giảm mạnh lỗi bỏ sót ở các bước chốt như đóng cửa, rút chock, ngắt <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Chỉ tay kết hợp đọc lớn giúp tăng độ tập trung, giảm mạnh lỗi bỏ sót ở các bước chốt như đóng cửa, rút chock, ngắt <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>.</div>
             <div class="ja">🇯🇵 <ruby>対象<rt>たいしょう</rt></ruby>を<ruby>指差<rt>ゆびさ</rt></ruby>し<ruby>声<rt>こえ</rt></ruby>に<ruby>出<rt>だ</rt></ruby>して<ruby>確認<rt>かくにん</rt></ruby>することで<ruby>意識<rt>いしき</rt></ruby>レベルを<ruby>高<rt>たか</rt></ruby>め、ドア<ruby>閉鎖<rt>へいさ</rt></ruby>・<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>撤去<rt>てっきょ</rt></ruby>・<ruby>周囲<rt>しゅうい</rt></ruby><ruby>安全<rt>あんぜん</rt></ruby>の<ruby>確認<rt>かくにん</rt></ruby><ruby>漏<rt>も</rt></ruby>れを<ruby>防<rt>ふせ</rt></ruby>ぎます。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="給油作業（Fueling）中に空港周辺で落雷警報（ランプ閉鎖）が発令された場合の正しい対応は？" data-ans="1" data-expja="落雷時は感電および燃料蒸気への引火リスクが極めて高いため、即座に作業を中止し退避します。">
         <div class="q-top">
-          <span class="q-num">Câu 4 / 15</span>
-          <span class="q-id">Q04 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 4 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q04 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>給油<rt>きゅうゆ</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>（Fueling）<ruby>中<rt>ちゅう</rt></ruby>に<ruby>空港<rt>くうこう</rt></ruby><ruby>周辺<rt>しゅうへん</rt></ruby>で<ruby>落雷<rt>らくらい</rt></ruby><ruby>警報<rt>けいほう</rt></ruby>（ランプ<ruby>閉鎖<rt>へいさ</rt></ruby>）が<ruby>発令<rt>はつれい</rt></ruby>された<ruby>場合<rt>ばあい</rt></ruby>の<ruby>正<rt>ただ</rt></ruby>しい<ruby>対応<rt>たいおう</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Khi đang tra dầu (給油) mà có cảnh báo sét gần sân bay (Ramp Closure), hành động đúng là gì?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span><ruby>作業<rt>さぎょう</rt></ruby><ruby>速度<rt>そくど</rt></ruby>を<ruby>上<rt>あ</rt></ruby>げて<ruby>残<rt>のこ</rt></ruby>り5<ruby>分<rt>ふん</rt></ruby><ruby>以内<rt>いない</rt></ruby>に<ruby>給油<rt>きゅうゆ</rt></ruby>を<ruby>完了<rt>かんりょう</rt></ruby>させる<span class="vi">Tăng tốc độ thao tác để tra nốt dầu trong 5 phút cuối</span></li><li class="opt correct"><span class="lt">B.</span><ruby>直<rt>ただ</rt></ruby>ちに<ruby>給油<rt>きゅうゆ</rt></ruby>と<ruby>屋外<rt>おくがい</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>を<ruby>中止<rt>ちゅうし</rt></ruby>し<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>屋内<rt>おくない</rt></ruby>へ<ruby>退避<rt>たいひ</rt></ruby><span class="vi">Dừng ngay tra dầu và mọi việc ngoài trời, sơ tán vào nhà</span></li><li class="opt"><span class="lt">C.</span><ruby>絶縁<rt>ぜつえん</rt></ruby>ゴム<ruby>手袋<rt>てぶくろ</rt></ruby>を<ruby>着用<rt>ちゃくよう</rt></ruby>していれば<ruby>給油<rt>きゅうゆ</rt></ruby>を<ruby>継続<rt>けいぞく</rt></ruby>してよい<span class="vi">Đeo găng tay cao su cách điện thì được phép làm tiếp</span></li><li class="opt"><span class="lt">D.</span><ruby>機長<rt>きちょう</rt></ruby>へ<ruby>報告<rt>ほうこく</rt></ruby>せず<ruby>燃料<rt>ねんりょう</rt></ruby>バルブを<ruby>半開<rt>はんかい</rt></ruby>のまま<ruby>待機<rt>たいき</rt></ruby>する<span class="vi">Giữ van nhiên liệu mở hé và chờ không cần báo cơ trưởng</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="作業速度を上げて残り5分以内に給油を完了させる"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>作業<rt>さぎょう</rt></ruby><ruby>速度<rt>そくど</rt></ruby>を<ruby>上<rt>あ</rt></ruby>げて<ruby>残<rt>のこ</rt></ruby>り5<ruby>分<rt>ふん</rt></ruby><ruby>以内<rt>いない</rt></ruby>に<ruby>給油<rt>きゅうゆ</rt></ruby>を<ruby>完了<rt>かんりょう</rt></ruby>させる</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Tăng tốc độ thao tác để tra nốt dầu trong 5 phút cuối</span></li><li class="opt correct" data-ja="直ちに給油と屋外作業を中止し安全な屋内へ退避"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>直<rt>ただ</rt></ruby>ちに<ruby>給油<rt>きゅうゆ</rt></ruby>と<ruby>屋外<rt>おくがい</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>を<ruby>中止<rt>ちゅうし</rt></ruby>し<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>屋内<rt>おくない</rt></ruby>へ<ruby>退避<rt>たいひ</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Dừng ngay tra dầu và mọi việc ngoài trời, sơ tán vào nhà</span></li><li class="opt" data-ja="絶縁ゴム手袋を着用していれば給油を継続してよい"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>絶縁<rt>ぜつえん</rt></ruby>ゴム<ruby>手袋<rt>てぶくろ</rt></ruby>を<ruby>着用<rt>ちゃくよう</rt></ruby>していれば<ruby>給油<rt>きゅうゆ</rt></ruby>を<ruby>継続<rt>けいぞく</rt></ruby>してよい</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Đeo găng tay cao su cách điện thì được phép làm tiếp</span></li><li class="opt" data-ja="機長へ報告せず燃料バルブを半開のまま待機する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>機長<rt>きちょう</rt></ruby>へ<ruby>報告<rt>ほうこく</rt></ruby>せず<ruby>燃料<rt>ねんりょう</rt></ruby>バルブを<ruby>半開<rt>はんかい</rt></ruby>のまま<ruby>待機<rt>たいき</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Giữ van nhiên liệu mở hé và chờ không cần báo cơ trưởng</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Fueling</span><span class="kw">🔑 ランプ<ruby>閉鎖<rt>へいさ</rt></ruby></span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Sét đánh tiềm ẩn nguy cơ điện giật và cháy nổ hơi nhiên liệu cực lớn, bắt buộc dừng ngay.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Sét đánh tiềm ẩn nguy cơ điện giật và cháy nổ hơi nhiên liệu cực lớn, bắt buộc dừng ngay.</div>
             <div class="ja">🇯🇵 <ruby>落雷<rt>らくらい</rt></ruby><ruby>時<rt>じ</rt></ruby>は<ruby>感電<rt>かんでん</rt></ruby>および<ruby>燃料<rt>ねんりょう</rt></ruby><ruby>蒸気<rt>じょうき</rt></ruby>への<ruby>引火<rt>いんか</rt></ruby>リスクが<ruby>極<rt>きわ</rt></ruby>めて<ruby>高<rt>たか</rt></ruby>いため、<ruby>即座<rt>そくざ</rt></ruby>に<ruby>作業<rt>さぎょう</rt></ruby>を<ruby>中止<rt>ちゅうし</rt></ruby>し<ruby>退避<rt>たいひ</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="ラバトリー作業（汚水処理）と飲料水補給（Potable Water）に関する衛生上の基本ルールは？" data-ans="1" data-expja="公衆衛生上、汚水系と飲料水系の設備・作業は厳格に分離し、交差汚染を防止します。">
         <div class="q-top">
-          <span class="q-num">Câu 5 / 15</span>
-          <span class="q-id">Q05 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 5 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q05 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D014">ラバトリー<ruby>作業<rt>さぎょう</rt></ruby></span>（<ruby>汚水<rt>おすい</rt></ruby><ruby>処理<rt>しょり</rt></ruby>）と<span class="term" role="button" tabindex="0" data-term="D015"><ruby>飲料<rt>いんりょう</rt></ruby><ruby>水<rt>すい</rt></ruby><ruby>補給<rt>ほきゅう</rt></ruby></span>（Potable Water）に<ruby>関<rt>かん</rt></ruby>する<ruby>衛生<rt>えいせい</rt></ruby><ruby>上<rt>じょう</rt></ruby>の<ruby>基本<rt>きほん</rt></ruby>ルールは？</div>
         <div class="q-vi">🇻🇳 Quy tắc vệ sinh cơ bản giữa dịch vụ bồn thải (ラバトリー) và cấp nước sạch (<span class="term" role="button" tabindex="0" data-term="D015">飲料水補給</span>) là gì?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span><ruby>同<rt>おな</rt></ruby>じホースを<ruby>水<rt>みず</rt></ruby>で<ruby>洗浄<rt>せんじょう</rt></ruby>したうえで<ruby>両<rt>りょう</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>に<ruby>共用<rt>きょうよう</rt></ruby>する<span class="vi">Rửa sơ qua cùng một vòi ống rồi dùng chung cho cả hai</span></li><li class="opt correct"><span class="lt">B.</span><ruby>交差<rt>こうさ</rt></ruby><ruby>汚染<rt>おせん</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby>のため<ruby>車両<rt>しゃりょう</rt></ruby>・ホース・<ruby>手順<rt>てじゅん</rt></ruby>を<ruby>完全<rt>かんぜん</rt></ruby><ruby>分離<rt>ぶんり</rt></ruby><span class="vi">Tách biệt hoàn toàn xe, vòi và quy trình chống nhiễm chéo</span></li><li class="opt"><span class="lt">C.</span><ruby>効率<rt>こうりつ</rt></ruby><ruby>向上<rt>こうじょう</rt></ruby>のため<ruby>同<rt>おな</rt></ruby>じ<ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>が<ruby>手袋<rt>てぶくろ</rt></ruby>のまま<ruby>連続<rt>れんぞく</rt></ruby>で<ruby>行<rt>おこな</rt></ruby>う<span class="vi">Để một nhân viên đeo nguyên găng tay làm liên tiếp cả hai</span></li><li class="opt"><span class="lt">D.</span><ruby>飲料<rt>いんりょう</rt></ruby><ruby>水<rt>すい</rt></ruby>ホースの<ruby>先端<rt>せんたん</rt></ruby>は<ruby>舗装<rt>ほそう</rt></ruby><ruby>面<rt>めん</rt></ruby>に<ruby>直接<rt>ちょくせつ</rt></ruby><ruby>置<rt>お</rt></ruby>いて<ruby>待機<rt>たいき</rt></ruby>する<span class="vi">Đặt đầu vòi cấp nước uống trực tiếp lên mặt bê tông sân</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="同じホースを水で洗浄したうえで両作業に共用する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>同<rt>おな</rt></ruby>じホースを<ruby>水<rt>みず</rt></ruby>で<ruby>洗浄<rt>せんじょう</rt></ruby>したうえで<ruby>両<rt>りょう</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>に<ruby>共用<rt>きょうよう</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Rửa sơ qua cùng một vòi ống rồi dùng chung cho cả hai</span></li><li class="opt correct" data-ja="交差汚染防止のため車両・ホース・手順を完全分離"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>交差<rt>こうさ</rt></ruby><ruby>汚染<rt>おせん</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby>のため<ruby>車両<rt>しゃりょう</rt></ruby>・ホース・<ruby>手順<rt>てじゅん</rt></ruby>を<ruby>完全<rt>かんぜん</rt></ruby><ruby>分離<rt>ぶんり</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Tách biệt hoàn toàn xe, vòi và quy trình chống nhiễm chéo</span></li><li class="opt" data-ja="効率向上のため同じ作業員が手袋のまま連続で行う"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>効率<rt>こうりつ</rt></ruby><ruby>向上<rt>こうじょう</rt></ruby>のため<ruby>同<rt>おな</rt></ruby>じ<ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>が<ruby>手袋<rt>てぶくろ</rt></ruby>のまま<ruby>連続<rt>れんぞく</rt></ruby>で<ruby>行<rt>おこな</rt></ruby>う</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Để một nhân viên đeo nguyên găng tay làm liên tiếp cả hai</span></li><li class="opt" data-ja="飲料水ホースの先端は舗装面に直接置いて待機する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>飲料<rt>いんりょう</rt></ruby><ruby>水<rt>すい</rt></ruby>ホースの<ruby>先端<rt>せんたん</rt></ruby>は<ruby>舗装<rt>ほそう</rt></ruby><ruby>面<rt>めん</rt></ruby>に<ruby>直接<rt>ちょくせつ</rt></ruby><ruby>置<rt>お</rt></ruby>いて<ruby>待機<rt>たいき</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Đặt đầu vòi cấp nước uống trực tiếp lên mặt bê tông sân</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 <ruby>汚水<rt>おすい</rt></ruby><ruby>処理<rt>しょり</rt></ruby></span><span class="kw">🔑 Potable Water</span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Phải tách biệt hoàn toàn trang thiết bị và quy trình để tránh nhiễm khuẩn chéo sang nguồn nước uống của hành khách.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Phải tách biệt hoàn toàn trang thiết bị và quy trình để tránh nhiễm khuẩn chéo sang nguồn nước uống của hành khách.</div>
             <div class="ja">🇯🇵 <ruby>公衆<rt>こうしゅう</rt></ruby><ruby>衛生<rt>えいせい</rt></ruby><ruby>上<rt>じょう</rt></ruby>、<ruby>汚水<rt>おすい</rt></ruby><ruby>系<rt>けい</rt></ruby>と<ruby>飲料<rt>いんりょう</rt></ruby><ruby>水系<rt>すいけい</rt></ruby>の<ruby>設備<rt>せつび</rt></ruby>・<ruby>作業<rt>さぎょう</rt></ruby>は<ruby>厳格<rt>げんかく</rt></ruby>に<ruby>分離<rt>ぶんり</rt></ruby>し、<ruby>交差<rt>こうさ</rt></ruby><ruby>汚染<rt>おせん</rt></ruby>を<ruby>防止<rt>ぼうし</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="プッシュバック開始直前に必ず完了していなければならない事項の組み合わせは？" data-ans="1" data-expja="GPU・輪止め・PBB等の切離しおよびドア完全閉鎖を最終指差呼称で確認してからプッシュバックを行います。">
         <div class="q-top">
-          <span class="q-num">Câu 6 / 15</span>
-          <span class="q-id">Q06 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 6 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q06 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D007" data-img="1">プッシュバック</span><ruby>開始<rt>かいし</rt></ruby><ruby>直前<rt>ちょくぜん</rt></ruby>に<ruby>必<rt>かなら</rt></ruby>ず<ruby>完了<rt>かんりょう</rt></ruby>していなければならない<ruby>事項<rt>じこう</rt></ruby>の<ruby>組み合<rt>くみあ</rt></ruby>わせは？</div>
         <div class="q-vi">🇻🇳 Tổ hợp điều kiện bắt buộc phải hoàn tất ngay trước khi bắt đầu đẩy lùi (Pushback) là gì?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span><ruby>電源<rt>でんげん</rt></ruby><ruby>接続<rt>せつぞく</rt></ruby>を<ruby>維持<rt>いじ</rt></ruby>し<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span>を<ruby>装着<rt>そうちゃく</rt></ruby>したまま<ruby>待機<rt>たいき</rt></ruby>を<ruby>続<rt>つづ</rt></ruby>ける<span class="vi">Giữ nguyên cáp <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span> và vẫn giữ nguyên bộ chèn bánh mũi an toàn</span></li><li class="opt correct"><span class="lt">B.</span><ruby>全<rt>ぜん</rt></ruby>ドア<ruby>閉鎖<rt>へいさ</rt></ruby>・<span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span><ruby>切離<rt>きりはな</rt></ruby>し・<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>撤去<rt>てっきょ</rt></ruby>・<ruby>安全<rt>あんぜん</rt></ruby><ruby>確認<rt>かくにん</rt></ruby>・<ruby>許可<rt>きょか</rt></ruby><span class="vi">Đóng kín cửa, ngắt <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>, rút chock, kiểm tra an toàn &amp; có lệnh</span></li><li class="opt"><span class="lt">C.</span><ruby>客室<rt>きゃくしつ</rt></ruby><ruby>清掃<rt>せいそう</rt></ruby>が<ruby>未<rt>み</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>でも<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>ドアのみ<ruby>閉鎖<rt>へいさ</rt></ruby>して<ruby>開始<rt>かいし</rt></ruby>する<span class="vi">Chưa dọn xong cabin nhưng đóng tạm cửa hầm hàng để đẩy lùi ngay</span></li><li class="opt"><span class="lt">D.</span><ruby>給油<rt>きゅうゆ</rt></ruby>ホースを<ruby>接続<rt>せつぞく</rt></ruby>した<ruby>状態<rt>じょうたい</rt></ruby>で<ruby>低速<rt>ていそく</rt></ruby>の<ruby>後退<rt>こうたい</rt></ruby>のみ<ruby>実施<rt>じっし</rt></ruby>する<span class="vi">Giữ nguyên ống tra dầu trong lúc kéo lùi tốc độ chậm ra ngoài</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="GPU電源接続を維持し輪止めを装着したまま待機を続ける"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span><ruby>電源<rt>でんげん</rt></ruby><ruby>接続<rt>せつぞく</rt></ruby>を<ruby>維持<rt>いじ</rt></ruby>し<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span>を<ruby>装着<rt>そうちゃく</rt></ruby>したまま<ruby>待機<rt>たいき</rt></ruby>を<ruby>続<rt>つづ</rt></ruby>ける</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Giữ nguyên cáp <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span> và vẫn giữ nguyên bộ chèn bánh mũi an toàn</span></li><li class="opt correct" data-ja="全ドア閉鎖・GPU切離し・輪止め撤去・安全確認・許可"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>全<rt>ぜん</rt></ruby>ドア<ruby>閉鎖<rt>へいさ</rt></ruby>・<span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span><ruby>切離<rt>きりはな</rt></ruby>し・<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>撤去<rt>てっきょ</rt></ruby>・<ruby>安全<rt>あんぜん</rt></ruby><ruby>確認<rt>かくにん</rt></ruby>・<ruby>許可<rt>きょか</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Đóng kín cửa, ngắt <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>, rút chock, kiểm tra an toàn &amp; có lệnh</span></li><li class="opt" data-ja="客室清掃が未完了でも貨物室ドアのみ閉鎖して開始する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>客室<rt>きゃくしつ</rt></ruby><ruby>清掃<rt>せいそう</rt></ruby>が<ruby>未<rt>み</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>でも<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>ドアのみ<ruby>閉鎖<rt>へいさ</rt></ruby>して<ruby>開始<rt>かいし</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Chưa dọn xong cabin nhưng đóng tạm cửa hầm hàng để đẩy lùi ngay</span></li><li class="opt" data-ja="給油ホースを接続した状態で低速の後退のみ実施する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>給油<rt>きゅうゆ</rt></ruby>ホースを<ruby>接続<rt>せつぞく</rt></ruby>した<ruby>状態<rt>じょうたい</rt></ruby>で<ruby>低速<rt>ていそく</rt></ruby>の<ruby>後退<rt>こうたい</rt></ruby>のみ<ruby>実施<rt>じっし</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Giữ nguyên ống tra dầu trong lúc kéo lùi tốc độ chậm ra ngoài</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span></span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Phải xác nhận đóng kín mọi cửa, tháo toàn bộ kết nối mặt đất (<span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>, chock, <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span>) và có huấn lệnh trước khi pushback.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Phải xác nhận đóng kín mọi cửa, tháo toàn bộ kết nối mặt đất (<span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>, chock, <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span>) và có huấn lệnh trước khi pushback.</div>
             <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D006" data-img="1">GPU</span>・<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span>・<span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span><ruby>等<rt>とう</rt></ruby>の<ruby>切離<rt>きりはな</rt></ruby>しおよびドア<ruby>完全<rt>かんぜん</rt></ruby><ruby>閉鎖<rt>へいさ</rt></ruby>を<ruby>最終<rt>さいしゅう</rt></ruby><span class="term" role="button" tabindex="0" data-term="D001"><ruby>指差呼称<rt>しさこしょう</rt></ruby></span>で<ruby>確認<rt>かくにん</rt></ruby>してから<span class="term" role="button" tabindex="0" data-term="D007" data-img="1">プッシュバック</span>を<ruby>行<rt>おこな</rt></ruby>います。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="【図版問題】マーシャラーが両腕を真横に水平に伸ばし、肘から先を胸〜頭の高さで上下に振る合図の意味は？" data-ans="0" data-expja="両腕を水平に伸ばし、肘を中心に胸〜頭の高さで上下に曲げ伸ばしする動作が「真っ直ぐ前進（Straight Ahead）」です（SSW2テキスト図2-5）。">
         <div class="q-top">
-          <span class="q-num">Câu 7 / 15</span>
-          <span class="q-id">Q31 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 7 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q31 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<span class="term" role="button" tabindex="0" data-term="E12" data-img="1">マーシャラー</span>が<ruby>両腕<rt>りょううで</rt></ruby>を<ruby>真横<rt>まよこ</rt></ruby>に<ruby>水平<rt>すいへい</rt></ruby>に<ruby>伸<rt>の</rt></ruby>ばし、<ruby>肘<rt>ひじ</rt></ruby>から<ruby>先<rt>さき</rt></ruby>を<ruby>胸<rt>むね</rt></ruby>〜<ruby>頭<rt>あたま</rt></ruby>の<ruby>高<rt>たか</rt></ruby>さで<ruby>上下<rt>じょうげ</rt></ruby>に<ruby>振<rt>ふ</rt></ruby>る<ruby>合図<rt>あいず</rt></ruby>の<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">Marshaller</span> dang ngang hai tay, gập khuỷu đưa gậy lên xuống trong khoảng ngực đến đầu có ý nghĩa gì?</div>
@@ -269,21 +372,34 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <path d="M 96 58 L 76 42 L 84 22" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 144 42 L 136 22" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="84" y1="22" x2="90" y2="8" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><line x1="136" y1="22" x2="130" y2="8" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 74 18 Q 84 10 94 18" stroke="#FDE047" stroke-width="2" fill="none" stroke-dasharray="3 2"/><path d="M 126 18 Q 136 10 146 18" stroke="#FDE047" stroke-width="2" fill="none" stroke-dasharray="3 2"/>
         </svg>
       </div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>そのまま<ruby>真っ直<rt>まっす</rt></ruby>ぐ<ruby>直進<rt>ちょくしん</rt></ruby>せよ（Move Ahead）<span class="vi">Tiến thẳng về phía trước (Move Ahead)</span></li><li class="opt"><span class="lt">B.</span><ruby>衝突<rt>しょうとつ</rt></ruby>の<ruby>危険<rt>きけん</rt></ruby>あり<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Emergency Stop）<span class="vi">Nguy hiểm va chạm — Dừng khẩn cấp (E-Stop)</span></li><li class="opt"><span class="lt">C.</span><ruby>機首<rt>きしゅ</rt></ruby>を<ruby>左<rt>ひだり</rt></ruby><ruby>方向<rt>ほうこう</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>（Turn Left）<span class="vi">Chuyển hướng rẽ sang trái (Turn Left)</span></li><li class="opt"><span class="lt">D.</span><ruby>全<rt>ぜん</rt></ruby>エンジンを<ruby>停止<rt>ていし</rt></ruby>せよ（Cut Engines）<span class="vi">Tắt toàn bộ động cơ (Cut Engines)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="そのまま真っ直ぐ直進せよ（Move Ahead）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>そのまま<ruby>真っ直<rt>まっす</rt></ruby>ぐ<ruby>直進<rt>ちょくしん</rt></ruby>せよ（Move Ahead）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Tiến thẳng về phía trước (Move Ahead)</span></li><li class="opt" data-ja="衝突の危険あり緊急停止（Emergency Stop）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>衝突<rt>しょうとつ</rt></ruby>の<ruby>危険<rt>きけん</rt></ruby>あり<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Emergency Stop）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Nguy hiểm va chạm — Dừng khẩn cấp (E-Stop)</span></li><li class="opt" data-ja="機首を左方向へ旋回（Turn Left）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>機首<rt>きしゅ</rt></ruby>を<ruby>左<rt>ひだり</rt></ruby><ruby>方向<rt>ほうこう</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>（Turn Left）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Chuyển hướng rẽ sang trái (Turn Left)</span></li><li class="opt" data-ja="全エンジンを停止せよ（Cut Engines）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>全<rt>ぜん</rt></ruby>エンジンを<ruby>停止<rt>ていし</rt></ruby>せよ（Cut Engines）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Tắt toàn bộ động cơ (Cut Engines)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Move Ahead</span><span class="kw">🔑 SSW</span><span class="kw">🔑 Straight Ahead</span><span class="kw">🔑 SSW2テキスト<ruby>図<rt>ず</rt></ruby>2-5</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Dang ngang hai tay và gập khuỷu đưa gậy lên xuống trong khoảng ngực–đầu là tín hiệu &quot;Tiến thẳng&quot; (Straight Ahead) (giáo trình SSW2, hình 2-5).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Dang ngang hai tay và gập khuỷu đưa gậy lên xuống trong khoảng ngực–đầu là tín hiệu &quot;Tiến thẳng&quot; (Straight Ahead) (giáo trình SSW2, hình 2-5).</div>
             <div class="ja">🇯🇵 <ruby>両腕<rt>りょううで</rt></ruby>を<ruby>水平<rt>すいへい</rt></ruby>に<ruby>伸<rt>の</rt></ruby>ばし、<ruby>肘<rt>ひじ</rt></ruby>を<ruby>中心<rt>ちゅうしん</rt></ruby>に<ruby>胸<rt>むね</rt></ruby>〜<ruby>頭<rt>あたま</rt></ruby>の<ruby>高<rt>たか</rt></ruby>さで<ruby>上下<rt>じょうげ</rt></ruby>に<ruby>曲げ伸<rt>まげの</rt></ruby>ばしする<ruby>動作<rt>どうさ</rt></ruby>が「<ruby>真っ直<rt>まっす</rt></ruby>ぐ<ruby>前進<rt>ぜんしん</rt></ruby>（Straight Ahead）」です（SSW2テキスト<ruby>図<rt>ず</rt></ruby>2-5）。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `marshal_straight` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="【図版問題】マーシャラーが両腕を頭上でゆっくり交差させる合図の意味は？" data-ans="0" data-expja="頭上で両ワンドを交差させる動作は「通常停止（Normal Stop）」を示します（急激に交差させると緊急停止）。">
         <div class="q-top">
-          <span class="q-num">Câu 8 / 15</span>
-          <span class="q-id">Q32 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 8 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q32 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<span class="term" role="button" tabindex="0" data-term="E12" data-img="1">マーシャラー</span>が<ruby>両腕<rt>りょううで</rt></ruby>を<ruby>頭上<rt>ずじょう</rt></ruby>でゆっくり<ruby>交差<rt>こうさ</rt></ruby>させる<ruby>合図<rt>あいず</rt></ruby>の<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">Marshaller</span> từ từ đưa hai tay giao chéo nhau thành chữ X trên đỉnh đầu nghĩa là gì?</div>
@@ -300,21 +416,34 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <path d="M 96 58 L 90 36 L 122 16" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 130 36 L 98 16" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="112" y1="22" x2="130" y2="10" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><line x1="108" y1="22" x2="90" y2="10" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/>
         </svg>
       </div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>停止<rt>ていし</rt></ruby><ruby>線<rt>せん</rt></ruby>での<ruby>通常<rt>つうじょう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Normal Stop）<span class="vi">Dừng bình thường tại vạch (Normal Stop)</span></li><li class="opt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>装着<rt>そうちゃく</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>（Chocks Inserted）<span class="vi">Đã đặt xong chèn bánh (Chocks Inserted)</span></li><li class="opt"><span class="lt">C.</span>エンジン<ruby>始動<rt>しどう</rt></ruby><ruby>指示<rt>しじ</rt></ruby>（Start Engines）<span class="vi">Lệnh khởi động động cơ (Start Engines)</span></li><li class="opt"><span class="lt">D.</span><ruby>進入<rt>しんにゅう</rt></ruby><ruby>速度<rt>そくど</rt></ruby>を<ruby>上<rt>あ</rt></ruby>げよ（Speed Up）<span class="vi">Tăng tốc độ lăn vào bãi đỗ (Speed Up)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="停止線での通常停止（Normal Stop）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>停止<rt>ていし</rt></ruby><ruby>線<rt>せん</rt></ruby>での<ruby>通常<rt>つうじょう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Normal Stop）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Dừng bình thường tại vạch (Normal Stop)</span></li><li class="opt" data-ja="輪止め装着完了（Chocks Inserted）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>装着<rt>そうちゃく</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>（Chocks Inserted）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Đã đặt xong chèn bánh (Chocks Inserted)</span></li><li class="opt" data-ja="エンジン始動指示（Start Engines）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span>エンジン<ruby>始動<rt>しどう</rt></ruby><ruby>指示<rt>しじ</rt></ruby>（Start Engines）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Lệnh khởi động động cơ (Start Engines)</span></li><li class="opt" data-ja="進入速度を上げよ（Speed Up）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>進入<rt>しんにゅう</rt></ruby><ruby>速度<rt>そくど</rt></ruby>を<ruby>上<rt>あ</rt></ruby>げよ（Speed Up）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Tăng tốc độ lăn vào bãi đỗ (Speed Up)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Normal Stop</span><span class="kw">🔑 <ruby>急激<rt>きゅうげき</rt></ruby>に<ruby>交差<rt>こうさ</rt></ruby>させると<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>停止<rt>ていし</rt></ruby></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Đưa hai gậy giao chéo từ từ thành chữ X trên đầu là lệnh Dừng thường (Normal Stop).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Đưa hai gậy giao chéo từ từ thành chữ X trên đầu là lệnh Dừng thường (Normal Stop).</div>
             <div class="ja">🇯🇵 <ruby>頭上<rt>ずじょう</rt></ruby>で<ruby>両<rt>りょう</rt></ruby>ワンドを<ruby>交差<rt>こうさ</rt></ruby>させる<ruby>動作<rt>どうさ</rt></ruby>は「<ruby>通常<rt>つうじょう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Normal Stop）」を<ruby>示<rt>しめ</rt></ruby>します（<ruby>急激<rt>きゅうげき</rt></ruby>に<ruby>交差<rt>こうさ</rt></ruby>させると<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>）。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `marshal_stop` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="【図版問題】マーシャラーが両腕を頭上で急激かつ強く交差させ、保持する合図の意味は？" data-ans="0" data-expja="衝突・人員侵入などの緊急時は両腕を頭上で鋭く交差（X字）させて即時停止を指示します。">
         <div class="q-top">
-          <span class="q-num">Câu 9 / 15</span>
-          <span class="q-id">Q33 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 9 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q33 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<span class="term" role="button" tabindex="0" data-term="E12" data-img="1">マーシャラー</span>が<ruby>両腕<rt>りょううで</rt></ruby>を<ruby>頭上<rt>ずじょう</rt></ruby>で<ruby>急激<rt>きゅうげき</rt></ruby>かつ<ruby>強<rt>つよ</rt></ruby>く<ruby>交差<rt>こうさ</rt></ruby>させ、<ruby>保持<rt>ほじ</rt></ruby>する<ruby>合図<rt>あいず</rt></ruby>の<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">Marshaller</span> vung mạnh và khóa chặt hai gậy chéo trên đầu kèm cảnh báo đỏ nghĩa là gì?</div>
@@ -331,21 +460,34 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <rect x="8" y="8" width="204" height="104" rx="6" fill="rgba(225,29,72,0.18)" stroke="#F43F5E" stroke-width="2"/><path d="M 96 58 L 88 34 L 126 14" stroke="#FDA4AF" stroke-width="6.5" fill="none" stroke-linecap="round"/><path d="M 124 58 L 132 34 L 94 14" stroke="#FDA4AF" stroke-width="6.5" fill="none" stroke-linecap="round"/><line x1="110" y1="22" x2="134" y2="8" stroke="#F43F5E" stroke-width="6" stroke-linecap="round"/><line x1="110" y1="22" x2="86" y2="8" stroke="#F43F5E" stroke-width="6" stroke-linecap="round"/><text x="110" y="114" text-anchor="middle" font-size="9" font-weight="900" fill="#FDA4AF" font-family="monospace">RAPID CROSS &amp; HOLD!</text>
         </svg>
       </div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>緊急<rt>きんきゅう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Emergency Stop）<span class="vi">Dừng khẩn cấp ngay (Emergency Stop)</span></li><li class="opt"><span class="lt">B.</span><ruby>減速<rt>げんそく</rt></ruby>せよ（Slow Down）<span class="vi">Giảm tốc độ lăn vào (Slow Down)</span></li><li class="opt"><span class="lt">C.</span><ruby>右折<rt>うせつ</rt></ruby>せよ（Turn Right）<span class="vi">Chuyển hướng rẽ phải (Turn Right)</span></li><li class="opt"><span class="lt">D.</span>ブレーキ<ruby>解除<rt>かいじょ</rt></ruby>（Release Brakes）<span class="vi">Nhả phanh đỗ tàu bay (Release Brakes)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="緊急停止（Emergency Stop）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>緊急<rt>きんきゅう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Emergency Stop）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Dừng khẩn cấp ngay (Emergency Stop)</span></li><li class="opt" data-ja="減速せよ（Slow Down）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>減速<rt>げんそく</rt></ruby>せよ（Slow Down）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Giảm tốc độ lăn vào (Slow Down)</span></li><li class="opt" data-ja="右折せよ（Turn Right）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>右折<rt>うせつ</rt></ruby>せよ（Turn Right）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Chuyển hướng rẽ phải (Turn Right)</span></li><li class="opt" data-ja="ブレーキ解除（Release Brakes）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span>ブレーキ<ruby>解除<rt>かいじょ</rt></ruby>（Release Brakes）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Nhả phanh đỗ tàu bay (Release Brakes)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Emergency Stop</span><span class="kw">🔑 X<ruby>字<rt>じ</rt></ruby></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Chéo mạnh và dứt khoát hai tay trên đầu là lệnh Dừng khẩn cấp (Emergency Stop) khi có nguy cơ va chạm.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Chéo mạnh và dứt khoát hai tay trên đầu là lệnh Dừng khẩn cấp (Emergency Stop) khi có nguy cơ va chạm.</div>
             <div class="ja">🇯🇵 <ruby>衝突<rt>しょうとつ</rt></ruby>・<ruby>人員<rt>じんいん</rt></ruby><ruby>侵入<rt>しんにゅう</rt></ruby>などの<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>時<rt>じ</rt></ruby>は<ruby>両腕<rt>りょううで</rt></ruby>を<ruby>頭上<rt>ずじょう</rt></ruby>で<ruby>鋭<rt>するど</rt></ruby>く<ruby>交差<rt>こうさ</rt></ruby>（X<ruby>字<rt>じ</rt></ruby>）させて<ruby>即時<rt>そくじ</rt></ruby><ruby>停止<rt>ていし</rt></ruby>を<ruby>指示<rt>しじ</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `marshal_estop` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="【図版問題】マーシャラーが右腕を水平に伸ばし、左腕で招き続ける動作の意味は？（パイロット視点）" data-ans="0" data-expja="パイロットから見て左側の主翼側へ旋回させる際、マーシャラーは右腕を水平に固定し左腕で招きます。">
         <div class="q-top">
-          <span class="q-num">Câu 10 / 15</span>
-          <span class="q-id">Q34 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 10 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q34 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<span class="term" role="button" tabindex="0" data-term="E12" data-img="1">マーシャラー</span>が<ruby>右腕<rt>みぎうで</rt></ruby>を<ruby>水平<rt>すいへい</rt></ruby>に<ruby>伸<rt>の</rt></ruby>ばし、<ruby>左腕<rt>ひだりうで</rt></ruby>で<ruby>招<rt>まね</rt></ruby>き<ruby>続<rt>つづ</rt></ruby>ける<ruby>動作<rt>どうさ</rt></ruby>の<ruby>意味<rt>いみ</rt></ruby>は？（パイロット<ruby>視点<rt>してん</rt></ruby>）</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">Marshaller</span> duỗi ngang tay phải giữ nguyên, tay trái vẫy liên tục — theo góc nhìn phi công là lệnh gì?</div>
@@ -362,21 +504,34 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <path d="M 96 58 L 56 58" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="56" y1="58" x2="38" y2="58" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 124 58 L 146 42 L 138 22" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="138" y1="22" x2="132" y2="8" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 128 18 Q 140 10 150 20" stroke="#FDE047" stroke-width="2" fill="none" stroke-dasharray="3 2"/>
         </svg>
       </div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>機首<rt>きしゅ</rt></ruby>を<ruby>左<rt>ひだり</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>（Turn Left）<span class="vi">Rẽ sang trái (Turn Left theo phi công)</span></li><li class="opt"><span class="lt">B.</span><ruby>機首<rt>きしゅ</rt></ruby>を<ruby>右<rt>みぎ</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>（Turn Right）<span class="vi">Rẽ sang phải (Turn Right theo phi công)</span></li><li class="opt"><span class="lt">C.</span><ruby>全<rt>ぜん</rt></ruby>エンジン<ruby>停止<rt>ていし</rt></ruby>（Cut Engines）<span class="vi">Tắt toàn bộ động cơ (Cut Engines)</span></li><li class="opt"><span class="lt">D.</span><ruby>後方<rt>こうほう</rt></ruby>へ<ruby>移動<rt>いどう</rt></ruby>（Move Backward）<span class="vi">Lùi ra phía sau (Move Backward)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="機首を左へ旋回（Turn Left）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>機首<rt>きしゅ</rt></ruby>を<ruby>左<rt>ひだり</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>（Turn Left）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Rẽ sang trái (Turn Left theo phi công)</span></li><li class="opt" data-ja="機首を右へ旋回（Turn Right）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>機首<rt>きしゅ</rt></ruby>を<ruby>右<rt>みぎ</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>（Turn Right）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Rẽ sang phải (Turn Right theo phi công)</span></li><li class="opt" data-ja="全エンジン停止（Cut Engines）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>全<rt>ぜん</rt></ruby>エンジン<ruby>停止<rt>ていし</rt></ruby>（Cut Engines）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Tắt toàn bộ động cơ (Cut Engines)</span></li><li class="opt" data-ja="後方へ移動（Move Backward）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>後方<rt>こうほう</rt></ruby>へ<ruby>移動<rt>いどう</rt></ruby>（Move Backward）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Lùi ra phía sau (Move Backward)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 パイロット<ruby>視点<rt>してん</rt></ruby></span><span class="kw">🔑 Turn Left</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Cánh tay duỗi thẳng làm tâm xoay bên cánh trái phi công, tay kia vẫy tiến là lệnh Rẽ trái (Turn Left).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Cánh tay duỗi thẳng làm tâm xoay bên cánh trái phi công, tay kia vẫy tiến là lệnh Rẽ trái (Turn Left).</div>
             <div class="ja">🇯🇵 パイロットから<ruby>見<rt>み</rt></ruby>て<ruby>左側<rt>ひだりがわ</rt></ruby>の<ruby>主翼<rt>しゅよく</rt></ruby><ruby>側<rt>がわ</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>させる<ruby>際<rt>さい</rt></ruby>、<span class="term" role="button" tabindex="0" data-term="E12" data-img="1">マーシャラー</span>は<ruby>右腕<rt>みぎうで</rt></ruby>を<ruby>水平<rt>すいへい</rt></ruby>に<ruby>固定<rt>こてい</rt></ruby>し<ruby>左腕<rt>ひだりうで</rt></ruby>で<ruby>招<rt>まね</rt></ruby>きます。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `marshal_left` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="【図版問題】マーシャラーが左腕を水平に固定し、右腕で手前へ招く動作の意味は？" data-ans="0" data-expja="マーシャラーの左腕を固定し右腕を振ることで、パイロット視点での右旋回（Turn Right）を指示します。">
         <div class="q-top">
-          <span class="q-num">Câu 11 / 15</span>
-          <span class="q-id">Q35 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 11 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q35 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<span class="term" role="button" tabindex="0" data-term="E12" data-img="1">マーシャラー</span>が<ruby>左腕<rt>ひだりうで</rt></ruby>を<ruby>水平<rt>すいへい</rt></ruby>に<ruby>固定<rt>こてい</rt></ruby>し、<ruby>右腕<rt>みぎうで</rt></ruby>で<ruby>手前<rt>てまえ</rt></ruby>へ<ruby>招<rt>まね</rt></ruby>く<ruby>動作<rt>どうさ</rt></ruby>の<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">Marshaller</span> duỗi ngang tay trái giữ cố định, tay phải vẫy liên tục là lệnh gì?</div>
@@ -393,21 +548,34 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <path d="M 124 58 L 164 58" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="164" y1="58" x2="182" y2="58" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 96 58 L 74 42 L 82 22" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="82" y1="22" x2="88" y2="8" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 70 20 Q 80 10 92 18" stroke="#FDE047" stroke-width="2" fill="none" stroke-dasharray="3 2"/>
         </svg>
       </div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>機首<rt>きしゅ</rt></ruby>を<ruby>右<rt>みぎ</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>（Turn Right）<span class="vi">Rẽ sang phải (Turn Right theo phi công)</span></li><li class="opt"><span class="lt">B.</span>そのまま<ruby>直進<rt>ちょくしん</rt></ruby>せよ（Straight Ahead）<span class="vi">Tiếp tục tiến thẳng (Straight Ahead)</span></li><li class="opt"><span class="lt">C.</span><ruby>駐車<rt>ちゅうしゃ</rt></ruby>ブレーキを<ruby>掛<rt>か</rt></ruby>けよ（Set Brakes）<span class="vi">Cài phanh đỗ tàu bay (Set Brakes)</span></li><li class="opt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span>を<ruby>撤去<rt>てっきょ</rt></ruby>せよ（Remove Chocks）<span class="vi">Tháo hết chèn bánh ra (Remove Chocks)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="機首を右へ旋回（Turn Right）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>機首<rt>きしゅ</rt></ruby>を<ruby>右<rt>みぎ</rt></ruby>へ<ruby>旋回<rt>せんかい</rt></ruby>（Turn Right）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Rẽ sang phải (Turn Right theo phi công)</span></li><li class="opt" data-ja="そのまま直進せよ（Straight Ahead）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span>そのまま<ruby>直進<rt>ちょくしん</rt></ruby>せよ（Straight Ahead）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Tiếp tục tiến thẳng (Straight Ahead)</span></li><li class="opt" data-ja="駐車ブレーキを掛けよ（Set Brakes）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>駐車<rt>ちゅうしゃ</rt></ruby>ブレーキを<ruby>掛<rt>か</rt></ruby>けよ（Set Brakes）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Cài phanh đỗ tàu bay (Set Brakes)</span></li><li class="opt" data-ja="輪止めを撤去せよ（Remove Chocks）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span>を<ruby>撤去<rt>てっきょ</rt></ruby>せよ（Remove Chocks）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Tháo hết chèn bánh ra (Remove Chocks)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Turn Right</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Duỗi ngang tay trái làm trục, vẫy tay phải là lệnh Rẽ phải (Turn Right theo góc nhìn buồng lái).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Duỗi ngang tay trái làm trục, vẫy tay phải là lệnh Rẽ phải (Turn Right theo góc nhìn buồng lái).</div>
             <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">マーシャラー</span>の<ruby>左腕<rt>ひだりうで</rt></ruby>を<ruby>固定<rt>こてい</rt></ruby>し<ruby>右腕<rt>みぎうで</rt></ruby>を<ruby>振<rt>ふ</rt></ruby>ることで、パイロット<ruby>視点<rt>してん</rt></ruby>での<ruby>右<rt>みぎ</rt></ruby><ruby>旋回<rt>せんかい</rt></ruby>（Turn Right）を<ruby>指示<rt>しじ</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `marshal_right` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="【図版問題】両腕を下向きに伸ばし、手のひらを下にして上下にゆっくり動かす合図の意味は？" data-ans="0" data-expja="停止線が近づいた際や進入速度が速い時は、両腕を下げて上下に振り「減速（Slow Down）」を伝えます。">
         <div class="q-top">
-          <span class="q-num">Câu 12 / 15</span>
-          <span class="q-id">Q36 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 12 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q36 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>両腕<rt>りょううで</rt></ruby>を<ruby>下向<rt>したむ</rt></ruby>きに<ruby>伸<rt>の</rt></ruby>ばし、<ruby>手<rt>て</rt></ruby>のひらを<ruby>下<rt>した</rt></ruby>にして<ruby>上下<rt>じょうげ</rt></ruby>にゆっくり<ruby>動<rt>うご</rt></ruby>かす<ruby>合図<rt>あいず</rt></ruby>の<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">Marshaller</span> hạ hai tay xuống thấp và vẫy nhẹ lên xuống liên tục nghĩa là gì?</div>
@@ -424,21 +592,34 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <path d="M 96 58 L 66 78" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 154 78" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="66" y1="78" x2="52" y2="88" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><line x1="154" y1="78" x2="168" y2="88" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><text x="44" y="76" font-size="11" fill="#FDE047">↕</text><text x="168" y="76" font-size="11" fill="#FDE047">↕</text>
         </svg>
       </div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>進入<rt>しんにゅう</rt></ruby><ruby>速度<rt>そくど</rt></ruby>を<ruby>減速<rt>げんそく</rt></ruby>せよ（Slow Down）<span class="vi">Giảm tốc độ lăn (Slow Down)</span></li><li class="opt"><span class="lt">B.</span><ruby>衝突<rt>しょうとつ</rt></ruby><ruby>危険<rt>きけん</rt></ruby>・<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Emergency Stop）<span class="vi">Dừng khẩn cấp ngay (Emergency Stop)</span></li><li class="opt"><span class="lt">C.</span>エンジンを<ruby>始動<rt>しどう</rt></ruby>せよ（Start Engines）<span class="vi">Khởi động động cơ (Start Engines)</span></li><li class="opt"><span class="lt">D.</span>すべて<ruby>安全<rt>あんぜん</rt></ruby>クリア（All Clear）<span class="vi">An toàn hoàn tất (All Clear)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="進入速度を減速せよ（Slow Down）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>進入<rt>しんにゅう</rt></ruby><ruby>速度<rt>そくど</rt></ruby>を<ruby>減速<rt>げんそく</rt></ruby>せよ（Slow Down）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Giảm tốc độ lăn (Slow Down)</span></li><li class="opt" data-ja="衝突危険・緊急停止（Emergency Stop）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>衝突<rt>しょうとつ</rt></ruby><ruby>危険<rt>きけん</rt></ruby>・<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>停止<rt>ていし</rt></ruby>（Emergency Stop）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Dừng khẩn cấp ngay (Emergency Stop)</span></li><li class="opt" data-ja="エンジンを始動せよ（Start Engines）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span>エンジンを<ruby>始動<rt>しどう</rt></ruby>せよ（Start Engines）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Khởi động động cơ (Start Engines)</span></li><li class="opt" data-ja="すべて安全クリア（All Clear）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span>すべて<ruby>安全<rt>あんぜん</rt></ruby>クリア（All Clear）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">An toàn hoàn tất (All Clear)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Slow Down</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Vẫy nhẹ hai tay hướng xuống đất là tín hiệu yêu cầu phi công Giảm tốc độ (Slow Down) khi sắp tới vạch dừng.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Vẫy nhẹ hai tay hướng xuống đất là tín hiệu yêu cầu phi công Giảm tốc độ (Slow Down) khi sắp tới vạch dừng.</div>
             <div class="ja">🇯🇵 <ruby>停止<rt>ていし</rt></ruby><ruby>線<rt>せん</rt></ruby>が<ruby>近<rt>ちか</rt></ruby>づいた<ruby>際<rt>さい</rt></ruby>や<ruby>進入<rt>しんにゅう</rt></ruby><ruby>速度<rt>そくど</rt></ruby>が<ruby>速<rt>はや</rt></ruby>い<ruby>時<rt>とき</rt></ruby>は、<ruby>両腕<rt>りょううで</rt></ruby>を<ruby>下<rt>さ</rt></ruby>げて<ruby>上下<rt>じょうげ</rt></ruby>に<ruby>振<rt>ふ</rt></ruby>り「<ruby>減速<rt>げんそく</rt></ruby>（Slow Down）」を<ruby>伝<rt>つた</rt></ruby>えます。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `marshal_slow` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="【図版問題】マーシャラーが両腕を頭上に一杯に伸ばし、内側へ動かしてパドル同士を突き合わせる合図の意味は？" data-ans="0" data-expja="頭上に伸ばした両腕を内側へ動かしパドル同士を接触させる動作が「チョック挿入（Chocks Inserted）」、頭上でパドルを外側へ突き出す動作が「チョック・オフ（Chocks Removed）」です。">
         <div class="q-top">
-          <span class="q-num">Câu 13 / 15</span>
-          <span class="q-id">Q37 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 13 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q37 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<span class="term" role="button" tabindex="0" data-term="E12" data-img="1">マーシャラー</span>が<ruby>両腕<rt>りょううで</rt></ruby>を<ruby>頭上<rt>ずじょう</rt></ruby>に<ruby>一杯<rt>いっぱい</rt></ruby>に<ruby>伸<rt>の</rt></ruby>ばし、<ruby>内側<rt>うちがわ</rt></ruby>へ<ruby>動<rt>うご</rt></ruby>かしてパドル<ruby>同士<rt>どうし</rt></ruby>を<ruby>突き合<rt>つきあ</rt></ruby>わせる<ruby>合図<rt>あいず</rt></ruby>の<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">Marshaller</span> giơ thẳng hai tay lên quá đầu rồi đưa vào trong cho hai gậy chạm nhau nghĩa là gì?</div>
@@ -455,21 +636,34 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <path d="M 96 58 L 80 86 L 98 92" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 140 86 L 122 92" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="94" y1="91" x2="105" y2="94" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><line x1="126" y1="91" x2="115" y2="94" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><text x="110" y="110" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FDE047" font-family="monospace">→ SWING INWARD ←</text>
         </svg>
       </div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>装着<rt>そうちゃく</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>（Chocks Inserted）<span class="vi">Đã chèn bánh xong (Chocks Inserted)</span></li><li class="opt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>撤去<rt>てっきょ</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>の<ruby>完了<rt>かんりょう</rt></ruby>（Chocks Removed）<span class="vi">Đã tháo chèn bánh (Chocks Removed)</span></li><li class="opt"><span class="lt">C.</span><ruby>全<rt>ぜん</rt></ruby><ruby>客室<rt>きゃくしつ</rt></ruby>ドアの<ruby>閉鎖<rt>へいさ</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>（Doors Closed）<span class="vi">Đã đóng kín mọi cửa (Doors Closed)</span></li><li class="opt"><span class="lt">D.</span>エンジン<ruby>内部<rt>ないぶ</rt></ruby>の<ruby>火災<rt>かさい</rt></ruby><ruby>発生<rt>はっせい</rt></ruby>（Engine Fire）<span class="vi">Cảnh báo cháy động cơ (Engine Fire)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="輪止め装着完了（Chocks Inserted）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>装着<rt>そうちゃく</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>（Chocks Inserted）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Đã chèn bánh xong (Chocks Inserted)</span></li><li class="opt" data-ja="輪止め撤去作業の完了（Chocks Removed）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span><ruby>撤去<rt>てっきょ</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>の<ruby>完了<rt>かんりょう</rt></ruby>（Chocks Removed）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Đã tháo chèn bánh (Chocks Removed)</span></li><li class="opt" data-ja="全客室ドアの閉鎖完了（Doors Closed）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>全<rt>ぜん</rt></ruby><ruby>客室<rt>きゃくしつ</rt></ruby>ドアの<ruby>閉鎖<rt>へいさ</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>（Doors Closed）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Đã đóng kín mọi cửa (Doors Closed)</span></li><li class="opt" data-ja="エンジン内部の火災発生（Engine Fire）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span>エンジン<ruby>内部<rt>ないぶ</rt></ruby>の<ruby>火災<rt>かさい</rt></ruby><ruby>発生<rt>はっせい</rt></ruby>（Engine Fire）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Cảnh báo cháy động cơ (Engine Fire)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Chocks Inserted</span><span class="kw">🔑 Chocks Removed</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Giơ hai tay lên quá đầu và đưa vào trong cho hai gậy chạm nhau = Chocks Inserted; giơ lên quá đầu rồi đẩy gậy ra ngoài = Chocks Removed.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Giơ hai tay lên quá đầu và đưa vào trong cho hai gậy chạm nhau = Chocks Inserted; giơ lên quá đầu rồi đẩy gậy ra ngoài = Chocks Removed.</div>
             <div class="ja">🇯🇵 <ruby>頭上<rt>ずじょう</rt></ruby>に<ruby>伸<rt>の</rt></ruby>ばした<ruby>両腕<rt>りょううで</rt></ruby>を<ruby>内側<rt>うちがわ</rt></ruby>へ<ruby>動<rt>うご</rt></ruby>かしパドル<ruby>同士<rt>どうし</rt></ruby>を<ruby>接触<rt>せっしょく</rt></ruby>させる<ruby>動作<rt>どうさ</rt></ruby>が「チョック<ruby>挿入<rt>そうにゅう</rt></ruby>（Chocks Inserted）」、<ruby>頭上<rt>ずじょう</rt></ruby>でパドルを<ruby>外側<rt>そとがわ</rt></ruby>へ<ruby>突き出<rt>つきだ</rt></ruby>す<ruby>動作<rt>どうさ</rt></ruby>が「チョック・オフ（Chocks Removed）」です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `marshal_chocks` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="【図版問題】片手を首の前で水平に横切る動作（スロートカット動作）の合図の意味は？" data-ans="0" data-expja="首の前で水平に切るジェスチャーは「エンジン停止（Cut Engines）」の標準合図です。">
         <div class="q-top">
-          <span class="q-num">Câu 14 / 15</span>
-          <span class="q-id">Q38 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 14 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q38 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 【<ruby>図版<rt>ずはん</rt></ruby><ruby>問題<rt>もんだい</rt></ruby>】<ruby>片手<rt>かたて</rt></ruby>を<ruby>首<rt>くび</rt></ruby>の<ruby>前<rt>まえ</rt></ruby>で<ruby>水平<rt>すいへい</rt></ruby>に<ruby>横切<rt>よこぎ</rt></ruby>る<ruby>動作<rt>どうさ</rt></ruby>（スロートカット<ruby>動作<rt>どうさ</rt></ruby>）の<ruby>合図<rt>あいず</rt></ruby>の<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 [Câu hỏi hình ảnh] <span class="term" role="button" tabindex="0" data-term="E12" data-img="1">Marshaller</span> đưa một tay kéo ngang qua trước cổ (động tác cắt ngang) nghĩa là gì?</div>
@@ -486,31 +680,51 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
           <path d="M 96 58 L 90 88" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 138 52 L 96 48" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="104" y1="48" x2="80" y2="48" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><text x="110" y="110" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FDE047" font-family="monospace">← ACROSS THROAT →</text>
         </svg>
       </div>
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>エンジン<ruby>停止<rt>ていし</rt></ruby>（Cut Engines）<span class="vi">Tắt động cơ (Cut Engines)</span></li><li class="opt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span><span class="term" role="button" tabindex="0" data-term="D010" data-img="1"><ruby>搭乗橋<rt>とうじょうきょう</rt></ruby></span>の<ruby>接続<rt>せつぞく</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>（Docked）<span class="vi">Đã nối xong <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> (<span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> Docked)</span></li><li class="opt"><span class="lt">C.</span><span class="term" role="button" tabindex="0" data-term="D007" data-img="1">プッシュバック</span><ruby>開始<rt>かいし</rt></ruby>（Pushback）<span class="vi">Bắt đầu đẩy lùi (Pushback)</span></li><li class="opt"><span class="lt">D.</span><ruby>燃料<rt>ねんりょう</rt></ruby><ruby>給油<rt>きゅうゆ</rt></ruby>の<ruby>開始<rt>かいし</rt></ruby>（Begin Fueling）<span class="vi">Bắt đầu tra dầu (Begin Fueling)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="エンジン停止（Cut Engines）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>エンジン<ruby>停止<rt>ていし</rt></ruby>（Cut Engines）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Tắt động cơ (Cut Engines)</span></li><li class="opt" data-ja="PBB搭乗橋の接続完了（Docked）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span><span class="term" role="button" tabindex="0" data-term="D010" data-img="1"><ruby>搭乗橋<rt>とうじょうきょう</rt></ruby></span>の<ruby>接続<rt>せつぞく</rt></ruby><ruby>完了<rt>かんりょう</rt></ruby>（Docked）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Đã nối xong <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> (<span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> Docked)</span></li><li class="opt" data-ja="プッシュバック開始（Pushback）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><span class="term" role="button" tabindex="0" data-term="D007" data-img="1">プッシュバック</span><ruby>開始<rt>かいし</rt></ruby>（Pushback）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Bắt đầu đẩy lùi (Pushback)</span></li><li class="opt" data-ja="燃料給油の開始（Begin Fueling）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>燃料<rt>ねんりょう</rt></ruby><ruby>給油<rt>きゅうゆ</rt></ruby>の<ruby>開始<rt>かいし</rt></ruby>（Begin Fueling）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Bắt đầu tra dầu (Begin Fueling)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 スロートカット<ruby>動作<rt>どうさ</rt></ruby></span><span class="kw">🔑 Cut Engines</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Động tác kéo ngang qua cổ là tín hiệu chuẩn quốc tế yêu cầu phi công Tắt động cơ (Cut Engines).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Động tác kéo ngang qua cổ là tín hiệu chuẩn quốc tế yêu cầu phi công Tắt động cơ (Cut Engines).</div>
             <div class="ja">🇯🇵 <ruby>首<rt>くび</rt></ruby>の<ruby>前<rt>まえ</rt></ruby>で<ruby>水平<rt>すいへい</rt></ruby>に<ruby>切<rt>き</rt></ruby>るジェスチャーは「エンジン<ruby>停止<rt>ていし</rt></ruby>（Cut Engines）」の<ruby>標準<rt>ひょうじゅん</rt></ruby><ruby>合図<rt>あいず</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. 🖼️ Mở hình minh họa `marshal_cut` trong app để chỉ trực tiếp trên màn hình.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="新千歳空港（CTS）などの冬季積雪時に実施する「デアイシング（除氷：Type I）」と「アンチアイシング（防氷：Type IV）」の役割の違いは？" data-ans="0" data-expja="クリーンエアクラフトコンセプトに基づき、翼・尾翼の雪氷除去後にType IVで保護し、HOT（防氷有効時間）内に離陸します。">
         <div class="q-top">
-          <span class="q-num">Câu 15 / 15</span>
-          <span class="q-id">Q63 · turnaround</span>
+          <div>
+            <span class="q-num">Câu 15 / 15</span>
+            <span class="q-id" style="margin-left:8px;">Q63 · turnaround</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>新<rt>しん</rt></ruby><ruby>千歳<rt>ちとせ</rt></ruby><ruby>空港<rt>くうこう</rt></ruby>（CTS）などの<ruby>冬季<rt>とうき</rt></ruby><ruby>積雪<rt>せきせつ</rt></ruby><ruby>時<rt>じ</rt></ruby>に<ruby>実施<rt>じっし</rt></ruby>する「<span class="term" role="button" tabindex="0" data-term="D018" data-img="1">デアイシング</span>（<span class="term" role="button" tabindex="0" data-term="D018" data-img="1"><ruby>除氷<rt>じょひょう</rt></ruby></span>：Type I）」と「<span class="term" role="button" tabindex="0" data-term="D019" data-img="1">アンチアイシング</span>（<span class="term" role="button" tabindex="0" data-term="D019" data-img="1"><ruby>防氷<rt>ぼうひょう</rt></ruby></span>：Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>）」の<ruby>役割<rt>やくわり</rt></ruby>の<ruby>違<rt>ちが</rt></ruby>いは？</div>
         <div class="q-vi">🇻🇳 Tại sân bay mùa đông như Shin-Chitose (CTS), sự khác nhau giữa De-icing (Type I) và Anti-icing (Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>) là gì?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Type I（<ruby>加熱<rt>かねつ</rt></ruby><ruby>液<rt>えき</rt></ruby>）で<ruby>雪氷<rt>せっぴょう</rt></ruby>を<ruby>除去<rt>じょきょ</rt></ruby>しType <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>で<ruby>離陸<rt>りりく</rt></ruby>まで<span class="term" role="button" tabindex="0" data-term="D019" data-img="1"><ruby>防氷<rt>ぼうひょう</rt></ruby></span><span class="vi">Type I (nóng) tẩy băng tuyết; Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span> phủ màng ngăn đóng băng lại</span></li><li class="opt"><span class="lt">B.</span>Type Iは<ruby>滑走<rt>かっそう</rt></ruby><ruby>路<rt>ろ</rt></ruby>の<ruby>除雪<rt>じょせつ</rt></ruby><ruby>用<rt>よう</rt></ruby>、Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>は<ruby>客室<rt>きゃくしつ</rt></ruby><ruby>内<rt>ない</rt></ruby>の<ruby>清掃<rt>せいそう</rt></ruby><ruby>用<rt>よう</rt></ruby><ruby>液体<rt>えきたい</rt></ruby><span class="vi">Type I dùng dọn đường băng, Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span> dùng vệ sinh khoang khách</span></li><li class="opt"><span class="lt">C.</span>Type IもType <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>も<ruby>同<rt>おな</rt></ruby>じ<ruby>成分<rt>せいぶん</rt></ruby>の<ruby>常温<rt>じょうおん</rt></ruby><ruby>水道<rt>すいどう</rt></ruby><ruby>水<rt>すい</rt></ruby>を<ruby>散布<rt>さんぷ</rt></ruby>する<span class="vi">Cả hai đều là nước máy thường không gia nhiệt và không pha</span></li><li class="opt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="D019" data-img="1">アンチアイシング</span><ruby>液<rt>えき</rt></ruby>はエンジン<ruby>吸<rt>きゅう</rt></ruby><ruby>気口<rt>きこう</rt></ruby><ruby>内部<rt>ないぶ</rt></ruby>へ<ruby>直接<rt>ちょくせつ</rt></ruby><ruby>噴射<rt>ふんしゃ</rt></ruby>する<span class="vi">Dung dịch chống băng được phun trực tiếp vào lõi động cơ</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="Type I（加熱液）で雪氷を除去しType IVで離陸まで防氷"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>Type I（<ruby>加熱<rt>かねつ</rt></ruby><ruby>液<rt>えき</rt></ruby>）で<ruby>雪氷<rt>せっぴょう</rt></ruby>を<ruby>除去<rt>じょきょ</rt></ruby>しType <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>で<ruby>離陸<rt>りりく</rt></ruby>まで<span class="term" role="button" tabindex="0" data-term="D019" data-img="1"><ruby>防氷<rt>ぼうひょう</rt></ruby></span></div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Type I (nóng) tẩy băng tuyết; Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span> phủ màng ngăn đóng băng lại</span></li><li class="opt" data-ja="Type Iは滑走路の除雪用、Type IVは客室内の清掃用液体"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span>Type Iは<ruby>滑走<rt>かっそう</rt></ruby><ruby>路<rt>ろ</rt></ruby>の<ruby>除雪<rt>じょせつ</rt></ruby><ruby>用<rt>よう</rt></ruby>、Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>は<ruby>客室<rt>きゃくしつ</rt></ruby><ruby>内<rt>ない</rt></ruby>の<ruby>清掃<rt>せいそう</rt></ruby><ruby>用<rt>よう</rt></ruby><ruby>液体<rt>えきたい</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Type I dùng dọn đường băng, Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span> dùng vệ sinh khoang khách</span></li><li class="opt" data-ja="Type IもType IVも同じ成分の常温水道水を散布する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span>Type IもType <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>も<ruby>同<rt>おな</rt></ruby>じ<ruby>成分<rt>せいぶん</rt></ruby>の<ruby>常温<rt>じょうおん</rt></ruby><ruby>水道<rt>すいどう</rt></ruby><ruby>水<rt>すい</rt></ruby>を<ruby>散布<rt>さんぷ</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Cả hai đều là nước máy thường không gia nhiệt và không pha</span></li><li class="opt" data-ja="アンチアイシング液はエンジン吸気口内部へ直接噴射する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="D019" data-img="1">アンチアイシング</span><ruby>液<rt>えき</rt></ruby>はエンジン<ruby>吸<rt>きゅう</rt></ruby><ruby>気口<rt>きこう</rt></ruby><ruby>内部<rt>ないぶ</rt></ruby>へ<ruby>直接<rt>ちょくせつ</rt></ruby><ruby>噴射<rt>ふんしゃ</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Dung dịch chống băng được phun trực tiếp vào lõi động cơ</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 CTS</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span></span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D018" data-img="1"><ruby>除氷<rt>じょひょう</rt></ruby></span>：Type I</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D019" data-img="1"><ruby>防氷<rt>ぼうひょう</rt></ruby></span>：Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span></span><span class="kw">🔑 <ruby>加熱<rt>かねつ</rt></ruby><ruby>液<rt>えき</rt></ruby></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Nguyên tắc Clean Aircraft: tẩy băng bằng Type I nóng rồi phủ màng bảo vệ Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span> và phải cất cánh trong thời hạn <span class="term" role="button" tabindex="0" data-term="E05" data-img="1">Holdover Time</span> (<span class="term" role="button" tabindex="0" data-term="E05" data-img="1">HOT</span>).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Nguyên tắc Clean Aircraft: tẩy băng bằng Type I nóng rồi phủ màng bảo vệ Type <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span> và phải cất cánh trong thời hạn <span class="term" role="button" tabindex="0" data-term="E05" data-img="1">Holdover Time</span> (<span class="term" role="button" tabindex="0" data-term="E05" data-img="1">HOT</span>).</div>
             <div class="ja">🇯🇵 クリーンエアクラフトコンセプトに<ruby>基<rt>もと</rt></ruby>づき、<ruby>翼<rt>つばさ</rt></ruby>・<ruby>尾翼<rt>びよく</rt></ruby>の<ruby>雪氷<rt>せっぴょう</rt></ruby><ruby>除去<rt>じょきょ</rt></ruby><ruby>後<rt>ご</rt></ruby>にType <span class="term" role="button" tabindex="0" data-term="D019" data-img="1">IV</span>で<ruby>保護<rt>ほご</rt></ruby>し、<span class="term" role="button" tabindex="0" data-term="E05" data-img="1">HOT</span>（<span class="term" role="button" tabindex="0" data-term="D019" data-img="1"><ruby>防氷<rt>ぼうひょう</rt></ruby></span><ruby>有効<rt>ゆうこう</rt></ruby><ruby>時間<rt>じかん</rt></ruby>）<ruby>内<rt>ない</rt></ruby>に<ruby>離陸<rt>りりく</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.</div>

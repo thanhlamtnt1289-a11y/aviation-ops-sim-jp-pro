@@ -625,8 +625,12 @@ HTML_CSS = """
 body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
 body.font-lg { font-size: 19px; }
 .toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
-.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar a, .toolbar button, .toolbar select { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar select { background: #1e293b; max-width: 210px; }
+.toolbar select option { background: #0f172a; color: #fff; }
 .toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar button.stop-btn { background: #dc2626; border-color: #f87171; display: none; }
+.toolbar button.stop-btn.show { display: inline-block; }
 .toolbar .spacer { flex: 1; }
 .wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
 .ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
@@ -640,9 +644,17 @@ body.hide-ruby rt { display: none; }
 .script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
 .script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
 .q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
-.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
 .q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
 .q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-tts-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tts-btn { appearance: none; border: 1px solid #bae6fd; background: #f0f9ff; color: #0369a1; border-radius: 7px; padding: 4px 9px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background 0.14s, transform 0.1s; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.tts-btn:hover { background: #bae6fd; }
+.tts-btn.playing { background: #0284c7; color: #fff; border-color: #0284c7; }
+.tts-btn.mini { padding: 2px 7px; font-size: 12px; margin-left: 8px; }
+.tts-speaking { box-shadow: 0 0 0 2.5px #38bdf8 !important; background: #e0f2fe !important; border-radius: 9px; transition: box-shadow 0.15s, background 0.15s; }
+.opt-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.opt-ja-txt { flex: 1; }
 .q-ja { font-weight: 700; font-size: 1.08em; line-height: 2.1; margin-bottom: 6px; }
 .q-vi { color: var(--muted); margin-bottom: 12px; }
 .opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
@@ -712,7 +724,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .tm-speak { appearance: none; border: 1.5px solid #0284c7; background: #e0f2fe; color: #0369a1; border-radius: 8px; padding: 7px 12px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
 .tm-speak:hover { background: #bae6fd; }
 @media print {
-  .toolbar, .reveal-btn, .term-hint, .term-modal-bg { display: none !important; }
+  .toolbar, .reveal-btn, .term-hint, .term-modal-bg, .q-tts-bar, .tts-btn { display: none !important; }
   .term, .term[data-img="1"] { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
   body { background: #fff; font-size: 11.5pt; }
   body.live-mode .ans-block { display: block !important; }
@@ -743,14 +755,22 @@ def build_episode_html(ep, prev_ep, next_ep):
         for oi, (oja, ovi) in enumerate(zip(q["optsJa"], q["optsVi"])):
             cls = "opt correct" if oi == q["ans"] else "opt"
             opts_html.append(
-                f'<li class="{cls}"><span class="lt">{LETTERS[oi]}.</span>{linkify_ruby_html(ruby_ja(oja))}'
+                f'<li class="{cls}" data-ja="{esc(oja)}">'
+                f'<div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">{LETTERS[oi]}.</span>{linkify_ruby_html(ruby_ja(oja))}</div>'
+                f'<button type="button" class="tts-btn mini" data-tts-opt="{oi}" title="Đọc phương án {LETTERS[oi]} bằng tiếng Nhật">🔊 {LETTERS[oi]}</button></div>'
                 f'<span class="vi">{linkify_plain_html(ovi)}</span></li>'
             )
         cards.append(f"""
-      <article class="q-card">
+      <article class="q-card" data-qja="{esc(q['qJa'])}" data-ans="{q['ans']}" data-expja="{esc(q['expJa'])}">
         <div class="q-top">
-          <span class="q-num">Câu {i + 1} / {len(qs)}</span>
-          <span class="q-id">{esc(q['id'])} · {esc(q['topic'])}</span>
+          <div>
+            <span class="q-num">Câu {i + 1} / {len(qs)}</span>
+            <span class="q-id" style="margin-left:8px;">{esc(q['id'])} · {esc(q['topic'])}</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 {linkify_ruby_html(ruby_ja(q['qJa']))}</div>
         <div class="q-vi">🇻🇳 {linkify_plain_html(q['qVi'])}</div>
@@ -760,7 +780,14 @@ def build_episode_html(ep, prev_ep, next_ep):
         <div class="ans-block">
           <div class="kws">{kw_html}</div>
           <div class="exp">
-            <strong>✅ Đáp án {LETTERS[q['ans']]}:</strong> {linkify_plain_html(q['expVi'])}
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án {LETTERS[q['ans']]}:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>{linkify_plain_html(q['expVi'])}</div>
             <div class="ja">🇯🇵 {linkify_ruby_html(ruby_ja(q['expJa']))}</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> {esc(cue)}</div>
@@ -784,6 +811,13 @@ def build_episode_html(ep, prev_ep, next_ep):
     {nav_prev}
     {nav_next}
     <span class="spacer"></span>
+    <select id="ja-voice-select" title="Chọn giọng đọc tiếng Nhật tự nhiên"></select>
+    <select id="ja-rate-select" title="Tốc độ đọc tiếng Nhật">
+      <option value="0.85">⏱ 0.85x Chậm</option>
+      <option value="0.95" selected>⏱ 0.95x Chuẩn</option>
+      <option value="1.05">⏱ 1.05x Nhanh</option>
+    </select>
+    <button id="btn-stop-tts" class="stop-btn" title="Dừng đọc (ESC)">⏹ Dừng đọc</button>
     <button id="btn-ruby" class="active" onclick="toggleRuby()">🔤 Furigana: BẬT</button>
     <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
     <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
@@ -1027,9 +1061,221 @@ def build_glossary_js():
     bg.classList.add('open');
   }}
 
+  const NOVELTY_RE = /(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Bahh|Albert|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)/i;
+
+  function rankVoice(v) {{
+    const n = (v.name || '') + ' ' + (v.voiceURI || '');
+    if (NOVELTY_RE.test(n)) return -100;
+    let score = 0;
+    if (/Natural|Neural/i.test(n)) score += 120;
+    if (/Nanami|Keita|Shiori|Mayu|Daichi|Naoki|Aoi/i.test(n)) score += 110;
+    if (/Google 日本語|Google Japanese/i.test(n)) score += 100;
+    if (/Siri/i.test(n)) score += 95;
+    if (/Premium/i.test(n)) score += 90;
+    if (/Enhanced/i.test(n)) score += 80;
+    if (/Kyoko/i.test(n)) score += 60;
+    if (/Otoya|Hattori|O-Ren/i.test(n)) score += 55;
+    if (!v.localService) score += 15; // Cloud neural voices sound noticeably more natural
+    return score;
+  }}
+
+  let jaVoices = [];
+  let selectedVoice = null;
+  let currentRate = parseFloat(localStorage.getItem('av_tts_rate') || '0.95') || 0.95;
+
+  function loadJaVoices() {{
+    if (!window.speechSynthesis) return;
+    const all = window.speechSynthesis.getVoices() || [];
+    const jp = all.filter(v => /^ja([-_]|$)/i.test(v.lang || '') || /日本語|Japanese|Kyoko|Otoya|Nanami|Keita/i.test(v.name || ''));
+    const clean = jp.filter(v => !NOVELTY_RE.test(v.name || ''));
+    jaVoices = (clean.length ? clean : jp).sort((a, b) => rankVoice(b) - rankVoice(a));
+
+    const savedName = localStorage.getItem('av_tts_voice') || '';
+    selectedVoice = jaVoices.find(v => v.name === savedName) || jaVoices[0] || null;
+
+    const sel = document.getElementById('ja-voice-select');
+    if (sel) {{
+      sel.innerHTML = '';
+      if (!jaVoices.length) {{
+        const opt = document.createElement('option');
+        opt.textContent = '🎙 Giọng JP mặc định';
+        sel.appendChild(opt);
+      }} else {{
+        jaVoices.forEach(v => {{
+          const opt = document.createElement('option');
+          opt.value = v.name;
+          const tag = /Natural|Neural|Google|Siri|Premium|Enhanced/i.test(v.name) ? '★ ' : '';
+          opt.textContent = '🎙 ' + tag + v.name.replace(/Microsoft |Online \\(Natural\\) - Japanese \\(Japan\\)/g, '').trim();
+          if (selectedVoice && v.name === selectedVoice.name) opt.selected = true;
+          sel.appendChild(opt);
+        }});
+      }}
+    }}
+  }}
+
+  const voiceSel = document.getElementById('ja-voice-select');
+  if (voiceSel) {{
+    voiceSel.addEventListener('change', function () {{
+      selectedVoice = jaVoices.find(v => v.name === voiceSel.value) || jaVoices[0] || null;
+      if (selectedVoice) localStorage.setItem('av_tts_voice', selectedVoice.name);
+    }});
+  }}
+  const rateSel = document.getElementById('ja-rate-select');
+  if (rateSel) {{
+    rateSel.value = String(currentRate);
+    rateSel.addEventListener('change', function () {{
+      currentRate = parseFloat(rateSel.value) || 0.95;
+      localStorage.setItem('av_tts_rate', String(currentRate));
+    }});
+  }}
+
+  if (window.speechSynthesis) {{
+    loadJaVoices();
+    if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {{
+      window.speechSynthesis.onvoiceschanged = loadJaVoices;
+    }}
+  }}
+
+  const TTS_REPLACEMENTS = [
+    [/防除氷/g, 'ぼうじょひょう'],
+    [/除防氷/g, 'じょぼうひょう'],
+    [/再着氷/g, 'さいちゃくひょう'],
+    [/除氷/g, 'じょひょう'],
+    [/防氷/g, 'ぼうひょう'],
+    [/雪氷/g, 'せっぴょう'],
+    [/輪止め/g, 'わどめ'],
+    [/指差呼称/g, 'しさこしょう'],
+    [/頻出/g, 'ひんしゅつ'],
+    [/切離し/g, 'きりはなし'],
+    [/積付/g, 'つみつけ'],
+    [/固縛/g, 'こばく'],
+    [/逸走/g, 'いっそう'],
+    [/生動物/g, 'せいどうぶつ'],
+    [/％MAC|%MAC/g, 'パーセント・マック'],
+    [/W&B/g, 'ウェイト・アンド・バランス'],
+    [/\\bNOTOC\\b/g, 'ノットック'],
+    [/\\bMTOW\\b/g, 'エム・ティー・オー・ダブリュー'],
+    [/\\bMZFW\\b/g, 'エム・ゼット・エフ・ダブリュー'],
+    [/\\bMLW\\b/g, 'エム・エル・ダブリュー'],
+    [/\\bDOW\\b/g, 'ディー・オー・ダブリュー'],
+    [/\\bZFW\\b/g, 'ゼット・エフ・ダブリュー'],
+    [/\\bPBB\\b/g, 'ピー・ビー・ビー'],
+    [/\\bGPU\\b/g, 'ジー・ピー・ユー'],
+    [/\\bAPU\\b/g, 'エー・ピー・ユー'],
+    [/\\bGSE\\b/g, 'ジー・エス・イー'],
+    [/\\bULD\\b/g, 'ユー・エル・ディー'],
+    [/\\bDGR\\b/g, 'ディー・ジー・アール'],
+    [/\\bDGD\\b/g, 'ディー・ジー・ディー'],
+    [/\\bFOD\\b/g, 'エフ・オー・ディー'],
+    [/\\bERA\\b/g, 'イー・アール・エー'],
+    [/\\bESA\\b/g, 'イー・エス・エー'],
+    [/\\bABL\\b/g, 'エー・ビー・エル'],
+    [/\\bSMS\\b/g, 'エス・エム・エス'],
+    [/\\bLMC\\b/g, 'エル・エム・シー'],
+    [/\\bLIR\\b/g, 'エル・アイ・アール'],
+    [/\\bCAO\\b/g, 'シー・エー・オー'],
+    [/\\bPPBM\\b/g, 'ピー・ピー・ビー・エム'],
+    [/\\bPRM\\b/g, 'ピー・アール・エム'],
+    [/\\bMCT\\b/g, 'エム・シー・ティー'],
+    [/\\bAKE\\b/g, 'エー・ケー・イー'],
+    [/\\bPMC\\b/g, 'ピー・エム・シー'],
+    [/\\bHOT\\b/g, 'ホールドオーバータイム'],
+    [/\\bAWB\\b/g, 'エー・ダブリュー・ビー'],
+    [/\\bCG\\b/g, 'シー・ジー'],
+    [/≥/g, 'いじょう'],
+    [/≤/g, 'いか'],
+    [/℃/g, 'ど'],
+    [/→/g, '、つぎに、'],
+    [/[／/]/g, '、'],
+    [/・/g, '、'],
+    // Drop long Latin-only parentheticals so Japanese TTS flows smoothly
+    [/[（(][A-Za-z0-9\\s\\-/:.,&%]+?[）)]/g, ''],
+  ];
+
+  function normalizeJaForTts(raw) {{
+    let s = String(raw || '').trim();
+    for (const [re, rep] of TTS_REPLACEMENTS) {{
+      s = s.replace(re, rep);
+    }}
+    return s.replace(/、{{2,}}/g, '、').replace(/\\s+/g, ' ').trim();
+  }}
+
+  let playSession = 0;
+  let activeBtn = null;
+  let activeHighlight = null;
+  let pauseTimer = null;
+
+  function clearTtsUi() {{
+    if (pauseTimer) {{ clearTimeout(pauseTimer); pauseTimer = null; }}
+    if (activeBtn) {{ activeBtn.classList.remove('playing'); activeBtn = null; }}
+    if (activeHighlight) {{ activeHighlight.classList.remove('tts-speaking'); activeHighlight = null; }}
+    const stopBtn = document.getElementById('btn-stop-tts');
+    if (stopBtn) stopBtn.classList.remove('show');
+  }}
+
+  function stopTts() {{
+    playSession += 1;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    clearTtsUi();
+  }}
+
+  function speakSequence(items, triggerBtn) {{
+    if (!window.speechSynthesis || !items.length) return;
+    if (activeBtn && activeBtn === triggerBtn) {{
+      stopTts();
+      return;
+    }}
+    stopTts();
+    const mySession = playSession;
+    activeBtn = triggerBtn || null;
+    if (activeBtn) activeBtn.classList.add('playing');
+    const stopBtn = document.getElementById('btn-stop-tts');
+    if (stopBtn) stopBtn.classList.add('show');
+
+    let idx = 0;
+    function next() {{
+      if (mySession !== playSession) return;
+      if (idx >= items.length) {{
+        clearTtsUi();
+        return;
+      }}
+      const seg = items[idx++];
+      if (activeHighlight) activeHighlight.classList.remove('tts-speaking');
+      activeHighlight = seg.el || null;
+      if (activeHighlight) activeHighlight.classList.add('tts-speaking');
+
+      const text = normalizeJaForTts(seg.text);
+      if (!text) {{ next(); return; }}
+
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP';
+      if (selectedVoice) u.voice = selectedVoice;
+      u.rate = currentRate;
+      u.pitch = 1.0;
+      u.onend = function () {{
+        if (mySession !== playSession) return;
+        const gap = seg.pauseMs || 0;
+        if (gap > 0 && idx < items.length) {{
+          pauseTimer = setTimeout(next, gap);
+        }} else {{
+          next();
+        }}
+      }};
+      u.onerror = function () {{
+        if (mySession !== playSession) return;
+        clearTtsUi();
+      }};
+      window.speechSynthesis.speak(u);
+    }}
+    next();
+  }}
+
+  const stopTopBtn = document.getElementById('btn-stop-tts');
+  if (stopTopBtn) stopTopBtn.addEventListener('click', stopTts);
+
   function closeTerm() {{
     bg.classList.remove('open');
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    stopTts();
   }}
 
   document.getElementById('tm-close').addEventListener('click', closeTerm);
@@ -1037,18 +1283,59 @@ def build_glossary_js():
     if (e.target === bg) closeTerm();
   }});
   document.addEventListener('keydown', function (e) {{
-    if (e.key === 'Escape' && bg.classList.contains('open')) closeTerm();
+    if (e.key === 'Escape') {{
+      if (bg.classList.contains('open')) closeTerm();
+      else stopTts();
+    }}
   }});
   document.getElementById('tm-speak').addEventListener('click', function () {{
-    if (!window.speechSynthesis || !currentJa) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(currentJa);
-    u.lang = 'ja-JP';
-    u.rate = 0.92;
-    window.speechSynthesis.speak(u);
+    if (!currentJa) return;
+    speakSequence([{{ text: currentJa }}], this);
   }});
 
+  const LETTER_READ = ['エー、', 'ビー、', 'シー、', 'ディー、'];
+
   document.addEventListener('click', function (e) {{
+    const ttsOptBtn = e.target.closest('button[data-tts-opt]');
+    if (ttsOptBtn) {{
+      e.stopPropagation();
+      const li = ttsOptBtn.closest('li.opt');
+      const ja = li ? li.getAttribute('data-ja') : '';
+      if (ja) speakSequence([{{ text: ja, el: li }}], ttsOptBtn);
+      return;
+    }}
+    const ttsActBtn = e.target.closest('button[data-tts-action]');
+    if (ttsActBtn) {{
+      e.stopPropagation();
+      const card = ttsActBtn.closest('.q-card');
+      if (!card) return;
+      const act = ttsActBtn.getAttribute('data-tts-action');
+      const qJa = card.getAttribute('data-qja') || '';
+      const expJa = card.getAttribute('data-expja') || '';
+      const ansIdx = parseInt(card.getAttribute('data-ans') || '0', 10);
+      const optEls = Array.from(card.querySelectorAll('li.opt'));
+
+      if (act === 'q') {{
+        speakSequence([{{ text: qJa, el: card.querySelector('.q-ja') }}], ttsActBtn);
+      }} else if (act === 'all') {{
+        const seq = [{{ text: qJa, el: card.querySelector('.q-ja'), pauseMs: 520 }}];
+        optEls.forEach((li, oi) => {{
+          seq.push({{
+            text: (LETTER_READ[oi] || '') + (li.getAttribute('data-ja') || ''),
+            el: li,
+            pauseMs: 320,
+          }});
+        }});
+        speakSequence(seq, ttsActBtn);
+      }} else if (act === 'ans') {{
+        const li = optEls[ansIdx];
+        const ja = li ? li.getAttribute('data-ja') : '';
+        if (ja) speakSequence([{{ text: 'せいかいは、' + (LETTER_READ[ansIdx] || '') + ja, el: li }}], ttsActBtn);
+      }} else if (act === 'exp') {{
+        if (expJa) speakSequence([{{ text: expJa, el: card.querySelector('.exp .ja') }}], ttsActBtn);
+      }}
+      return;
+    }}
     const termEl = e.target.closest('.term[data-term]');
     if (termEl) {{
       e.stopPropagation();

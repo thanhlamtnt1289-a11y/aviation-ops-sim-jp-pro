@@ -14,8 +14,12 @@
 body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; }
 body.font-lg { font-size: 19px; }
 .toolbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #0f172a; color: #f8fafc; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
-.toolbar a, .toolbar button { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar a, .toolbar button, .toolbar select { appearance: none; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.toolbar select { background: #1e293b; max-width: 210px; }
+.toolbar select option { background: #0f172a; color: #fff; }
 .toolbar button.active, .toolbar button.primary { background: #0284c7; border-color: #38bdf8; }
+.toolbar button.stop-btn { background: #dc2626; border-color: #f87171; display: none; }
+.toolbar button.stop-btn.show { display: inline-block; }
 .toolbar .spacer { flex: 1; }
 .wrap { max-width: 920px; margin: 18px auto 48px; padding: 0 16px; }
 .ep-head { background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
@@ -29,9 +33,17 @@ body.hide-ruby rt { display: none; }
 .script-box { background: #eff6ff; border-left: 5px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }
 .script-box h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
 .q-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
-.q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
+.q-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; }
 .q-num { font-weight: 800; color: var(--accent); font-size: 1.05em; }
 .q-id { font-family: ui-monospace, monospace; font-size: 0.85em; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+.q-tts-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tts-btn { appearance: none; border: 1px solid #bae6fd; background: #f0f9ff; color: #0369a1; border-radius: 7px; padding: 4px 9px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background 0.14s, transform 0.1s; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.tts-btn:hover { background: #bae6fd; }
+.tts-btn.playing { background: #0284c7; color: #fff; border-color: #0284c7; }
+.tts-btn.mini { padding: 2px 7px; font-size: 12px; margin-left: 8px; }
+.tts-speaking { box-shadow: 0 0 0 2.5px #38bdf8 !important; background: #e0f2fe !important; border-radius: 9px; transition: box-shadow 0.15s, background 0.15s; }
+.opt-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.opt-ja-txt { flex: 1; }
 .q-ja { font-weight: 700; font-size: 1.08em; line-height: 2.1; margin-bottom: 6px; }
 .q-vi { color: var(--muted); margin-bottom: 12px; }
 .opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 7px; }
@@ -101,7 +113,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .tm-speak { appearance: none; border: 1.5px solid #0284c7; background: #e0f2fe; color: #0369a1; border-radius: 8px; padding: 7px 12px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
 .tm-speak:hover { background: #bae6fd; }
 @media print {
-  .toolbar, .reveal-btn, .term-hint, .term-modal-bg { display: none !important; }
+  .toolbar, .reveal-btn, .term-hint, .term-modal-bg, .q-tts-bar, .tts-btn { display: none !important; }
   .term, .term[data-img="1"] { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
   body { background: #fff; font-size: 11.5pt; }
   body.live-mode .ans-block { display: block !important; }
@@ -118,6 +130,13 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
     <a href="T02-TG1-turnaround-p2.html">← T02</a>
     <a href="T04-TG1-cargo-p1.html">T04 →</a>
     <span class="spacer"></span>
+    <select id="ja-voice-select" title="Chọn giọng đọc tiếng Nhật tự nhiên"></select>
+    <select id="ja-rate-select" title="Tốc độ đọc tiếng Nhật">
+      <option value="0.85">⏱ 0.85x Chậm</option>
+      <option value="0.95" selected>⏱ 0.95x Chuẩn</option>
+      <option value="1.05">⏱ 1.05x Nhanh</option>
+    </select>
+    <button id="btn-stop-tts" class="stop-btn" title="Dừng đọc (ESC)">⏹ Dừng đọc</button>
     <button id="btn-ruby" class="active" onclick="toggleRuby()">🔤 Furigana: BẬT</button>
     <button id="btn-live" onclick="toggleLive()">🎥 Chế độ Quay (Ẩn đáp án)</button>
     <button id="btn-font" onclick="document.body.classList.toggle('font-lg')">🔠 Cỡ chữ to</button>
@@ -135,267 +154,449 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
       <div>"Tập 03 hôm nay là trọn bộ 14 câu phần Dịch vụ Hành khách: thủ tục check-in, hành lý ký gửi, hỗ trợ khách đặc biệt (xe lăn, trẻ em đi một mình) và xử lý boarding. Phần này nhiều từ vựng tiếng Nhật chuyên ngành, mình sẽ chỉ mẹo bắt từ khóa cực nhanh!"</div>
     </section>
     
-      <article class="q-card">
+      <article class="q-card" data-qja="預け入れ手荷物の単体重量上限として、労働安全上多くの航空会社が採用している基準は？" data-ans="2" data-expja="23kg超でHEAVYタグ貼付、32kg超は地上係員の腰痛防止・安全のため単体受託不可（分割または貨物扱い）が一般的です。">
         <div class="q-top">
-          <span class="q-num">Câu 1 / 14</span>
-          <span class="q-id">Q07 · pax</span>
+          <div>
+            <span class="q-num">Câu 1 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q07 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D053"><ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby></span>の<ruby>単体<rt>たんたい</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby><ruby>上限<rt>じょうげん</rt></ruby>として、<ruby>労働<rt>ろうどう</rt></ruby><ruby>安全<rt>あんぜん</rt></ruby><ruby>上<rt>じょう</rt></ruby><ruby>多<rt>おお</rt></ruby>くの<ruby>航空<rt>こうくう</rt></ruby><ruby>会社<rt>かいしゃ</rt></ruby>が<ruby>採用<rt>さいよう</rt></ruby>している<ruby>基準<rt>きじゅん</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Giới hạn trọng lượng tối đa cho 1 kiện hành lý ký gửi đơn lẻ nhằm bảo vệ sức khỏe nhân viên bốc xếp thường là bao nhiêu?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span>15 kg<span class="vi">15 kg</span></li><li class="opt"><span class="lt">B.</span>20 kg<span class="vi">20 kg</span></li><li class="opt correct"><span class="lt">C.</span>32 kg<span class="vi">32 kg</span></li><li class="opt"><span class="lt">D.</span>50 kg<span class="vi">50 kg</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="15 kg"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>15 kg</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">15 kg</span></li><li class="opt" data-ja="20 kg"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span>20 kg</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">20 kg</span></li><li class="opt correct" data-ja="32 kg"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span>32 kg</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">32 kg</span></li><li class="opt" data-ja="50 kg"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span>50 kg</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">50 kg</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 HEAVY</span><span class="kw">🔑 <ruby>分割<rt>ぶんかつ</rt></ruby>または<ruby>貨物<rt>かもつ</rt></ruby><ruby>扱<rt>あつか</rt></ruby>い</span></div>
           <div class="exp">
-            <strong>✅ Đáp án C:</strong> Trên 23 kg cần dán thẻ HEAVY; vượt quá 32 kg/kiện thường không nhận ký gửi để đảm bảo an toàn lao động.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án C:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Trên 23 kg cần dán thẻ HEAVY; vượt quá 32 kg/kiện thường không nhận ký gửi để đảm bảo an toàn lao động.</div>
             <div class="ja">🇯🇵 23kg<ruby>超<rt>ちょう</rt></ruby>でHEAVYタグ<ruby>貼付<rt>ちょうふ</rt></ruby>、32kg<ruby>超<rt>ちょう</rt></ruby>は<ruby>地上<rt>ちじょう</rt></ruby><ruby>係員<rt>かかりいん</rt></ruby>の<ruby>腰痛<rt>ようつう</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby>・<ruby>安全<rt>あんぜん</rt></ruby>のため<ruby>単体<rt>たんたい</rt></ruby><ruby>受託<rt>じゅたく</rt></ruby><ruby>不可<rt>ふか</rt></ruby>（<ruby>分割<rt>ぶんかつ</rt></ruby>または<ruby>貨物<rt>かもつ</rt></ruby><ruby>扱<rt>あつか</rt></ruby>い）が<ruby>一般<rt>いっぱん</rt></ruby><ruby>的<rt>てき</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Nhịp mở màn chậm rãi, đọc rõ từ khóa tiếng Nhật trước rồi dịch nhanh.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="非常口座席（Exit Row）に原則として着席できない旅客はどれか？" data-ans="1" data-expja="非常口座席は緊急時に非常口開放・脱出援助を行える旅客に限定されます（国交省通達・各社規程）。">
         <div class="q-top">
-          <span class="q-num">Câu 2 / 14</span>
-          <span class="q-id">Q08 · pax</span>
+          <div>
+            <span class="q-num">Câu 2 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q08 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D055"><ruby>非常<rt>ひじょう</rt></ruby><ruby>口座<rt>こうざ</rt></ruby><ruby>席<rt>せき</rt></ruby></span>（Exit Row）に<ruby>原則<rt>げんそく</rt></ruby>として<ruby>着席<rt>ちゃくせき</rt></ruby>できない<ruby>旅客<rt>りょかく</rt></ruby>はどれか？</div>
         <div class="q-vi">🇻🇳 Đối tượng hành khách nào theo nguyên tắc KHÔNG được xếp ngồi ở hàng ghế thoát hiểm (<span class="term" role="button" tabindex="0" data-term="D055">非常口座席</span>)?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span><ruby>日本<rt>にっぽん</rt></ruby><ruby>語<rt>ご</rt></ruby>または<ruby>英語<rt>えいご</rt></ruby>で<ruby>乗務<rt>じょうむ</rt></ruby><ruby>員<rt>いん</rt></ruby>の<ruby>指示<rt>しじ</rt></ruby>を<ruby>理解<rt>りかい</rt></ruby>できる<ruby>健康<rt>けんこう</rt></ruby>な<ruby>成人<rt>せいじん</rt></ruby><ruby>客<rt>きゃく</rt></ruby><span class="vi">Người lớn khỏe mạnh hiểu được hướng dẫn tiếng Nhật hoặc tiếng Anh</span></li><li class="opt correct"><span class="lt">B.</span><ruby>緊急<rt>きんきゅう</rt></ruby><ruby>脱出<rt>だっしゅつ</rt></ruby><ruby>時<rt>じ</rt></ruby>に<ruby>他<rt>ほか</rt></ruby>の<ruby>旅客<rt>りょかく</rt></ruby>の<ruby>援助<rt>えんじょ</rt></ruby>ができない<ruby>車<rt>くるま</rt></ruby><ruby>椅子<rt>いす</rt></ruby>・<ruby>幼児<rt>ようじ</rt></ruby><ruby>客<rt>きゃく</rt></ruby><span class="vi">Khách xe lăn (<span class="term" role="button" tabindex="0" data-term="D058">PRM</span>) hoặc khách đi cùng trẻ sơ sinh không thể trợ giúp</span></li><li class="opt"><span class="lt">C.</span><ruby>国内<rt>こくない</rt></ruby><ruby>線<rt>せん</rt></ruby>の<ruby>航空<rt>こうくう</rt></ruby><ruby>機<rt>き</rt></ruby>に<ruby>初<rt>はじ</rt></ruby>めて<ruby>搭乗<rt>とうじょう</rt></ruby>する<ruby>健康<rt>けんこう</rt></ruby>で<ruby>自立<rt>じりつ</rt></ruby><ruby>可能<rt>かのう</rt></ruby>な<ruby>成人<rt>せいじん</rt></ruby><ruby>客<rt>きゃく</rt></ruby><span class="vi">Người lớn khỏe mạnh lần đầu tiên đi chuyến bay nội địa tại Nhật</span></li><li class="opt"><span class="lt">D.</span><ruby>窓側<rt>まどがわ</rt></ruby>の<ruby>景色<rt>けしき</rt></ruby>を<ruby>見<rt>み</rt></ruby>るため<ruby>指定<rt>してい</rt></ruby>を<ruby>希望<rt>きぼう</rt></ruby>する<ruby>単独<rt>たんどく</rt></ruby>のビジネス<ruby>客<rt>きゃく</rt></ruby><span class="vi">Khách công tác đi một mình muốn chọn ngồi hàng ghế sát cửa sổ</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="日本語または英語で乗務員の指示を理解できる健康な成人客"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>日本<rt>にっぽん</rt></ruby><ruby>語<rt>ご</rt></ruby>または<ruby>英語<rt>えいご</rt></ruby>で<ruby>乗務<rt>じょうむ</rt></ruby><ruby>員<rt>いん</rt></ruby>の<ruby>指示<rt>しじ</rt></ruby>を<ruby>理解<rt>りかい</rt></ruby>できる<ruby>健康<rt>けんこう</rt></ruby>な<ruby>成人<rt>せいじん</rt></ruby><ruby>客<rt>きゃく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Người lớn khỏe mạnh hiểu được hướng dẫn tiếng Nhật hoặc tiếng Anh</span></li><li class="opt correct" data-ja="緊急脱出時に他の旅客の援助ができない車椅子・幼児客"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>緊急<rt>きんきゅう</rt></ruby><ruby>脱出<rt>だっしゅつ</rt></ruby><ruby>時<rt>じ</rt></ruby>に<ruby>他<rt>ほか</rt></ruby>の<ruby>旅客<rt>りょかく</rt></ruby>の<ruby>援助<rt>えんじょ</rt></ruby>ができない<ruby>車<rt>くるま</rt></ruby><ruby>椅子<rt>いす</rt></ruby>・<ruby>幼児<rt>ようじ</rt></ruby><ruby>客<rt>きゃく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Khách xe lăn (<span class="term" role="button" tabindex="0" data-term="D058">PRM</span>) hoặc khách đi cùng trẻ sơ sinh không thể trợ giúp</span></li><li class="opt" data-ja="国内線の航空機に初めて搭乗する健康で自立可能な成人客"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>国内<rt>こくない</rt></ruby><ruby>線<rt>せん</rt></ruby>の<ruby>航空<rt>こうくう</rt></ruby><ruby>機<rt>き</rt></ruby>に<ruby>初<rt>はじ</rt></ruby>めて<ruby>搭乗<rt>とうじょう</rt></ruby>する<ruby>健康<rt>けんこう</rt></ruby>で<ruby>自立<rt>じりつ</rt></ruby><ruby>可能<rt>かのう</rt></ruby>な<ruby>成人<rt>せいじん</rt></ruby><ruby>客<rt>きゃく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Người lớn khỏe mạnh lần đầu tiên đi chuyến bay nội địa tại Nhật</span></li><li class="opt" data-ja="窓側の景色を見るため指定を希望する単独のビジネス客"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>窓側<rt>まどがわ</rt></ruby>の<ruby>景色<rt>けしき</rt></ruby>を<ruby>見<rt>み</rt></ruby>るため<ruby>指定<rt>してい</rt></ruby>を<ruby>希望<rt>きぼう</rt></ruby>する<ruby>単独<rt>たんどく</rt></ruby>のビジネス<ruby>客<rt>きゃく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Khách công tác đi một mình muốn chọn ngồi hàng ghế sát cửa sổ</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Exit Row</span><span class="kw">🔑 <ruby>国交<rt>こっこう</rt></ruby><ruby>省<rt>しょう</rt></ruby><ruby>通達<rt>つうたつ</rt></ruby>・<ruby>各社<rt>かくしゃ</rt></ruby><ruby>規程<rt>きてい</rt></ruby></span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Hàng ghế thoát hiểm chỉ dành cho người có đủ sức khỏe, năng lực hiểu hướng dẫn và hỗ trợ mở cửa thoát hiểm khi khẩn cấp.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Hàng ghế thoát hiểm chỉ dành cho người có đủ sức khỏe, năng lực hiểu hướng dẫn và hỗ trợ mở cửa thoát hiểm khi khẩn cấp.</div>
             <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D055"><ruby>非常<rt>ひじょう</rt></ruby><ruby>口座<rt>こうざ</rt></ruby><ruby>席<rt>せき</rt></ruby></span>は<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>時<rt>じ</rt></ruby>に<ruby>非常<rt>ひじょう</rt></ruby><ruby>口<rt>くち</rt></ruby><ruby>開放<rt>かいほう</rt></ruby>・<ruby>脱出<rt>だっしゅつ</rt></ruby><ruby>援助<rt>えんじょ</rt></ruby>を<ruby>行<rt>おこな</rt></ruby>える<ruby>旅客<rt>りょかく</rt></ruby>に<ruby>限定<rt>げんてい</rt></ruby>されます（<ruby>国交<rt>こっこう</rt></ruby><ruby>省<rt>しょう</rt></ruby><ruby>通達<rt>つうたつ</rt></ruby>・<ruby>各社<rt>かくしゃ</rt></ruby><ruby>規程<rt>きてい</rt></ruby>）。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="車椅子支援コード（SSR）のうち、階段昇降も機内歩行もできず、機内用車椅子（アイルチェア）が必要な区分は？" data-ans="2" data-expja="WCHR=長距離のみ不可、WCHS=階段不可、WCHC=完全介助（Cabin seatまで介助・機内車椅子必要）。">
         <div class="q-top">
-          <span class="q-num">Câu 3 / 14</span>
-          <span class="q-id">Q09 · pax</span>
+          <div>
+            <span class="q-num">Câu 3 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q09 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>車<rt>くるま</rt></ruby><ruby>椅子<rt>いす</rt></ruby><ruby>支援<rt>しえん</rt></ruby>コード（SSR）のうち、<ruby>階段<rt>かいだん</rt></ruby><ruby>昇降<rt>しょうこう</rt></ruby>も<ruby>機内<rt>きない</rt></ruby><ruby>歩行<rt>ほこう</rt></ruby>もできず、<ruby>機内<rt>きない</rt></ruby><ruby>用<rt>よう</rt></ruby><ruby>車<rt>しゃ</rt></ruby><ruby>椅子<rt>いす</rt></ruby>（アイルチェア）が<ruby>必要<rt>ひつよう</rt></ruby>な<ruby>区分<rt>くぶん</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Trong các mã hỗ trợ xe lăn SSR, mã nào chỉ hành khách không tự đi lại được và cần xe lăn lối đi (aisle chair) tận ghế?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span>WCHR<span class="vi">WCHR</span></li><li class="opt"><span class="lt">B.</span>WCHS<span class="vi">WCHS</span></li><li class="opt correct"><span class="lt">C.</span>WCHC<span class="vi">WCHC</span></li><li class="opt"><span class="lt">D.</span>BLND<span class="vi">BLND</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="WCHR"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>WCHR</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">WCHR</span></li><li class="opt" data-ja="WCHS"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span>WCHS</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">WCHS</span></li><li class="opt correct" data-ja="WCHC"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span>WCHC</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">WCHC</span></li><li class="opt" data-ja="BLND"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span>BLND</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">BLND</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 SSR</span><span class="kw">🔑 アイルチェア</span><span class="kw">🔑 WCHC</span><span class="kw">🔑 WCHR</span><span class="kw">🔑 WCHS</span></div>
           <div class="exp">
-            <strong>✅ Đáp án C:</strong> WCHR = cần hỗ trợ quãng xa; WCHS = không đi cầu thang được; WCHC = cần hỗ trợ hoàn toàn tới tận ghế (Cabin).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án C:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>WCHR = cần hỗ trợ quãng xa; WCHS = không đi cầu thang được; WCHC = cần hỗ trợ hoàn toàn tới tận ghế (Cabin).</div>
             <div class="ja">🇯🇵 WCHR=<ruby>長<rt>ちょう</rt></ruby><ruby>距離<rt>きょり</rt></ruby>のみ<ruby>不可<rt>ふか</rt></ruby>、WCHS=<ruby>階段<rt>かいだん</rt></ruby><ruby>不可<rt>ふか</rt></ruby>、WCHC=<ruby>完全<rt>かんぜん</rt></ruby><ruby>介助<rt>かいじょ</rt></ruby>（Cabin seatまで<ruby>介助<rt>かいじょ</rt></ruby>・<ruby>機内<rt>きない</rt></ruby><ruby>車<rt>しゃ</rt></ruby><ruby>椅子<rt>いす</rt></ruby><ruby>必要<rt>ひつよう</rt></ruby>）。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="搭乗口で規格外キャリーバッグを貨物室預け（ゲートチェック）にする際、必ず取り出すべき物品は？" data-ans="1" data-expja="予備リチウム電池・モバイルバッテリーは熱暴走火災のリスクがあるため貨物室預け入れ厳禁です。">
         <div class="q-top">
-          <span class="q-num">Câu 4 / 14</span>
-          <span class="q-id">Q10 · pax</span>
+          <div>
+            <span class="q-num">Câu 4 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q10 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>搭乗<rt>とうじょう</rt></ruby><ruby>口<rt>こう</rt></ruby>で<ruby>規格<rt>きかく</rt></ruby><ruby>外<rt>がい</rt></ruby>キャリーバッグを<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby><ruby>預<rt>あず</rt></ruby>け（ゲートチェック）にする<ruby>際<rt>さい</rt></ruby>、<ruby>必<rt>かなら</rt></ruby>ず<ruby>取り出<rt>とりだ</rt></ruby>すべき<ruby>物品<rt>ぶっぴん</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Khi chuyển vali xách tay quá khổ sang ký gửi tại cửa lên tàu (gate-check), bắt buộc phải lấy vật gì ra khỏi vali?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span><ruby>着替<rt>きが</rt></ruby>え<ruby>用<rt>よう</rt></ruby>の<ruby>衣類<rt>いるい</rt></ruby>および<ruby>洗面<rt>せんめん</rt></ruby><ruby>用<rt>よう</rt></ruby>のタオル<ruby>類<rt>るい</rt></ruby><span class="vi">Quần áo thay đổi và khăn tắm cá nhân trong vali</span></li><li class="opt correct"><span class="lt">B.</span>モバイルバッテリーおよび<ruby>予備<rt>よび</rt></ruby><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">リチウム<ruby>電池<rt>でんち</rt></ruby></span><span class="vi">Sạc dự phòng và pin <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Lithium</span>-ion rời dự phòng</span></li><li class="opt"><span class="lt">C.</span><ruby>機内<rt>きない</rt></ruby>で<ruby>飲<rt>の</rt></ruby>み<ruby>終<rt>お</rt></ruby>えた<ruby>空<rt>そら</rt></ruby>のプラスチック<ruby>製<rt>せい</rt></ruby><ruby>水筒<rt>すいとう</rt></ruby><span class="vi">Bình nước nhựa rỗng đã uống hết trước khi lên máy bay</span></li><li class="opt"><span class="lt">D.</span><ruby>目的<rt>もくてき</rt></ruby><ruby>地<rt>ち</rt></ruby><ruby>周辺<rt>しゅうへん</rt></ruby>の<ruby>紙製<rt>かみせい</rt></ruby><ruby>観光<rt>かんこう</rt></ruby>ガイドブックおよび<ruby>地図<rt>ちず</rt></ruby><span class="vi">Sách hướng dẫn du lịch và bản đồ giấy tại điểm đến</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="着替え用の衣類および洗面用のタオル類"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>着替<rt>きが</rt></ruby>え<ruby>用<rt>よう</rt></ruby>の<ruby>衣類<rt>いるい</rt></ruby>および<ruby>洗面<rt>せんめん</rt></ruby><ruby>用<rt>よう</rt></ruby>のタオル<ruby>類<rt>るい</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Quần áo thay đổi và khăn tắm cá nhân trong vali</span></li><li class="opt correct" data-ja="モバイルバッテリーおよび予備リチウム電池"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span>モバイルバッテリーおよび<ruby>予備<rt>よび</rt></ruby><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">リチウム<ruby>電池<rt>でんち</rt></ruby></span></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Sạc dự phòng và pin <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Lithium</span>-ion rời dự phòng</span></li><li class="opt" data-ja="機内で飲み終えた空のプラスチック製水筒"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>機内<rt>きない</rt></ruby>で<ruby>飲<rt>の</rt></ruby>み<ruby>終<rt>お</rt></ruby>えた<ruby>空<rt>そら</rt></ruby>のプラスチック<ruby>製<rt>せい</rt></ruby><ruby>水筒<rt>すいとう</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Bình nước nhựa rỗng đã uống hết trước khi lên máy bay</span></li><li class="opt" data-ja="目的地周辺の紙製観光ガイドブックおよび地図"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>目的<rt>もくてき</rt></ruby><ruby>地<rt>ち</rt></ruby><ruby>周辺<rt>しゅうへん</rt></ruby>の<ruby>紙製<rt>かみせい</rt></ruby><ruby>観光<rt>かんこう</rt></ruby>ガイドブックおよび<ruby>地図<rt>ちず</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Sách hướng dẫn du lịch và bản đồ giấy tại điểm đến</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 ゲートチェック</span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Pin <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">lithium</span> rời / sạc dự phòng bị cấm tuyệt đối trong hầm hàng do nguy cơ cháy nhiệt không thể dập trực tiếp.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Pin <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">lithium</span> rời / sạc dự phòng bị cấm tuyệt đối trong hầm hàng do nguy cơ cháy nhiệt không thể dập trực tiếp.</div>
             <div class="ja">🇯🇵 <ruby>予備<rt>よび</rt></ruby><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">リチウム<ruby>電池<rt>でんち</rt></ruby></span>・モバイルバッテリーは<ruby>熱<rt>ねつ</rt></ruby><ruby>暴走<rt>ぼうそう</rt></ruby><ruby>火災<rt>かさい</rt></ruby>のリスクがあるため<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby><ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>厳禁<rt>げんきん</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="チェックイン済み旅客が搭乗しなかった場合（No-Show）、その旅客の預け入れ手荷物はどう扱うか？" data-ans="1" data-expja="PPBM（Positive Passenger Baggage Matching：旅客と手荷物の照合）により、本人が搭乗しない無主手荷物の搭載は保安上禁止されています。">
         <div class="q-top">
-          <span class="q-num">Câu 5 / 14</span>
-          <span class="q-id">Q11 · pax</span>
+          <div>
+            <span class="q-num">Câu 5 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q11 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 チェックイン<ruby>済<rt>ず</rt></ruby>み<ruby>旅客<rt>りょかく</rt></ruby>が<ruby>搭乗<rt>とうじょう</rt></ruby>しなかった<ruby>場合<rt>ばあい</rt></ruby>（No-Show）、その<ruby>旅客<rt>りょかく</rt></ruby>の<span class="term" role="button" tabindex="0" data-term="D053"><ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby></span>はどう<ruby>扱<rt>あつか</rt></ruby>うか？</div>
         <div class="q-vi">🇻🇳 Nếu hành khách đã gửi hành lý nhưng không lên máy bay (No-Show), phải xử lý hành lý ký gửi của họ thế nào?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span>そのまま<ruby>搭載<rt>とうさい</rt></ruby>した<ruby>状態<rt>じょうたい</rt></ruby>で<ruby>目的<rt>もくてき</rt></ruby><ruby>地<rt>ち</rt></ruby><ruby>空港<rt>くうこう</rt></ruby>まで<ruby>責任<rt>せきにん</rt></ruby>を<ruby>持<rt>も</rt></ruby>って<ruby>輸送<rt>ゆそう</rt></ruby>する<span class="vi">Giữ nguyên trong hầm hàng và chở thẳng tới sân bay đích</span></li><li class="opt correct"><span class="lt">B.</span><ruby>保安<rt>ほあん</rt></ruby><ruby>規則<rt>きそく</rt></ruby>（<span class="term" role="button" tabindex="0" data-term="D057">PPBM</span>）に<ruby>基<rt>もと</rt></ruby>づき<ruby>機体<rt>きたい</rt></ruby>から<ruby>必<rt>かなら</rt></ruby>ず<ruby>取り降<rt>とりお</rt></ruby>ろす<span class="vi">Theo quy tắc <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span>, bắt buộc tìm và dỡ khỏi tàu bay ngay</span></li><li class="opt"><span class="lt">C.</span><ruby>翌日<rt>よくじつ</rt></ruby><ruby>出発<rt>しゅっぱつ</rt></ruby>する<ruby>同一<rt>どういつ</rt></ruby><ruby>路線<rt>ろせん</rt></ruby>の<ruby>便<rt>びん</rt></ruby>へ<ruby>無断<rt>むだん</rt></ruby>でそのまま<ruby>積み替<rt>つみか</rt></ruby>える<span class="vi">Tự ý chuyển sang chuyến bay ngày hôm sau không cần báo</span></li><li class="opt"><span class="lt">D.</span><ruby>空港<rt>くうこう</rt></ruby>の<ruby>廃棄<rt>はいき</rt></ruby><ruby>物<rt>ぶつ</rt></ruby><ruby>処理<rt>しょり</rt></ruby><ruby>場<rt>じょう</rt></ruby>へ<ruby>持ち込<rt>もちこ</rt></ruby>み<ruby>直<rt>ただ</rt></ruby>ちにルール<ruby>通<rt>とお</rt></ruby>り<ruby>処分<rt>しょぶん</rt></ruby>する<span class="vi">Đưa ngay ra khu xử lý rác thải sân bay để tiêu hủy</span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="そのまま搭載した状態で目的地空港まで責任を持って輸送する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>そのまま<ruby>搭載<rt>とうさい</rt></ruby>した<ruby>状態<rt>じょうたい</rt></ruby>で<ruby>目的<rt>もくてき</rt></ruby><ruby>地<rt>ち</rt></ruby><ruby>空港<rt>くうこう</rt></ruby>まで<ruby>責任<rt>せきにん</rt></ruby>を<ruby>持<rt>も</rt></ruby>って<ruby>輸送<rt>ゆそう</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Giữ nguyên trong hầm hàng và chở thẳng tới sân bay đích</span></li><li class="opt correct" data-ja="保安規則（PPBM）に基づき機体から必ず取り降ろす"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>保安<rt>ほあん</rt></ruby><ruby>規則<rt>きそく</rt></ruby>（<span class="term" role="button" tabindex="0" data-term="D057">PPBM</span>）に<ruby>基<rt>もと</rt></ruby>づき<ruby>機体<rt>きたい</rt></ruby>から<ruby>必<rt>かなら</rt></ruby>ず<ruby>取り降<rt>とりお</rt></ruby>ろす</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Theo quy tắc <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span>, bắt buộc tìm và dỡ khỏi tàu bay ngay</span></li><li class="opt" data-ja="翌日出発する同一路線の便へ無断でそのまま積み替える"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>翌日<rt>よくじつ</rt></ruby><ruby>出発<rt>しゅっぱつ</rt></ruby>する<ruby>同一<rt>どういつ</rt></ruby><ruby>路線<rt>ろせん</rt></ruby>の<ruby>便<rt>びん</rt></ruby>へ<ruby>無断<rt>むだん</rt></ruby>でそのまま<ruby>積み替<rt>つみか</rt></ruby>える</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Tự ý chuyển sang chuyến bay ngày hôm sau không cần báo</span></li><li class="opt" data-ja="空港の廃棄物処理場へ持ち込み直ちにルール通り処分する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>空港<rt>くうこう</rt></ruby>の<ruby>廃棄<rt>はいき</rt></ruby><ruby>物<rt>ぶつ</rt></ruby><ruby>処理<rt>しょり</rt></ruby><ruby>場<rt>じょう</rt></ruby>へ<ruby>持ち込<rt>もちこ</rt></ruby>み<ruby>直<rt>ただ</rt></ruby>ちにルール<ruby>通<rt>とお</rt></ruby>り<ruby>処分<rt>しょぶん</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Đưa ngay ra khu xử lý rác thải sân bay để tiêu hủy</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 No-Show</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> Nguyên tắc <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span> cấm vận chuyển hành lý không đi cùng chủ trên chuyến bay để ngăn ngừa nguy cơ an ninh.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Nguyên tắc <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span> cấm vận chuyển hành lý không đi cùng chủ trên chuyến bay để ngăn ngừa nguy cơ an ninh.</div>
             <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span>（Positive Passenger Baggage Matching：<ruby>旅客<rt>りょかく</rt></ruby>と<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>の<ruby>照合<rt>しょうごう</rt></ruby>）により、<ruby>本人<rt>ほんにん</rt></ruby>が<ruby>搭乗<rt>とうじょう</rt></ruby>しない<ruby>無主<rt>むしゅ</rt></ruby><ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>の<ruby>搭載<rt>とうさい</rt></ruby>は<ruby>保安<rt>ほあん</rt></ruby><ruby>上<rt>じょう</rt></ruby><ruby>禁止<rt>きんし</rt></ruby>されています。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="乗継便（Connection）の成立可否を判断する最低乗継時間を示す略語はどれか？" data-ans="1" data-expja="MCT（Minimum Connecting Time）は空港・国内線/国際線ごとに設定された最低乗継時間です。">
         <div class="q-top">
-          <span class="q-num">Câu 6 / 14</span>
-          <span class="q-id">Q12 · pax</span>
+          <div>
+            <span class="q-num">Câu 6 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q12 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>乗継<rt>のりつぎ</rt></ruby><ruby>便<rt>びん</rt></ruby>（Connection）の<ruby>成立<rt>せいりつ</rt></ruby><ruby>可否<rt>かひ</rt></ruby>を<ruby>判断<rt>はんだん</rt></ruby>する<span class="term" role="button" tabindex="0" data-term="D056"><ruby>最低<rt>さいてい</rt></ruby><ruby>乗継<rt>のりつぎ</rt></ruby><ruby>時間<rt>じかん</rt></ruby></span>を<ruby>示<rt>しめ</rt></ruby>す<ruby>略語<rt>りゃくご</rt></ruby>はどれか？</div>
         <div class="q-vi">🇻🇳 Từ viết tắt chỉ &quot;Thời gian nối chuyến tối thiểu&quot; để đánh giá khách có kịp chuyến nối tiếp không là gì?</div>
         
-        <ul class="opts"><li class="opt"><span class="lt">A.</span>MAC<span class="vi">MAC</span></li><li class="opt correct"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="D056">MCT</span><span class="vi"><span class="term" role="button" tabindex="0" data-term="D056">MCT</span></span></li><li class="opt"><span class="lt">C.</span><span class="term" role="button" tabindex="0" data-term="D036" data-img="1">LIR</span><span class="vi"><span class="term" role="button" tabindex="0" data-term="D036" data-img="1">LIR</span></span></li><li class="opt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="D059" data-img="1">FOD</span><span class="vi"><span class="term" role="button" tabindex="0" data-term="D059" data-img="1">FOD</span></span></li></ul>
+        <ul class="opts"><li class="opt" data-ja="MAC"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>MAC</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">MAC</span></li><li class="opt correct" data-ja="MCT"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><span class="term" role="button" tabindex="0" data-term="D056">MCT</span></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi"><span class="term" role="button" tabindex="0" data-term="D056">MCT</span></span></li><li class="opt" data-ja="LIR"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><span class="term" role="button" tabindex="0" data-term="D036" data-img="1">LIR</span></div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi"><span class="term" role="button" tabindex="0" data-term="D036" data-img="1">LIR</span></span></li><li class="opt" data-ja="FOD"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><span class="term" role="button" tabindex="0" data-term="D059" data-img="1">FOD</span></div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi"><span class="term" role="button" tabindex="0" data-term="D059" data-img="1">FOD</span></span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Connection</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D056">MCT</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án B:</strong> <span class="term" role="button" tabindex="0" data-term="D056">MCT</span> = Minimum Connecting Time (Thời gian nối chuyến tối thiểu quy định riêng cho từng sân bay và tuyến bay).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án B:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div><span class="term" role="button" tabindex="0" data-term="D056">MCT</span> = Minimum Connecting Time (Thời gian nối chuyến tối thiểu quy định riêng cho từng sân bay và tuyến bay).</div>
             <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D056">MCT</span>（Minimum Connecting Time）は<ruby>空港<rt>くうこう</rt></ruby>・<ruby>国内<rt>こくない</rt></ruby><ruby>線<rt>せん</rt></ruby>/<ruby>国際<rt>こくさい</rt></ruby><ruby>線<rt>せん</rt></ruby>ごとに<ruby>設定<rt>せってい</rt></ruby>された<span class="term" role="button" tabindex="0" data-term="D056"><ruby>最低<rt>さいてい</rt></ruby><ruby>乗継<rt>のりつぎ</rt></ruby><ruby>時間<rt>じかん</rt></ruby></span>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="国際線で「乗客はチェックイン済みだが搭乗口に現れず未搭乗（No-show）」となった場合、預け入れ手荷物への正しい処置は？" data-ans="0" data-expja="航空保安上の最重要原則（PPBM）により、搭乗していない旅客の預け手荷物をそのまま輸送することは原則禁止です。">
         <div class="q-top">
-          <span class="q-num">Câu 7 / 14</span>
-          <span class="q-id">Q73 · pax</span>
+          <div>
+            <span class="q-num">Câu 7 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q73 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>国際<rt>こくさい</rt></ruby><ruby>線<rt>せん</rt></ruby>で「<ruby>乗客<rt>じょうきゃく</rt></ruby>はチェックイン<ruby>済<rt>ず</rt></ruby>みだが<ruby>搭乗<rt>とうじょう</rt></ruby><ruby>口<rt>くち</rt></ruby>に<ruby>現<rt>あらわ</rt></ruby>れず<ruby>未<rt>み</rt></ruby><ruby>搭乗<rt>とうじょう</rt></ruby>（No-show）」となった<ruby>場合<rt>ばあい</rt></ruby>、<span class="term" role="button" tabindex="0" data-term="D053"><ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby></span>への<ruby>正<rt>ただ</rt></ruby>しい<ruby>処置<rt>しょち</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Trên chuyến quốc tế, hành khách đã check-in ký gửi hành lý nhưng không ra cửa khởi hành (No-show) — quy tắc <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span> yêu cầu gì?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="D057">PPBM</span><ruby>原則<rt>げんそく</rt></ruby>に<ruby>基<rt>もと</rt></ruby>づき<ruby>出発<rt>しゅっぱつ</rt></ruby><ruby>前<rt>まえ</rt></ruby>に<ruby>必<rt>かなら</rt></ruby>ず<ruby>当該<rt>とうがい</rt></ruby><ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>を<ruby>機体<rt>きたい</rt></ruby>から<ruby>取卸<rt>とりおろし</rt></ruby>す<span class="vi">Theo <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span> bắt buộc tìm và dỡ hành lý đó khỏi tàu trước khi bay</span></li><li class="opt"><span class="lt">B.</span>タグ<ruby>番号<rt>ばんごう</rt></ruby>が<ruby>付<rt>つ</rt></ruby>いていればそのまま<ruby>目的<rt>もくてき</rt></ruby><ruby>地<rt>ち</rt></ruby><ruby>空港<rt>くうこう</rt></ruby>まで<ruby>輸送<rt>ゆそう</rt></ruby>する<span class="vi">Nếu đã có thẻ hành lý hợp lệ thì cứ chở thẳng đến sân bay đích</span></li><li class="opt"><span class="lt">C.</span><ruby>機長<rt>きちょう</rt></ruby>へ<ruby>報告<rt>ほうこく</rt></ruby>せず<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>タグだけ<ruby>剥<rt>は</rt></ruby>がして<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>に<ruby>残<rt>のこ</rt></ruby>す<span class="vi">Chỉ cần xé bỏ thẻ hành lý rồi để nguyên trong hầm bay tiếp</span></li><li class="opt"><span class="lt">D.</span><ruby>同行<rt>どうこう</rt></ruby><ruby>者<rt>しゃ</rt></ruby>または<ruby>同<rt>おな</rt></ruby>じ<ruby>便<rt>びん</rt></ruby>の<ruby>別<rt>べつ</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby>の<ruby>荷物<rt>にもつ</rt></ruby>として<ruby>紐<rt>ひも</rt></ruby>づけ<ruby>直<rt>なお</rt></ruby>す<span class="vi">Gán tạm mã hành lý đó sang tên một hành khách khác cùng chuyến</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="PPBM原則に基づき出発前に必ず当該手荷物を機体から取卸す"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><span class="term" role="button" tabindex="0" data-term="D057">PPBM</span><ruby>原則<rt>げんそく</rt></ruby>に<ruby>基<rt>もと</rt></ruby>づき<ruby>出発<rt>しゅっぱつ</rt></ruby><ruby>前<rt>まえ</rt></ruby>に<ruby>必<rt>かなら</rt></ruby>ず<ruby>当該<rt>とうがい</rt></ruby><ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>を<ruby>機体<rt>きたい</rt></ruby>から<ruby>取卸<rt>とりおろし</rt></ruby>す</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Theo <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span> bắt buộc tìm và dỡ hành lý đó khỏi tàu trước khi bay</span></li><li class="opt" data-ja="タグ番号が付いていればそのまま目的地空港まで輸送する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span>タグ<ruby>番号<rt>ばんごう</rt></ruby>が<ruby>付<rt>つ</rt></ruby>いていればそのまま<ruby>目的<rt>もくてき</rt></ruby><ruby>地<rt>ち</rt></ruby><ruby>空港<rt>くうこう</rt></ruby>まで<ruby>輸送<rt>ゆそう</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Nếu đã có thẻ hành lý hợp lệ thì cứ chở thẳng đến sân bay đích</span></li><li class="opt" data-ja="機長へ報告せず手荷物タグだけ剥がして貨物室に残す"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>機長<rt>きちょう</rt></ruby>へ<ruby>報告<rt>ほうこく</rt></ruby>せず<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>タグだけ<ruby>剥<rt>は</rt></ruby>がして<ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>に<ruby>残<rt>のこ</rt></ruby>す</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Chỉ cần xé bỏ thẻ hành lý rồi để nguyên trong hầm bay tiếp</span></li><li class="opt" data-ja="同行者または同じ便の別旅客の荷物として紐づけ直す"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>同行<rt>どうこう</rt></ruby><ruby>者<rt>しゃ</rt></ruby>または<ruby>同<rt>おな</rt></ruby>じ<ruby>便<rt>びん</rt></ruby>の<ruby>別<rt>べつ</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby>の<ruby>荷物<rt>にもつ</rt></ruby>として<ruby>紐<rt>ひも</rt></ruby>づけ<ruby>直<rt>なお</rt></ruby>す</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Gán tạm mã hành lý đó sang tên một hành khách khác cùng chuyến</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 No-show</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Quy tắc an ninh hàng không <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span> nghiêm cấm chở hành lý ký gửi mà chủ nhân không có mặt trên cùng chuyến bay.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Quy tắc an ninh hàng không <span class="term" role="button" tabindex="0" data-term="D057">PPBM</span> nghiêm cấm chở hành lý ký gửi mà chủ nhân không có mặt trên cùng chuyến bay.</div>
             <div class="ja">🇯🇵 <ruby>航空<rt>こうくう</rt></ruby><ruby>保安<rt>ほあん</rt></ruby><ruby>上<rt>じょう</rt></ruby>の<ruby>最<rt>さい</rt></ruby><ruby>重要<rt>じゅうよう</rt></ruby><ruby>原則<rt>げんそく</rt></ruby>（<span class="term" role="button" tabindex="0" data-term="D057">PPBM</span>）により、<ruby>搭乗<rt>とうじょう</rt></ruby>していない<ruby>旅客<rt>りょかく</rt></ruby>の<ruby>預<rt>あず</rt></ruby>け<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>をそのまま<ruby>輸送<rt>ゆそう</rt></ruby>することは<ruby>原則<rt>げんそく</rt></ruby><ruby>禁止<rt>きんし</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="モバイルバッテリー（予備のリチウムイオン電池 100Wh以下）の航空輸送ルールとして正しいものは？" data-ans="0" data-expja="予備リチウム電池は発火時に客室乗務員が即時消火できるよう、預け入れ厳禁・機内持込のみと定められています。">
         <div class="q-top">
-          <span class="q-num">Câu 8 / 14</span>
-          <span class="q-id">Q74 · pax</span>
+          <div>
+            <span class="q-num">Câu 8 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q74 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 モバイルバッテリー（<ruby>予備<rt>よび</rt></ruby>の<span class="term" role="button" tabindex="0" data-term="E07" data-img="1">リチウムイオン<ruby>電池<rt>でんち</rt></ruby></span> 100Wh<ruby>以下<rt>いか</rt></ruby>）の<ruby>航空<rt>こうくう</rt></ruby><ruby>輸送<rt>ゆそう</rt></ruby>ルールとして<ruby>正<rt>ただ</rt></ruby>しいものは？</div>
         <div class="q-vi">🇻🇳 Quy định vận chuyển sạc dự phòng (pin <span class="term" role="button" tabindex="0" data-term="E07" data-img="1">Lithium</span>-ion rời ≤100Wh) đối với hành khách là gì?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>厳禁<rt>げんきん</rt></ruby>。<ruby>短絡<rt>たんらく</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby><ruby>処置<rt>しょち</rt></ruby>をして<ruby>必<rt>かなら</rt></ruby>ず<ruby>機内<rt>きない</rt></ruby><ruby>持<rt>もち</rt></ruby><ruby>込<rt>こみ</rt></ruby>で<ruby>携行<rt>けいこう</rt></ruby><span class="vi">Cấm ký gửi hầm hàng; bọc chống chập &amp; mang xách tay lên cabin</span></li><li class="opt"><span class="lt">B.</span><ruby>衝撃<rt>しょうげき</rt></ruby><ruby>保護<rt>ほご</rt></ruby>のため<ruby>必<rt>かなら</rt></ruby>ず<ruby>硬質<rt>こうしつ</rt></ruby>スーツケースに<ruby>入<rt>い</rt></ruby>れて<ruby>預け入<rt>あずけい</rt></ruby>れる<span class="vi">Bắt buộc xếp vào vali vỏ cứng để ký gửi xuống hầm hàng dưới</span></li><li class="opt"><span class="lt">C.</span><ruby>容量<rt>ようりょう</rt></ruby>100Wh<ruby>以下<rt>いか</rt></ruby>であれば<ruby>個数<rt>こすう</rt></ruby><ruby>制限<rt>せいげん</rt></ruby>なく<ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>可能<rt>かのう</rt></ruby>である<span class="vi">Nếu dưới 100Wh thì được ký gửi không giới hạn số lượng viên</span></li><li class="opt"><span class="lt">D.</span><ruby>火災<rt>かさい</rt></ruby>リスクがあるため<ruby>機内<rt>きない</rt></ruby><ruby>持込<rt>もちこ</rt></ruby>も<ruby>預け入<rt>あずけい</rt></ruby>れも<ruby>全面<rt>ぜんめん</rt></ruby><ruby>禁止<rt>きんし</rt></ruby><span class="vi">Do nguy cơ cháy nên cấm hoàn toàn cả xách tay lẫn ký gửi</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="預け入れ厳禁。短絡防止処置をして必ず機内持込で携行"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>厳禁<rt>げんきん</rt></ruby>。<ruby>短絡<rt>たんらく</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby><ruby>処置<rt>しょち</rt></ruby>をして<ruby>必<rt>かなら</rt></ruby>ず<ruby>機内<rt>きない</rt></ruby><ruby>持<rt>もち</rt></ruby><ruby>込<rt>こみ</rt></ruby>で<ruby>携行<rt>けいこう</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Cấm ký gửi hầm hàng; bọc chống chập &amp; mang xách tay lên cabin</span></li><li class="opt" data-ja="衝撃保護のため必ず硬質スーツケースに入れて預け入れる"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>衝撃<rt>しょうげき</rt></ruby><ruby>保護<rt>ほご</rt></ruby>のため<ruby>必<rt>かなら</rt></ruby>ず<ruby>硬質<rt>こうしつ</rt></ruby>スーツケースに<ruby>入<rt>い</rt></ruby>れて<ruby>預け入<rt>あずけい</rt></ruby>れる</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Bắt buộc xếp vào vali vỏ cứng để ký gửi xuống hầm hàng dưới</span></li><li class="opt" data-ja="容量100Wh以下であれば個数制限なく預け入れ可能である"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>容量<rt>ようりょう</rt></ruby>100Wh<ruby>以下<rt>いか</rt></ruby>であれば<ruby>個数<rt>こすう</rt></ruby><ruby>制限<rt>せいげん</rt></ruby>なく<ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>可能<rt>かのう</rt></ruby>である</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Nếu dưới 100Wh thì được ký gửi không giới hạn số lượng viên</span></li><li class="opt" data-ja="火災リスクがあるため機内持込も預け入れも全面禁止"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>火災<rt>かさい</rt></ruby>リスクがあるため<ruby>機内<rt>きない</rt></ruby><ruby>持込<rt>もちこ</rt></ruby>も<ruby>預け入<rt>あずけい</rt></ruby>れも<ruby>全面<rt>ぜんめん</rt></ruby><ruby>禁止<rt>きんし</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Do nguy cơ cháy nên cấm hoàn toàn cả xách tay lẫn ký gửi</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Pin dự phòng phải mang lên cabin để tiếp viên phát hiện và dập lửa kịp thời nếu quá nhiệt; cấm ký gửi hầm hàng.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Pin dự phòng phải mang lên cabin để tiếp viên phát hiện và dập lửa kịp thời nếu quá nhiệt; cấm ký gửi hầm hàng.</div>
             <div class="ja">🇯🇵 <ruby>予備<rt>よび</rt></ruby><span class="term" role="button" tabindex="0" data-term="E07" data-img="1">リチウム<ruby>電池<rt>でんち</rt></ruby></span>は<ruby>発火<rt>はっか</rt></ruby><ruby>時<rt>じ</rt></ruby>に<ruby>客室<rt>きゃくしつ</rt></ruby><ruby>乗務<rt>じょうむ</rt></ruby><ruby>員<rt>いん</rt></ruby>が<ruby>即時<rt>そくじ</rt></ruby><ruby>消火<rt>しょうか</rt></ruby>できるよう、<ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>厳禁<rt>げんきん</rt></ruby>・<ruby>機<rt>き</rt></ruby><ruby>内<rt>ない</rt></ruby><ruby>持込<rt>もちこめ</rt></ruby>のみと<ruby>定<rt>さだ</rt></ruby>められています。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="車椅子支援コード「WCHR」「WCHS」「WCHC」のうち、機内座席まで完全に介助・機内用車椅子が必要な旅客コードは？" data-ans="0" data-expja="R=Ramp（距離）、S=Steps（階段）、C=Cabin（座席まで完全介助）と覚えます。">
         <div class="q-top">
-          <span class="q-num">Câu 9 / 14</span>
-          <span class="q-id">Q75 · pax</span>
+          <div>
+            <span class="q-num">Câu 9 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q75 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>車<rt>くるま</rt></ruby><ruby>椅子<rt>いす</rt></ruby><ruby>支援<rt>しえん</rt></ruby>コード「WCHR」「WCHS」「WCHC」のうち、<ruby>機内<rt>きない</rt></ruby><ruby>座席<rt>ざせき</rt></ruby>まで<ruby>完全<rt>かんぜん</rt></ruby>に<ruby>介助<rt>かいじょ</rt></ruby>・<ruby>機<rt>き</rt></ruby><ruby>内用<rt>ないよう</rt></ruby><ruby>車<rt>しゃ</rt></ruby><ruby>椅子<rt>いす</rt></ruby>が<ruby>必要<rt>ひつよう</rt></ruby>な<ruby>旅客<rt>りょかく</rt></ruby>コードは？</div>
         <div class="q-vi">🇻🇳 Trong 3 mã SSR hỗ trợ xe lăn WCHR, WCHS, WCHC, mã nào chỉ hành khách cần hỗ trợ hoàn toàn và cần xe lăn chuyên dụng trong cabin?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>WCHC（Cabin Seat — <ruby>完全<rt>かんぜん</rt></ruby><ruby>介助<rt>かいじょ</rt></ruby>・<ruby>機内<rt>きない</rt></ruby><ruby>車<rt>しゃ</rt></ruby><ruby>椅子<rt>いす</rt></ruby><ruby>必要<rt>ひつよう</rt></ruby>）<span class="vi">WCHC (Cabin Seat — hỗ trợ hoàn toàn tới tận ghế)</span></li><li class="opt"><span class="lt">B.</span>WCHR（Ramp — <ruby>長<rt>ちょう</rt></ruby><ruby>距離<rt>きょり</rt></ruby><ruby>歩行<rt>ほこう</rt></ruby>のみ<ruby>困難<rt>こんなん</rt></ruby>・<ruby>階段<rt>かいだん</rt></ruby><ruby>昇降<rt>しょうこう</rt></ruby><ruby>可<rt>か</rt></ruby>）<span class="vi">WCHR (Ramp — chỉ cần xe đẩy đoạn xa trên sân đỗ)</span></li><li class="opt"><span class="lt">C.</span>WCHS（Steps — <ruby>階段<rt>かいだん</rt></ruby>のみ<ruby>不可<rt>ふか</rt></ruby>・<ruby>機内<rt>きない</rt></ruby><ruby>歩行<rt>ほこう</rt></ruby>は<ruby>可能<rt>かのう</rt></ruby>）<span class="vi">WCHS (Steps — không tự leo thang, đi lại trong cabin được)</span></li><li class="opt"><span class="lt">D.</span>UMNR（Unaccompanied Minor — <ruby>一人<rt>ひとり</rt></ruby><ruby>旅<rt>たび</rt></ruby>の<ruby>小児<rt>しょうに</rt></ruby>）<span class="vi">UMNR (Unaccompanied Minor — trẻ em đi một mình)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="WCHC（Cabin Seat — 完全介助・機内車椅子必要）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>WCHC（Cabin Seat — <ruby>完全<rt>かんぜん</rt></ruby><ruby>介助<rt>かいじょ</rt></ruby>・<ruby>機内<rt>きない</rt></ruby><ruby>車<rt>しゃ</rt></ruby><ruby>椅子<rt>いす</rt></ruby><ruby>必要<rt>ひつよう</rt></ruby>）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">WCHC (Cabin Seat — hỗ trợ hoàn toàn tới tận ghế)</span></li><li class="opt" data-ja="WCHR（Ramp — 長距離歩行のみ困難・階段昇降可）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span>WCHR（Ramp — <ruby>長<rt>ちょう</rt></ruby><ruby>距離<rt>きょり</rt></ruby><ruby>歩行<rt>ほこう</rt></ruby>のみ<ruby>困難<rt>こんなん</rt></ruby>・<ruby>階段<rt>かいだん</rt></ruby><ruby>昇降<rt>しょうこう</rt></ruby><ruby>可<rt>か</rt></ruby>）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">WCHR (Ramp — chỉ cần xe đẩy đoạn xa trên sân đỗ)</span></li><li class="opt" data-ja="WCHS（Steps — 階段のみ不可・機内歩行は可能）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span>WCHS（Steps — <ruby>階段<rt>かいだん</rt></ruby>のみ<ruby>不可<rt>ふか</rt></ruby>・<ruby>機内<rt>きない</rt></ruby><ruby>歩行<rt>ほこう</rt></ruby>は<ruby>可能<rt>かのう</rt></ruby>）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">WCHS (Steps — không tự leo thang, đi lại trong cabin được)</span></li><li class="opt" data-ja="UMNR（Unaccompanied Minor — 一人旅の小児）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span>UMNR（Unaccompanied Minor — <ruby>一人<rt>ひとり</rt></ruby><ruby>旅<rt>たび</rt></ruby>の<ruby>小児<rt>しょうに</rt></ruby>）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">UMNR (Unaccompanied Minor — trẻ em đi một mình)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 WCHR</span><span class="kw">🔑 WCHS</span><span class="kw">🔑 WCHC</span><span class="kw">🔑 <ruby>距離<rt>きょり</rt></ruby></span><span class="kw">🔑 <ruby>階段<rt>かいだん</rt></ruby></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Mẹo nhớ: R=Ramp (đường xa), S=Steps (cầu thang), C=Cabin (tận ghế ngồi — cần xe lăn lối đi hẹp Aisle Chair).
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Mẹo nhớ: R=Ramp (đường xa), S=Steps (cầu thang), C=Cabin (tận ghế ngồi — cần xe lăn lối đi hẹp Aisle Chair).</div>
             <div class="ja">🇯🇵 R=Ramp（<ruby>距離<rt>きょり</rt></ruby>）、S=Steps（<ruby>階段<rt>かいだん</rt></ruby>）、C=Cabin（<ruby>座席<rt>ざせき</rt></ruby>まで<ruby>完全<rt>かんぜん</rt></ruby><ruby>介助<rt>かいじょ</rt></ruby>）と<ruby>覚<rt>おぼ</rt></ruby>えます。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="非常口座席（Exit Row）にアサイン（指定）できない旅客の組み合わせとして正しいものは？" data-ans="0" data-expja="非常口座席は緊急脱出時にドア開放や他旅客の誘導を援助できる健常かつ条件を満たす旅客のみ指定可能です。">
         <div class="q-top">
-          <span class="q-num">Câu 10 / 14</span>
-          <span class="q-id">Q76 · pax</span>
+          <div>
+            <span class="q-num">Câu 10 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q76 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D055"><ruby>非常<rt>ひじょう</rt></ruby><ruby>口座<rt>こうざ</rt></ruby><ruby>席<rt>せき</rt></ruby></span>（Exit Row）にアサイン（<ruby>指定<rt>してい</rt></ruby>）できない<ruby>旅客<rt>りょかく</rt></ruby>の<ruby>組み合<rt>くみあ</rt></ruby>わせとして<ruby>正<rt>ただ</rt></ruby>しいものは？</div>
         <div class="q-vi">🇻🇳 Nhóm hành khách nào KHÔNG được phép xếp ngồi tại Hàng ghế Cửa thoát hiểm (Exit Row / <span class="term" role="button" tabindex="0" data-term="D055">非常口座席</span>)?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>15<ruby>歳<rt>さい</rt></ruby><ruby>未満<rt>みまん</rt></ruby>・<ruby>幼児<rt>ようじ</rt></ruby><ruby>同伴<rt>どうはん</rt></ruby>・<ruby>援助<rt>えんじょ</rt></ruby><ruby>要<rt>よう</rt></ruby><span class="term" role="button" tabindex="0" data-term="D058">PRM</span>・<ruby>脱出<rt>だっしゅつ</rt></ruby><ruby>援助<rt>えんじょ</rt></ruby>に<ruby>同意<rt>どうい</rt></ruby><ruby>不可<rt>ふか</rt></ruby>の<ruby>客<rt>きゃく</rt></ruby><span class="vi">Trẻ &lt;15 tuổi, khách kèm em bé, <span class="term" role="button" tabindex="0" data-term="D058">PRM</span> hoặc không đồng ý hỗ trợ</span></li><li class="opt"><span class="lt">B.</span><ruby>日本<rt>にっぽん</rt></ruby><ruby>語<rt>ご</rt></ruby>と<ruby>英語<rt>えいご</rt></ruby>の<ruby>両方<rt>りょうほう</rt></ruby>の<ruby>会話<rt>かいわ</rt></ruby>を<ruby>流暢<rt>りゅうちょう</rt></ruby>に<ruby>理解<rt>りかい</rt></ruby>できる<ruby>健康<rt>けんこう</rt></ruby>な<ruby>成人<rt>せいじん</rt></ruby><ruby>客<rt>きゃく</rt></ruby><span class="vi">Người lớn khỏe mạnh hiểu thành thạo cả tiếng Nhật và tiếng Anh</span></li><li class="opt"><span class="lt">C.</span><ruby>大<rt>おお</rt></ruby>きな<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>をカウンターで<ruby>預<rt>あず</rt></ruby>け<ruby>終<rt>お</rt></ruby>えた<ruby>健康<rt>けんこう</rt></ruby>な<ruby>単独<rt>たんどく</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby><span class="vi">Hành khách đi một mình đã ký gửi xong toàn bộ hành lý cỡ lớn</span></li><li class="opt"><span class="lt">D.</span><ruby>窓側<rt>まどがわ</rt></ruby><ruby>座席<rt>ざせき</rt></ruby>を<ruby>指定<rt>してい</rt></ruby>してビジネス<ruby>出張<rt>しゅっちょう</rt></ruby>に<ruby>向<rt>む</rt></ruby>かう<ruby>健康<rt>けんこう</rt></ruby>な<ruby>成人<rt>せいじん</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby><span class="vi">Khách đi công tác khỏe mạnh chọn ngồi hàng ghế ngay bên cửa sổ</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="15歳未満・幼児同伴・援助要PRM・脱出援助に同意不可の客"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>15<ruby>歳<rt>さい</rt></ruby><ruby>未満<rt>みまん</rt></ruby>・<ruby>幼児<rt>ようじ</rt></ruby><ruby>同伴<rt>どうはん</rt></ruby>・<ruby>援助<rt>えんじょ</rt></ruby><ruby>要<rt>よう</rt></ruby><span class="term" role="button" tabindex="0" data-term="D058">PRM</span>・<ruby>脱出<rt>だっしゅつ</rt></ruby><ruby>援助<rt>えんじょ</rt></ruby>に<ruby>同意<rt>どうい</rt></ruby><ruby>不可<rt>ふか</rt></ruby>の<ruby>客<rt>きゃく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Trẻ &lt;15 tuổi, khách kèm em bé, <span class="term" role="button" tabindex="0" data-term="D058">PRM</span> hoặc không đồng ý hỗ trợ</span></li><li class="opt" data-ja="日本語と英語の両方の会話を流暢に理解できる健康な成人客"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>日本<rt>にっぽん</rt></ruby><ruby>語<rt>ご</rt></ruby>と<ruby>英語<rt>えいご</rt></ruby>の<ruby>両方<rt>りょうほう</rt></ruby>の<ruby>会話<rt>かいわ</rt></ruby>を<ruby>流暢<rt>りゅうちょう</rt></ruby>に<ruby>理解<rt>りかい</rt></ruby>できる<ruby>健康<rt>けんこう</rt></ruby>な<ruby>成人<rt>せいじん</rt></ruby><ruby>客<rt>きゃく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Người lớn khỏe mạnh hiểu thành thạo cả tiếng Nhật và tiếng Anh</span></li><li class="opt" data-ja="大きな手荷物をカウンターで預け終えた健康な単独旅客"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>大<rt>おお</rt></ruby>きな<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>をカウンターで<ruby>預<rt>あず</rt></ruby>け<ruby>終<rt>お</rt></ruby>えた<ruby>健康<rt>けんこう</rt></ruby>な<ruby>単独<rt>たんどく</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Hành khách đi một mình đã ký gửi xong toàn bộ hành lý cỡ lớn</span></li><li class="opt" data-ja="窓側座席を指定してビジネス出張に向かう健康な成人旅客"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>窓側<rt>まどがわ</rt></ruby><ruby>座席<rt>ざせき</rt></ruby>を<ruby>指定<rt>してい</rt></ruby>してビジネス<ruby>出張<rt>しゅっちょう</rt></ruby>に<ruby>向<rt>む</rt></ruby>かう<ruby>健康<rt>けんこう</rt></ruby>な<ruby>成人<rt>せいじん</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Khách đi công tác khỏe mạnh chọn ngồi hàng ghế ngay bên cửa sổ</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Exit Row</span><span class="kw">🔑 <ruby>指定<rt>してい</rt></ruby></span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D058">PRM</span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Ghế Exit Row chỉ dành cho hành khách đủ thể lực, hiểu hướng dẫn và đồng ý hỗ trợ mở cửa thoát hiểm khi khẩn cấp.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Ghế Exit Row chỉ dành cho hành khách đủ thể lực, hiểu hướng dẫn và đồng ý hỗ trợ mở cửa thoát hiểm khi khẩn cấp.</div>
             <div class="ja">🇯🇵 <span class="term" role="button" tabindex="0" data-term="D055"><ruby>非常<rt>ひじょう</rt></ruby><ruby>口座<rt>こうざ</rt></ruby><ruby>席<rt>せき</rt></ruby></span>は<ruby>緊急<rt>きんきゅう</rt></ruby><ruby>脱出<rt>だっしゅつ</rt></ruby><ruby>時<rt>じ</rt></ruby>にドア<ruby>開放<rt>かいほう</rt></ruby>や<ruby>他<rt>た</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby>の<ruby>誘導<rt>ゆうどう</rt></ruby>を<ruby>援助<rt>えんじょ</rt></ruby>できる<ruby>健常<rt>けんじょう</rt></ruby>かつ<ruby>条件<rt>じょうけん</rt></ruby>を<ruby>満<rt>み</rt></ruby>たす<ruby>旅客<rt>りょかく</rt></ruby>のみ<ruby>指定<rt>してい</rt></ruby><ruby>可能<rt>かのう</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="チェックイン時に預け入れ手荷物1個が「36kg」だった場合の正しい対応は？（労働安全基準32kg上限）" data-ans="0" data-expja="多くの航空会社・国際基準で単体32kg（70lb）超の手荷物は作業員の腰痛・負傷防止のため受託不可（分割または貨物扱い）です。">
         <div class="q-top">
-          <span class="q-num">Câu 11 / 14</span>
-          <span class="q-id">Q77 · pax</span>
+          <div>
+            <span class="q-num">Câu 11 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q77 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 チェックイン<ruby>時<rt>じ</rt></ruby>に<span class="term" role="button" tabindex="0" data-term="D053"><ruby>預け入<rt>あずけい</rt></ruby>れ<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby></span>1<ruby>個<rt>こ</rt></ruby>が「36kg」だった<ruby>場合<rt>ばあい</rt></ruby>の<ruby>正<rt>ただ</rt></ruby>しい<ruby>対応<rt>たいおう</rt></ruby>は？（<ruby>労働<rt>ろうどう</rt></ruby><ruby>安全<rt>あんぜん</rt></ruby><ruby>基準<rt>きじゅん</rt></ruby>32kg<ruby>上限<rt>じょうげん</rt></ruby>）</div>
         <div class="q-vi">🇻🇳 Tại quầy check-in, 1 kiện hành lý ký gửi nặng 36 kg (vượt ngưỡng an toàn lao động 32 kg/kiện), nhân viên xử lý thế nào?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>32kg<ruby>上限<rt>じょうげん</rt></ruby><ruby>超過<rt>ちょうか</rt></ruby>のため2<ruby>個<rt>こ</rt></ruby>へ<ruby>分割<rt>ぶんかつ</rt></ruby>するか<ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>扱<rt>あつか</rt></ruby>いとする<span class="vi">Vượt ngưỡng 32 kg → yêu cầu chia 2 kiện hoặc gửi dạng Cargo</span></li><li class="opt"><span class="lt">B.</span><ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>2<ruby>名<rt>めい</rt></ruby>で<ruby>運<rt>はこ</rt></ruby>ぶため「HEAVY」タグを<ruby>貼<rt>は</rt></ruby>ってそのまま<ruby>受託<rt>じゅたく</rt></ruby><span class="vi">Dán thêm thẻ cảnh báo HEAVY rồi vẫn nhận nguyên kiện 36 kg</span></li><li class="opt"><span class="lt">C.</span><ruby>規定<rt>きてい</rt></ruby><ruby>外<rt>がい</rt></ruby>の<ruby>超過<rt>ちょうか</rt></ruby><ruby>手<rt>しゅ</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby><ruby>料金<rt>りょうきん</rt></ruby>を<ruby>追加<rt>ついか</rt></ruby><ruby>徴収<rt>ちょうしゅう</rt></ruby>すれば1<ruby>個<rt>こ</rt></ruby>で<ruby>搭載<rt>とうさい</rt></ruby><ruby>可<rt>か</rt></ruby><span class="vi">Thu thêm phí hành lý quá cân tại quầy rồi xếp lên bình thường</span></li><li class="opt"><span class="lt">D.</span><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>への<ruby>積込<rt>つみこみ</rt></ruby>を<ruby>避<rt>さ</rt></ruby>け<ruby>客室<rt>きゃくしつ</rt></ruby>の<ruby>頭上<rt>ずじょう</rt></ruby><ruby>収納<rt>しゅうのう</rt></ruby><ruby>棚<rt>たな</rt></ruby>へ<ruby>持ち込<rt>もちこ</rt></ruby>ませる<span class="vi">Cho hành khách tự xách kiện 36 kg lên hộc hành lý khoang khách</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="32kg上限超過のため2個へ分割するか航空貨物扱いとする"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>32kg<ruby>上限<rt>じょうげん</rt></ruby><ruby>超過<rt>ちょうか</rt></ruby>のため2<ruby>個<rt>こ</rt></ruby>へ<ruby>分割<rt>ぶんかつ</rt></ruby>するか<ruby>航空<rt>こうくう</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>扱<rt>あつか</rt></ruby>いとする</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Vượt ngưỡng 32 kg → yêu cầu chia 2 kiện hoặc gửi dạng Cargo</span></li><li class="opt" data-ja="作業員2名で運ぶため「HEAVY」タグを貼ってそのまま受託"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>2<ruby>名<rt>めい</rt></ruby>で<ruby>運<rt>はこ</rt></ruby>ぶため「HEAVY」タグを<ruby>貼<rt>は</rt></ruby>ってそのまま<ruby>受託<rt>じゅたく</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Dán thêm thẻ cảnh báo HEAVY rồi vẫn nhận nguyên kiện 36 kg</span></li><li class="opt" data-ja="規定外の超過手荷物料金を追加徴収すれば1個で搭載可"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>規定<rt>きてい</rt></ruby><ruby>外<rt>がい</rt></ruby>の<ruby>超過<rt>ちょうか</rt></ruby><ruby>手<rt>しゅ</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby><ruby>料金<rt>りょうきん</rt></ruby>を<ruby>追加<rt>ついか</rt></ruby><ruby>徴収<rt>ちょうしゅう</rt></ruby>すれば1<ruby>個<rt>こ</rt></ruby>で<ruby>搭載<rt>とうさい</rt></ruby><ruby>可<rt>か</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Thu thêm phí hành lý quá cân tại quầy rồi xếp lên bình thường</span></li><li class="opt" data-ja="貨物室への積込を避け客室の頭上収納棚へ持ち込ませる"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>貨物<rt>かもつ</rt></ruby><ruby>室<rt>しつ</rt></ruby>への<ruby>積込<rt>つみこみ</rt></ruby>を<ruby>避<rt>さ</rt></ruby>け<ruby>客室<rt>きゃくしつ</rt></ruby>の<ruby>頭上<rt>ずじょう</rt></ruby><ruby>収納<rt>しゅうのう</rt></ruby><ruby>棚<rt>たな</rt></ruby>へ<ruby>持ち込<rt>もちこ</rt></ruby>ませる</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Cho hành khách tự xách kiện 36 kg lên hộc hành lý khoang khách</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 <ruby>労働<rt>ろうどう</rt></ruby><ruby>安全<rt>あんぜん</rt></ruby><ruby>基準<rt>きじゅん</rt></ruby>32kg<ruby>上限<rt>じょうげん</rt></ruby></span><span class="kw">🔑 70lb</span><span class="kw">🔑 <ruby>分割<rt>ぶんかつ</rt></ruby>または<ruby>貨物<rt>かもつ</rt></ruby><ruby>扱<rt>あつか</rt></ruby>い</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Giới hạn 32 kg/kiện bảo vệ sức khỏe nhân viên bốc xếp — bắt buộc chia kiện hoặc làm thủ tục Cargo.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Giới hạn 32 kg/kiện bảo vệ sức khỏe nhân viên bốc xếp — bắt buộc chia kiện hoặc làm thủ tục Cargo.</div>
             <div class="ja">🇯🇵 <ruby>多<rt>おお</rt></ruby>くの<ruby>航空<rt>こうくう</rt></ruby><ruby>会社<rt>かいしゃ</rt></ruby>・<ruby>国際<rt>こくさい</rt></ruby><ruby>基準<rt>きじゅん</rt></ruby>で<ruby>単体<rt>たんたい</rt></ruby>32kg（70lb）<ruby>超<rt>ちょう</rt></ruby>の<ruby>手<rt>て</rt></ruby><ruby>荷物<rt>にもつ</rt></ruby>は<ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>の<ruby>腰痛<rt>ようつう</rt></ruby>・<ruby>負傷<rt>ふしょう</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby>のため<ruby>受託<rt>じゅたく</rt></ruby><ruby>不可<rt>ふか</rt></ruby>（<ruby>分割<rt>ぶんかつ</rt></ruby>または<ruby>貨物<rt>かもつ</rt></ruby><ruby>扱<rt>あつか</rt></ruby>い）です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="乗継便（Connection）の予約確認で用いられる「MCT」の正式名称と意味は？" data-ans="0" data-expja="乗継時間がMCTを下回る場合は乗継不可となり、便振替・代替手配を検討する必要があります。">
         <div class="q-top">
-          <span class="q-num">Câu 12 / 14</span>
-          <span class="q-id">Q78 · pax</span>
+          <div>
+            <span class="q-num">Câu 12 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q78 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>乗継<rt>のりつぎ</rt></ruby><ruby>便<rt>びん</rt></ruby>（Connection）の<ruby>予約<rt>よやく</rt></ruby><ruby>確認<rt>かくにん</rt></ruby>で<ruby>用<rt>もち</rt></ruby>いられる「<span class="term" role="button" tabindex="0" data-term="D056">MCT</span>」の<ruby>正式<rt>せいしき</rt></ruby><ruby>名称<rt>めいしょう</rt></ruby>と<ruby>意味<rt>いみ</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Thuật ngữ &quot;<span class="term" role="button" tabindex="0" data-term="D056">MCT</span>&quot; trong nghiệp vụ hành khách nối chuyến (乗継) viết tắt của từ gì và có nghĩa là gì?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>Minimum Connecting Time（<span class="term" role="button" tabindex="0" data-term="D056"><ruby>最低<rt>さいてい</rt></ruby><ruby>乗継<rt>のりつぎ</rt></ruby><ruby>時間<rt>じかん</rt></ruby></span>）<span class="vi">Minimum Connecting Time (Thời gian nối chuyến tối thiểu)</span></li><li class="opt"><span class="lt">B.</span>Maximum Cargo Tonnage（<ruby>最大<rt>さいだい</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>積載<rt>せきさい</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>）<span class="vi">Maximum Cargo Tonnage (Tổng tải hàng hóa tối đa)</span></li><li class="opt"><span class="lt">C.</span>Manual Check-in Terminal（<ruby>手動<rt>しゅどう</rt></ruby><ruby>搭乗<rt>とうじょう</rt></ruby><ruby>手続<rt>てつづき</rt></ruby><ruby>端末<rt>たんまつ</rt></ruby>）<span class="vi">Manual Check-in Terminal (Quầy làm thủ tục thủ công)</span></li><li class="opt"><span class="lt">D.</span>Main Cabin Temperature（<ruby>主客<rt>しゅきゃく</rt></ruby><ruby>室<rt>しつ</rt></ruby><ruby>標準<rt>ひょうじゅん</rt></ruby><ruby>空調<rt>くうちょう</rt></ruby><ruby>温度<rt>おんど</rt></ruby>）<span class="vi">Main Cabin Temperature (Nhiệt độ khoang khách chính)</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="Minimum Connecting Time（最低乗継時間）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>Minimum Connecting Time（<span class="term" role="button" tabindex="0" data-term="D056"><ruby>最低<rt>さいてい</rt></ruby><ruby>乗継<rt>のりつぎ</rt></ruby><ruby>時間<rt>じかん</rt></ruby></span>）</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Minimum Connecting Time (Thời gian nối chuyến tối thiểu)</span></li><li class="opt" data-ja="Maximum Cargo Tonnage（最大貨物積載重量）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span>Maximum Cargo Tonnage（<ruby>最大<rt>さいだい</rt></ruby><ruby>貨物<rt>かもつ</rt></ruby><ruby>積載<rt>せきさい</rt></ruby><ruby>重量<rt>じゅうりょう</rt></ruby>）</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Maximum Cargo Tonnage (Tổng tải hàng hóa tối đa)</span></li><li class="opt" data-ja="Manual Check-in Terminal（手動搭乗手続端末）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span>Manual Check-in Terminal（<ruby>手動<rt>しゅどう</rt></ruby><ruby>搭乗<rt>とうじょう</rt></ruby><ruby>手続<rt>てつづき</rt></ruby><ruby>端末<rt>たんまつ</rt></ruby>）</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Manual Check-in Terminal (Quầy làm thủ tục thủ công)</span></li><li class="opt" data-ja="Main Cabin Temperature（主客室標準空調温度）"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span>Main Cabin Temperature（<ruby>主客<rt>しゅきゃく</rt></ruby><ruby>室<rt>しつ</rt></ruby><ruby>標準<rt>ひょうじゅん</rt></ruby><ruby>空調<rt>くうちょう</rt></ruby><ruby>温度<rt>おんど</rt></ruby>）</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Main Cabin Temperature (Nhiệt độ khoang khách chính)</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D056">MCT</span></span><span class="kw">🔑 Connection</span><span class="kw">🔑 <span class="term" role="button" tabindex="0" data-term="D056"><ruby>最低<rt>さいてい</rt></ruby><ruby>乗継<rt>のりつぎ</rt></ruby><ruby>時間<rt>じかん</rt></ruby></span></span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Nếu thời gian giữa hai chuyến ngắn hơn <span class="term" role="button" tabindex="0" data-term="D056">MCT</span> thì hành khách/hành lý không kịp nối chuyến, phải xử lý đổi chuyến.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Nếu thời gian giữa hai chuyến ngắn hơn <span class="term" role="button" tabindex="0" data-term="D056">MCT</span> thì hành khách/hành lý không kịp nối chuyến, phải xử lý đổi chuyến.</div>
             <div class="ja">🇯🇵 <ruby>乗継<rt>のりつぎ</rt></ruby><ruby>時間<rt>じかん</rt></ruby>が<span class="term" role="button" tabindex="0" data-term="D056">MCT</span>を<ruby>下回<rt>したまわ</rt></ruby>る<ruby>場合<rt>ばあい</rt></ruby>は<ruby>乗継<rt>のりつぎ</rt></ruby><ruby>不可<rt>ふか</rt></ruby>となり、<ruby>便<rt>びん</rt></ruby><ruby>振替<rt>ふりかえ</rt></ruby>・<ruby>代替<rt>だいたい</rt></ruby><ruby>手配<rt>てはい</rt></ruby>を<ruby>検討<rt>けんとう</rt></ruby>する<ruby>必要<rt>ひつよう</rt></ruby>があります。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="満席オーバーブッキング（Overbooking）発生時に航空会社が最初に実施する標準手順は？" data-ans="0" data-expja="まずは自発的協力者（Voluntary Denied Boarding）を募り、協力金・食事券・ホテル・振替便を手配するのが国際標準です。">
         <div class="q-top">
-          <span class="q-num">Câu 13 / 14</span>
-          <span class="q-id">Q79 · pax</span>
+          <div>
+            <span class="q-num">Câu 13 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q79 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>満席<rt>まんせき</rt></ruby><span class="term" role="button" tabindex="0" data-term="D120">オーバーブッキング</span>（Overbooking）<ruby>発生<rt>はっせい</rt></ruby><ruby>時<rt>じ</rt></ruby>に<ruby>航空<rt>こうくう</rt></ruby><ruby>会社<rt>かいしゃ</rt></ruby>が<ruby>最初<rt>さいしょ</rt></ruby>に<ruby>実施<rt>じっし</rt></ruby>する<ruby>標準<rt>ひょうじゅん</rt></ruby><ruby>手順<rt>てじゅん</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Khi xảy ra bán quá chỗ (Overbooking) trên chuyến bay, bước tiêu chuẩn đầu tiên hãng hàng không thực hiện là gì?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span><ruby>協力<rt>きょうりょく</rt></ruby><ruby>金<rt>きん</rt></ruby>や<ruby>振替<rt>ふりかえ</rt></ruby><ruby>便<rt>びん</rt></ruby>を<ruby>提示<rt>ていじ</rt></ruby>し<ruby>自発<rt>じはつ</rt></ruby><ruby>的<rt>てき</rt></ruby>な<ruby>便<rt>びん</rt></ruby><ruby>変更<rt>へんこう</rt></ruby><ruby>協力<rt>きょうりょく</rt></ruby><ruby>者<rt>しゃ</rt></ruby>を<ruby>募<rt>つの</rt></ruby>る<span class="vi">Kêu gọi khách tình nguyện đổi chuyến kèm bồi thường &amp; vé mới</span></li><li class="opt"><span class="lt">B.</span><ruby>最後<rt>さいご</rt></ruby>にチェックインした<ruby>乗客<rt>じょうきゃく</rt></ruby>を<ruby>説明<rt>せつめい</rt></ruby>なしで<ruby>強制<rt>きょうせい</rt></ruby><ruby>降機<rt>こうき</rt></ruby>させる<span class="vi">Hủy vé và mời thẳng hành khách check-in cuối cùng xuống tàu</span></li><li class="opt"><span class="lt">C.</span><ruby>短<rt>たん</rt></ruby><ruby>距離<rt>きょり</rt></ruby><ruby>路線<rt>ろせん</rt></ruby>であれば<ruby>通路<rt>つうろ</rt></ruby>に<ruby>立<rt>りっ</rt></ruby><ruby>席<rt>せき</rt></ruby>のまま<ruby>搭乗<rt>とうじょう</rt></ruby>を<ruby>許可<rt>きょか</rt></ruby>する<span class="vi">Nếu chặng bay ngắn thì cho phép hành khách đứng trên lối đi</span></li><li class="opt"><span class="lt">D.</span><ruby>客室<rt>きゃくしつ</rt></ruby><ruby>乗務<rt>じょうむ</rt></ruby><ruby>員<rt>いん</rt></ruby><ruby>用<rt>よう</rt></ruby>のジャンプシートに<ruby>一般<rt>いっぱん</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby>を<ruby>着席<rt>ちゃくせき</rt></ruby>させる<span class="vi">Xếp hành khách thương mại ngồi tạm vào ghế Jumpseat tiếp viên</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="協力金や振替便を提示し自発的な便変更協力者を募る"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span><ruby>協力<rt>きょうりょく</rt></ruby><ruby>金<rt>きん</rt></ruby>や<ruby>振替<rt>ふりかえ</rt></ruby><ruby>便<rt>びん</rt></ruby>を<ruby>提示<rt>ていじ</rt></ruby>し<ruby>自発<rt>じはつ</rt></ruby><ruby>的<rt>てき</rt></ruby>な<ruby>便<rt>びん</rt></ruby><ruby>変更<rt>へんこう</rt></ruby><ruby>協力<rt>きょうりょく</rt></ruby><ruby>者<rt>しゃ</rt></ruby>を<ruby>募<rt>つの</rt></ruby>る</div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Kêu gọi khách tình nguyện đổi chuyến kèm bồi thường &amp; vé mới</span></li><li class="opt" data-ja="最後にチェックインした乗客を説明なしで強制降機させる"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>最後<rt>さいご</rt></ruby>にチェックインした<ruby>乗客<rt>じょうきゃく</rt></ruby>を<ruby>説明<rt>せつめい</rt></ruby>なしで<ruby>強制<rt>きょうせい</rt></ruby><ruby>降機<rt>こうき</rt></ruby>させる</div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Hủy vé và mời thẳng hành khách check-in cuối cùng xuống tàu</span></li><li class="opt" data-ja="短距離路線であれば通路に立席のまま搭乗を許可する"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>短<rt>たん</rt></ruby><ruby>距離<rt>きょり</rt></ruby><ruby>路線<rt>ろせん</rt></ruby>であれば<ruby>通路<rt>つうろ</rt></ruby>に<ruby>立<rt>りっ</rt></ruby><ruby>席<rt>せき</rt></ruby>のまま<ruby>搭乗<rt>とうじょう</rt></ruby>を<ruby>許可<rt>きょか</rt></ruby>する</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Nếu chặng bay ngắn thì cho phép hành khách đứng trên lối đi</span></li><li class="opt" data-ja="客室乗務員用のジャンプシートに一般旅客を着席させる"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>客室<rt>きゃくしつ</rt></ruby><ruby>乗務<rt>じょうむ</rt></ruby><ruby>員<rt>いん</rt></ruby><ruby>用<rt>よう</rt></ruby>のジャンプシートに<ruby>一般<rt>いっぱん</rt></ruby><ruby>旅客<rt>りょかく</rt></ruby>を<ruby>着席<rt>ちゃくせき</rt></ruby>させる</div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Xếp hành khách thương mại ngồi tạm vào ghế Jumpseat tiếp viên</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 Overbooking</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Luôn ưu tiên kêu gọi khách tình nguyện đổi chuyến (Volunteer) với chế độ bồi thường trước khi áp dụng biện pháp bắt buộc.
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Luôn ưu tiên kêu gọi khách tình nguyện đổi chuyến (Volunteer) với chế độ bồi thường trước khi áp dụng biện pháp bắt buộc.</div>
             <div class="ja">🇯🇵 まずは<ruby>自発<rt>じはつ</rt></ruby><ruby>的<rt>てき</rt></ruby><ruby>協力<rt>きょうりょく</rt></ruby><ruby>者<rt>しゃ</rt></ruby>（Voluntary Denied Boarding）を<ruby>募<rt>つの</rt></ruby>り、<ruby>協力<rt>きょうりょく</rt></ruby><ruby>金<rt>きん</rt></ruby>・<ruby>食事<rt>しょくじ</rt></ruby><ruby>券<rt>けん</rt></ruby>・ホテル・<ruby>振替<rt>ふりかえ</rt></ruby><ruby>便<rt>びん</rt></ruby>を<ruby>手配<rt>てはい</rt></ruby>するのが<ruby>国際<rt>こくさい</rt></ruby><ruby>標準<rt>ひょうじゅん</rt></ruby>です。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả.</div>
         </div>
       </article>
-      <article class="q-card">
+      <article class="q-card" data-qja="旅客機ドアの開閉操作において、地上係員が外部からドアを開ける前にコックピット／客室乗務員と必ず確認すべき最重要事項は？" data-ans="0" data-expja="スライド暴発（インアドバーテント・スライド・デプロイメント）は作業員の死亡・重傷および大幅欠航を招く重大事故です。必ずディスアーム確認後に開扉します。">
         <div class="q-top">
-          <span class="q-num">Câu 14 / 14</span>
-          <span class="q-id">Q110 · pax</span>
+          <div>
+            <span class="q-num">Câu 14 / 14</span>
+            <span class="q-id" style="margin-left:8px;">Q110 · pax</span>
+          </div>
+          <div class="q-tts-bar">
+            <button type="button" class="tts-btn" data-tts-action="q">🔊 Đọc câu hỏi</button>
+            <button type="button" class="tts-btn" data-tts-action="all">🎧 Đọc đề + A–D</button>
+          </div>
         </div>
         <div class="q-ja">🇯🇵 <ruby>旅客<rt>りょかく</rt></ruby><ruby>機<rt>き</rt></ruby>ドアの<ruby>開閉<rt>かいへい</rt></ruby><ruby>操作<rt>そうさ</rt></ruby>において、<ruby>地上<rt>ちじょう</rt></ruby><ruby>係員<rt>かかりいん</rt></ruby>が<ruby>外部<rt>がいぶ</rt></ruby>からドアを<ruby>開<rt>あ</rt></ruby>ける<ruby>前<rt>まえ</rt></ruby>にコックピット／<ruby>客室<rt>きゃくしつ</rt></ruby><ruby>乗務<rt>じょうむ</rt></ruby><ruby>員<rt>いん</rt></ruby>と<ruby>必<rt>かなら</rt></ruby>ず<ruby>確認<rt>かくにん</rt></ruby>すべき<ruby>最<rt>さい</rt></ruby><ruby>重要<rt>じゅうよう</rt></ruby><ruby>事項<rt>じこう</rt></ruby>は？</div>
         <div class="q-vi">🇻🇳 Trước khi nhân viên mặt đất mở cửa hành khách từ bên ngoài, điều tối quan trọng BẮT BUỘC phải xác nhận qua ô kính cửa với Tiếp viên là gì?</div>
         
-        <ul class="opts"><li class="opt correct"><span class="lt">A.</span>DISARMED<ruby>確認<rt>かくにん</rt></ruby>とノック<ruby>合図<rt>あいず</rt></ruby>（サムズアップ）を<ruby>得<rt>え</rt></ruby>てから<ruby>開扉<rt>かいひ</rt></ruby><span class="vi">Xác nhận DISARMED &amp; ra hiệu qua ô kính rồi mới mở cửa</span></li><li class="opt"><span class="lt">B.</span><ruby>確認<rt>かくにん</rt></ruby>や<ruby>合図<rt>あいず</rt></ruby>を<ruby>省略<rt>しょうりゃく</rt></ruby>し<ruby>外<rt>そと</rt></ruby>ハンドルを<ruby>一気<rt>いっき</rt></ruby>に<ruby>引き上<rt>ひきあ</rt></ruby>げてすぐ<ruby>開扉<rt>かいひ</rt></ruby><span class="vi">Bỏ qua bước gõ cửa và kéo mạnh tay nắm ngoài mở ngay lập tức</span></li><li class="opt"><span class="lt">C.</span><ruby>作業<rt>さぎょう</rt></ruby>を<ruby>急<rt>いそ</rt></ruby>ぐため<span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span>を<ruby>装着<rt>そうちゃく</rt></ruby>する<ruby>前<rt>まえ</rt></ruby>に<ruby>客室<rt>きゃくしつ</rt></ruby>ドアを<ruby>全開<rt>ぜんかい</rt></ruby>にしておく<span class="vi">Mở toang cửa hành khách trước khi đưa cầu <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> hoặc xe thang vào</span></li><li class="opt"><span class="lt">D.</span><ruby>到着<rt>とうちゃく</rt></ruby><ruby>直後<rt>ちょくご</rt></ruby>のエンジン<ruby>回転<rt>かいてん</rt></ruby><ruby>中<rt>ちゅう</rt></ruby>でも<ruby>迅速<rt>じんそく</rt></ruby>に<ruby>外側<rt>そとがわ</rt></ruby>からドアを<ruby>開扉<rt>かいひ</rt></ruby><span class="vi">Mở cửa hành khách ngay cả khi động cơ tàu bay vẫn đang quay</span></li></ul>
+        <ul class="opts"><li class="opt correct" data-ja="DISARMED確認とノック合図（サムズアップ）を得てから開扉"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">A.</span>DISARMED<ruby>確認<rt>かくにん</rt></ruby>とノック<ruby>合図<rt>あいず</rt></ruby>（サムズアップ）を<ruby>得<rt>え</rt></ruby>てから<ruby>開扉<rt>かいひ</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="0" title="Đọc phương án A bằng tiếng Nhật">🔊 A</button></div><span class="vi">Xác nhận DISARMED &amp; ra hiệu qua ô kính rồi mới mở cửa</span></li><li class="opt" data-ja="確認や合図を省略し外ハンドルを一気に引き上げてすぐ開扉"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">B.</span><ruby>確認<rt>かくにん</rt></ruby>や<ruby>合図<rt>あいず</rt></ruby>を<ruby>省略<rt>しょうりゃく</rt></ruby>し<ruby>外<rt>そと</rt></ruby>ハンドルを<ruby>一気<rt>いっき</rt></ruby>に<ruby>引き上<rt>ひきあ</rt></ruby>げてすぐ<ruby>開扉<rt>かいひ</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="1" title="Đọc phương án B bằng tiếng Nhật">🔊 B</button></div><span class="vi">Bỏ qua bước gõ cửa và kéo mạnh tay nắm ngoài mở ngay lập tức</span></li><li class="opt" data-ja="作業を急ぐためPBBを装着する前に客室ドアを全開にしておく"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">C.</span><ruby>作業<rt>さぎょう</rt></ruby>を<ruby>急<rt>いそ</rt></ruby>ぐため<span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span>を<ruby>装着<rt>そうちゃく</rt></ruby>する<ruby>前<rt>まえ</rt></ruby>に<ruby>客室<rt>きゃくしつ</rt></ruby>ドアを<ruby>全開<rt>ぜんかい</rt></ruby>にしておく</div><button type="button" class="tts-btn mini" data-tts-opt="2" title="Đọc phương án C bằng tiếng Nhật">🔊 C</button></div><span class="vi">Mở toang cửa hành khách trước khi đưa cầu <span class="term" role="button" tabindex="0" data-term="D010" data-img="1">PBB</span> hoặc xe thang vào</span></li><li class="opt" data-ja="到着直後のエンジン回転中でも迅速に外側からドアを開扉"><div class="opt-row-top"><div class="opt-ja-txt"><span class="lt">D.</span><ruby>到着<rt>とうちゃく</rt></ruby><ruby>直後<rt>ちょくご</rt></ruby>のエンジン<ruby>回転<rt>かいてん</rt></ruby><ruby>中<rt>ちゅう</rt></ruby>でも<ruby>迅速<rt>じんそく</rt></ruby>に<ruby>外側<rt>そとがわ</rt></ruby>からドアを<ruby>開扉<rt>かいひ</rt></ruby></div><button type="button" class="tts-btn mini" data-tts-opt="3" title="Đọc phương án D bằng tiếng Nhật">🔊 D</button></div><span class="vi">Mở cửa hành khách ngay cả khi động cơ tàu bay vẫn đang quay</span></li></ul>
         <button class="reveal-btn" onclick="this.parentElement.classList.add('revealed')">👁 Hiện đáp án & kịch bản giải</button>
         <div class="ans-block">
           <div class="kws"><span class="kw">🔑 DISARM</span><span class="kw">🔑 ED</span><span class="kw">🔑 サムズアップ</span></div>
           <div class="exp">
-            <strong>✅ Đáp án A:</strong> Nổ phao trượt thoát hiểm ngoài ý muốn có thể hất văng nhân viên gây tử vong và làm hủy chuyến bay — luôn kiểm tra kỹ chế độ Disarmed trước khi chạm tay nắm cửa!
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong>✅ Đáp án A:</strong>
+              <div class="q-tts-bar">
+                <button type="button" class="tts-btn" data-tts-action="ans">🔊 Đọc đáp án đúng</button>
+                <button type="button" class="tts-btn" data-tts-action="exp">🔊 Đọc giải thích JP</button>
+              </div>
+            </div>
+            <div>Nổ phao trượt thoát hiểm ngoài ý muốn có thể hất văng nhân viên gây tử vong và làm hủy chuyến bay — luôn kiểm tra kỹ chế độ Disarmed trước khi chạm tay nắm cửa!</div>
             <div class="ja">🇯🇵 スライド<ruby>暴発<rt>ぼうはつ</rt></ruby>（インアドバーテント・スライド・デプロイメント）は<ruby>作業<rt>さぎょう</rt></ruby><ruby>員<rt>いん</rt></ruby>の<ruby>死亡<rt>しぼう</rt></ruby>・<ruby>重傷<rt>じゅうしょう</rt></ruby>および<ruby>大幅<rt>おおはば</rt></ruby><ruby>欠航<rt>けっこう</rt></ruby>を<ruby>招<rt>まね</rt></ruby>く<ruby>重大<rt>じゅうだい</rt></ruby><ruby>事故<rt>じこ</rt></ruby>です。<ruby>必<rt>かなら</rt></ruby>ずディスアーム<ruby>確認<rt>かくにん</rt></ruby><ruby>後<rt>ご</rt></ruby>に<ruby>開扉<rt>かいひ</rt></ruby>します。</div>
           </div>
           <div class="cue">🎬 <strong>Ghi chú quay:</strong> Dừng 3 giây cho người xem chọn đáp án trước khi lật kết quả. Câu chốt tập — nhấn mạnh tổng kết trước khi chuyển sang phần CTA cuối video.</div>

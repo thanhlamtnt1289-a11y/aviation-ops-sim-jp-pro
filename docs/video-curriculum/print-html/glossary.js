@@ -178,9 +178,221 @@
     bg.classList.add('open');
   }
 
+  const NOVELTY_RE = /(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Bahh|Albert|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)/i;
+
+  function rankVoice(v) {
+    const n = (v.name || '') + ' ' + (v.voiceURI || '');
+    if (NOVELTY_RE.test(n)) return -100;
+    let score = 0;
+    if (/Natural|Neural/i.test(n)) score += 120;
+    if (/Nanami|Keita|Shiori|Mayu|Daichi|Naoki|Aoi/i.test(n)) score += 110;
+    if (/Google 日本語|Google Japanese/i.test(n)) score += 100;
+    if (/Siri/i.test(n)) score += 95;
+    if (/Premium/i.test(n)) score += 90;
+    if (/Enhanced/i.test(n)) score += 80;
+    if (/Kyoko/i.test(n)) score += 60;
+    if (/Otoya|Hattori|O-Ren/i.test(n)) score += 55;
+    if (!v.localService) score += 15; // Cloud neural voices sound noticeably more natural
+    return score;
+  }
+
+  let jaVoices = [];
+  let selectedVoice = null;
+  let currentRate = parseFloat(localStorage.getItem('av_tts_rate') || '0.95') || 0.95;
+
+  function loadJaVoices() {
+    if (!window.speechSynthesis) return;
+    const all = window.speechSynthesis.getVoices() || [];
+    const jp = all.filter(v => /^ja([-_]|$)/i.test(v.lang || '') || /日本語|Japanese|Kyoko|Otoya|Nanami|Keita/i.test(v.name || ''));
+    const clean = jp.filter(v => !NOVELTY_RE.test(v.name || ''));
+    jaVoices = (clean.length ? clean : jp).sort((a, b) => rankVoice(b) - rankVoice(a));
+
+    const savedName = localStorage.getItem('av_tts_voice') || '';
+    selectedVoice = jaVoices.find(v => v.name === savedName) || jaVoices[0] || null;
+
+    const sel = document.getElementById('ja-voice-select');
+    if (sel) {
+      sel.innerHTML = '';
+      if (!jaVoices.length) {
+        const opt = document.createElement('option');
+        opt.textContent = '🎙 Giọng JP mặc định';
+        sel.appendChild(opt);
+      } else {
+        jaVoices.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.name;
+          const tag = /Natural|Neural|Google|Siri|Premium|Enhanced/i.test(v.name) ? '★ ' : '';
+          opt.textContent = '🎙 ' + tag + v.name.replace(/Microsoft |Online \(Natural\) - Japanese \(Japan\)/g, '').trim();
+          if (selectedVoice && v.name === selectedVoice.name) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+    }
+  }
+
+  const voiceSel = document.getElementById('ja-voice-select');
+  if (voiceSel) {
+    voiceSel.addEventListener('change', function () {
+      selectedVoice = jaVoices.find(v => v.name === voiceSel.value) || jaVoices[0] || null;
+      if (selectedVoice) localStorage.setItem('av_tts_voice', selectedVoice.name);
+    });
+  }
+  const rateSel = document.getElementById('ja-rate-select');
+  if (rateSel) {
+    rateSel.value = String(currentRate);
+    rateSel.addEventListener('change', function () {
+      currentRate = parseFloat(rateSel.value) || 0.95;
+      localStorage.setItem('av_tts_rate', String(currentRate));
+    });
+  }
+
+  if (window.speechSynthesis) {
+    loadJaVoices();
+    if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = loadJaVoices;
+    }
+  }
+
+  const TTS_REPLACEMENTS = [
+    [/防除氷/g, 'ぼうじょひょう'],
+    [/除防氷/g, 'じょぼうひょう'],
+    [/再着氷/g, 'さいちゃくひょう'],
+    [/除氷/g, 'じょひょう'],
+    [/防氷/g, 'ぼうひょう'],
+    [/雪氷/g, 'せっぴょう'],
+    [/輪止め/g, 'わどめ'],
+    [/指差呼称/g, 'しさこしょう'],
+    [/頻出/g, 'ひんしゅつ'],
+    [/切離し/g, 'きりはなし'],
+    [/積付/g, 'つみつけ'],
+    [/固縛/g, 'こばく'],
+    [/逸走/g, 'いっそう'],
+    [/生動物/g, 'せいどうぶつ'],
+    [/％MAC|%MAC/g, 'パーセント・マック'],
+    [/W&B/g, 'ウェイト・アンド・バランス'],
+    [/\bNOTOC\b/g, 'ノットック'],
+    [/\bMTOW\b/g, 'エム・ティー・オー・ダブリュー'],
+    [/\bMZFW\b/g, 'エム・ゼット・エフ・ダブリュー'],
+    [/\bMLW\b/g, 'エム・エル・ダブリュー'],
+    [/\bDOW\b/g, 'ディー・オー・ダブリュー'],
+    [/\bZFW\b/g, 'ゼット・エフ・ダブリュー'],
+    [/\bPBB\b/g, 'ピー・ビー・ビー'],
+    [/\bGPU\b/g, 'ジー・ピー・ユー'],
+    [/\bAPU\b/g, 'エー・ピー・ユー'],
+    [/\bGSE\b/g, 'ジー・エス・イー'],
+    [/\bULD\b/g, 'ユー・エル・ディー'],
+    [/\bDGR\b/g, 'ディー・ジー・アール'],
+    [/\bDGD\b/g, 'ディー・ジー・ディー'],
+    [/\bFOD\b/g, 'エフ・オー・ディー'],
+    [/\bERA\b/g, 'イー・アール・エー'],
+    [/\bESA\b/g, 'イー・エス・エー'],
+    [/\bABL\b/g, 'エー・ビー・エル'],
+    [/\bSMS\b/g, 'エス・エム・エス'],
+    [/\bLMC\b/g, 'エル・エム・シー'],
+    [/\bLIR\b/g, 'エル・アイ・アール'],
+    [/\bCAO\b/g, 'シー・エー・オー'],
+    [/\bPPBM\b/g, 'ピー・ピー・ビー・エム'],
+    [/\bPRM\b/g, 'ピー・アール・エム'],
+    [/\bMCT\b/g, 'エム・シー・ティー'],
+    [/\bAKE\b/g, 'エー・ケー・イー'],
+    [/\bPMC\b/g, 'ピー・エム・シー'],
+    [/\bHOT\b/g, 'ホールドオーバータイム'],
+    [/\bAWB\b/g, 'エー・ダブリュー・ビー'],
+    [/\bCG\b/g, 'シー・ジー'],
+    [/≥/g, 'いじょう'],
+    [/≤/g, 'いか'],
+    [/℃/g, 'ど'],
+    [/→/g, '、つぎに、'],
+    [/[／/]/g, '、'],
+    [/・/g, '、'],
+    // Drop long Latin-only parentheticals so Japanese TTS flows smoothly
+    [/[（(][A-Za-z0-9\s\-/:.,&%]+?[）)]/g, ''],
+  ];
+
+  function normalizeJaForTts(raw) {
+    let s = String(raw || '').trim();
+    for (const [re, rep] of TTS_REPLACEMENTS) {
+      s = s.replace(re, rep);
+    }
+    return s.replace(/、{2,}/g, '、').replace(/\s+/g, ' ').trim();
+  }
+
+  let playSession = 0;
+  let activeBtn = null;
+  let activeHighlight = null;
+  let pauseTimer = null;
+
+  function clearTtsUi() {
+    if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
+    if (activeBtn) { activeBtn.classList.remove('playing'); activeBtn = null; }
+    if (activeHighlight) { activeHighlight.classList.remove('tts-speaking'); activeHighlight = null; }
+    const stopBtn = document.getElementById('btn-stop-tts');
+    if (stopBtn) stopBtn.classList.remove('show');
+  }
+
+  function stopTts() {
+    playSession += 1;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    clearTtsUi();
+  }
+
+  function speakSequence(items, triggerBtn) {
+    if (!window.speechSynthesis || !items.length) return;
+    if (activeBtn && activeBtn === triggerBtn) {
+      stopTts();
+      return;
+    }
+    stopTts();
+    const mySession = playSession;
+    activeBtn = triggerBtn || null;
+    if (activeBtn) activeBtn.classList.add('playing');
+    const stopBtn = document.getElementById('btn-stop-tts');
+    if (stopBtn) stopBtn.classList.add('show');
+
+    let idx = 0;
+    function next() {
+      if (mySession !== playSession) return;
+      if (idx >= items.length) {
+        clearTtsUi();
+        return;
+      }
+      const seg = items[idx++];
+      if (activeHighlight) activeHighlight.classList.remove('tts-speaking');
+      activeHighlight = seg.el || null;
+      if (activeHighlight) activeHighlight.classList.add('tts-speaking');
+
+      const text = normalizeJaForTts(seg.text);
+      if (!text) { next(); return; }
+
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP';
+      if (selectedVoice) u.voice = selectedVoice;
+      u.rate = currentRate;
+      u.pitch = 1.0;
+      u.onend = function () {
+        if (mySession !== playSession) return;
+        const gap = seg.pauseMs || 0;
+        if (gap > 0 && idx < items.length) {
+          pauseTimer = setTimeout(next, gap);
+        } else {
+          next();
+        }
+      };
+      u.onerror = function () {
+        if (mySession !== playSession) return;
+        clearTtsUi();
+      };
+      window.speechSynthesis.speak(u);
+    }
+    next();
+  }
+
+  const stopTopBtn = document.getElementById('btn-stop-tts');
+  if (stopTopBtn) stopTopBtn.addEventListener('click', stopTts);
+
   function closeTerm() {
     bg.classList.remove('open');
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    stopTts();
   }
 
   document.getElementById('tm-close').addEventListener('click', closeTerm);
@@ -188,18 +400,59 @@
     if (e.target === bg) closeTerm();
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && bg.classList.contains('open')) closeTerm();
+    if (e.key === 'Escape') {
+      if (bg.classList.contains('open')) closeTerm();
+      else stopTts();
+    }
   });
   document.getElementById('tm-speak').addEventListener('click', function () {
-    if (!window.speechSynthesis || !currentJa) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(currentJa);
-    u.lang = 'ja-JP';
-    u.rate = 0.92;
-    window.speechSynthesis.speak(u);
+    if (!currentJa) return;
+    speakSequence([{ text: currentJa }], this);
   });
 
+  const LETTER_READ = ['エー、', 'ビー、', 'シー、', 'ディー、'];
+
   document.addEventListener('click', function (e) {
+    const ttsOptBtn = e.target.closest('button[data-tts-opt]');
+    if (ttsOptBtn) {
+      e.stopPropagation();
+      const li = ttsOptBtn.closest('li.opt');
+      const ja = li ? li.getAttribute('data-ja') : '';
+      if (ja) speakSequence([{ text: ja, el: li }], ttsOptBtn);
+      return;
+    }
+    const ttsActBtn = e.target.closest('button[data-tts-action]');
+    if (ttsActBtn) {
+      e.stopPropagation();
+      const card = ttsActBtn.closest('.q-card');
+      if (!card) return;
+      const act = ttsActBtn.getAttribute('data-tts-action');
+      const qJa = card.getAttribute('data-qja') || '';
+      const expJa = card.getAttribute('data-expja') || '';
+      const ansIdx = parseInt(card.getAttribute('data-ans') || '0', 10);
+      const optEls = Array.from(card.querySelectorAll('li.opt'));
+
+      if (act === 'q') {
+        speakSequence([{ text: qJa, el: card.querySelector('.q-ja') }], ttsActBtn);
+      } else if (act === 'all') {
+        const seq = [{ text: qJa, el: card.querySelector('.q-ja'), pauseMs: 520 }];
+        optEls.forEach((li, oi) => {
+          seq.push({
+            text: (LETTER_READ[oi] || '') + (li.getAttribute('data-ja') || ''),
+            el: li,
+            pauseMs: 320,
+          });
+        });
+        speakSequence(seq, ttsActBtn);
+      } else if (act === 'ans') {
+        const li = optEls[ansIdx];
+        const ja = li ? li.getAttribute('data-ja') : '';
+        if (ja) speakSequence([{ text: 'せいかいは、' + (LETTER_READ[ansIdx] || '') + ja, el: li }], ttsActBtn);
+      } else if (act === 'exp') {
+        if (expJa) speakSequence([{ text: expJa, el: card.querySelector('.exp .ja') }], ttsActBtn);
+      }
+      return;
+    }
     const termEl = e.target.closest('.term[data-term]');
     if (termEl) {
       e.stopPropagation();
