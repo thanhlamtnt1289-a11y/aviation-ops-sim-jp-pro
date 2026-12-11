@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from video_glossary_visuals import CUSTOM_SVGS, EXTRA_TERMS, resolve_visual_key
+from video_kanji_and_details import KANJI_DICT, KANJI_WORDS, get_deep_detail
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "docs" / "video-curriculum"
@@ -669,28 +670,42 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .ep-tile .meta { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
 .ep-tile .t { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
 .ep-tile .sub { font-size: 12.5px; color: var(--muted); }
-/* Clickable technical terms & popup modal */
+/* Clickable technical terms, Kanji ruby & popup modal */
 .term { border-bottom: 2px dotted #0284c7; background: rgba(14,165,233,0.09); border-radius: 4px; padding: 0 2px; cursor: pointer; transition: background 0.14s, color 0.14s; }
 .term[data-img="1"] { border-bottom: 2px solid #0d9488; background: rgba(20,184,166,0.11); }
 .term:hover, .term:focus { background: #bae6fd; color: #0c4a6e; outline: none; }
 .term[data-img="1"]:hover, .term[data-img="1"]:focus { background: #99f6e4; color: #134e4a; }
 .ep-head .term { background: rgba(56,189,248,0.2); border-bottom-color: #7dd3fc; color: #fff; }
-.term-hint { display: inline-flex; align-items: center; gap: 6px; font-size: 0.86em; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 6px 12px; border-radius: 9px; margin-bottom: 14px; }
+.q-card ruby:not(.term ruby), .ep-head ruby:not(.term ruby) { cursor: pointer; border-radius: 4px; transition: background 0.12s; }
+.q-card ruby:not(.term ruby):hover { background: rgba(250,204,21,0.32); }
+.ep-head ruby:not(.term ruby):hover { background: rgba(250,204,21,0.25); }
+.term-hint { display: block; font-size: 0.86em; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 8px 12px; border-radius: 9px; margin-bottom: 14px; line-height: 1.5; }
 .q-visual { margin: 10px 0 12px; padding: 10px; background: #0f172a; border-radius: 10px; text-align: center; }
 .q-visual svg { max-width: 100%; height: auto; }
 .term-modal-bg { position: fixed; inset: 0; z-index: 999; background: rgba(15,23,42,0.58); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; padding: 16px; }
 .term-modal-bg.open { display: flex; }
-.term-modal { width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; background: #fff; color: #0f172a; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); border: 1.5px solid #cbd5e1; animation: tmPop 0.15s ease-out; }
+.term-modal { width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto; background: #fff; color: #0f172a; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); border: 1.5px solid #cbd5e1; animation: tmPop 0.15s ease-out; }
 @keyframes tmPop { from { opacity: 0; transform: scale(0.95) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 .tm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 18px 12px; background: linear-gradient(135deg, #0f172a, #0c4a6e); color: #fff; border-radius: 14px 14px 0 0; }
+.tm-head.kanji-mode { background: linear-gradient(135deg, #1e1b4b, #4338ca); }
 .tm-cat { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; background: #38bdf8; color: #082f49; padding: 2px 8px; border-radius: 99px; margin-bottom: 6px; }
-.tm-ja { font-size: 1.25em; font-weight: 800; line-height: 2.0; }
+.tm-head.kanji-mode .tm-cat { background: #fde047; color: #422006; }
+.tm-ja { font-size: 1.28em; font-weight: 800; line-height: 2.0; }
 .tm-ja rt { color: #7dd3fc; }
-.tm-sub { font-size: 0.88em; opacity: 0.88; margin-top: 2px; }
+.tm-head.kanji-mode .tm-ja rt { color: #fde68a; }
+.tm-sub { font-size: 0.88em; opacity: 0.9; margin-top: 2px; }
 .tm-close { appearance: none; border: none; background: rgba(255,255,255,0.16); color: #fff; width: 32px; height: 32px; border-radius: 8px; font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
 .tm-close:hover { background: rgba(255,255,255,0.28); }
 .tm-body { padding: 16px 18px 18px; }
-.tm-vi { font-size: 1.02em; line-height: 1.6; color: #0f172a; background: #f0f9ff; border-left: 4px solid #0284c7; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+.tm-sec-title { font-size: 0.78em; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #0369a1; margin: 0 0 6px; }
+.tm-vi { font-size: 0.98em; line-height: 1.6; color: #0f172a; background: #f0f9ff; border-left: 4px solid #0284c7; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+.tm-tip { font-size: 0.92em; line-height: 1.55; color: #78350f; background: #fffbeb; border-left: 4px solid #f59e0b; padding: 9px 12px; border-radius: 8px; margin-bottom: 12px; }
+.tm-kanji-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.tm-kanji-list { display: grid; gap: 6px; margin-top: 6px; }
+.tm-k-row { display: flex; align-items: baseline; gap: 8px; font-size: 0.91em; line-height: 1.45; }
+.tm-k-ch { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 7px; background: #e0e7ff; color: #312e81; font-weight: 800; font-size: 1.05em; flex-shrink: 0; }
+.tm-k-hv { font-weight: 800; color: #4338ca; white-space: nowrap; }
+.tm-k-mean { color: #334155; }
 .tm-vis { background: #0b1324; border-radius: 10px; padding: 10px; margin-bottom: 12px; text-align: center; }
 .tm-vis svg { max-width: 100%; height: auto; }
 .tm-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -780,7 +795,7 @@ def build_episode_html(ep, prev_ep, next_ep):
       <h1>{esc(ep['title'])}</h1>
       <div class="ja">{linkify_ruby_html(ruby_ja(ep['titleJa']))}</div>
     </header>
-    <div class="term-hint">💡 <strong>Mẹo giảng bài:</strong> Bấm trực tiếp vào các từ chuyên ngành có gạch chân <span style="border-bottom:2px solid #0d9488;font-weight:700;">xanh ngọc</span> (có hình minh họa) hoặc <span style="border-bottom:2px dotted #0284c7;font-weight:700;">xanh dương</span> để bật box giải thích + phát âm tiếng Nhật ngay trên màn hình!</div>
+    <div class="term-hint">💡 <strong>Mẹo giảng bài trực tiếp:</strong> Bấm vào từ chuyên ngành gạch chân <span style="border-bottom:2px solid #0d9488;font-weight:700;">xanh ngọc</span> (có hình minh họa) hoặc <span style="border-bottom:2px dotted #0284c7;font-weight:700;">xanh dương</span> để bật box giải thích chuyên sâu + phân tích Hán tự + điểm hay ra thi. Ngoài ra, bấm vào <strong>bất kỳ chữ Hán tự nào</strong> trong đề tiếng Nhật cũng hiện ngay âm Hán-Việt &amp; nghĩa chuyên ngành hàng không!</div>
     <section class="script-box">
       <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
       <div>"{linkify_plain_html(ep['hook'])}"</div>
@@ -820,6 +835,7 @@ def build_glossary_js():
     }
     gloss_out = {}
     for tid, e in GLOSSARY_ITEMS.items():
+        detail, tip = get_deep_detail(e["ja"], e["en"], e["vi"], e["cat"])
         gloss_out[tid] = {
             "cat": cat_labels.get(e["cat"], e["cat"]),
             "ja": e["ja"],
@@ -827,18 +843,22 @@ def build_glossary_js():
             "kana": e["kana"],
             "en": e["en"],
             "vi": e["vi"],
+            "detail": detail,
+            "tip": tip,
             "visual": e["visual"],
         }
-    return f"""/* Interactive Aviation Glossary & Visual Popover for Video-Recording Curriculum */
+    return f"""/* Interactive Aviation Glossary, Kanji Aviation Meaning & Visual Popover */
 (function () {{
   const GLOSSARY = {json.dumps(gloss_out, ensure_ascii=False)};
   const VISUALS = {json.dumps(ALL_VISUALS, ensure_ascii=False)};
+  const KANJI_DICT = {json.dumps(KANJI_DICT, ensure_ascii=False)};
+  const KANJI_WORDS = {json.dumps(KANJI_WORDS, ensure_ascii=False)};
 
   const bg = document.createElement('div');
   bg.className = 'term-modal-bg';
   bg.innerHTML = `
     <div class="term-modal" role="dialog" aria-modal="true">
-      <div class="tm-head">
+      <div class="tm-head" id="tm-head">
         <div>
           <div class="tm-cat" id="tm-cat"></div>
           <div class="tm-ja" id="tm-ja"></div>
@@ -849,6 +869,11 @@ def build_glossary_js():
       <div class="tm-body">
         <div class="tm-vis" id="tm-vis" style="display:none;"></div>
         <div class="tm-vi" id="tm-vi"></div>
+        <div class="tm-kanji-box" id="tm-kanji-box" style="display:none;">
+          <div class="tm-sec-title">🈶 Phân tích Hán tự chuyên ngành hàng không</div>
+          <div class="tm-kanji-list" id="tm-kanji-list"></div>
+        </div>
+        <div class="tm-tip" id="tm-tip" style="display:none;"></div>
         <div class="tm-actions">
           <button class="tm-speak" id="tm-speak">🔊 Đọc phát âm tiếng Nhật</button>
           <span style="font-size:12px;color:#64748b;">Nhấn ESC hoặc ra ngoài để đóng</span>
@@ -857,18 +882,62 @@ def build_glossary_js():
     </div>`;
   document.body.appendChild(bg);
 
+  function escHtml(s) {{
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }}
+
+  function renderKanjiRows(text) {{
+    const seen = new Set();
+    const rows = [];
+    for (const ch of String(text || '')) {{
+      if (seen.has(ch) || !KANJI_DICT[ch]) continue;
+      seen.add(ch);
+      const [hv, mean] = KANJI_DICT[ch];
+      rows.push(
+        '<div class="tm-k-row">' +
+          '<span class="tm-k-ch">' + escHtml(ch) + '</span>' +
+          '<span class="tm-k-hv">' + escHtml(hv) + '</span>' +
+          '<span class="tm-k-mean">— ' + escHtml(mean) + '</span>' +
+        '</div>'
+      );
+    }}
+    return rows.join('');
+  }}
+
   let currentJa = '';
+
   function openTerm(id) {{
     const item = GLOSSARY[id];
     if (!item) return;
     currentJa = item.kana || item.ja;
+    const head = document.getElementById('tm-head');
+    head.classList.remove('kanji-mode');
     document.getElementById('tm-cat').textContent = item.cat;
     document.getElementById('tm-ja').innerHTML = item.jaRuby;
     const subParts = [];
     if (item.kana) subParts.push(item.kana);
     if (item.en) subParts.push(item.en);
     document.getElementById('tm-sub').textContent = subParts.join(' · ');
-    document.getElementById('tm-vi').textContent = item.vi;
+
+    const viBox = document.getElementById('tm-vi');
+    viBox.innerHTML = '<div class="tm-sec-title">📖 Giải thích chuyên môn</div>' + escHtml(item.detail || item.vi);
+
+    const kRows = renderKanjiRows(item.ja);
+    const kBox = document.getElementById('tm-kanji-box');
+    if (kRows) {{
+      document.getElementById('tm-kanji-list').innerHTML = kRows;
+      kBox.style.display = 'block';
+    }} else {{
+      kBox.style.display = 'none';
+    }}
+
+    const tipBox = document.getElementById('tm-tip');
+    if (item.tip) {{
+      tipBox.innerHTML = '<strong>⚠️ Điểm hay ra thi &amp; lưu ý thực tế:</strong> ' + escHtml(item.tip);
+      tipBox.style.display = 'block';
+    }} else {{
+      tipBox.style.display = 'none';
+    }}
 
     const visBox = document.getElementById('tm-vis');
     if (item.visual && VISUALS[item.visual]) {{
@@ -878,6 +947,83 @@ def build_glossary_js():
       visBox.innerHTML = '';
       visBox.style.display = 'none';
     }}
+    bg.classList.add('open');
+  }}
+
+  function rubyText(el) {{
+    let base = '';
+    for (const n of el.childNodes) {{
+      if (n.nodeType === 3) base += n.textContent;
+    }}
+    const rt = el.querySelector('rt');
+    return {{ base: base.trim(), read: rt ? rt.textContent.trim() : '' }};
+  }}
+
+  function openKanji(rubyEl) {{
+    const cur = rubyText(rubyEl);
+    if (!cur.base) return;
+
+    // Check adjacent <ruby> siblings to reconstruct full aviation compounds like 航空 + 機 = 航空機
+    let word = cur.base;
+    let reading = cur.read;
+    let displayHtml = rubyEl.outerHTML;
+
+    const prev = rubyEl.previousSibling;
+    const next = rubyEl.nextSibling;
+    const prevR = prev && prev.nodeType === 1 && prev.tagName === 'RUBY' ? rubyText(prev) : null;
+    const nextR = next && next.nodeType === 1 && next.tagName === 'RUBY' ? rubyText(next) : null;
+
+    if (prevR && nextR && KANJI_WORDS[prevR.base + cur.base + nextR.base]) {{
+      word = prevR.base + cur.base + nextR.base;
+      reading = prevR.read + cur.read + nextR.read;
+      displayHtml = prev.outerHTML + rubyEl.outerHTML + next.outerHTML;
+    }} else if (prevR && KANJI_WORDS[prevR.base + cur.base]) {{
+      word = prevR.base + cur.base;
+      reading = prevR.read + cur.read;
+      displayHtml = prev.outerHTML + rubyEl.outerHTML;
+    }} else if (nextR && KANJI_WORDS[cur.base + nextR.base]) {{
+      word = cur.base + nextR.base;
+      reading = cur.read + nextR.read;
+      displayHtml = rubyEl.outerHTML + next.outerHTML;
+    }}
+
+    const comp = KANJI_WORDS[word];
+    const kRows = renderKanjiRows(word);
+    if (!comp && !kRows) return;
+
+    currentJa = reading || word;
+    const head = document.getElementById('tm-head');
+    head.classList.add('kanji-mode');
+    document.getElementById('tm-cat').textContent = '🈶 HÁN TỰ CHUYÊN NGÀNH HÀNG KHÔNG';
+    document.getElementById('tm-ja').innerHTML = displayHtml;
+    document.getElementById('tm-sub').textContent =
+      (reading ? reading + ' · ' : '') + (comp ? 'Âm Hán-Việt: ' + comp[0] : 'Phân tích từng chữ Hán theo ngữ cảnh sân bay');
+
+    const viBox = document.getElementById('tm-vi');
+    if (comp) {{
+      viBox.innerHTML = '<div class="tm-sec-title">📖 Nghĩa chuyên ngành (' + escHtml(comp[0]) + ')</div>' + escHtml(comp[1]);
+      viBox.style.display = 'block';
+    }} else {{
+      const hvs = [];
+      for (const ch of word) {{
+        if (KANJI_DICT[ch]) hvs.push(KANJI_DICT[ch][0]);
+      }}
+      viBox.innerHTML = '<div class="tm-sec-title">📖 Âm Hán-Việt</div><strong>' + escHtml(hvs.join(' ')) + '</strong> — Xem phân tích từng chữ Hán trong bối cảnh hàng không bên dưới.';
+      viBox.style.display = 'block';
+    }}
+
+    const kBox = document.getElementById('tm-kanji-box');
+    if (kRows) {{
+      document.getElementById('tm-kanji-list').innerHTML = kRows;
+      kBox.style.display = 'block';
+    }} else {{
+      kBox.style.display = 'none';
+    }}
+
+    document.getElementById('tm-tip').style.display = 'none';
+    const visBox = document.getElementById('tm-vis');
+    visBox.innerHTML = '';
+    visBox.style.display = 'none';
     bg.classList.add('open');
   }}
 
@@ -903,17 +1049,24 @@ def build_glossary_js():
   }});
 
   document.addEventListener('click', function (e) {{
-    const el = e.target.closest('.term[data-term]');
-    if (!el) return;
-    e.stopPropagation();
-    openTerm(el.getAttribute('data-term'));
+    const termEl = e.target.closest('.term[data-term]');
+    if (termEl) {{
+      e.stopPropagation();
+      openTerm(termEl.getAttribute('data-term'));
+      return;
+    }}
+    const rubyEl = e.target.closest('.q-card ruby, .ep-head ruby');
+    if (rubyEl) {{
+      e.stopPropagation();
+      openKanji(rubyEl);
+    }}
   }});
   document.addEventListener('keydown', function (e) {{
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const el = e.target.closest('.term[data-term]');
-    if (!el) return;
+    const termEl = e.target.closest('.term[data-term]');
+    if (!termEl) return;
     e.preventDefault();
-    openTerm(el.getAttribute('data-term'));
+    openTerm(termEl.getAttribute('data-term'));
   }});
 }})();
 """
