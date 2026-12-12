@@ -77,9 +77,18 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .term:hover, .term:focus { background: #bae6fd; color: #0c4a6e; outline: none; }
 .term[data-img="1"]:hover, .term[data-img="1"]:focus { background: #99f6e4; color: #134e4a; }
 .ep-head .term { background: rgba(56,189,248,0.2); border-bottom-color: #7dd3fc; color: #fff; }
-.q-card ruby:not(.term ruby), .ep-head ruby:not(.term ruby) { cursor: pointer; border-radius: 4px; transition: background 0.12s; }
-.q-card ruby:not(.term ruby):hover { background: rgba(250,204,21,0.32); }
-.ep-head ruby:not(.term ruby):hover { background: rgba(250,204,21,0.25); }
+.q-card ruby:not(.term ruby), .ep-head ruby:not(.term ruby) { cursor: pointer; border-bottom: 1px dashed rgba(79,70,229,0.42); border-radius: 3px; transition: background 0.12s; touch-action: manipulation; }
+.q-card ruby:not(.term ruby):hover, .q-card ruby:not(.term ruby):active { background: rgba(250,204,21,0.34); }
+.ep-head ruby:not(.term ruby):hover, .ep-head ruby:not(.term ruby):active { background: rgba(250,204,21,0.28); }
+.term, button, select { touch-action: manipulation; -webkit-tap-highlight-color: rgba(14,165,233,0.22); }
+@media (max-width: 720px) {
+  .toolbar { position: static; padding: 8px 10px; gap: 6px; }
+  .toolbar a, .toolbar button, .toolbar select { padding: 6px 8px; font-size: 12px; }
+  .toolbar select { max-width: 155px; }
+  .wrap { padding: 0 10px; margin: 12px auto 32px; }
+  .q-card { padding: 14px 13px; }
+  .ep-head { padding: 14px 16px; }
+}
 .term-hint { display: block; font-size: 0.86em; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 8px 12px; border-radius: 9px; margin-bottom: 14px; line-height: 1.5; }
 .q-visual { margin: 10px 0 12px; padding: 10px; background: #0f172a; border-radius: 10px; text-align: center; }
 .q-visual svg { max-width: 100%; height: auto; }
@@ -114,7 +123,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .tm-speak:hover { background: #bae6fd; }
 @media print {
   .toolbar, .reveal-btn, .term-hint, .term-modal-bg, .q-tts-bar, .tts-btn { display: none !important; }
-  .term, .term[data-img="1"] { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
+  .term, .term[data-img="1"], ruby { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
   body { background: #fff; font-size: 11.5pt; }
   body.live-mode .ans-block { display: block !important; }
   .wrap { max-width: 100%; margin: 0; padding: 0; }
@@ -124,7 +133,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 }
 </style>
 </head>
-<body>
+<body onclick="">
   <div class="toolbar">
     <a href="index.html">📚 Mục lục 15 tập</a>
     
@@ -148,7 +157,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
       <h1>Turnaround &amp; GSE — Phần 1: Tiếp cận tàu bay, chèn bánh &amp; an toàn bãi đỗ</h1>
       <div class="ja">ターンアラウンド・<span class="term" role="button" tabindex="0" data-term="E01" data-img="1">GSE</span>①：<ruby>機体<rt>きたい</rt></ruby><ruby>接近<rt>せっきん</rt></ruby>・<span class="term" role="button" tabindex="0" data-term="D003" data-img="1"><ruby>輪止<rt>わど</rt></ruby>め</span>・スポット<ruby>安全<rt>あんぜん</rt></ruby></div>
     </header>
-    <div class="term-hint">💡 <strong>Mẹo giảng bài trực tiếp:</strong> Bấm vào từ chuyên ngành gạch chân <span style="border-bottom:2px solid #0d9488;font-weight:700;">xanh ngọc</span> (có hình minh họa) hoặc <span style="border-bottom:2px dotted #0284c7;font-weight:700;">xanh dương</span> để bật box giải thích chuyên sâu + phân tích Hán tự + điểm hay ra thi. Ngoài ra, bấm vào <strong>bất kỳ chữ Hán tự nào</strong> trong đề tiếng Nhật cũng hiện ngay âm Hán-Việt &amp; nghĩa chuyên ngành hàng không!</div>
+    <div class="term-hint">💡 <strong>Mẹo giảng bài trực tiếp:</strong> Chạm vào từ chuyên ngành gạch chân <span style="border-bottom:2px solid #0d9488;font-weight:700;">xanh ngọc</span> (có hình minh họa) hoặc <span style="border-bottom:2px dotted #0284c7;font-weight:700;">xanh dương</span> để bật box giải thích chuyên sâu + phân tích Hán tự + điểm hay ra thi. Chạm vào <strong>bất kỳ chữ Hán tự gạch nét đứt nào</strong> cũng hiện ngay âm Hán-Việt &amp; nghĩa chuyên ngành hàng không!</div>
     <section class="script-box">
       <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
       <div>"Chào các bạn! Hôm nay chúng ta mở màn chuỗi giải đề Tokutei Hàng không (Ground Handling) với 15 câu nền tảng nhất về Turnaround và an toàn bãi đỗ. Đây là phần ra thi cực nhiều vì liên quan trực tiếp đến sinh mạng và an toàn tàu bay. Các bạn chuẩn bị giấy bút, mỗi câu mình dừng 3 giây để các bạn tự chọn trước nhé!"</div>
@@ -748,6 +757,502 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
       btn.textContent = hidden ? '🔤 Furigana: TẮT' : '🔤 Furigana: BẬT';
     }
   </script>
-  <script src="glossary.js"></script>
+  <script>/* Interactive Aviation Glossary, Kanji Aviation Meaning & Natural Japanese TTS (Mobile-Safe Standalone) */
+(function () {
+  const GLOSSARY = {"D001": {"cat": "Sân đỗ · Ramp & GSE", "ja": "指差呼称", "jaRuby": "<ruby>指差呼称<rt>しさこしょう<\/rt><\/ruby>", "kana": "しさこしょう", "en": "Pointing & Calling", "vi": "Chỉ tay và hô xác nhận (chống lỗi chủ quan)", "detail": "Phương pháp an toàn tiêu chuẩn tại sân bay và đường sắt Nhật Bản: đưa ngón tay chỉ thẳng vào đối tượng cần kiểm tra, nhìn trực tiếp bằng mắt (目視) và hô to rõ ràng (ví dụ: 「輪止めよし！ビーコン消灯よし！」). Giúp kích hoạt đồng thời thị giác, vận động và thính giác, giảm tỷ lệ lỗi chủ quan (ヒューマンエラー) xuống còn 1/6.", "tip": "Hay ra thi: Mục đích cốt lõi là nâng cao mức độ tỉnh táo, chống bỏ sót/nhầm lẫn do thói quen (思い込み・確認漏れ), bắt buộc làm trước khi Pushback và sau khi đóng cửa hầm.", "visual": null}, "D002": {"cat": "Sân đỗ · Ramp & GSE", "ja": "駐機誘導（マーシャリング）", "jaRuby": "<ruby>駐機<rt>ちゅうき<\/rt><\/ruby><ruby>誘導<rt>ゆうどう<\/rt><\/ruby>（マーシャリング）", "kana": "ちゅうきゆうどう", "en": "Marshalling", "vi": "Xi-nhan dẫn máy bay vào bãi đỗ", "detail": "Nghiệp vụ dẫn tàu bay lăn từ đường lăn vào đúng vạch dừng (Stop Bar) tại bãi đỗ Spot bằng gậy phát sáng (Wand) theo bộ tín hiệu chuẩn quốc tế ICAO (8 động tác cơ bản: Tiến thẳng, Rẽ trái/phải theo góc nhìn Cơ trưởng, Giảm tốc, Dừng thường, Dừng khẩn cấp, Chèn bánh, Tắt động cơ).", "tip": "Bẫy thi cực phổ biến: Hướng Rẽ trái / Rẽ phải (Turn Left / Turn Right) LUÔN tính theo góc nhìn của PHI CÔNG (機長視点), ngược với tay trái/phải của người đứng dưới đất!", "visual": "marshal_stop"}, "D003": {"cat": "Sân đỗ · Ramp & GSE", "ja": "輪止め（チョーク）", "jaRuby": "<ruby>輪止<rt>わど<\/rt><\/ruby>め（チョーク）", "kana": "わどめ", "en": "Wheel Chocks", "vi": "Cục chèn bánh xe máy bay", "detail": "Cục chèn bánh (Wheel Chocks, bằng cao su nặng hoặc gỗ cứng) đặt sát phía trước và phía sau lốp càng mũi (前脚) và càng chính (主脚) ngay sau khi tàu bay dừng hẳn và tắt đèn beacon đỏ. Đây là thao tác an toàn ưu tiên SỐ 1 (チョックオン) trước khi cho phép bất kỳ xe GSE hay PBB nào tiếp cận.", "tip": "Trình tự vàng khi tàu đến: Dừng hẳn → Beacon đỏ TẮT → Chèn bánh (輪止め) → Đặt cọc tiêu (Cone) → Nối GPU / PBB. Tuyệt đối KHÔNG chèn bánh khi tàu còn đang lăn chậm!", "visual": "diag_chocks_cones"}, "D005": {"cat": "Sân đỗ · Ramp & GSE", "ja": "衝突防止灯（ビーコン）", "jaRuby": "<ruby>衝突<rt>しょうとつ<\/rt><\/ruby><ruby>防止<rt>ぼうし<\/rt><\/ruby><ruby>灯<rt>とう<\/rt><\/ruby>（ビーコン）", "kana": "しょうとつぼうしとう", "en": "Anti-Collision Beacon", "vi": "Đèn chớp đỏ báo động cơ đang hoạt động", "detail": "Đèn chớp màu đỏ gắn trên lưng và bụng thân tàu bay (Anti-Collision Beacon). Khi đèn này đang SÁNG/CHỚP (点灯中), có nghĩa động cơ đang nổ hoặc sắp khởi động trong giây lát — tuyệt đối CẤM người và xe GSE tiếp cận tàu bay.", "tip": "Câu hỏi kinh điển Tokutei 1: Điều kiện quan trọng nhất trước khi tiếp cận tàu bay vừa dừng là xác nhận động cơ dừng và đèn chống va chạm đỏ (赤ビーコン) đã TẮT (消灯).", "visual": "diag_chocks_cones"}, "D006": {"cat": "Sân đỗ · Ramp & GSE", "ja": "地上電源車（GPU）", "jaRuby": "<ruby>地上<rt>ちじょう<\/rt><\/ruby><ruby>電源<rt>でんげん<\/rt><\/ruby><ruby>車<rt>しゃ<\/rt><\/ruby>（GPU）", "kana": "ちじょうでんげんしゃ", "en": "Ground Power Unit", "vi": "Xe/nguồn cấp điện mặt đất 400Hz", "detail": "Nguồn điện mặt đất (GPU / eGPU / 固定電源) cung cấp dòng điện xoay chiều chuẩn hàng không AC 115V / 400Hz cho tàu bay khi đỗ tại bãi. Dùng GPU giúp phi công tắt động cơ phụ APU ở đuôi tàu, tiết kiệm nhiên liệu Jet A-1, giảm khí thải CO₂ và giảm tiếng ồn cho nhân viên sân đỗ.", "tip": "Chỉ kết nối GPU sau khi đã chèn bánh; trước khi Pushback bắt buộc ngắt nguồn, rút cáp và thu gọn ra ngoài vùng ERA.", "visual": "diag_gpu_hydrant"}, "D007": {"cat": "Sân đỗ · Ramp & GSE", "ja": "プッシュバック", "jaRuby": "プッシュバック", "kana": "ぷっしゅばっく", "en": "Pushback", "vi": "Đẩy lùi máy bay khỏi bãi đỗ bằng xe kéo", "detail": "Quy trình dùng xe kéo chuyên dụng (Towing Tractor) nối thanh kéo (Towbar) hoặc kẹp càng không thanh (Towbarless) đẩy lùi tàu bay từ bãi đỗ ra đường lăn. Headset Man liên lạc song phương với Cơ trưởng theo 5 bước nghiêm ngặt (đóng cửa/rút PBB/cắm Bypass Pin → nhả phanh đẩy → cấp phép nổ máy → kéo lại phanh đỗ → tháo thanh kéo, rút Pin và vẫy chào bên TRÁI).", "tip": "Quy tắc sống còn: Tuyệt đối KHÔNG tháo thanh kéo Towbar trước khi Cơ trưởng xác nhận rõ ràng 「Parking Brake SET」!", "visual": "diag_pbb_pushback"}, "D010": {"cat": "Sân đỗ · Ramp & GSE", "ja": "搭乗橋（PBB）", "jaRuby": "<ruby>搭乗橋<rt>とうじょうきょう<\/rt><\/ruby>（PBB）", "kana": "とうじょうきょう", "en": "Passenger Boarding Bridge", "vi": "Ống lồng hành khách nối từ nhà ga vào cửa L1/L2", "detail": "Cầu ống lồng hành khách (Passenger Boarding Bridge — PBB) nối từ nhà ga vào cửa mạn TRÁI (Port Side: L1/L2) của tàu bay. Gồm tháp xoay cố định (Rotunda), thân ống co giãn và đầu chụp cao su (Canopy) áp sát thân máy bay.", "tip": "Chỉ di chuyển PBB sau khi máy bay dừng hẳn, Beacon tắt và đã chèn bánh. Trước khi Pushback phải rút PBB về hoàn toàn vị trí đỗ (ホームポジション) ngoài vạch đỏ ERA.", "visual": "diag_pbb_pushback"}, "D013": {"cat": "Sân đỗ · Ramp & GSE", "ja": "アース接続", "jaRuby": "アース<ruby>接続<rt>せつぞく<\/rt><\/ruby>", "kana": "あーすせつぞく", "en": "Bonding / Grounding", "vi": "Nối dây tiếp địa chống tĩnh điện trước khi tra dầu", "detail": "Nối dây dẫn đồng tiếp địa (Bonding / Grounding) giữa thân xe tra dầu, thân tàu bay và cọc tiếp địa sân đỗ (nắp hố ĐỎ) nhằm cân bằng điện thế và triệt tiêu tĩnh điện (静電気) phát sinh khi dòng nhiên liệu chảy tốc độ cao, ngăn chặn tia lửa gây cháy nổ.", "tip": "Thứ tự bắt buộc: Nối dây tiếp địa ĐẦU TIÊN trước khi nối vòi xăng — và tháo dây tiếp địa SAU CÙNG khi đã rút vòi đóng nắp xong!", "visual": "diag_gpu_hydrant"}, "D014": {"cat": "Sân đỗ · Ramp & GSE", "ja": "ラバトリー作業", "jaRuby": "ラバトリー<ruby>作業<rt>さぎょう<\/rt><\/ruby>", "kana": "らばとりーさぎょう", "en": "Lavatory Service", "vi": "Hút chất thải và xả rửa bồn vệ sinh máy bay", "detail": "Hút chất thải và xả rửa bồn vệ sinh máy bay", "tip": "Lưu ý hiện trường: Luôn kiểm tra an toàn khu vực ERA, tuân thủ trình tự SOP và xác nhận bằng chỉ tay hô to (指差呼称).", "visual": null}, "D015": {"cat": "Sân đỗ · Ramp & GSE", "ja": "飲料水補給", "jaRuby": "<ruby>飲料<rt>いんりょう<\/rt><\/ruby><ruby>水<rt>すい<\/rt><\/ruby><ruby>補給<rt>ほきゅう<\/rt><\/ruby>", "kana": "いんりょうすいほきゅう", "en": "Potable Water Service", "vi": "Cấp nước sạch sinh hoạt lên máy bay", "detail": "Cấp nước sạch sinh hoạt lên máy bay", "tip": "Lưu ý hiện trường: Luôn kiểm tra an toàn khu vực ERA, tuân thủ trình tự SOP và xác nhận bằng chỉ tay hô to (指差呼称).", "visual": null}, "D018": {"cat": "Sân đỗ · Ramp & GSE", "ja": "デアイシング（除氷）", "jaRuby": "デアイシング（<ruby>除氷<rt>じょひょう<\/rt><\/ruby>）", "kana": "であいしんぐ", "en": "De-icing (Type I)", "vi": "Phun dung dịch nóng tẩy băng tuyết trên cánh", "detail": "Phun dung dịch tẩy băng nóng Type I (thường màu cam, nhiệt độ ≥60°C) bằng xe De-icer để làm tan hoàn toàn tuyết, băng và sương giá bám trên cánh chính, đuôi và bề mặt điều khiển theo nguyên tắc Clean Aircraft Concept.", "tip": "CẤM phun trực tiếp áp suất/nhiệt độ cao vào các vùng cấm (No-Spray Areas): ống đo tốc độ Pitot/Static, cửa sổ buồng lái, miệng hút động cơ và khe phanh.", "visual": "diag_deicing"}, "D019": {"cat": "Sân đỗ · Ramp & GSE", "ja": "アンチアイシング（防氷）", "jaRuby": "アンチアイシング（<ruby>防氷<rt>ぼうひょう<\/rt><\/ruby>）", "kana": "あんちあいしんぐ", "en": "Anti-icing (Type IV)", "vi": "Phủ màng chống đóng băng lại trước khi cất cánh", "detail": "Bước 2 sau khi đã tẩy sạch băng bằng Type I: phun phủ lớp dung dịch dạng gel Type IV (màu xanh lục, không pha loãng) để tạo màng chống tái đóng băng trong khi máy bay lăn ra đường băng chờ cất cánh.", "tip": "Hiệu lực bảo vệ của Type IV được đo bằng HOT (Holdover Time) — tính từ lúc BẮT ĐẦU phun Type IV (không phải lúc phun xong!).", "visual": "diag_deicing"}, "E01": {"cat": "Sân đỗ · Ramp & GSE", "ja": "GSE（地上支援機材）", "jaRuby": "GSE（<ruby>地上<rt>ちじょう<\/rt><\/ruby><ruby>支援<rt>しえん<\/rt><\/ruby><ruby>機材<rt>きざい<\/rt><\/ruby>）", "kana": "じーえすいー", "en": "Ground Support Equipment", "vi": "Toàn bộ xe và thiết bị phục vụ mặt đất (Tug, GPU, PBB, Belt Loader, High-Lift, Catering, Fueler…).", "detail": "Ground Support Equipment (地上支援機材) — toàn bộ xe cơ giới và thiết bị phục vụ mặt đất quanh tàu bay: xe kéo Pushback Tug, xe đầu kéo hành lý Towing Tractor, xe băng chuyền Belt Loader, xe nâng sàn High-Lift Loader, xe cấp điện GPU, xe suất ăn Catering, xe tra dầu, xe nước sạch/vệ sinh…", "tip": "Quy tắc vận hành GSE: Trước ca phải kiểm tra phanh/đèn/lốp; lùi xe sát tàu bay bắt buộc có người xi-nhan (誘導員); rời ghế lái phải kéo phanh tay, về P/N, tắt máy và chèn bánh nếu cần.", "visual": "diag_pbb_pushback"}, "E05": {"cat": "Sân đỗ · Ramp & GSE", "ja": "HOT（ホールドオーバータイム）", "jaRuby": "HOT（ホールドオーバータイム）", "kana": "ほーるどおーばーたいむ", "en": "Holdover Time (Anti-icing Effective Time)", "vi": "Thời gian ước tính dung dịch chống đóng băng (Type IV) còn bảo vệ cánh không bị tái đóng băng — tính từ lúc BẮT ĐẦU phun.", "detail": "Holdover Time (有効保持時間) — khoảng thời gian ước tính lớp dung dịch chống đóng băng (Type IV) còn giữ được cánh sạch băng dưới điều kiện mưa/tuyết đóng băng. Phụ thuộc vào loại dịch, nồng độ pha, nhiệt độ ngoài trời và cường độ tuyết.", "tip": "Bẫy thi Tokutei 2: HOT được tính từ thời điểm BẮT ĐẦU phun chống băng. Nếu quá giờ HOT mà chưa cất cánh, bắt buộc kiểm tra lại bề mặt cánh (Pre-takeoff Contamination Check) hoặc phun lại!", "visual": "diag_deicing"}, "E12": {"cat": "Sân đỗ · Ramp & GSE", "ja": "マーシャラー（誘導員）", "jaRuby": "マーシャラー（<ruby>誘導<rt>ゆうどう<\/rt><\/ruby><ruby>員<rt>いん<\/rt><\/ruby>）", "kana": "まーしゃらー", "en": "Aircraft Marshaller", "vi": "Nhân viên cầm gậy phát sáng (wand) đứng trước mũi tàu bay ra tín hiệu tay dẫn máy bay lăn đúng vạch dừng (Stop Bar).", "detail": "Nhân viên xi-nhan đứng ngay trên vạch tim trước mũi tàu bay để dẫn hướng bằng tín hiệu tay tiêu chuẩn ICAO. Trước khi tàu vào Spot, Marshaller phải xác nhận toàn bộ khu vực ERA trống hoàn toàn người, xe GSE và vật thể lạ FOD.", "tip": "Phân biệt: Dừng thường = đưa hai gậy giao chéo chữ X từ từ trên đầu; Dừng khẩn cấp = vung mạnh, dứt khoát và giữ chặt chữ X trên đầu.", "visual": "marshal_stop"}};
+  const VISUALS = {"marshal_stop": "\n        <svg viewBox=\"0 0 220 120\" width=\"220\" height=\"120\" style=\"display:block;margin:0 auto;\">\n          <rect x=\"2\" y=\"2\" width=\"216\" height=\"116\" rx=\"8\" fill=\"#0B1324\" stroke=\"#334155\"/>\n          <!-- Marshaller Head + Helmet + Hi-Vis Vest + Legs -->\n          <circle cx=\"110\" cy=\"36\" r=\"10\" fill=\"#FDE68A\" stroke=\"#FFF\" stroke-width=\"1.5\"/>\n          <path d=\"M 100 34 Q 110 22 120 34 Z\" fill=\"#F8FAFC\"/>\n          <rect x=\"96\" y=\"50\" width=\"28\" height=\"32\" rx=\"5\" fill=\"#A3E635\" stroke=\"#ECFCCB\" stroke-width=\"1.4\"/>\n          <line x1=\"96\" y1=\"64\" x2=\"124\" y2=\"64\" stroke=\"#F8FAFC\" stroke-width=\"3\"/>\n          <line x1=\"103\" y1=\"82\" x2=\"101\" y2=\"106\" stroke=\"#1E293B\" stroke-width=\"7\" stroke-linecap=\"round\"/>\n          <line x1=\"117\" y1=\"82\" x2=\"119\" y2=\"106\" stroke=\"#1E293B\" stroke-width=\"7\" stroke-linecap=\"round\"/>\n          <path d=\"M 96 58 L 90 36 L 122 16\" stroke=\"#38BDF8\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M 124 58 L 130 36 L 98 16\" stroke=\"#38BDF8\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\"/><line x1=\"112\" y1=\"22\" x2=\"130\" y2=\"10\" stroke=\"#FB923C\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"108\" y1=\"22\" x2=\"90\" y2=\"10\" stroke=\"#FB923C\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n        <\/svg>\n      ", "diag_chocks_cones": "<svg viewBox=\"0 0 360 165\" width=\"360\" height=\"165\" style=\"display:block;margin:0 auto;max-width:100%;height:auto;\">\n  <rect x=\"2\" y=\"2\" width=\"356\" height=\"161\" rx=\"10\" fill=\"#0B1324\" stroke=\"#334155\"/>\n  <text x=\"180\" y=\"20\" text-anchor=\"middle\" font-size=\"11\" font-weight=\"800\" fill=\"#38BDF8\">ARRIVAL SAFETY: BEACON OFF → CHOCKS → CONES<\/text>\n  <!-- Nose gear & tire -->\n  <rect x=\"76\" y=\"42\" width=\"12\" height=\"46\" rx=\"3\" fill=\"#94A3B8\"/>\n  <circle cx=\"82\" cy=\"100\" r=\"22\" fill=\"#1E293B\" stroke=\"#E2E8F0\" stroke-width=\"3\"/>\n  <circle cx=\"82\" cy=\"100\" r=\"8\" fill=\"#64748B\"/>\n  <!-- Chocks (yellow wedges) -->\n  <polygon points=\"44,122 62,122 62,108\" fill=\"#FACC15\" stroke=\"#854D0E\" stroke-width=\"1.5\"/>\n  <polygon points=\"120,122 102,122 102,108\" fill=\"#FACC15\" stroke=\"#854D0E\" stroke-width=\"1.5\"/>\n  <line x1=\"28\" y1=\"122\" x2=\"142\" y2=\"122\" stroke=\"#475569\" stroke-width=\"2\"/>\n  <text x=\"82\" y=\"138\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"#FDE047\">輪止め (Chocks)<\/text>\n  <text x=\"82\" y=\"151\" text-anchor=\"middle\" font-size=\"9\" fill=\"#CBD5E1\">Chèn trước &amp; sau bánh<\/text>\n  <!-- Safety Cone -->\n  <polygon points=\"196,120 212,68 228,120\" fill=\"#F97316\" stroke=\"#FFF\" stroke-width=\"1.5\"/>\n  <polygon points=\"203,98 221,98 223,106 201,106\" fill=\"#F8FAFC\"/>\n  <rect x=\"190\" y=\"120\" width=\"44\" height=\"6\" rx=\"2\" fill=\"#EA580C\"/>\n  <text x=\"212\" y=\"138\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"#FB923C\">セーフティコーン<\/text>\n  <text x=\"212\" y=\"151\" text-anchor=\"middle\" font-size=\"9\" fill=\"#CBD5E1\">Mũi · 2 cánh · Động cơ<\/text>\n  <!-- Beacon light -->\n  <circle cx=\"305\" cy=\"84\" r=\"24\" fill=\"#EF4444\" fill-opacity=\"0.18\"/>\n  <circle cx=\"305\" cy=\"84\" r=\"14\" fill=\"#DC2626\" stroke=\"#FCA5A5\" stroke-width=\"2\"/>\n  <text x=\"305\" y=\"88\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFF\">OFF<\/text>\n  <text x=\"305\" y=\"138\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"#F87171\">衝突防止灯<\/text>\n  <text x=\"305\" y=\"151\" text-anchor=\"middle\" font-size=\"9\" fill=\"#CBD5E1\">Tắt mới được tiếp cận<\/text>\n<\/svg>", "diag_pbb_pushback": "<svg viewBox=\"0 0 360 165\" width=\"360\" height=\"165\" style=\"display:block;margin:0 auto;max-width:100%;height:auto;\">\n  <rect x=\"2\" y=\"2\" width=\"356\" height=\"161\" rx=\"10\" fill=\"#0B1324\" stroke=\"#334155\"/>\n  <text x=\"180\" y=\"20\" text-anchor=\"middle\" font-size=\"11\" font-weight=\"800\" fill=\"#38BDF8\">PBB (PORT SIDE) &amp; PUSHBACK (TUG · TOWBAR · BYPASS PIN)<\/text>\n  <!-- Aircraft top-down -->\n  <ellipse cx=\"210\" cy=\"84\" rx=\"82\" ry=\"15\" fill=\"#E2E8F0\"/>\n  <polygon points=\"200,70 232,26 246,28 224,70\" fill=\"#CBD5E1\"/>\n  <polygon points=\"200,98 232,142 246,140 224,98\" fill=\"#CBD5E1\"/>\n  <polygon points=\"276,84 294,62 300,64 288,84 300,104 294,106\" fill=\"#94A3B8\"/>\n  <!-- PBB on Left (Port) side L1 -->\n  <rect x=\"134\" y=\"34\" width=\"20\" height=\"14\" rx=\"3\" fill=\"#0284C7\" stroke=\"#7DD3FC\"/>\n  <path d=\"M 144 48 L 160 72\" stroke=\"#38BDF8\" stroke-width=\"9\" stroke-linecap=\"round\"/>\n  <text x=\"108\" y=\"45\" text-anchor=\"end\" font-size=\"9.5\" font-weight=\"700\" fill=\"#7DD3FC\">PBB (Cửa L1)<\/text>\n  <text x=\"108\" y=\"57\" text-anchor=\"end\" font-size=\"8.5\" fill=\"#94A3B8\">Mạn trái / Port<\/text>\n  <!-- Towbar + Bypass Pin + Tug -->\n  <rect x=\"34\" y=\"72\" width=\"46\" height=\"24\" rx=\"5\" fill=\"#F59E0B\" stroke=\"#FDE68A\" stroke-width=\"1.5\"/>\n  <text x=\"57\" y=\"88\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"800\" fill=\"#0F172A\">TUG<\/text>\n  <line x1=\"80\" y1=\"84\" x2=\"128\" y2=\"84\" stroke=\"#FACC15\" stroke-width=\"4\"/>\n  <!-- Red Bypass Pin flag -->\n  <line x1=\"126\" y1=\"84\" x2=\"126\" y2=\"112\" stroke=\"#EF4444\" stroke-width=\"2.5\"/>\n  <rect x=\"112\" y=\"112\" width=\"38\" height=\"14\" rx=\"2\" fill=\"#DC2626\"/>\n  <text x=\"131\" y=\"122\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"800\" fill=\"#FFF\">PIN<\/text>\n  <text x=\"57\" y=\"112\" text-anchor=\"middle\" font-size=\"9\" fill=\"#FDE047\">トーバー<\/text>\n  <text x=\"131\" y=\"140\" text-anchor=\"middle\" font-size=\"9\" fill=\"#FCA5A5\">Bypass Pin (Cờ đỏ)<\/text>\n  <text x=\"250\" y=\"152\" text-anchor=\"middle\" font-size=\"9\" fill=\"#CBD5E1\">Mạn phải (Starboard): Hầm hàng / GPU / Xăng<\/text>\n<\/svg>", "diag_deicing": "<svg viewBox=\"0 0 360 165\" width=\"360\" height=\"165\" style=\"display:block;margin:0 auto;max-width:100%;height:auto;\">\n  <rect x=\"2\" y=\"2\" width=\"356\" height=\"161\" rx=\"10\" fill=\"#0B1324\" stroke=\"#334155\"/>\n  <text x=\"180\" y=\"20\" text-anchor=\"middle\" font-size=\"11\" font-weight=\"800\" fill=\"#38BDF8\">CLEAN AIRCRAFT CONCEPT: DE-ICING &amp; ANTI-ICING<\/text>\n  <!-- Step 1: Type I -->\n  <rect x=\"18\" y=\"34\" width=\"152\" height=\"82\" rx=\"8\" fill=\"#431407\" stroke=\"#F97316\" stroke-width=\"2\"/>\n  <text x=\"94\" y=\"54\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"800\" fill=\"#FB923C\">Step 1 · Type I (除氷)<\/text>\n  <text x=\"94\" y=\"72\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"#FFF\">Dung dịch NÓNG ≥ 60°C<\/text>\n  <text x=\"94\" y=\"88\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"#FED7AA\">Màu cam · Tẩy sạch băng,<\/text>\n  <text x=\"94\" y=\"102\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"#FED7AA\">tuyết, sương giá trên cánh<\/text>\n  <!-- Arrow -->\n  <text x=\"180\" y=\"80\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"900\" fill=\"#38BDF8\">→<\/text>\n  <!-- Step 2: Type IV -->\n  <rect x=\"190\" y=\"34\" width=\"152\" height=\"82\" rx=\"8\" fill=\"#052E16\" stroke=\"#10B981\" stroke-width=\"2\"/>\n  <text x=\"266\" y=\"54\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"800\" fill=\"#34D399\">Step 2 · Type IV (防氷)<\/text>\n  <text x=\"266\" y=\"72\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"#FFF\">Phủ gel chống tái đóng băng<\/text>\n  <text x=\"266\" y=\"88\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"#A7F3D0\">Màu xanh lục · Tính HOT<\/text>\n  <text x=\"266\" y=\"102\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"#A7F3D0\">(Holdover Time) từ lúc phun<\/text>\n  <!-- Bottom rule -->\n  <rect x=\"18\" y=\"126\" width=\"324\" height=\"28\" rx=\"6\" fill=\"#7F1D1D\" stroke=\"#EF4444\"/>\n  <text x=\"180\" y=\"144\" text-anchor=\"middle\" font-size=\"9.8\" font-weight=\"800\" fill=\"#FECACA\">CẤM phun vào ống Pitot · Cửa sổ buồng lái · Miệng hút động cơ!<\/text>\n<\/svg>", "diag_gpu_hydrant": "<svg viewBox=\"0 0 360 165\" width=\"360\" height=\"165\" style=\"display:block;margin:0 auto;max-width:100%;height:auto;\">\n  <rect x=\"2\" y=\"2\" width=\"356\" height=\"161\" rx=\"10\" fill=\"#0B1324\" stroke=\"#334155\"/>\n  <text x=\"180\" y=\"20\" text-anchor=\"middle\" font-size=\"11\" font-weight=\"800\" fill=\"#38BDF8\">GPU (400Hz) · HYDRANT REFUELING · APRON PIT COLORS<\/text>\n  <!-- GPU box -->\n  <rect x=\"18\" y=\"36\" width=\"102\" height=\"58\" rx=\"7\" fill=\"#1E293B\" stroke=\"#38BDF8\" stroke-width=\"1.8\"/>\n  <text x=\"69\" y=\"56\" text-anchor=\"middle\" font-size=\"11\" font-weight=\"800\" fill=\"#7DD3FC\">GPU / eGPU<\/text>\n  <text x=\"69\" y=\"72\" text-anchor=\"middle\" font-size=\"9\" fill=\"#E2E8F0\">AC 115V / 400Hz<\/text>\n  <text x=\"69\" y=\"85\" text-anchor=\"middle\" font-size=\"8.5\" fill=\"#94A3B8\">Cấp điện thay APU<\/text>\n  <!-- Earth bonding + Hydrant -->\n  <rect x=\"132\" y=\"36\" width=\"210\" height=\"58\" rx=\"7\" fill=\"#1E293B\" stroke=\"#F59E0B\" stroke-width=\"1.8\"/>\n  <text x=\"237\" y=\"55\" text-anchor=\"middle\" font-size=\"10.5\" font-weight=\"800\" fill=\"#FDE047\">Tiếp địa (アース) → Mới bơm dầu!<\/text>\n  <text x=\"237\" y=\"71\" text-anchor=\"middle\" font-size=\"9\" fill=\"#E2E8F0\">Hydrant Servicer (ống ngầm) · Refueler (&lt;30kL)<\/text>\n  <text x=\"237\" y=\"85\" text-anchor=\"middle\" font-size=\"8.5\" fill=\"#FCA5A5\">Cấm nguồn lửa / Giữ lối thoát hiểm trống<\/text>\n  <!-- 4 Apron Pit Colors -->\n  <circle cx=\"54\" cy=\"124\" r=\"13\" fill=\"#F8FAFC\" stroke=\"#94A3B8\" stroke-width=\"2\"/>\n  <text x=\"54\" y=\"150\" text-anchor=\"middle\" font-size=\"9\" fill=\"#F8FAFC\">Trắng: Xăng<\/text>\n  <circle cx=\"138\" cy=\"124\" r=\"13\" fill=\"#0284C7\" stroke=\"#7DD3FC\" stroke-width=\"2\"/>\n  <text x=\"138\" y=\"150\" text-anchor=\"middle\" font-size=\"9\" fill=\"#7DD3FC\">Xanh: PC-Air<\/text>\n  <circle cx=\"222\" cy=\"124\" r=\"13\" fill=\"#DC2626\" stroke=\"#FCA5A5\" stroke-width=\"2\"/>\n  <text x=\"222\" y=\"150\" text-anchor=\"middle\" font-size=\"9\" fill=\"#FCA5A5\">Đỏ: Điện/Đất<\/text>\n  <circle cx=\"306\" cy=\"124\" r=\"13\" fill=\"#EAB308\" stroke=\"#FEF08A\" stroke-width=\"2\"/>\n  <text x=\"306\" y=\"150\" text-anchor=\"middle\" font-size=\"9\" fill=\"#FDE047\">Vàng: Chống sét<\/text>\n<\/svg>"};
+  const KANJI_DICT = {"機": ["CƠ", "tàu bay, máy móc, thiết bị (航空機, 機体, 機材)"], "物": ["VẬT", "hàng hóa, vật thể (貨物, 危険物, 異物)"], "上": ["THƯỢNG", "phía trên, lên tàu, chất tầng trên (上積み, 地上)"], "止": ["CHỈ", "dừng hẳn, chặn lại, cấm (停止, 輪止め, 禁止)"], "作": ["TÁC", "thao tác, thực hiện công việc (作業, 操作)"], "業": ["NGHIỆP", "nghiệp vụ, công việc hiện trường (作業員, 業務)"], "重": ["TRỌNG", "trọng lượng, nặng, nghiêm trọng (重量, 重心, 重大)"], "空": ["KHÔNG", "hàng không, bầu trời, thùng rỗng (航空, 空港, 空コンテナ)"], "全": ["TOÀN", "toàn bộ, an toàn (安全, 全ドア, 完全)"], "搭": ["ĐÁP", "lên tàu bay, xếp tải lên máy bay (搭乗, 搭載, 搭乗橋)"], "時": ["THỜI", "thời gian, đúng giờ, tạm thời (定時, 緊急時, 同時)"], "定": ["ĐỊNH", "quy định, cố định, ổn định (規定, 固定, 安定)"], "貨": ["HÓA", "hàng hóa vận chuyển bằng đường bay (貨物, 貨物室)"], "客": ["KHÁCH", "hành khách, khoang khách (旅客, 客室)"], "前": ["TIỀN", "phía trước, mũi tàu bay, trước khi làm (前方, 前脚, 離陸前)"], "合": ["HỢP", "phối hợp, khớp, đối chiếu, tín hiệu (合図, 照合, 適合)"], "確": ["XÁC", "xác nhận chắc chắn, đảm bảo (確認, 確保, 正確)"], "車": ["XA", "xe chuyên dụng GSE, phương tiện sân đỗ (車両, 給油車, 階段車)"], "内": ["NỘI", "bên trong khu vực / khoang tàu (機内, 区域内, 構内)"], "後": ["HẬU", "phía sau, đuôi tàu, lùi xe (後方, 後進, 駐機直後)"], "手": ["THỦ", "thủ tục, tay, hành lý (手荷物, 手順, 手信号)"], "防": ["PHÒNG", "phòng ngừa, chống lại (防止, 防氷, 衝突防止灯)"], "行": ["HÀNH", "di chuyển, lưu thông, tiến hành (通行, 走行, 飛行)"], "離": ["LY", "cất cánh, rời khỏi, tách ra, khoảng cách (離陸, 切離し, 離隔)"], "航": ["HÀNG", "bay, vận hành đường hàng không (航空, 運航)"], "体": ["THỂ", "thân vỏ tàu bay, trạng thái (機体, 液体, 気体)"], "最": ["TỐI", "mức tối đa / tối thiểu / ưu tiên cao nhất (最大, 最低, 最優先)"], "動": ["ĐỘNG", "chuyển động, động cơ, thao tác (移動, 始動, 稼働, 生動物)"], "大": ["ĐẠI", "lớn, tối đa, nghiêm trọng (最大, 重大, 大型機)"], "下": ["HẠ", "phía dưới, hầm bụng, hạ xuống (床下, 風下, 低下, 降下)"], "室": ["THẤT", "khoang, phòng (客室, 貨物室, 操縦室)"], "安": ["AN", "an toàn, ổn định (安全, 安定板, 保安)"], "用": ["DỤNG", "sử dụng, chuyên dụng (専用, 使用, 無用)"], "認": ["NHẬN", "xác nhận, phê duyệt (確認, 承認, 視認)"], "出": ["XUẤT", "khởi hành, xuất khẩu, nhô ra (出発, 輸出, 頻出, 張出)"], "中": ["TRUNG", "đang thực hiện, trung tâm, vạch tim (点灯中, 中心線, 集中)"], "正": ["CHÍNH", "chính xác, đúng quy chuẩn (正常, 正確, 適正)"], "一": ["NHẤT", "thống nhất, đồng nhất, một phần (一時停止, 一致, 一般)"], "置": ["TRÍ", "đặt, lắp đặt, vị trí, thiết bị (設置, 位置, 装置, 処置)"], "着": ["TRƯỚC", "hạ cánh, bám dính, lắp vào (着陸, 到着, 着氷, 装着)"], "入": ["NHẬP", "đi vào, xâm nhập, nạp vào (進入, 立入, 誤進入, 挿入)"], "直": ["TRỰC", "ngay lập tức, trực tiếp, thẳng (直後, 直前, 直進, 直接)"], "必": ["TẤT", "bắt buộc, thiết yếu (必須, 必要)"], "乗": ["THỪA", "lên tàu bay, nối chuyến, tổ bay (搭乗, 乗継, 乗務員)"], "接": ["TIẾP", "tiếp cận, kết nối, tiếp xúc (接近, 接続, 接触)"], "員": ["VIÊN", "nhân viên, thành viên tổ (作業員, 誘導員, 監視員)"], "発": ["PHÁT", "khởi hành, phát sinh, phát tín hiệu (出発, 発生, 発火)"], "方": ["PHƯƠNG", "hướng, phía, phương pháp (前方, 後方, 方法)"], "高": ["CAO", "độ cao, áp suất/nhiệt độ cao, trên cao (高所作業, 高温, 高圧)"], "停": ["ĐÌNH", "dừng lại, tắt hẳn (停止, 停止線, 停車)"], "料": ["LIỆU", "nhiên liệu, vật liệu, cước phí (燃料, 無燃料重量, 料金)"], "場": ["TRƯỜNG", "bãi, hiện trường, khu vực (現場, 駐機場, 場周道路)"], "可": ["KHẢ", "có thể, cho phép, dễ cháy (可能, 許可, 可燃性)"], "要": ["YẾU", "yêu cầu, quan trọng, cần thiết (重要, 必要, 要領)"], "度": ["ĐỘ", "tốc độ, nhiệt độ, cường độ, góc độ (速度, 温度, 強度, 角度)"], "水": ["THỦY", "nước sạch, chống thấm, mặt ngang (飲料水, 防水, 水平, 水濡れ)"], "旅": ["LỮ", "hành khách đi máy bay (旅客, 旅客サービス)"], "面": ["DIỆN", "bề mặt sàn, cánh, mặt đất (床面強度, 翼面, 路面)"], "危": ["NGUY", "nguy hiểm, rủi ro (危険物, 危険区域)"], "険": ["HIỂM", "nguy hiểm, hiểm họa (危険, 危険物申告書)"], "分": ["PHÂN", "phân loại, phân bố, phút (分類, 分散, 十分)"], "走": ["TẨU", "lăn/chạy trên mặt đất (滑走路, 走行, 自走アウト)"], "路": ["LỘ", "đường băng, đường lăn, tuyến đường (滑走路, 誘導路, 経路, 道路)"], "間": ["GIAN", "khoảng thời gian, khoảng cách (時間, 間隔, 夜間)"], "積": ["TÍCH", "xếp hàng, đóng tải, tích tụ (積付, 積載, 容積, 積雪, 上積み)"], "両": ["LƯỠNG", "cả hai bên / phương tiện (車両, 両翼, 両腕, 両側)"], "不": ["BẤT", "bất thường, không đủ, hỏng (異常・不備, 不意, 不能)"], "速": ["TỐC", "tốc độ, nhanh chóng (速度制限, 減速, 失速, 迅速)"], "禁": ["CẤM", "cấm tuyệt đối (厳禁, 禁止, 立入禁止, 並走禁止)"], "燃": ["NHIÊN", "nhiên liệu, dễ cháy (燃料, 可燃性, 無燃料重量)"], "線": ["TUYẾN", "vạch sơn kẻ sân đỗ, vô tuyến (停止線, 境界線, 中心線, 無線)"], "通": ["THÔNG", "lưu thông, thông báo, thông quan (通行帯, 通知, 通報, 通関)"], "等": ["ĐẲNG", "vân vân, cùng cấp độ (同等, PBB等)"], "地": ["ĐỊA", "mặt đất, tiếp địa (地上電源, 地上支援, 接地)"], "電": ["ĐIỆN", "nguồn điện, pin, tĩnh điện (地上電源, リチウム電池, 静電気)"], "部": ["BỘ", "bộ phận, phần thân, phòng ban (内部, 外部, 部署, 一部)"], "外": ["NGOẠI", "bên ngoài, ngoại quan, ngoại lệ (外部, 区域外, 例外)"], "陸": ["LỤC", "mặt đất / cất cánh / hạ cánh (離陸, 着陸, 仮陸揚げ)"], "以": ["DĨ", "trở lên, trở xuống, trong vòng (以上, 以下, 以内)"], "本": ["BẢN", "cơ bản, chính thức, Nhật Bản (基本, 本部, 日本)"], "指": ["CHỈ", "chỉ tay, chỉ thị, chỉ số (指差呼称, 指示書, 輸送指数, 指向)"], "気": ["KHÍ", "không khí, luồng khí, thời tiết, tĩnh điện (空気, 気流, 気象, 静電気)"], "急": ["CẤP", "khẩn cấp, đột ngột (緊急停止, 緊急対応, 急ブレーキ)"], "対": ["ĐỐI", "ứng phó, đối tượng, đối xứng (対応, 対策, 対象, 対称)"], "火": ["HỎA", "lửa, cháy nổ, chữa cháy (火災, 消火器, 火気厳禁)"], "示": ["THỊ", "hiển thị, chỉ thị, đưa ra xác nhận (表示, 指示, 提示)"], "給": ["CẤP", "tra nạp nhiên liệu, cấp nước (給油, 補給)"], "際": ["TẾ", "quốc tế, lúc thực hiện (国際線, 進入する際)"], "続": ["TỤC", "tiếp tục, kết nối, thủ tục (接続, 手続き, 継続)"], "準": ["CHUẨN", "tiêu chuẩn, chuẩn bị (基準, 準備, 準拠)"], "先": ["TIÊN", "ưu tiên, đầu mút, phía trước (優先, 先端, 先回り)"], "事": ["SỰ", "sự cố, tai nạn, hạng mục (事故, 事項, 事前)"], "報": ["BÁO", "báo cáo, thông tin, cảnh báo (報告, 情報, 警報, 通報)"], "常": ["THƯỜNG", "bình thường, bất thường, thường trực (通常, 異常, 非常口)"], "保": ["BẢO", "bảo vệ, an ninh, giữ gìn, bảo thuế (保安, 保護, 保持, 保税, 保管)"], "完": ["HOÀN", "hoàn tất, hoàn toàn kín (完了, 完全閉鎖)"], "基": ["CƠ", "tiêu chuẩn, cơ bản (基準, 基本)"], "理": ["LÝ", "quản lý, xử lý (管理, 処理, 整理)"], "消": ["TIÊU", "tắt đèn, chữa cháy, tiêu hao (消灯, 消火, 消費)"], "開": ["KHAI", "mở cửa, bắt đầu (開放, 開始, 開閉)"], "送": ["TỐNG", "vận chuyển, gửi đi (輸送, 運送, 放送)"], "引": ["DẪN", "kéo xe/tàu bay, bàn giao (牽引, 引き継ぎ)"], "側": ["TRẮC", "phía, mạn, bên cạnh (左側, 風上側, 片側, 外側)"], "図": ["ĐỒ", "tín hiệu, sơ đồ (合図, 意図, 図面)"], "意": ["Ý", "chú ý, bất ngờ (注意, 不意, 意味, 意識)"], "点": ["ĐIỂM", "kiểm tra, bật đèn, trọng tâm (点検, 点灯, 視点, 重点)"], "実": ["THỰC", "thực hiện, thực tế, chắc chắn (実施, 確実, 実物)"], "厳": ["NGHIÊM", "nghiêm cấm, nghiêm ngặt (厳禁, 厳守)"], "主": ["CHỦ", "chính (cánh chính, càng chính, chủ hàng) (主翼, 主脚, 荷主)"], "油": ["DU", "nhiên liệu / dầu mỡ (給油, 燃料油, 油漏れ)"], "込": ["NHẬP", "xách tay lên tàu, bị cuốn vào (持込, 巻き込み, 吸込)"], "進": ["TIẾN", "tiến vào, lùi xe, tiến hành (進入, 前進, 後進, 進行)"], "日": ["NHẬT", "ngày, hàng ngày (日常点検, 日本)"], "人": ["NHÂN", "con người, tai nạn về người, không người (人身事故, 無人, 人員)"], "切": ["THIẾT", "ngắt kết nối, thích hợp, tuyệt đối (切離し, 適切, 一切)"], "生": ["SINH", "phát sinh, động vật sống, tươi sống (発生, 生動物, 生鮮)"], "同": ["ĐỒNG", "cùng lúc, giống nhau (同時, 同等, 同様)"], "赤": ["XÍCH", "màu đỏ (beacon đỏ, vạch đỏ ERA/ABL) (赤ビーコン, 赤斜線, 赤色)"], "質": ["CHẤT", "chất lượng, vật chất (品質管理, 物質)"], "港": ["CẢNG", "sân bay / cảng hàng không (空港)"], "告": ["CÁO", "báo cáo, tờ khai, cảnh báo (報告, 申告書, 警告)"], "待": ["ĐÃI", "chờ đợi, tập kết chờ (待機, 待機区域, 離陸待ち)"], "向": ["HƯỚNG", "hướng gió, hướng mũi tàu (風向き, 方向)"], "強": ["CƯỜNG", "gió giật mạnh, độ bền chịu tải (強風, 床面強度, 補強板)"], "固": ["CỐ", "cố định, chằng buộc chắc (固定, 固縛, 固定電源)"], "横": ["HOÀNH", "cắt ngang, gió ngang, nằm ngang (横断, 横風, 横転)"], "翼": ["DỰC", "cánh tàu bay (主翼, 尾翼, 翼端, 翼面)"], "減": ["GIẢM", "giảm tốc, giảm nhẹ (減速, 低減, 削減)"], "氷": ["BĂNG", "băng giá đóng trên cánh (除氷, 防氷, 防除氷, 着氷, 氷結)"], "標": ["TIÊU", "biển báo, vạch chuẩn, mục tiêu (標識, 標準, 目標)"], "視": ["THỊ", "quan sát bằng mắt, tầm nhìn, giám sát (目視, 視界, 監視, 視点)"], "除": ["TRỪ", "tẩy rửa, loại bỏ băng/rủi ro (除去, 除氷, 解除, 排除)"], "滑": ["HOẠT", "đường băng, chạy đà, trơn trượt (滑走路, 滑走, 滑走防止)"], "状": ["TRẠNG", "trạng thái, vận đơn (状態, 状況, 運送状)"], "導": ["ĐẠO", "dẫn tàu, đường lăn, hướng dẫn (誘導, 誘導路, 指導)"], "長": ["TRƯỞNG", "cơ trưởng, chiều dài, kéo dài (機長, 全長, 延長)"], "装": ["TRANG", "lắp đặt, thiết bị, đóng gói (装着, 装置, 包装, 装備)"], "低": ["ĐÊ", "thấp, suy giảm (低速, 低下, 低減)"], "灯": ["ĐĂNG", "đèn tín hiệu (衝突防止灯, 点灯, 消灯, 指向信号灯)"], "色": ["SẮC", "màu sắc phân biệt biển/hố ngầm (識別色, 赤色, 黄色)"], "目": ["MỤC", "quan sát bằng mắt, hạng mục (目視, 項目, 目的)"], "所": ["SỞ", "vị trí, nơi làm việc trên cao (箇所, 高所, 場所)"], "駐": ["TRÚ", "đỗ tàu bay tại bãi đỗ (駐機, 駐機場, 駐機誘導)"], "回": ["HỒI", "tránh, thu hồi, xoay vòng (回避, 回収, 回転, 迂回)"], "輪": ["LUÂN", "bánh xe tàu bay / xe GSE (輪止め, 前輪, 主車輪, 輪郭)"], "誘": ["DỤ", "xi-nhan dẫn đường tàu bay (誘導員, 誘導路, 駐機誘導)"], "差": ["SAI", "chỉ tay xác nhận, chênh lệch (指差呼称, 誤差, 段差)"], "液": ["DỊCH", "chất lỏng, dung dịch phun chống băng (液体, 防氷液, 液漏れ)"], "近": ["CẬN", "tiếp cận, lân cận (接近, 付近, 近接)"], "優": ["ƯU", "ưu tiên (優先, 最優先)"], "了": ["LIỄU", "hoàn tất, hiểu rõ (完了, 了解, 終了)"], "備": ["BỊ", "chuẩn bị, thiết bị, bảo dưỡng (準備, 設備, 整備, 装備)"], "現": ["HIỆN", "hiện trường sân đỗ (現場, 現地, 現象)"], "緊": ["KHẨN", "khẩn cấp (緊急停止, 緊急対応)"], "避": ["TỊ", "tránh va chạm, sơ tán (回避, 退避, 避難)"], "格": ["CÁCH", "quy chuẩn, chứng chỉ (規格, 資格, 格納)"], "始": ["THỦY", "bắt đầu, khởi động động cơ (開始, 始動)"], "移": ["DI", "di chuyển, chuyển tải (移動, 機移し)"], "設": ["THIẾT", "lắp đặt, thiết bị, thiết kế (設置, 施設, 設計)"], "継": ["KẾ", "nối chuyến, liên tục (乗継, 継続, 引き継ぎ)"], "到": ["ĐÁO", "đến nơi, hạ cánh vào bãi (到着, 到達)"], "態": ["THÁI", "trạng thái, tình huống (状態, 事態, 態勢)"], "口": ["KHẨU", "cửa lên máy bay, miệng hút động cơ (搭乗口, 非常口, 吸気口)"], "応": ["ỨNG", "ứng phó, tương ứng (対応, 応急)"], "順": ["THUẬN", "trình tự, thứ tự SOP (手順, 順番, 順序)"], "材": ["TÀI", "thiết bị GSE, tàu bay (機材, 資材, 部材)"], "補": ["BỔ", "bổ sung, gia cường, động cơ phụ (補給, 補強板, 補助動力)"], "心": ["TÂM", "trọng tâm, vạch tim (重心, 中心線)"], "交": ["GIAO", "giao nhau, giao thông (交差, 交通, 交換)"], "施": ["THI", "thực hiện, cơ sở hạ tầng (実施, 施設)"], "象": ["TƯỢNG", "đối tượng, thời tiết (対象, 気象, 現象)"], "退": ["THOÁI", "rút lui an toàn, di tản (退避, 後退)"], "効": ["HIỆU", "hiệu lực, hiệu quả (有効時間, 効果)"], "平": ["BÌNH", "mặt ngang, cân bằng (水平, 平衡, 平均)"], "明": ["MINH", "chiếu sáng, rõ ràng (照明, 明確, 説明)"], "放": ["PHÓNG", "phóng xạ, phát loa, giải phóng (放射性, 放送, 解放)"], "組": ["TỔ", "tổ chức, ghép nối (組織, 組立, 取組)"], "首": ["THỦ", "mũi tàu bay (機首)"], "周": ["CHU", "xung quanh, đường vành đai (周囲, 周辺, 場周道路)"], "即": ["TỨC", "ngay lập tức (即時停止, 即座)"], "処": ["XỬ", "xử lý sự cố (処置, 処理, 対処)"], "連": ["LIÊN", "liên lạc, phối hợp, liên tiếp (連絡, 連携, 連続)"], "未": ["VỊ", "chưa hoàn thành, phòng ngừa từ sớm (未然防止, 未確認)"], "吸": ["HẤP", "hút vào miệng động cơ (吸込, 吸気口, 吸入)"], "閉": ["BẾ", "đóng kín cửa/hầm hàng (閉鎖, 開閉)"], "短": ["ĐOẢN", "rút ngắn, ngắn hạn (短縮, 短時間)"], "識": ["THỨC", "nhận diện, ý thức an toàn (識別, 意識, 知識)"], "端": ["ĐOAN", "đầu mút cánh (翼端, 先端)"], "頭": ["ĐẦU", "phía trên đầu (tín hiệu tay) (頭上, 先頭)"], "触": ["XÚC", "va chạm, tiếp xúc (接触, 感電・接触)"], "左": ["TẢ", "bên trái / mạn trái (Port side) (左側, 左舷, 左右対称)"], "残": ["TÀN", "phần còn lại / dư tải (残搭載余裕, 残存)"], "持": ["TRÌ", "xách tay, duy trì (持込, 維持, 保持)"], "解": ["GIẢI", "nhả phanh, giải tỏa, hiểu rõ (解除, 理解, 解決)"], "腕": ["OẢN", "cánh tay (tín hiệu Marshaller) (両腕, 片腕)"], "射": ["XẠ", "phun dung dịch, bức xạ (噴射, 放射線)"], "突": ["ĐỘT", "va chạm, đâm đụng (衝突, 衝突防止灯, 突風)"], "囲": ["VI", "xung quanh, phạm vi (周囲, 範囲)"], "関": ["QUAN", "liên quan, hải quan (関係, 税関, 機関)"], "右": ["HỮU", "bên phải / mạn phải (Starboard) (右側, 右舷, 左右)"], "字": ["TỰ", "chữ viết, ký hiệu (文字, 英字, 数字)"], "温": ["ÔN", "nhiệt độ (温度, 高温, 低温)"], "尾": ["VĨ", "đuôi tàu bay (尾翼, 機尾)"], "脚": ["CƯỚC", "càng hạ cánh / chân chống (主脚, 前脚, 安定脚)"], "雷": ["LÔI", "sét đánh trên sân đỗ (落雷, 雷警報)"], "雪": ["TUYẾT", "tuyết rơi mùa đông (降雪, 積雪, 雪氷)"], "漏": ["LẬU", "rò rỉ hóa chất/chất lỏng, bỏ sót (漏洩, 確認漏れ, 液漏れ)"], "落": ["LẠC", "rơi xuống, sét đánh, rơi ngã (転落, 落雷, 墜落, 落下)"], "呼": ["HÔ", "hô to xác nhận (指差呼称, 呼出)"], "称": ["XƯNG", "đọc rõ tên hạng mục (指差呼称, 名称)"], "伝": ["TRUYỀN", "truyền đạt thông tin (伝達)"], "橋": ["KIỀU", "cầu ống lồng hành khách (搭乗橋)"], "照": ["CHIẾU", "đối chiếu hành khách-hành lý, đèn chiếu (照合, 照明)"], "騒": ["TAO", "tiếng ồn động cơ (cần bịt tai) (騒音)"], "鎖": ["TỎA", "khóa kín cửa/chốt ULD (閉鎖, 施錠)"], "錠": ["ĐĨNH", "chốt khóa an ninh/ULD (施錠, 解錠)"], "問": ["VẤN", "câu hỏi, vấn đề cần xử lý (問題, 質問)"], "的": ["ĐÍCH", "mục đích, tính chất (目的, 具体的, 優先的)"], "見": ["KIẾN", "quan sát, phát hiện, tiễn bay (発見, お見送り, 見落とし)"], "有": ["HỮU", "có hiệu lực, có mặt, chất độc hại (有効, 有害, 保有)"], "題": ["ĐỀ", "vấn đề, đề bài (問題, 課題)"], "味": ["VỊ", "ý nghĩa (意味)"], "版": ["BẢN", "hình minh họa, phiên bản tài liệu (図版, 改訂版)"], "件": ["KIỆN", "điều kiện, vụ việc, kiện hàng (条件, 案件, 事件)"], "真": ["CHÂN", "chính giữa, thẳng đứng, ảnh chụp (真下, 真横, 写真)"], "加": ["GIA", "gia nhiệt, tăng thêm, tham gia (加熱, 追加, 参加)"], "絶": ["TUYỆT", "tuyệt đối, cắt đứt (絶対, 絶縁)"], "招": ["CHIÊU", "dẫn tới tai nạn, vẫy gọi tàu bay (招く = gây ra rủi ro)"], "散": ["TÁN", "phun rải dung dịch chống băng, vật bay (散布, 飛散, 分散)"], "整": ["CHỈNH", "bảo dưỡng tàu bay, sắp xếp gọn gàng (整備士, 整理整頓)"], "座": ["TỌA", "ghế ngồi hành khách (座席, 非常口座席)"], "熱": ["NHIỆT", "nhiệt độ cao, gia nhiệt dịch tẩy băng, quá nhiệt pin (加熱液, 発熱)"], "成": ["THÀNH", "lập kế hoạch, hoàn thành, cấu thành (作成, 達成, 構成)"], "項": ["HẠNG", "hạng mục kiểm tra (項目, 事項)"], "極": ["CỰC", "cực kỳ, tích cực (極めて, 積極的)"], "許": ["HỨA", "cho phép, giấy phép, giới hạn cho phép (許可, 許容, 免許)"], "終": ["CHUNG", "cuối cùng, kết thúc (最終確認, 終了)"], "割": ["CÁT", "vai trò, tỷ lệ phần trăm, chia cắt (役割, 割合, 分割)"], "違": ["VI", "vi phạm quy định, khác biệt (違反, 違い, 間違い)"], "働": ["ĐỘNG", "lao động, hoạt động (労働安全, 稼働)"], "飲": ["ẨM", "nước uống sạch trên tàu bay (飲料水補給)"], "他": ["THA", "khác, bộ phận khác (その他, 他部署, 他機)"], "提": ["ĐỀ", "trình bày, xuất trình, đề xuất (提示, 提出, 提供)"], "率": ["SUẤT", "tỷ lệ đúng giờ, hiệu suất (定時運航率, 確率, 効率)"], "激": ["KÍCH", "mạnh mẽ, đột ngột (急激, 激突)"], "掛": ["QUÁI", "gài chốt, liên quan, tiếng gọi nhắc nhau (声掛け, 引っ掛ける)"], "災": ["TAI", "hỏa hoạn, tai nạn lao động, thiên tai (火災, 労働災害)"], "収": ["THU", "thu gọn cất đi, thu gom (収納, 回収)"], "警": ["CẢNH", "cảnh báo gió/sét, cảnh giới (警報, 警告, 警備)"], "令": ["LỆNH", "pháp lệnh, chỉ lệnh (法令, 発令, 指令)"], "屋": ["ỐC", "trong nhà / ngoài trời sân đỗ (屋内退避, 屋外)"], "音": ["ÂM", "tiếng ồn động cơ, âm thanh còi (騒音, 音声)"], "測": ["TRẮC", "đo lường, dự đoán (測定, 予測, 計測)"], "去": ["KHỨ", "loại bỏ, tháo gỡ (除去, 撤去, 抜去)"], "共": ["CỘNG", "chia sẻ thông tin, dùng chung (共有, 共通)"], "伸": ["THÂN", "vươn dài cầu ống lồng PBB (伸縮)"], "新": ["TÂN", "mới, nhân viên mới (新人, 最新, 新千歳)"], "布": ["BỐ", "phun rải, vải bạt (散布, 配布)"], "噴": ["PHÚN", "phun áp suất cao (噴射, 噴射禁止)"], "護": ["HỘ", "bảo vệ an toàn (保護, 保護具, 擁護)"], "援": ["VIỆN", "hỗ trợ, tiếp ứng (支援, 援助)"], "声": ["THANH", "lời nói, hô to xác nhận (声出し, 音声)"], "汚": ["Ô", "nhiễm bẩn, chất thải vệ sinh (汚染, 汚水)"], "源": ["NGUYÊN", "nguồn điện, nguồn lửa (電源, 火源)"], "振": ["CHẤN", "chuyển đổi chuyến bay, vung gậy (振替, 振る, 振動)"]};
+  const KANJI_WORDS = {"航空機": ["HÀNG KHÔNG CƠ", "Tàu bay / máy bay. Trong khu vực hạn chế sân bay, tàu bay LUÔN có quyền ưu tiên tuyệt đối cao nhất so với mọi xe GSE và người đi bộ."], "機体": ["CƠ THỂ", "Thân vỏ / bản thân tàu bay. Mọi tiếp xúc, va quẹt dù nhỏ (xước sơn, cạ cửa hầm) đều bắt buộc dừng ngay và báo cáo để kỹ sư kiểm tra."], "接近": ["TIẾP CẬN", "Tiến lại gần tàu bay. Chỉ được tiếp cận sau khi tàu dừng hẳn, tắt động cơ, tắt đèn beacon đỏ và đã chèn bánh (輪止め)."], "停止": ["ĐÌNH CHỈ", "Dừng hẳn hoàn toàn. Khi máy bay vào Spot hoặc xe chạy gần tàu bay đều phải tuân thủ điểm dừng (停止線 / 一時停止)."], "消灯": ["TIÊU ĐĂNG", "Tắt đèn. Đặc biệt quan trọng là xác nhận đèn chống va chạm đỏ (衝突防止灯) đã TẮT trước khi tiếp cận tàu bay."], "点灯": ["ĐIỂM ĐĂNG", "Bật đèn. Đèn beacon đỏ đang bật (点灯中) báo hiệu động cơ đang chạy hoặc sắp khởi động — tuyệt đối cấm tiếp cận."], "確認": ["XÁC NHẬN", "Kiểm tra và xác nhận chắc chắn (thường kết hợp chỉ tay hô to 指差呼称 để triệt tiêu lỗi chủ quan)."], "作業員": ["TÁC NGHIỆP VIÊN", "Nhân viên thao tác trực tiếp trên sân đỗ / kho hàng (bắt buộc mang áo phản quang, giày bảo hộ, bịt tai chống ồn)."], "客室": ["KHÁCH THẤT", "Khoang hành khách (Cabin) — phục vụ cửa bên trái (Port side) cho khách lên xuống, cửa bên phải (Starboard) cho xe suất ăn."], "貨物室": ["HÓA VẬT THẤT", "Hầm hàng (Cargo Hold) — thường nằm dưới bụng máy bay (Lower Deck: FWD/AFT/BULK), cửa mở bên mạn phải (Starboard)."], "主翼": ["CHỦ DỰC", "Cánh chính tàu bay — chứa thùng nhiên liệu và tạo lực nâng chính; tuyệt đối cấm va chạm GSE và cấm để sót băng tuyết khi cất cánh."], "尾翼": ["VĨ DỰC", "Cánh đuôi (gồm đuôi đứng và cánh đuôi ngang THS) — bộ phận cực kỳ nhạy cảm với băng tuyết và tai nạn quệt đuôi (Tail-Strike)."], "離陸": ["LY LỤC", "Cất cánh — giai đoạn nhạy cảm nhất với trọng lượng (MTOW), trọng tâm (%MAC), trim (THS) và độ sạch bề mặt cánh (Clean Aircraft)."], "進入": ["TIẾN NHẬP", "Đi vào bãi đỗ (Spot) hoặc đường băng. Cấm tuyệt đối 誤進入 (xâm nhập nhầm đường băng) và cấm vào ERA khi máy bay đang vào Spot."], "到着": ["ĐÁO TRƯỚC", "Chuyến bay đến — chuỗi kiểm tra FOD trước khi tàu vào, dẫn tàu (Marshalling), chờ Beacon tắt, chèn bánh, đặt Cone rồi mới nối GPU/PBB."], "落雷": ["LẠC LÔI", "Sét đánh trên sân đỗ — khi có cảnh báo sét (雷警報), lập tức tạm dừng tra dầu, tháo tai nghe dây đồng nối máy bay và sơ tán vào nhà."], "厳禁": ["NGHIÊM CẤM", "Cấm tuyệt đối không có ngoại lệ (ví dụ: 接近厳禁 = cấm tuyệt đối tiếp cận khi đèn beacon đỏ đang bật)."], "優先": ["ƯU TIÊN", "Quyền ưu tiên — trên sân đỗ: Tàu bay > Xe khẩn cấp (cứu hỏa/cấp cứu) > Xe đang kéo tàu bay > Xe thường."], "退避": ["THOÁI TỊ", "Rút lui về vị trí an toàn ngoài vùng nguy hiểm (ERA, vùng sét đánh, cuối gió hóa chất rò rỉ)."], "閉鎖": ["BẾ TỎA", "Đóng kín hoàn toàn (tất cả cửa hành khách, cửa hầm hàng, nắp tiếp dầu trước khi Pushback)."], "撤去": ["TRIỆT KHỨ", "Thu dọn, tháo bỏ (rút cục chèn bánh 輪止め, thu cọc tiêu Cone, tháo dây tiếp địa trước khi đẩy lùi)."], "装着": ["TRANG TRƯỚC", "Lắp đặt / gắn vào (chèn bánh 輪止め装着, cắm chốt Bypass Pin, đeo dây đai an toàn toàn thân)."], "滑走路": ["HOẠT TẨU LỘ", "Đường băng (Runway) — khu vực tàu bay cất/hạ cánh tốc độ cực cao; tuyệt đối cấm vào khi chưa có lệnh cho phép trực tiếp của Đài kiểm soát (ATC)."], "緊急停止": ["KHẨN CẤP ĐÌNH CHỈ", "Dừng khẩn cấp tức thì — nút Emergency Stop trên PBB/xe nâng/hệ thống tra dầu, hoặc tín hiệu chéo gậy chữ X dứt khoát của Marshaller."], "作業": ["TÁC NGHIỆP", "Thao tác / công việc hiện trường trên sân đỗ hoặc kho hàng (Turnaround, bốc xếp, tra dầu, vệ sinh…)."], "貨物": ["HÓA VẬT", "Hàng hóa vận chuyển đường hàng không (khác với hành lý hành khách 手荷物); quản lý bằng vận đơn AWB và xếp lên ULD."], "航空": ["HÀNG KHÔNG", "Ngành hàng không / vận tải đường bay (航空機 = tàu bay, 航空会社 = hãng bay, 航空法 = Luật Hàng không)."], "安全": ["AN TOÀN", "An toàn — nguyên tắc tối thượng số 1 của ngành hàng không (安全第一), luôn xếp trên đúng giờ (定時性) và lợi nhuận."], "危険": ["NGUY HIỂM", "Mối nguy hiểm / rủi ro tai nạn (危険物 = hàng nguy hiểm DGR, 危険予知 = dự đoán rủi ro KY)."], "旅客": ["LỮ KHÁCH", "Hành khách đi máy bay (旅客サービス = dịch vụ hành khách, 旅客機 = máy bay chở khách)."], "燃料": ["NHIÊN LIỆU", "Nhiên liệu phản lực Jet A-1 — chất lỏng dễ cháy hạng 4; tra nạp phải nối tiếp địa và tuân thủ nghiêm cấm nguồn lửa."], "場合": ["TRƯỜNG HỢP", "Tình huống / trường hợp cụ thể phát sinh trong quá trình khai thác."], "車両": ["XA LƯỢNG", "Xe cơ giới / phương tiện chạy trong khu vực hạn chế sân bay (GSE, xe đầu kéo, xe bồn…)."], "防止": ["PHÒNG CHỈ", "Ngăn ngừa, phòng chống sự cố (衝突防止灯 = đèn chống va chạm, 荷崩れ防止 = chống đổ hàng)."], "空港": ["KHÔNG CẢNG", "Sân bay / cảng hàng không (ví dụ: 中部国際空港 NGO Centrair, 新千歳空港 CTS)."], "給油": ["CẤP DU", "Tra nạp nhiên liệu lên tàu bay — bắt buộc nối tiếp địa trước, cấm nguồn lửa và giữ trống đường thoát khẩn cấp."], "報告": ["BÁO CÁO", "Báo cáo sự cố, bất thường hoặc Hiyari-Hatto lên cấp trên / hệ thống SMS — báo càng sớm càng giảm thiểu rủi ro."], "時間": ["THỜI GIAN", "Thời gian khai thác (Turnaround Time, MCT nối chuyến, HOT hiệu lực chống đóng băng)."], "緊急": ["KHẨN CẤP", "Tình huống khẩn cấp đe dọa tính mạng/tàu bay (緊急停止 = dừng khẩn cấp, 緊急対応 = ứng phó khẩn cấp)."], "滑走": ["HOẠT TẨU", "Chạy đà trên đường băng (離陸滑走) hoặc hiện tượng thùng/xe bị gió mạnh thổi trượt đi trên sân đỗ."], "地上": ["ĐỊA THƯỢNG", "Mặt đất sân bay (地上支援機材 GSE, 地上電源車 GPU, 地上ハンドリング Ground Handling)."], "待機": ["ĐÃI CƠ", "Chờ sẵn / tập kết chờ lệnh (xe GSE chờ sẵn trong ô trắng ESA ngoài vùng đỏ ERA trước khi máy bay vào Spot)."], "誘導": ["DỤ ĐẠO", "Xi-nhan dẫn đường (dẫn tàu bay vào bãi 駐機誘導, hoặc người xi-nhan lùi xe GSE sát tàu bay)."], "速度": ["TỐC ĐỘ", "Tốc độ chạy xe trên sân đỗ (NGO: 30 km/h đường chính, 15 km/h gần bãi đỗ) hoặc tốc độ cất cánh (V1, VR)."], "問題": ["VẤN ĐỀ", "Sự cố / vấn đề bất thường cần dừng lại báo cáo xử lý."], "搭乗": ["ĐÁP THỪA", "Lên máy bay (搭乗口 = cửa ra máy bay Gate, 搭乗橋 = cầu ống lồng PBB, 搭乗手続き = check-in)."], "図版": ["ĐỒ BẢN", "Hình minh họa / biển báo / ký hiệu hiển thị kèm theo câu hỏi thi."], "完了": ["HOÀN LIỄU", "Đã hoàn tất trọn vẹn 100% thao tác (輪止め装着完了, 搭載完了, 点検完了)."], "状態": ["TRẠNG THÁI", "Tình trạng hiện tại của tàu bay, cửa hầm, kiện hàng hoặc thiết bị GSE."], "意味": ["Ý VỊ", "Ý nghĩa của biển báo, ký hiệu nhãn DGR hoặc thuật ngữ chuyên môn."], "完全": ["HOÀN TOÀN", "Triệt để 100%, không còn sót (完全停止 = dừng hẳn, 完全閉鎖 = đóng kín hoàn toàn, 完全除去 = tẩy sạch hoàn toàn băng tuyết)."], "対応": ["ĐỐI ỨNG", "Cách xử lý / ứng phó tình huống (イレギュラー対応, 緊急対応, 現場対応)."], "後方": ["HẬU PHƯƠNG", "Phía sau tàu bay / phía sau xe (cẩn thận vùng Jet Blast phía sau động cơ và điểm mù khi lùi xe)."], "標準": ["TIÊU CHUẨN", "Quy chuẩn thống nhất (標準作業手順 SOP, 標準重量)."], "機長": ["CƠ TRƯỞNG", "Captain — người chỉ huy cao nhất trên tàu bay, nhận bản NOTOC, Load Sheet và cấp xác nhận Parking Brake SET."], "指示": ["CHỈ THỊ", "Mệnh lệnh / hướng dẫn công việc (搭載指示書 LIR, 管制指示 = lệnh Đài kiểm soát ATC)."], "接続": ["TIẾP TỤC", "Kết nối thiết bị vào tàu bay (GPU接続, アース接続 = nối tiếp địa, PBB接続 = cập cầu ống lồng)."], "移動": ["DI ĐỘNG", "Di chuyển tàu bay, xe GSE hoặc kiện hàng (不意の移動 = tàu bay tự trôi bánh do chưa chèn bánh)."], "手順": ["THỦ THUẬN", "Trình tự các bước thao tác chuẩn SOP — không được đảo ngược hay bỏ tắt bước."], "機首": ["CƠ THỦ", "Mũi tàu bay (Nose) — nơi đặt vạch dừng Stop Bar, càng mũi và nối xe kéo Pushback."], "接触": ["TIẾP XÚC", "Va chạm, cạ quẹt vào thân vỏ tàu bay — dù nhẹ cũng phải dừng ngay và báo cáo kỹ sư kiểm tra!"], "開始": ["KHAI THỦY", "Bắt đầu thao tác (プッシュバック開始, 散布開始 = thời điểm bắt đầu phun để tính giờ HOT)."], "引火": ["DẪN HỎA", "Bắt lửa / bốc cháy (nhiên liệu Jet A-1 hoặc hơi dung môi dễ cháy khi gặp tia lửa tĩnh điện)."], "合図": ["HỢP ĐỒ", "Tín hiệu tay (Marshaller), tín hiệu còi (Whistle) hoặc đèn (Light Gun) để giao tiếp rõ ràng trên sân đỗ ồn ào."], "固定": ["CỐ ĐỊNH", "Giữ chặt không cho xê dịch (khóa chốt ULD, chằng dây Tie-down, chèn bánh cố định xe GSE)."], "水平": ["THỦY BÌNH", "Phương nằm ngang (水平安定板 THS = cánh đuôi ngang, duỗi tay ngang vai trong tín hiệu Marshaller)."], "駐機": ["TRÚ CƠ", "Đỗ tàu bay tại bãi đỗ Spot (駐機場 = sân đỗ Apron, 駐機中 = máy bay đang đỗ)."], "実施": ["THỰC THI", "Thực hiện, triển khai công việc theo đúng quy trình."], "直接": ["TRỰC TIẾP", "Trực tiếp không qua trung gian (ví dụ: cấm phun áp lực cao trực tiếp vào ống Pitot; cấm tì xà beng trực tiếp xuống sàn)."], "液体": ["DỊCH THỂ", "Chất lỏng (可燃性液体 = chất lỏng dễ cháy Class 3; quy định giới hạn chất lỏng xách tay ≤100ml/chai)."], "基本": ["CƠ BẢN", "Nguyên tắc nền tảng bắt buộc nắm vững (基本作業, 基本ルール)."], "処理": ["XỬ LÝ", "Xử lý thủ tục, chứng từ hoặc sự cố phát sinh."], "輪止": ["LUÂN CHỈ", "Chèn bánh xe máy bay (輪止め / Wheel Chocks) — đặt ngay trước & sau bánh sau khi tàu dừng hẳn và Beacon đỏ tắt."], "搭乗口": ["ĐÁP THỪA KHẨU", "Cửa khởi hành (Boarding Gate) — nơi kiểm tra thẻ lên tàu, hộ chiếu và đối chiếu hành khách trước khi ra PBB/xe bus."], "給油車": ["CẤP DU XA", "Xe tiếp nhiên liệu (Refueler <30kL hoặc Hydrant Servicer) — phải nối tiếp địa trước khi bơm và giữ trống đường thoát hiểm."], "誘導員": ["DỤ ĐẠO VIÊN", "Nhân viên xi-nhan (Marshaller dẫn máy bay hoặc Guideman xi-nhan lùi xe GSE bằng còi)."], "停止線": ["ĐÌNH CHỈ TUYẾN", "Vạch dừng (Stop Bar) trên bãi đỗ Spot — bánh mũi tàu bay phải dừng đúng vạch tương ứng loại máy bay."], "周囲": ["CHU VI", "Xung quanh tàu bay / xung quanh xe (周囲安全確認 = kiểm tra an toàn 360° xung quanh trước khi di chuyển)."], "確認事項": ["XÁC NHẬN SỰ HẠNG", "Các hạng mục bắt buộc kiểm tra xác nhận trước khi thực hiện thao tác tiếp theo."]};
+
+  function safeGet(k, def) {
+    try { return window.localStorage ? (window.localStorage.getItem(k) || def) : def; }
+    catch (e) { return def; }
+  }
+  function safeSet(k, v) {
+    try { if (window.localStorage) window.localStorage.setItem(k, v); }
+    catch (e) {}
+  }
+
+  const bg = document.createElement('div');
+  bg.className = 'term-modal-bg';
+  bg.innerHTML = `
+    <div class="term-modal" role="dialog" aria-modal="true">
+      <div class="tm-head" id="tm-head">
+        <div>
+          <div class="tm-cat" id="tm-cat"></div>
+          <div class="tm-ja" id="tm-ja"></div>
+          <div class="tm-sub" id="tm-sub"></div>
+        </div>
+        <button class="tm-close" id="tm-close" aria-label="Đóng">✕</button>
+      </div>
+      <div class="tm-body">
+        <div class="tm-vis" id="tm-vis" style="display:none;"></div>
+        <div class="tm-vi" id="tm-vi"></div>
+        <div class="tm-kanji-box" id="tm-kanji-box" style="display:none;">
+          <div class="tm-sec-title">🈶 Phân tích Hán tự chuyên ngành hàng không</div>
+          <div class="tm-kanji-list" id="tm-kanji-list"></div>
+        </div>
+        <div class="tm-tip" id="tm-tip" style="display:none;"></div>
+        <div class="tm-actions">
+          <button class="tm-speak" id="tm-speak">🔊 Đọc phát âm tiếng Nhật</button>
+          <span style="font-size:12px;color:#64748b;">Nhấn ESC hoặc ra ngoài để đóng</span>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  function escHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function renderKanjiRows(text) {
+    const seen = new Set();
+    const rows = [];
+    for (const ch of String(text || '')) {
+      if (seen.has(ch) || !KANJI_DICT[ch]) continue;
+      seen.add(ch);
+      const [hv, mean] = KANJI_DICT[ch];
+      rows.push(
+        '<div class="tm-k-row">' +
+          '<span class="tm-k-ch">' + escHtml(ch) + '</span>' +
+          '<span class="tm-k-hv">' + escHtml(hv) + '</span>' +
+          '<span class="tm-k-mean">— ' + escHtml(mean) + '</span>' +
+        '</div>'
+      );
+    }
+    return rows.join('');
+  }
+
+  let currentJa = '';
+
+  function openTerm(id) {
+    const item = GLOSSARY[id];
+    if (!item) return;
+    currentJa = item.kana || item.ja;
+    const head = document.getElementById('tm-head');
+    head.classList.remove('kanji-mode');
+    document.getElementById('tm-cat').textContent = item.cat;
+    document.getElementById('tm-ja').innerHTML = item.jaRuby;
+    const subParts = [];
+    if (item.kana) subParts.push(item.kana);
+    if (item.en) subParts.push(item.en);
+    document.getElementById('tm-sub').textContent = subParts.join(' · ');
+
+    const viBox = document.getElementById('tm-vi');
+    viBox.innerHTML = '<div class="tm-sec-title">📖 Giải thích chuyên môn</div>' + escHtml(item.detail || item.vi);
+
+    const kRows = renderKanjiRows(item.ja);
+    const kBox = document.getElementById('tm-kanji-box');
+    if (kRows) {
+      document.getElementById('tm-kanji-list').innerHTML = kRows;
+      kBox.style.display = 'block';
+    } else {
+      kBox.style.display = 'none';
+    }
+
+    const tipBox = document.getElementById('tm-tip');
+    if (item.tip) {
+      tipBox.innerHTML = '<strong>⚠️ Điểm hay ra thi &amp; lưu ý thực tế:</strong> ' + escHtml(item.tip);
+      tipBox.style.display = 'block';
+    } else {
+      tipBox.style.display = 'none';
+    }
+
+    const visBox = document.getElementById('tm-vis');
+    if (item.visual && VISUALS[item.visual]) {
+      visBox.innerHTML = VISUALS[item.visual];
+      visBox.style.display = 'block';
+    } else {
+      visBox.innerHTML = '';
+      visBox.style.display = 'none';
+    }
+    bg.classList.add('open');
+  }
+
+  function rubyText(el) {
+    let base = '';
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) base += n.textContent;
+    }
+    const rt = el.querySelector('rt');
+    return { base: base.trim(), read: rt ? rt.textContent.trim() : '' };
+  }
+
+  function openKanji(rubyEl) {
+    const cur = rubyText(rubyEl);
+    if (!cur.base) return;
+
+    // Check adjacent <ruby> siblings to reconstruct full aviation compounds like 航空 + 機 = 航空機
+    let word = cur.base;
+    let reading = cur.read;
+    let displayHtml = rubyEl.outerHTML;
+
+    const prev = rubyEl.previousSibling;
+    const next = rubyEl.nextSibling;
+    const prevR = prev && prev.nodeType === 1 && prev.tagName === 'RUBY' ? rubyText(prev) : null;
+    const nextR = next && next.nodeType === 1 && next.tagName === 'RUBY' ? rubyText(next) : null;
+
+    if (prevR && nextR && KANJI_WORDS[prevR.base + cur.base + nextR.base]) {
+      word = prevR.base + cur.base + nextR.base;
+      reading = prevR.read + cur.read + nextR.read;
+      displayHtml = prev.outerHTML + rubyEl.outerHTML + next.outerHTML;
+    } else if (prevR && KANJI_WORDS[prevR.base + cur.base]) {
+      word = prevR.base + cur.base;
+      reading = prevR.read + cur.read;
+      displayHtml = prev.outerHTML + rubyEl.outerHTML;
+    } else if (nextR && KANJI_WORDS[cur.base + nextR.base]) {
+      word = cur.base + nextR.base;
+      reading = cur.read + nextR.read;
+      displayHtml = rubyEl.outerHTML + next.outerHTML;
+    }
+
+    const comp = KANJI_WORDS[word];
+    const kRows = renderKanjiRows(word);
+
+    currentJa = reading || word;
+    const head = document.getElementById('tm-head');
+    head.classList.add('kanji-mode');
+    document.getElementById('tm-cat').textContent = '🈶 HÁN TỰ CHUYÊN NGÀNH HÀNG KHÔNG';
+    document.getElementById('tm-ja').innerHTML = displayHtml;
+    document.getElementById('tm-sub').textContent =
+      (reading ? reading + ' · ' : '') + (comp ? 'Âm Hán-Việt: ' + comp[0] : 'Phân tích Hán-Việt & nghĩa ngành hàng không');
+
+    const viBox = document.getElementById('tm-vi');
+    if (comp) {
+      viBox.innerHTML = '<div class="tm-sec-title">📖 Nghĩa chuyên ngành (' + escHtml(comp[0]) + ')</div>' + escHtml(comp[1]);
+      viBox.style.display = 'block';
+    } else {
+      const hvs = [];
+      const parts = [];
+      for (const ch of word) {
+        if (KANJI_DICT[ch]) {
+          hvs.push(KANJI_DICT[ch][0]);
+          parts.push(KANJI_DICT[ch][1].split('(')[0].trim());
+        }
+      }
+      if (hvs.length) {
+        viBox.innerHTML = '<div class="tm-sec-title">📖 Âm Hán-Việt &amp; Nghĩa ghép</div><strong>' + escHtml(hvs.join(' ')) + '</strong>: ' + escHtml(parts.join(' · '));
+      } else {
+        viBox.innerHTML = '<div class="tm-sec-title">📖 Cách đọc tiếng Nhật</div><strong>' + escHtml(word) + '</strong> (' + escHtml(reading || 'xem phiên âm trên đầu') + ') — bấm nút loa bên dưới để nghe phát âm chuẩn.';
+      }
+      viBox.style.display = 'block';
+    }
+
+    const kBox = document.getElementById('tm-kanji-box');
+    if (kRows) {
+      document.getElementById('tm-kanji-list').innerHTML = kRows;
+      kBox.style.display = 'block';
+    } else {
+      kBox.style.display = 'none';
+    }
+
+    document.getElementById('tm-tip').style.display = 'none';
+    const visBox = document.getElementById('tm-vis');
+    visBox.innerHTML = '';
+    visBox.style.display = 'none';
+    bg.classList.add('open');
+  }
+
+  const NOVELTY_RE = /(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Bahh|Albert|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)/i;
+
+  function rankVoice(v) {
+    const n = (v.name || '') + ' ' + (v.voiceURI || '');
+    if (NOVELTY_RE.test(n)) return -100;
+    let score = 0;
+    if (/Natural|Neural/i.test(n)) score += 120;
+    if (/Nanami|Keita|Shiori|Mayu|Daichi|Naoki|Aoi/i.test(n)) score += 110;
+    if (/Google 日本語|Google Japanese/i.test(n)) score += 100;
+    if (/Siri/i.test(n)) score += 95;
+    if (/Premium/i.test(n)) score += 90;
+    if (/Enhanced/i.test(n)) score += 80;
+    if (/Kyoko/i.test(n)) score += 60;
+    if (/Otoya|Hattori|O-Ren/i.test(n)) score += 55;
+    if (!v.localService) score += 15; // Cloud neural voices sound noticeably more natural
+    return score;
+  }
+
+  let jaVoices = [];
+  let selectedVoice = null;
+  let currentRate = parseFloat(safeGet('av_tts_rate', '0.95')) || 0.95;
+
+  function loadJaVoices() {
+    try {
+      if (!window.speechSynthesis) return;
+      const all = window.speechSynthesis.getVoices() || [];
+      const jp = all.filter(v => /^ja([-_]|$)/i.test(v.lang || '') || /日本語|Japanese|Kyoko|Otoya|Nanami|Keita/i.test(v.name || ''));
+      const clean = jp.filter(v => !NOVELTY_RE.test(v.name || ''));
+      jaVoices = (clean.length ? clean : jp).sort((a, b) => rankVoice(b) - rankVoice(a));
+
+      const savedName = safeGet('av_tts_voice', '');
+      selectedVoice = jaVoices.find(v => v.name === savedName) || jaVoices[0] || null;
+
+      const sel = document.getElementById('ja-voice-select');
+      if (sel) {
+        sel.innerHTML = '';
+        if (!jaVoices.length) {
+          const opt = document.createElement('option');
+          opt.textContent = '🎙 Giọng JP mặc định';
+          sel.appendChild(opt);
+        } else {
+          jaVoices.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.name;
+            const tag = /Natural|Neural|Google|Siri|Premium|Enhanced/i.test(v.name) ? '★ ' : '';
+            opt.textContent = '🎙 ' + tag + v.name.replace(/Microsoft |Online \(Natural\) - Japanese \(Japan\)/g, '').trim();
+            if (selectedVoice && v.name === selectedVoice.name) opt.selected = true;
+            sel.appendChild(opt);
+          });
+        }
+      }
+    } catch (e) {}
+  }
+
+  const voiceSel = document.getElementById('ja-voice-select');
+  if (voiceSel) {
+    voiceSel.addEventListener('change', function () {
+      selectedVoice = jaVoices.find(v => v.name === voiceSel.value) || jaVoices[0] || null;
+      if (selectedVoice) safeSet('av_tts_voice', selectedVoice.name);
+    });
+  }
+  const rateSel = document.getElementById('ja-rate-select');
+  if (rateSel) {
+    rateSel.value = String(currentRate);
+    rateSel.addEventListener('change', function () {
+      currentRate = parseFloat(rateSel.value) || 0.95;
+      safeSet('av_tts_rate', String(currentRate));
+    });
+  }
+
+  if (window.speechSynthesis) {
+    loadJaVoices();
+    if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = loadJaVoices;
+    }
+  }
+
+  const TTS_REPLACEMENTS = [
+    [/防除氷/g, 'ぼうじょひょう'],
+    [/除防氷/g, 'じょぼうひょう'],
+    [/再着氷/g, 'さいちゃくひょう'],
+    [/除氷/g, 'じょひょう'],
+    [/防氷/g, 'ぼうひょう'],
+    [/雪氷/g, 'せっぴょう'],
+    [/輪止め/g, 'わどめ'],
+    [/指差呼称/g, 'しさこしょう'],
+    [/頻出/g, 'ひんしゅつ'],
+    [/切離し/g, 'きりはなし'],
+    [/積付/g, 'つみつけ'],
+    [/固縛/g, 'こばく'],
+    [/逸走/g, 'いっそう'],
+    [/生動物/g, 'せいどうぶつ'],
+    [/％MAC|%MAC/g, 'パーセント・マック'],
+    [/W&B/g, 'ウェイト・アンド・バランス'],
+    [/\bNOTOC\b/g, 'ノットック'],
+    [/\bMTOW\b/g, 'エム・ティー・オー・ダブリュー'],
+    [/\bMZFW\b/g, 'エム・ゼット・エフ・ダブリュー'],
+    [/\bMLW\b/g, 'エム・エル・ダブリュー'],
+    [/\bDOW\b/g, 'ディー・オー・ダブリュー'],
+    [/\bZFW\b/g, 'ゼット・エフ・ダブリュー'],
+    [/\bPBB\b/g, 'ピー・ビー・ビー'],
+    [/\bGPU\b/g, 'ジー・ピー・ユー'],
+    [/\bAPU\b/g, 'エー・ピー・ユー'],
+    [/\bGSE\b/g, 'ジー・エス・イー'],
+    [/\bULD\b/g, 'ユー・エル・ディー'],
+    [/\bDGR\b/g, 'ディー・ジー・アール'],
+    [/\bDGD\b/g, 'ディー・ジー・ディー'],
+    [/\bFOD\b/g, 'エフ・オー・ディー'],
+    [/\bERA\b/g, 'イー・アール・エー'],
+    [/\bESA\b/g, 'イー・エス・エー'],
+    [/\bABL\b/g, 'エー・ビー・エル'],
+    [/\bSMS\b/g, 'エス・エム・エス'],
+    [/\bLMC\b/g, 'エル・エム・シー'],
+    [/\bLIR\b/g, 'エル・アイ・アール'],
+    [/\bCAO\b/g, 'シー・エー・オー'],
+    [/\bPPBM\b/g, 'ピー・ピー・ビー・エム'],
+    [/\bPRM\b/g, 'ピー・アール・エム'],
+    [/\bMCT\b/g, 'エム・シー・ティー'],
+    [/\bAKE\b/g, 'エー・ケー・イー'],
+    [/\bPMC\b/g, 'ピー・エム・シー'],
+    [/\bHOT\b/g, 'ホールドオーバータイム'],
+    [/\bAWB\b/g, 'エー・ダブリュー・ビー'],
+    [/\bCG\b/g, 'シー・ジー'],
+    [/≥/g, 'いじょう'],
+    [/≤/g, 'いか'],
+    [/℃/g, 'ど'],
+    [/→/g, '、つぎに、'],
+    [/[／/]/g, '、'],
+    [/・/g, '、'],
+    // Drop long Latin-only parentheticals so Japanese TTS flows smoothly
+    [/[（(][A-Za-z0-9\s\-/:.,&%]+?[）)]/g, ''],
+  ];
+
+  function normalizeJaForTts(raw) {
+    let s = String(raw || '').trim();
+    for (const [re, rep] of TTS_REPLACEMENTS) {
+      s = s.replace(re, rep);
+    }
+    return s.replace(/、{2,}/g, '、').replace(/\s+/g, ' ').trim();
+  }
+
+  let playSession = 0;
+  let activeBtn = null;
+  let activeHighlight = null;
+  let pauseTimer = null;
+
+  function clearTtsUi() {
+    if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
+    if (activeBtn) { activeBtn.classList.remove('playing'); activeBtn = null; }
+    if (activeHighlight) { activeHighlight.classList.remove('tts-speaking'); activeHighlight = null; }
+    const stopBtn = document.getElementById('btn-stop-tts');
+    if (stopBtn) stopBtn.classList.remove('show');
+  }
+
+  function stopTts() {
+    playSession += 1;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    clearTtsUi();
+  }
+
+  function speakSequence(items, triggerBtn) {
+    if (!window.speechSynthesis || !items.length) return;
+    if (activeBtn && activeBtn === triggerBtn) {
+      stopTts();
+      return;
+    }
+    stopTts();
+    const mySession = playSession;
+    activeBtn = triggerBtn || null;
+    if (activeBtn) activeBtn.classList.add('playing');
+    const stopBtn = document.getElementById('btn-stop-tts');
+    if (stopBtn) stopBtn.classList.add('show');
+
+    let idx = 0;
+    function next() {
+      if (mySession !== playSession) return;
+      if (idx >= items.length) {
+        clearTtsUi();
+        return;
+      }
+      const seg = items[idx++];
+      if (activeHighlight) activeHighlight.classList.remove('tts-speaking');
+      activeHighlight = seg.el || null;
+      if (activeHighlight) activeHighlight.classList.add('tts-speaking');
+
+      const text = normalizeJaForTts(seg.text);
+      if (!text) { next(); return; }
+
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP';
+      if (selectedVoice) u.voice = selectedVoice;
+      u.rate = currentRate;
+      u.pitch = 1.0;
+      u.onend = function () {
+        if (mySession !== playSession) return;
+        const gap = seg.pauseMs || 0;
+        if (gap > 0 && idx < items.length) {
+          pauseTimer = setTimeout(next, gap);
+        } else {
+          next();
+        }
+      };
+      u.onerror = function () {
+        if (mySession !== playSession) return;
+        clearTtsUi();
+      };
+      window.speechSynthesis.speak(u);
+    }
+    next();
+  }
+
+  const stopTopBtn = document.getElementById('btn-stop-tts');
+  if (stopTopBtn) stopTopBtn.addEventListener('click', stopTts);
+
+  function closeTerm() {
+    bg.classList.remove('open');
+    stopTts();
+  }
+
+  document.getElementById('tm-close').addEventListener('click', closeTerm);
+  bg.addEventListener('click', function (e) {
+    if (e.target === bg) closeTerm();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (bg.classList.contains('open')) closeTerm();
+      else stopTts();
+    }
+  });
+  document.getElementById('tm-speak').addEventListener('click', function () {
+    if (!currentJa) return;
+    speakSequence([{ text: currentJa }], this);
+  });
+
+  const LETTER_READ = ['エー、', 'ビー、', 'シー、', 'ディー、'];
+
+  document.addEventListener('click', function (e) {
+    const target = e.target && e.target.nodeType === 1 ? e.target : (e.target ? e.target.parentElement : null);
+    if (!target || typeof target.closest !== 'function') return;
+
+    const ttsOptBtn = target.closest('button[data-tts-opt]');
+    if (ttsOptBtn) {
+      e.stopPropagation();
+      const li = ttsOptBtn.closest('li.opt');
+      const ja = li ? li.getAttribute('data-ja') : '';
+      if (ja) speakSequence([{ text: ja, el: li }], ttsOptBtn);
+      return;
+    }
+    const ttsActBtn = target.closest('button[data-tts-action]');
+    if (ttsActBtn) {
+      e.stopPropagation();
+      const card = ttsActBtn.closest('.q-card');
+      if (!card) return;
+      const act = ttsActBtn.getAttribute('data-tts-action');
+      const qJa = card.getAttribute('data-qja') || '';
+      const expJa = card.getAttribute('data-expja') || '';
+      const ansIdx = parseInt(card.getAttribute('data-ans') || '0', 10);
+      const optEls = Array.from(card.querySelectorAll('li.opt'));
+
+      if (act === 'q') {
+        speakSequence([{ text: qJa, el: card.querySelector('.q-ja') }], ttsActBtn);
+      } else if (act === 'all') {
+        const seq = [{ text: qJa, el: card.querySelector('.q-ja'), pauseMs: 520 }];
+        optEls.forEach((li, oi) => {
+          seq.push({
+            text: (LETTER_READ[oi] || '') + (li.getAttribute('data-ja') || ''),
+            el: li,
+            pauseMs: 320,
+          });
+        });
+        speakSequence(seq, ttsActBtn);
+      } else if (act === 'ans') {
+        const li = optEls[ansIdx];
+        const ja = li ? li.getAttribute('data-ja') : '';
+        if (ja) speakSequence([{ text: 'せいかいは、' + (LETTER_READ[ansIdx] || '') + ja, el: li }], ttsActBtn);
+      } else if (act === 'exp') {
+        if (expJa) speakSequence([{ text: expJa, el: card.querySelector('.exp .ja') }], ttsActBtn);
+      }
+      return;
+    }
+    const termEl = target.closest('.term[data-term]');
+    if (termEl) {
+      e.stopPropagation();
+      openTerm(termEl.getAttribute('data-term'));
+      return;
+    }
+    const rubyEl = target.closest('.q-card ruby, .ep-head ruby');
+    if (rubyEl) {
+      e.stopPropagation();
+      openKanji(rubyEl);
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const termEl = e.target.closest('.term[data-term]');
+    if (!termEl) return;
+    e.preventDefault();
+    openTerm(termEl.getAttribute('data-term'));
+  });
+})();
+</script>
 </body>
 </html>

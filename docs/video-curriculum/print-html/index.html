@@ -77,9 +77,18 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .term:hover, .term:focus { background: #bae6fd; color: #0c4a6e; outline: none; }
 .term[data-img="1"]:hover, .term[data-img="1"]:focus { background: #99f6e4; color: #134e4a; }
 .ep-head .term { background: rgba(56,189,248,0.2); border-bottom-color: #7dd3fc; color: #fff; }
-.q-card ruby:not(.term ruby), .ep-head ruby:not(.term ruby) { cursor: pointer; border-radius: 4px; transition: background 0.12s; }
-.q-card ruby:not(.term ruby):hover { background: rgba(250,204,21,0.32); }
-.ep-head ruby:not(.term ruby):hover { background: rgba(250,204,21,0.25); }
+.q-card ruby:not(.term ruby), .ep-head ruby:not(.term ruby) { cursor: pointer; border-bottom: 1px dashed rgba(79,70,229,0.42); border-radius: 3px; transition: background 0.12s; touch-action: manipulation; }
+.q-card ruby:not(.term ruby):hover, .q-card ruby:not(.term ruby):active { background: rgba(250,204,21,0.34); }
+.ep-head ruby:not(.term ruby):hover, .ep-head ruby:not(.term ruby):active { background: rgba(250,204,21,0.28); }
+.term, button, select { touch-action: manipulation; -webkit-tap-highlight-color: rgba(14,165,233,0.22); }
+@media (max-width: 720px) {
+  .toolbar { position: static; padding: 8px 10px; gap: 6px; }
+  .toolbar a, .toolbar button, .toolbar select { padding: 6px 8px; font-size: 12px; }
+  .toolbar select { max-width: 155px; }
+  .wrap { padding: 0 10px; margin: 12px auto 32px; }
+  .q-card { padding: 14px 13px; }
+  .ep-head { padding: 14px 16px; }
+}
 .term-hint { display: block; font-size: 0.86em; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 8px 12px; border-radius: 9px; margin-bottom: 14px; line-height: 1.5; }
 .q-visual { margin: 10px 0 12px; padding: 10px; background: #0f172a; border-radius: 10px; text-align: center; }
 .q-visual svg { max-width: 100%; height: auto; }
@@ -114,7 +123,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .tm-speak:hover { background: #bae6fd; }
 @media print {
   .toolbar, .reveal-btn, .term-hint, .term-modal-bg, .q-tts-bar, .tts-btn { display: none !important; }
-  .term, .term[data-img="1"] { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
+  .term, .term[data-img="1"], ruby { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
   body { background: #fff; font-size: 11.5pt; }
   body.live-mode .ans-block { display: block !important; }
   .wrap { max-width: 100%; margin: 0; padding: 0; }

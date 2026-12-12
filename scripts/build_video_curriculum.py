@@ -688,9 +688,18 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .term:hover, .term:focus { background: #bae6fd; color: #0c4a6e; outline: none; }
 .term[data-img="1"]:hover, .term[data-img="1"]:focus { background: #99f6e4; color: #134e4a; }
 .ep-head .term { background: rgba(56,189,248,0.2); border-bottom-color: #7dd3fc; color: #fff; }
-.q-card ruby:not(.term ruby), .ep-head ruby:not(.term ruby) { cursor: pointer; border-radius: 4px; transition: background 0.12s; }
-.q-card ruby:not(.term ruby):hover { background: rgba(250,204,21,0.32); }
-.ep-head ruby:not(.term ruby):hover { background: rgba(250,204,21,0.25); }
+.q-card ruby:not(.term ruby), .ep-head ruby:not(.term ruby) { cursor: pointer; border-bottom: 1px dashed rgba(79,70,229,0.42); border-radius: 3px; transition: background 0.12s; touch-action: manipulation; }
+.q-card ruby:not(.term ruby):hover, .q-card ruby:not(.term ruby):active { background: rgba(250,204,21,0.34); }
+.ep-head ruby:not(.term ruby):hover, .ep-head ruby:not(.term ruby):active { background: rgba(250,204,21,0.28); }
+.term, button, select { touch-action: manipulation; -webkit-tap-highlight-color: rgba(14,165,233,0.22); }
+@media (max-width: 720px) {
+  .toolbar { position: static; padding: 8px 10px; gap: 6px; }
+  .toolbar a, .toolbar button, .toolbar select { padding: 6px 8px; font-size: 12px; }
+  .toolbar select { max-width: 155px; }
+  .wrap { padding: 0 10px; margin: 12px auto 32px; }
+  .q-card { padding: 14px 13px; }
+  .ep-head { padding: 14px 16px; }
+}
 .term-hint { display: block; font-size: 0.86em; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 8px 12px; border-radius: 9px; margin-bottom: 14px; line-height: 1.5; }
 .q-visual { margin: 10px 0 12px; padding: 10px; background: #0f172a; border-radius: 10px; text-align: center; }
 .q-visual svg { max-width: 100%; height: auto; }
@@ -725,7 +734,7 @@ body.live-mode .q-card:not(.revealed) .reveal-btn { display: inline-block; }
 .tm-speak:hover { background: #bae6fd; }
 @media print {
   .toolbar, .reveal-btn, .term-hint, .term-modal-bg, .q-tts-bar, .tts-btn { display: none !important; }
-  .term, .term[data-img="1"] { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
+  .term, .term[data-img="1"], ruby { border-bottom: none !important; background: transparent !important; padding: 0 !important; }
   body { background: #fff; font-size: 11.5pt; }
   body.live-mode .ans-block { display: block !important; }
   .wrap { max-width: 100%; margin: 0; padding: 0; }
@@ -797,6 +806,14 @@ def build_episode_html(ep, prev_ep, next_ep):
     nav_prev = f'<a href="{prev_ep["slug"]}.html">← {prev_ep["code"]}</a>' if prev_ep else ""
     nav_next = f'<a href="{next_ep["slug"]}.html">{next_ep["code"]} →</a>' if next_ep else ""
 
+    cards_html = "".join(cards)
+    head_ja_html = linkify_ruby_html(ruby_ja(ep["titleJa"]))
+    hook_html = linkify_plain_html(ep["hook"])
+    cta_html = linkify_plain_html(ep["cta"])
+    body_blob = head_ja_html + hook_html + cards_html + cta_html
+    used_term_ids = set(re.findall(r'data-term="([^"]+)"', body_blob))
+    inline_js = build_glossary_js(used_term_ids=used_term_ids, page_text=body_blob)
+
     return f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -805,7 +822,7 @@ def build_episode_html(ep, prev_ep, next_ep):
   <title>{esc(ep['code'])} · {esc(ep['title'])}</title>
   <style>{HTML_CSS}</style>
 </head>
-<body>
+<body onclick="">
   <div class="toolbar">
     <a href="index.html">📚 Mục lục 15 tập</a>
     {nav_prev}
@@ -827,17 +844,17 @@ def build_episode_html(ep, prev_ep, next_ep):
     <header class="ep-head">
       <div class="badge">{esc(ep['level'])} · {esc(ep['code'])} · {len(qs)} câu · ~{est_min} phút</div>
       <h1>{esc(ep['title'])}</h1>
-      <div class="ja">{linkify_ruby_html(ruby_ja(ep['titleJa']))}</div>
+      <div class="ja">{head_ja_html}</div>
     </header>
-    <div class="term-hint">💡 <strong>Mẹo giảng bài trực tiếp:</strong> Bấm vào từ chuyên ngành gạch chân <span style="border-bottom:2px solid #0d9488;font-weight:700;">xanh ngọc</span> (có hình minh họa) hoặc <span style="border-bottom:2px dotted #0284c7;font-weight:700;">xanh dương</span> để bật box giải thích chuyên sâu + phân tích Hán tự + điểm hay ra thi. Ngoài ra, bấm vào <strong>bất kỳ chữ Hán tự nào</strong> trong đề tiếng Nhật cũng hiện ngay âm Hán-Việt &amp; nghĩa chuyên ngành hàng không!</div>
+    <div class="term-hint">💡 <strong>Mẹo giảng bài trực tiếp:</strong> Chạm vào từ chuyên ngành gạch chân <span style="border-bottom:2px solid #0d9488;font-weight:700;">xanh ngọc</span> (có hình minh họa) hoặc <span style="border-bottom:2px dotted #0284c7;font-weight:700;">xanh dương</span> để bật box giải thích chuyên sâu + phân tích Hán tự + điểm hay ra thi. Chạm vào <strong>bất kỳ chữ Hán tự gạch nét đứt nào</strong> cũng hiện ngay âm Hán-Việt &amp; nghĩa chuyên ngành hàng không!</div>
     <section class="script-box">
       <h3>🎬 Lời mở đầu (Intro / Hook ~20–30 giây)</h3>
-      <div>"{linkify_plain_html(ep['hook'])}"</div>
+      <div>"{hook_html}"</div>
     </section>
-    {''.join(cards)}
+    {cards_html}
     <section class="script-box">
       <h3>🏁 Lời kết tập (Outro & CTA ~15 giây)</h3>
-      <div>"{linkify_plain_html(ep['cta'])}"</div>
+      <div>"{cta_html}"</div>
     </section>
   </main>
   <script>
@@ -853,13 +870,13 @@ def build_episode_html(ep, prev_ep, next_ep):
       btn.textContent = hidden ? '🔤 Furigana: TẮT' : '🔤 Furigana: BẬT';
     }}
   </script>
-  <script src="glossary.js"></script>
+  <script>{inline_js}</script>
 </body>
 </html>
 """
 
 
-def build_glossary_js():
+def build_glossary_js(used_term_ids=None, page_text=None):
     cat_labels = {
         "ramp": "Sân đỗ · Ramp & GSE",
         "cargo": "Hàng hóa · ULD & DGR",
@@ -868,7 +885,10 @@ def build_glossary_js():
         "safety": "An toàn · Pháp luật & SMS",
     }
     gloss_out = {}
+    used_vis = set()
     for tid, e in GLOSSARY_ITEMS.items():
+        if used_term_ids is not None and tid not in used_term_ids:
+            continue
         detail, tip = get_deep_detail(e["ja"], e["en"], e["vi"], e["cat"])
         gloss_out[tid] = {
             "cat": cat_labels.get(e["cat"], e["cat"]),
@@ -881,12 +901,42 @@ def build_glossary_js():
             "tip": tip,
             "visual": e["visual"],
         }
-    return f"""/* Interactive Aviation Glossary, Kanji Aviation Meaning & Visual Popover */
+        if e["visual"]:
+            used_vis.add(e["visual"])
+
+    vis_out = {k: v for k, v in ALL_VISUALS.items() if used_term_ids is None or k in used_vis}
+
+    if page_text is not None:
+        # Keep only Kanji chars and Kanji words appearing on this episode page (+ inside its glossary)
+        plain_blob = re.sub(r"<rt>.*?</rt>|<[^>]+>", "", page_text)
+        for g in gloss_out.values():
+            plain_blob += g["ja"]
+        kanji_chars_in_page = set(re.findall(r"[\u4e00-\u9fff]", plain_blob))
+        kdict_out = {k: v for k, v in KANJI_DICT.items() if k in kanji_chars_in_page}
+        kwords_out = {k: v for k, v in KANJI_WORDS.items() if k in plain_blob}
+    else:
+        kdict_out = KANJI_DICT
+        kwords_out = KANJI_WORDS
+
+    # Escape </script> safely inside inline script tags
+    def safe_json(obj):
+        return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+
+    return f"""/* Interactive Aviation Glossary, Kanji Aviation Meaning & Natural Japanese TTS (Mobile-Safe Standalone) */
 (function () {{
-  const GLOSSARY = {json.dumps(gloss_out, ensure_ascii=False)};
-  const VISUALS = {json.dumps(ALL_VISUALS, ensure_ascii=False)};
-  const KANJI_DICT = {json.dumps(KANJI_DICT, ensure_ascii=False)};
-  const KANJI_WORDS = {json.dumps(KANJI_WORDS, ensure_ascii=False)};
+  const GLOSSARY = {safe_json(gloss_out)};
+  const VISUALS = {safe_json(vis_out)};
+  const KANJI_DICT = {safe_json(kdict_out)};
+  const KANJI_WORDS = {safe_json(kwords_out)};
+
+  function safeGet(k, def) {{
+    try {{ return window.localStorage ? (window.localStorage.getItem(k) || def) : def; }}
+    catch (e) {{ return def; }}
+  }}
+  function safeSet(k, v) {{
+    try {{ if (window.localStorage) window.localStorage.setItem(k, v); }}
+    catch (e) {{}}
+  }}
 
   const bg = document.createElement('div');
   bg.className = 'term-modal-bg';
@@ -1023,7 +1073,6 @@ def build_glossary_js():
 
     const comp = KANJI_WORDS[word];
     const kRows = renderKanjiRows(word);
-    if (!comp && !kRows) return;
 
     currentJa = reading || word;
     const head = document.getElementById('tm-head');
@@ -1031,7 +1080,7 @@ def build_glossary_js():
     document.getElementById('tm-cat').textContent = '🈶 HÁN TỰ CHUYÊN NGÀNH HÀNG KHÔNG';
     document.getElementById('tm-ja').innerHTML = displayHtml;
     document.getElementById('tm-sub').textContent =
-      (reading ? reading + ' · ' : '') + (comp ? 'Âm Hán-Việt: ' + comp[0] : 'Phân tích từng chữ Hán theo ngữ cảnh sân bay');
+      (reading ? reading + ' · ' : '') + (comp ? 'Âm Hán-Việt: ' + comp[0] : 'Phân tích Hán-Việt & nghĩa ngành hàng không');
 
     const viBox = document.getElementById('tm-vi');
     if (comp) {{
@@ -1039,10 +1088,18 @@ def build_glossary_js():
       viBox.style.display = 'block';
     }} else {{
       const hvs = [];
+      const parts = [];
       for (const ch of word) {{
-        if (KANJI_DICT[ch]) hvs.push(KANJI_DICT[ch][0]);
+        if (KANJI_DICT[ch]) {{
+          hvs.push(KANJI_DICT[ch][0]);
+          parts.push(KANJI_DICT[ch][1].split('(')[0].trim());
+        }}
       }}
-      viBox.innerHTML = '<div class="tm-sec-title">📖 Âm Hán-Việt</div><strong>' + escHtml(hvs.join(' ')) + '</strong> — Xem phân tích từng chữ Hán trong bối cảnh hàng không bên dưới.';
+      if (hvs.length) {{
+        viBox.innerHTML = '<div class="tm-sec-title">📖 Âm Hán-Việt &amp; Nghĩa ghép</div><strong>' + escHtml(hvs.join(' ')) + '</strong>: ' + escHtml(parts.join(' · '));
+      }} else {{
+        viBox.innerHTML = '<div class="tm-sec-title">📖 Cách đọc tiếng Nhật</div><strong>' + escHtml(word) + '</strong> (' + escHtml(reading || 'xem phiên âm trên đầu') + ') — bấm nút loa bên dưới để nghe phát âm chuẩn.';
+      }}
       viBox.style.display = 'block';
     }}
 
@@ -1081,43 +1138,45 @@ def build_glossary_js():
 
   let jaVoices = [];
   let selectedVoice = null;
-  let currentRate = parseFloat(localStorage.getItem('av_tts_rate') || '0.95') || 0.95;
+  let currentRate = parseFloat(safeGet('av_tts_rate', '0.95')) || 0.95;
 
   function loadJaVoices() {{
-    if (!window.speechSynthesis) return;
-    const all = window.speechSynthesis.getVoices() || [];
-    const jp = all.filter(v => /^ja([-_]|$)/i.test(v.lang || '') || /日本語|Japanese|Kyoko|Otoya|Nanami|Keita/i.test(v.name || ''));
-    const clean = jp.filter(v => !NOVELTY_RE.test(v.name || ''));
-    jaVoices = (clean.length ? clean : jp).sort((a, b) => rankVoice(b) - rankVoice(a));
+    try {{
+      if (!window.speechSynthesis) return;
+      const all = window.speechSynthesis.getVoices() || [];
+      const jp = all.filter(v => /^ja([-_]|$)/i.test(v.lang || '') || /日本語|Japanese|Kyoko|Otoya|Nanami|Keita/i.test(v.name || ''));
+      const clean = jp.filter(v => !NOVELTY_RE.test(v.name || ''));
+      jaVoices = (clean.length ? clean : jp).sort((a, b) => rankVoice(b) - rankVoice(a));
 
-    const savedName = localStorage.getItem('av_tts_voice') || '';
-    selectedVoice = jaVoices.find(v => v.name === savedName) || jaVoices[0] || null;
+      const savedName = safeGet('av_tts_voice', '');
+      selectedVoice = jaVoices.find(v => v.name === savedName) || jaVoices[0] || null;
 
-    const sel = document.getElementById('ja-voice-select');
-    if (sel) {{
-      sel.innerHTML = '';
-      if (!jaVoices.length) {{
-        const opt = document.createElement('option');
-        opt.textContent = '🎙 Giọng JP mặc định';
-        sel.appendChild(opt);
-      }} else {{
-        jaVoices.forEach(v => {{
+      const sel = document.getElementById('ja-voice-select');
+      if (sel) {{
+        sel.innerHTML = '';
+        if (!jaVoices.length) {{
           const opt = document.createElement('option');
-          opt.value = v.name;
-          const tag = /Natural|Neural|Google|Siri|Premium|Enhanced/i.test(v.name) ? '★ ' : '';
-          opt.textContent = '🎙 ' + tag + v.name.replace(/Microsoft |Online \\(Natural\\) - Japanese \\(Japan\\)/g, '').trim();
-          if (selectedVoice && v.name === selectedVoice.name) opt.selected = true;
+          opt.textContent = '🎙 Giọng JP mặc định';
           sel.appendChild(opt);
-        }});
+        }} else {{
+          jaVoices.forEach(v => {{
+            const opt = document.createElement('option');
+            opt.value = v.name;
+            const tag = /Natural|Neural|Google|Siri|Premium|Enhanced/i.test(v.name) ? '★ ' : '';
+            opt.textContent = '🎙 ' + tag + v.name.replace(/Microsoft |Online \\(Natural\\) - Japanese \\(Japan\\)/g, '').trim();
+            if (selectedVoice && v.name === selectedVoice.name) opt.selected = true;
+            sel.appendChild(opt);
+          }});
+        }}
       }}
-    }}
+    }} catch (e) {{}}
   }}
 
   const voiceSel = document.getElementById('ja-voice-select');
   if (voiceSel) {{
     voiceSel.addEventListener('change', function () {{
       selectedVoice = jaVoices.find(v => v.name === voiceSel.value) || jaVoices[0] || null;
-      if (selectedVoice) localStorage.setItem('av_tts_voice', selectedVoice.name);
+      if (selectedVoice) safeSet('av_tts_voice', selectedVoice.name);
     }});
   }}
   const rateSel = document.getElementById('ja-rate-select');
@@ -1125,7 +1184,7 @@ def build_glossary_js():
     rateSel.value = String(currentRate);
     rateSel.addEventListener('change', function () {{
       currentRate = parseFloat(rateSel.value) || 0.95;
-      localStorage.setItem('av_tts_rate', String(currentRate));
+      safeSet('av_tts_rate', String(currentRate));
     }});
   }}
 
@@ -1296,7 +1355,10 @@ def build_glossary_js():
   const LETTER_READ = ['エー、', 'ビー、', 'シー、', 'ディー、'];
 
   document.addEventListener('click', function (e) {{
-    const ttsOptBtn = e.target.closest('button[data-tts-opt]');
+    const target = e.target && e.target.nodeType === 1 ? e.target : (e.target ? e.target.parentElement : null);
+    if (!target || typeof target.closest !== 'function') return;
+
+    const ttsOptBtn = target.closest('button[data-tts-opt]');
     if (ttsOptBtn) {{
       e.stopPropagation();
       const li = ttsOptBtn.closest('li.opt');
@@ -1304,7 +1366,7 @@ def build_glossary_js():
       if (ja) speakSequence([{{ text: ja, el: li }}], ttsOptBtn);
       return;
     }}
-    const ttsActBtn = e.target.closest('button[data-tts-action]');
+    const ttsActBtn = target.closest('button[data-tts-action]');
     if (ttsActBtn) {{
       e.stopPropagation();
       const card = ttsActBtn.closest('.q-card');
@@ -1336,13 +1398,13 @@ def build_glossary_js():
       }}
       return;
     }}
-    const termEl = e.target.closest('.term[data-term]');
+    const termEl = target.closest('.term[data-term]');
     if (termEl) {{
       e.stopPropagation();
       openTerm(termEl.getAttribute('data-term'));
       return;
     }}
-    const rubyEl = e.target.closest('.q-card ruby, .ep-head ruby');
+    const rubyEl = target.closest('.q-card ruby, .ep-head ruby');
     if (rubyEl) {{
       e.stopPropagation();
       openKanji(rubyEl);
