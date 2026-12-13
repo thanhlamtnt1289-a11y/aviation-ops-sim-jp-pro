@@ -5,6 +5,7 @@ import {
 } from './core/state.js';
 import { initCommandPalette } from './core/commandPalette.js';
 import { initJaPhraseWrap } from './core/jaPhraseWrap.js';
+import { updateWatermark } from './core/watermark.js';
 import { renderRoadmapNav, applyLevelClass, isPro } from './core/roadmap.js';
 import { renderDashboard } from './modules/dashboard.js';
 import {
@@ -69,6 +70,7 @@ function setTopbarTitle(mod) {
   const short = MOBILE_TITLES[mod] || full;
   if (!titleEl || !full) return;
   titleEl.innerHTML = `<span class="title-full">${t(full[0], full[1], full[2])}</span><span class="title-short">${t(short[0], short[1], short[2])}</span>`;
+  updateWatermark(t(short[0], short[1], short[2]));
 }
 
 function closeSidebarDrawer() {

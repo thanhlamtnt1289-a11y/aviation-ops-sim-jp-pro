@@ -159,6 +159,11 @@ export const STATIC_I18N = {
     '⚠ 教育・訓練専用シミュレーター（実際の運航・搭載計画には使用できません）· Aviation Ops Sim JP Pro',
     '⚠ Chỉ phục vụ huấn luyện & ôn thi (Không dùng cho điều độ bay thực tế) · Aviation Ops Sim JP Pro',
     '⚠ Training Simulation Only (Not for Real Flight Dispatch or Aircraft Loading) · Aviation Ops Sim JP Pro'
+  ],
+  footerCopyright: [
+    '© 2026 Aviation Ops Sim JP Pro　本アプリの教材・問題・解説は作者が調査・作成したものです。無断転載・複製、およびAIの学習への利用を禁じます。',
+    '© 2026 Aviation Ops Sim JP Pro · Nội dung, câu hỏi và giải thích do tác giả tự nghiên cứu và biên soạn. Không sao chép, đăng lại hay dùng để huấn luyện AI khi chưa được phép.',
+    '© 2026 Aviation Ops Sim JP Pro · Original training content researched and written by the author. No copying, republishing or use for AI training without permission.'
   ]
 };
 

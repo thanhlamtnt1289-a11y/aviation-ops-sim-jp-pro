@@ -2587,3 +2587,29 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
   background: rgba(14, 116, 144, 0.35);
 }
 .a3d-qp-item:hover { background: rgba(51, 65, 85, 0.95); }
+
+/* ===== Bản quyền + watermark mờ (chặn sao chép nội dung) ===== */
+.app-copyright {
+  margin: -14px 0 0;
+  padding: 0 0 12px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* Lớp chữ mờ lặp chéo phủ toàn màn hình (kể cả 3D toàn màn hình), không chặn thao tác */
+.app-wm {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+  background: var(--text-primary);
+  opacity: 0.05;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: 320px 200px;
+  mask-size: 320px 200px;
+}
+@media print { .app-wm { opacity: 0.08; } }

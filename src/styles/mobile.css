@@ -1234,6 +1234,7 @@
   body.a3d-active .topbar,
   body.a3d-active .bottom-tab-bar,
   body.a3d-active footer[data-i18n="footerDisclaimer"],
+  body.a3d-active .app-copyright,
   body.a3d-active #screen-airport3d.active .subtabs,
   body.a3d-active #screen-airport3d.active .a3d-toolbar {
     display: none !important;
