@@ -2613,3 +2613,56 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
   mask-size: 320px 200px;
 }
 @media print { .app-wm { opacity: 0.08; } }
+
+/* T16: cổng mã đăng nhập (chỉ hiện khi đã bật máy chủ mã) */
+.lic-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(circle at 30% 20%, #1e3a6b 0%, #0b1426 70%);
+}
+.lic-card {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px 20px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.97);
+  color: #172130;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+.lic-brand { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #1B4F9C; text-transform: uppercase; }
+.lic-card h2 { margin: 2px 0 0; font-size: 20px; word-break: keep-all; }
+.lic-sub, .lic-note { margin: 0 0 6px; font-size: 13px; color: #5b6676; }
+.lic-note { margin: 6px 0 0; font-size: 12px; }
+.lic-card label { margin-top: 6px; font-size: 13px; font-weight: 600; }
+.lic-card input {
+  font: inherit;
+  font-size: 16px; /* iOS: không tự phóng to khi gõ */
+  padding: 11px 12px;
+  border: 1px solid #c9d3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #172130;
+}
+.lic-card input:focus { outline: 2px solid #1B4F9C; border-color: #1B4F9C; }
+#lic-code { font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.04em; text-transform: uppercase; }
+.lic-err { min-height: 1.2em; margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #c62828; }
+.lic-btn {
+  margin-top: 6px;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #1B4F9C;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lic-btn:disabled { opacity: 0.6; cursor: wait; }
