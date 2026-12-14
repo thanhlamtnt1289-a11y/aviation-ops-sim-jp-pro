@@ -5,7 +5,8 @@ import {
 } from './core/state.js';
 import { initCommandPalette } from './core/commandPalette.js';
 import { initJaPhraseWrap } from './core/jaPhraseWrap.js';
-import { updateWatermark } from './core/watermark.js';
+import { updateWatermark, setWatermarkLicensee } from './core/watermark.js';
+import { ensureLicense, licenseeLabel } from './core/licenseGate.js';
 import { renderRoadmapNav, applyLevelClass, isPro } from './core/roadmap.js';
 import { renderDashboard } from './modules/dashboard.js';
 import {
@@ -663,8 +664,18 @@ function bootstrap() {
   initJaPhraseWrap();
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootstrap);
-} else {
+// T16: mã đăng nhập chạy trước khi dựng app (không bật thì đi thẳng vào app như cũ)
+async function startApp() {
+  try {
+    await ensureLicense();
+  } catch {}
+  setWatermarkLicensee(licenseeLabel());
+  window.addEventListener('aos-license-change', () => setWatermarkLicensee(licenseeLabel()));
   bootstrap();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', startApp);
+} else {
+  startApp();
 }

@@ -1,0 +1,17 @@
+# License server for Aviation Ops Sim JP Pro (Cloudflare Workers, free plan is enough).
+# Setup steps: docs/LICENSE_LOGIN.md
+name = "aos-license"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Comma list of web addresses allowed to call the API (your app's address).
+ALLOWED_ORIGINS = "https://thanhlamtnt1289-a11y.github.io"
+
+# Create once with:  npx wrangler kv namespace create LICENSES   → paste the id below
+[[kv_namespaces]]
+binding = "LICENSES"
+id = "PASTE_KV_NAMESPACE_ID_HERE"
+
+# Secret (never in this file):  npx wrangler secret put ADMIN_KEY
