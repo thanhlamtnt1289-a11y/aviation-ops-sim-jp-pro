@@ -76,6 +76,10 @@ export const a3d = {
   worldDollies: INITIAL_WORLD_DOLLIES.map(d => ({ ...d })),
   driveJoyX: 0,
   driveJoyY: 0,
+  // T17: on-screen drive control style — 'joy' (analog stick) | 'dpad' (direction buttons); ramped values for dpad
+  dpad: { up: false, down: false, left: false, right: false },
+  dpadX: 0,
+  dpadY: 0,
   driveGear: 'D',
   quickPlaceOpen: false,
   yubikoshi: { timer: 0, dir: 'fwd', labelJa: '', labelVi: '', labelEn: '', lastStopKey: '', lastRevAt: 0 },
@@ -90,7 +94,7 @@ export const a3d = {
   totalMassKg: 3400,
   hitEffects: {},
   incidentLock: null,
-  ui: { views: false, settings: false, map: true, hudInfo: false, landSide: false, panels: {} }, // drawers / collapsible panels (kept across re-renders)
+  ui: { views: false, settings: false, map: true, hudInfo: false, landSide: false, panels: {}, ctl: 'joy' }, // drawers / collapsible panels (kept across re-renders)
   marshalDrill: { active: false, x: 0, z: -35, heading: Math.PI / 2, v: 0, moved: false, result: null, t: 0 },
   marshallerDemoSignal: null, // null = auto phase | 'm_straight' | 'm_left' | 'm_right' | 'm_slow' | 'm_stop' | 'm_emerg_stop' | 'm_chocks' | 'm_allclear'
   ilsRedOn: true,
@@ -987,8 +991,24 @@ function stepPhysics(dt, now) {
   const brakeScale = Math.pow(massRatio, 0.42);
 
   // T12 J1/J3/J4: Proportional touch joystick + keyboard steering & throttle + NGO_TRAFFIC_RULES speed cap (30 / 15 / 10 km/h)
-  const joyX = Math.abs(a3d.driveJoyX || 0) > 0.06 ? a3d.driveJoyX : 0;
-  const joyY = Math.abs(a3d.driveJoyY || 0) > 0.06 ? a3d.driveJoyY : 0;
+  // T17: direction-button mode ramps steering/throttle in smoothly (fine control on phones); stick mode is proportional as before
+  const useDpad = a3d.ui.ctl === 'dpad' && a3d.camMode !== 'free';
+  if (useDpad) {
+    const dp = a3d.dpad;
+    const tx = (dp.right ? 1 : 0) - (dp.left ? 1 : 0);
+    const ty = (dp.down ? 1 : 0) - (dp.up ? 1 : 0);
+    const stepTo = (cur, tgt, inRate, outRate) => {
+      const rate = (tgt === 0 || Math.sign(tgt) !== Math.sign(cur)) && cur !== 0 ? outRate : inRate;
+      const d = tgt - cur, mx = rate * dt;
+      return Math.abs(d) <= mx ? tgt : cur + Math.sign(d) * mx;
+    };
+    a3d.dpadX = stepTo(a3d.dpadX || 0, tx, 2.6, 5.5);
+    a3d.dpadY = stepTo(a3d.dpadY || 0, ty, 3.2, 9.0);
+  } else { a3d.dpadX = 0; a3d.dpadY = 0; }
+  const rawJX = useDpad ? a3d.dpadX : (a3d.driveJoyX || 0);
+  const rawJY = useDpad ? a3d.dpadY : (a3d.driveJoyY || 0);
+  const joyX = Math.abs(rawJX) > 0.06 ? rawJX : 0;
+  const joyY = Math.abs(rawJY) > 0.06 ? rawJY : 0;
   const keySteer = (a3d.keys.left ? -0.52 : 0) + (a3d.keys.right ? 0.52 : 0);
   const targetSteer = Math.max(-0.52, Math.min(0.52, keySteer + joyX * 0.52));
   v.steerAngle = (v.steerAngle || 0) + (targetSteer - (v.steerAngle || 0)) * Math.min(1, dt * 11);
@@ -1747,15 +1767,101 @@ export function initAirport3dModule() {
   renderAirport3dUI();
 }
 
+// ── T17: drive control style (analog joystick OR direction buttons), switchable on the stage and in Settings ──
+function renderDriveStick() {
+  const isPad = a3d.ui.ctl === 'dpad';
+  const seg = (mode, icon, ja, vi, en) => `<button class="a3d-ctl-opt ${(mode === 'dpad') === isPad ? 'on' : ''}" data-ctlmode="${mode}" aria-pressed="${(mode === 'dpad') === isPad}" aria-label="${t(ja, vi, en)}" title="${t(ja, vi, en)}">${icon}</button>`;
+  const dir = (k, sym, ja, vi, en) => `<span class="a3d-dpad-btn a3d-dpad-${k}" data-dp="${k}" aria-label="${t(ja, vi, en)}">${sym}</span>`;
+  return `<div class="a3d-ctl-left">
+      <div class="a3d-ctl-seg" role="group" aria-label="${t('運転操作の切替', 'Đổi kiểu lái', 'Switch drive controls')}">
+        ${seg('joy', '🕹', 'ジョイスティック', 'Joystick', 'Joystick')}${seg('dpad', '✚', '方向ボタン', 'Nút điều hướng', 'Direction buttons')}
+      </div>
+      <div class="a3d-free-joy" id="a3d-free-joy" aria-label="${t('運転ジョイスティック', 'Joystick lái xe', 'Drive Joystick')}"><div class="a3d-free-knob" id="a3d-free-knob"></div></div>
+      <div class="a3d-dpad" id="a3d-dpad" role="group" aria-label="${t('方向ボタン', 'Nút điều hướng', 'Direction buttons')}">
+        ${dir('up', '▲', '前進', 'Tiến', 'Forward')}${dir('left', '◀', '左', 'Trái', 'Left')}<span class="a3d-dpad-hub"></span>${dir('right', '▶', '右', 'Phải', 'Right')}${dir('down', '▼', '後退', 'Lùi', 'Back')}
+      </div>
+    </div>`;
+}
+function clearDriveInputs() {
+  a3d.dpad.up = a3d.dpad.down = a3d.dpad.left = a3d.dpad.right = false;
+  a3d.dpadX = 0; a3d.dpadY = 0; a3d.driveJoyX = 0; a3d.driveJoyY = 0;
+  const k = document.getElementById('a3d-free-knob'); if (k) k.style.transform = 'translate(0,0)';
+  document.querySelectorAll('.a3d-dpad-btn.pressed').forEach(b => b.classList.remove('pressed'));
+}
+function setDriveCtlMode(mode) {
+  a3d.ui.ctl = mode === 'dpad' ? 'dpad' : 'joy';
+  saveOcPrefs();
+  clearDriveInputs();
+  const hud = document.getElementById('a3d-free-hud');
+  if (hud && hud.classList.contains('a3d-drive-joy-hud')) {
+    hud.classList.toggle('ctl-dpad', a3d.ui.ctl === 'dpad');
+    hud.classList.toggle('ctl-joy', a3d.ui.ctl !== 'dpad');
+  }
+  document.querySelectorAll('[data-ctlmode]').forEach(b => {
+    const on = b.dataset.ctlmode === a3d.ui.ctl;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  });
+  const sel = document.getElementById('a3d-ctl-sel'); if (sel && sel.value !== a3d.ui.ctl) sel.value = a3d.ui.ctl;
+}
+function wireDriveDpad() {
+  document.querySelectorAll('[data-ctlmode]').forEach(b => {
+    b.onclick = e => { e.stopPropagation(); setDriveCtlMode(b.dataset.ctlmode); };
+    b.ontouchstart = e => e.stopPropagation();
+  });
+  const pad = document.getElementById('a3d-dpad');
+  if (!pad) return;
+  // One thumb can slide between arrows or hold a diagonal (e.g. ▲+◀); a second finger may hold another arrow.
+  const touches = new Map();
+  let mouseHeld = null;
+  const zoneOf = (cx, cy) => {
+    const r = pad.getBoundingClientRect();
+    const half = r.width / 2 || 1;
+    const nx = (cx - (r.left + half)) / half, ny = (cy - (r.top + r.height / 2)) / (r.height / 2 || 1);
+    const z = { up: ny < -0.34, down: ny > 0.34, left: nx < -0.34, right: nx > 0.34 };
+    if (z.up && z.down) z.up = z.down = false;
+    return z;
+  };
+  const apply = () => {
+    const all = [...touches.values()]; if (mouseHeld) all.push(mouseHeld);
+    ['up', 'down', 'left', 'right'].forEach(k => {
+      const on = all.some(z => z[k]);
+      a3d.dpad[k] = on;
+      const el = pad.querySelector(`[data-dp="${k}"]`); if (el) el.classList.toggle('pressed', on);
+    });
+  };
+  const track = e => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const tch = e.changedTouches[i];
+      touches.set(tch.identifier, zoneOf(tch.clientX, tch.clientY));
+    }
+    apply();
+  };
+  pad.ontouchstart = e => { e.stopPropagation(); e.preventDefault(); track(e); };
+  pad.ontouchmove = e => { e.stopPropagation(); e.preventDefault(); track(e); };
+  const endT = e => { for (let i = 0; i < e.changedTouches.length; i++) touches.delete(e.changedTouches[i].identifier); apply(); };
+  pad.ontouchend = endT;
+  pad.ontouchcancel = () => { touches.clear(); apply(); };
+  pad.onmousedown = e => { e.stopPropagation(); e.preventDefault(); mouseHeld = zoneOf(e.clientX, e.clientY); apply(); };
+  if (!wireDriveDpad._win) {
+    wireDriveDpad._win = true;
+    window.addEventListener('mousemove', e => { if (wireDriveDpad._held && wireDriveDpad._held()) wireDriveDpad._move(e); });
+    window.addEventListener('mouseup', () => { if (wireDriveDpad._up) wireDriveDpad._up(); });
+    window.addEventListener('blur', () => clearDriveInputs());
+  }
+  wireDriveDpad._held = () => !!mouseHeld && document.body.contains(pad);
+  wireDriveDpad._move = e => { mouseHeld = zoneOf(e.clientX, e.clientY); apply(); };
+  wireDriveDpad._up = () => { if (mouseHeld) { mouseHeld = null; apply(); } };
+}
+
 // ── On-stage control rail: the controls used while driving / watching live INSIDE the 3D frame ──
 const OC_PREF_KEY = 'a3d.oc.v1';
 function loadOcPrefs() {
   if (loadOcPrefs._done) return;
   loadOcPrefs._done = true;
-  try { const o = JSON.parse(localStorage.getItem(OC_PREF_KEY) || '{}'); ['oc', 'pad', 'bar'].forEach(k => { if (typeof o[k] === 'boolean') a3d.ui[k] = o[k]; }); } catch (e) { /* storage blocked */ }
+  try { const o = JSON.parse(localStorage.getItem(OC_PREF_KEY) || '{}'); ['oc', 'pad', 'bar'].forEach(k => { if (typeof o[k] === 'boolean') a3d.ui[k] = o[k]; }); if (o.ctl === 'joy' || o.ctl === 'dpad') a3d.ui.ctl = o.ctl; } catch (e) { /* storage blocked */ }
 }
 function saveOcPrefs() {
-  try { localStorage.setItem(OC_PREF_KEY, JSON.stringify({ oc: a3d.ui.oc !== false, pad: a3d.ui.pad !== false, bar: a3d.ui.bar !== false })); } catch (e) { /* storage blocked */ }
+  try { localStorage.setItem(OC_PREF_KEY, JSON.stringify({ oc: a3d.ui.oc !== false, pad: a3d.ui.pad !== false, bar: a3d.ui.bar !== false, ctl: a3d.ui.ctl === 'dpad' ? 'dpad' : 'joy' })); } catch (e) { /* storage blocked */ }
 }
 function onStageViewList(isFlight, isDrive) {
   if (isDrive) return ['chase', 'gse_cab', 'backing', 'top', 'orbit'];
@@ -2132,6 +2238,12 @@ export function renderAirport3dUI() {
                   <option value="low" ${a3d.gfxQuality === 'low' ? 'selected' : ''}>${t('軽量', 'Nhẹ', 'Fast')}</option>
                 </select>
               </label>
+              <label class="a3d-set"><span>${t('運転操作', 'Kiểu lái xe', 'Drive controls')}</span>
+                <select id="a3d-ctl-sel" class="a3d-select">
+                  <option value="joy" ${a3d.ui.ctl !== 'dpad' ? 'selected' : ''}>🕹 ${t('ジョイスティック', 'Joystick', 'Joystick')}</option>
+                  <option value="dpad" ${a3d.ui.ctl === 'dpad' ? 'selected' : ''}>✚ ${t('方向ボタン', 'Nút điều hướng', 'Direction buttons')}</option>
+                </select>
+              </label>
               <div class="a3d-set"><span>${t('音', 'Âm thanh', 'Sound')}</span>
                 <button class="btn btn-sm ${a3d.soundOn ? 'btn-primary' : ''}" id="a3d-toggle-sound">${a3d.soundOn ? '🔊' : '🔇'}</button>
               </div>
@@ -2194,8 +2306,8 @@ export function renderAirport3dUI() {
               </div>
             ` : ''}
             ${renderOnStageControls(isFlight, isDrive)}
-            <div class="a3d-free-hud ${isDrive && a3d.camMode !== 'free' ? 'a3d-drive-joy-hud' : ''}" id="a3d-free-hud" style="display:${(a3d.camMode === 'free' || (isDrive && a3d.ui.pad !== false)) ? 'flex' : 'none'};">
-              <div class="a3d-free-joy" id="a3d-free-joy" aria-label="${isDrive && a3d.camMode !== 'free' ? t('運転ジョイスティック', 'Joystick lái xe', 'Drive Joystick') : t('移動ジョイスティック', 'Joystick di chuyển', 'Move Joystick')}"><div class="a3d-free-knob" id="a3d-free-knob"></div></div>
+            <div class="a3d-free-hud ${isDrive && a3d.camMode !== 'free' ? `a3d-drive-joy-hud ctl-${a3d.ui.ctl === 'dpad' ? 'dpad' : 'joy'}` : ''}" id="a3d-free-hud" style="display:${(a3d.camMode === 'free' || (isDrive && a3d.ui.pad !== false)) ? 'flex' : 'none'};">
+              ${isDrive && a3d.camMode !== 'free' ? renderDriveStick() : `<div class="a3d-free-joy" id="a3d-free-joy" aria-label="${t('移動ジョイスティック', 'Joystick di chuyển', 'Move Joystick')}"><div class="a3d-free-knob" id="a3d-free-knob"></div></div>`}
               ${a3d.camMode === 'free' ? `
                 <div class="a3d-free-btns">
                   <button class="btn btn-sm" id="a3d-free-mode-btn" title="${t('徒歩/ドローン切替 (F)', 'Đổi Đi bộ / Drone (F)', 'Toggle Walk / Drone (F)')}">${a3d.freeCam.mode === 'walk' ? '🚶' : '🚁'}</button>
@@ -2355,6 +2467,7 @@ export function renderAirport3dUI() {
   document.getElementById('a3d-wx-sel').onchange = e => { a3d.weather = e.target.value; };
   document.getElementById('a3d-lbl-sel').onchange = e => { a3d.labelMode = e.target.value; };
   document.getElementById('a3d-gfx-sel').onchange = e => { a3d.gfxQuality = e.target.value; };
+  document.getElementById('a3d-ctl-sel').onchange = e => { setDriveCtlMode(e.target.value); };
   document.getElementById('a3d-toggle-sound').onclick = () => { a3d.soundOn = !a3d.soundOn; a3dAudio.setEnabled(a3d.soundOn); document.getElementById('a3d-toggle-sound').textContent = a3d.soundOn ? '🔊' : '🔇'; };
   mount.querySelectorAll('[data-drawer]').forEach(b => {
     b.onclick = () => {
@@ -2754,6 +2867,8 @@ export function renderAirport3dUI() {
     window.addEventListener('mousemove', e => { if (mouseDrag) setJoy(e.clientX, e.clientY); });
     window.addEventListener('mouseup', () => { if (mouseDrag) resetJoy(); });
   }
+
+  wireDriveDpad();
 
   // T12 J1/J3/D5/Q1: Right-side touch drive buttons (Brake, Gear R/D, Couple/Long-press Uncouple 3, Quick-Place, Camera)
   const drvBrake = document.getElementById('a3d-drv-brake');
