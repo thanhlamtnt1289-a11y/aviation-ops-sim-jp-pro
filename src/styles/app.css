@@ -2520,6 +2520,50 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
   transform: scale(0.94);
   filter: brightness(1.15);
 }
+
+/* T17 — drive control style: joystick OR direction buttons (switch on stage + Settings) */
+.a3d-ctl-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+.a3d-ctl-left > * { pointer-events: auto; }
+.a3d-drive-joy-hud.ctl-dpad .a3d-free-joy { display: none; }
+.a3d-drive-joy-hud.ctl-joy .a3d-dpad { display: none; }
+.a3d-ctl-seg {
+  display: inline-flex; gap: 2px; padding: 2px; border-radius: 12px;
+  background: rgba(8, 14, 28, 0.62); border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.a3d-ctl-opt {
+  min-width: 44px; min-height: 34px; padding: 0 8px; border: 0; border-radius: 10px;
+  background: transparent; color: #cbd5e1; font-size: 16px; line-height: 1; cursor: pointer;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.a3d-ctl-opt.on { background: rgba(56, 189, 248, 0.85); color: #0b1220; box-shadow: 0 0 10px rgba(56, 189, 248, 0.45); }
+.a3d-dpad {
+  width: 132px; height: 132px; display: grid; gap: 4px;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  grid-template-areas: ". up ." "left hub right" ". down .";
+  touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.a3d-dpad-btn {
+  display: flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px;
+  border-radius: 12px; color: #f8fafc; font-size: 17px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.66) 0%, rgba(8, 14, 28, 0.66) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  pointer-events: none; transition: transform 0.06s ease, background 0.12s ease;
+}
+.a3d-dpad-up { grid-area: up; } .a3d-dpad-down { grid-area: down; }
+.a3d-dpad-left { grid-area: left; } .a3d-dpad-right { grid-area: right; }
+.a3d-dpad-hub { grid-area: hub; border-radius: 50%; margin: 9px; background: rgba(8, 14, 28, 0.42); border: 1px solid rgba(125, 211, 252, 0.3); pointer-events: none; }
+.a3d-dpad-btn.pressed { transform: scale(0.93); background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); border-color: rgba(255, 255, 255, 0.85); box-shadow: 0 0 14px rgba(56, 189, 248, 0.6); }
+.a3d-dpad-down.pressed { background: linear-gradient(180deg, rgba(251, 146, 60, 0.95) 0%, rgba(194, 65, 12, 0.95) 100%); box-shadow: 0 0 14px rgba(249, 115, 22, 0.55); }
+@media (max-height: 440px), (max-width: 500px) {
+  .a3d-dpad { width: 120px; height: 120px; gap: 3px; }
+  .a3d-ctl-opt { min-height: 32px; font-size: 15px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .a3d-dpad-btn, .a3d-ctl-seg { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(8, 14, 28, 0.88); }
+}
 .a3d-fade-overlay {
   position: absolute;
   inset: 0;

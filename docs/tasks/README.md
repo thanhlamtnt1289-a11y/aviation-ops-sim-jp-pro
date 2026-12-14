@@ -28,6 +28,7 @@ Xong thì báo Claude: **"review PR T0x"** — Claude sẽ kiểm tra, sửa n�
 | [T12](T12-drive-ux-dolly-gse-models.md) | Lái bằng joystick · đặt nhanh GSE · bãi dolly có sẵn + nối 3+3 · model xe buýt / GSE phụ thật (làm sau T10) | **Antigravity** | Cao | Chờ làm |
 | [T13](T13-fan-corner-stands.md) | Stand 8 & 18 (sát Sky Deck, gốc Centre Pier) đỗ chéo ~45° như cái quạt — dữ liệu xoay, vạch sơn, Turnaround, sim (làm ngay sau T12) | **Antigravity** | Cao nhất | Chờ làm |
 | [T16](T16-realism-login.md) | 3D chân thật (bê tông tấm 5 m, bóng tiếp đất, biển, núi xa) + mã đăng nhập gắn người dùng, phát hiện chia sẻ, khoá mã | **Claude** | Cao | Đang làm |
+| [T17](T17-drive-controls.md) | Nút lái xe kéo: chọn Joystick hoặc Nút điều hướng (đổi ngay trên màn hình + trong Cài đặt, lưu lựa chọn) | **Claude** | Vừa | Đang làm |
 
 Làm **song song** được: T01 và T03 sửa file dữ liệu khác nhau, T02 chỉ sửa CSS/markup. Mỗi task 1 PR riêng.
 
