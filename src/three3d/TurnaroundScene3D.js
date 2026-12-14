@@ -25,6 +25,7 @@ import {
 } from './crewBuilder3D.js';
 import { buildTurnaroundGseMesh } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
+import { makeApronConcreteTexture, applyGroundWeathering, ensureContactShadows, buildRidgeSilhouettes, APRON_TILE_M } from './realism3D.js';
 
 // =====================================================================
 // PROCEDURAL PBR TEXTURES (RUNWAY, CONCRETE, GLASS, SPOT SIGN)
@@ -343,6 +344,9 @@ export class TurnaroundScene3D {
     this.scene.add(this.spotOpsGroup);
 
     this.texConcrete = makeApronConcreteTex();
+    // T16: same real 5 m slab concrete as the NGO scene. Extruded caps use metre UVs → repeat = 1 / tile size.
+    this.texApron = makeApronConcreteTexture();
+    this.texApron.repeat.set(1 / APRON_TILE_M, 1 / APRON_TILE_M);
     this.texGlass = makeTerminalGlassTex();
     this.waterUniforms = { uTime: { value: 0 }, uDeep: { value: new THREE.Color(0x0c4a6e) }, uShallow: { value: new THREE.Color(0x1d709c) } };
 
@@ -570,10 +574,13 @@ export class TurnaroundScene3D {
             vec3 col = mix(uDeep, uShallow, 0.42 + wave * 0.16);
             vec3 viewDir = normalize(cameraPosition - vWorldPos);
             float fresnel = pow(1.0 - max(viewDir.y, 0.0), 3.0);
-            col = mix(col, vec3(0.72, 0.87, 0.98), fresnel * 0.55);
+            col = mix(col, vec3(0.62, 0.78, 0.9), fresnel * 0.42);
             float glint = smoothstep(0.78, 0.99, wave + fresnel * 0.35);
-            col += vec3(0.95, 0.97, 1.0) * glint * 0.14;
+            col += vec3(0.95, 0.97, 1.0) * glint * 0.03;
             gl_FragColor = vec4(col, 1.0);
+            // T16: colours are linear (Color.setHex converts) → tone-map + sRGB encode like every other material
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
           }
         `
       });
@@ -606,6 +613,13 @@ export class TurnaroundScene3D {
         this.airportGroup.add(hill);
       });
     }
+
+    // T16: hazy distant ridge line on the horizon (aerial perspective) for every airport.
+    this.airportGroup.add(buildRidgeSilhouettes({
+      center: [0, 0], angleFrom: -Math.PI * 0.95, angleTo: Math.PI * 0.35,
+      baseColor: isSnow ? 0x8fa3ba : 0x4a5e70, hazeColor: isSnow ? 0xcadbee : 0xb8d2ea,
+      layers: [{ dist: 9000, height: 420, rough: 0.55, haze: 0.6, seed: 31 }, { dist: 7800, height: 240, rough: 0.75, haze: 0.42, seed: 47 }]
+    }));
 
     const addExtrudedPoly = (ptsXYZ, height, yBase, mat) => {
       if (!ptsXYZ || ptsXYZ.length < 3) return null;
@@ -767,14 +781,15 @@ export class TurnaroundScene3D {
     }
 
     // CONCRETE APRONS
-    const apronMat = new THREE.MeshStandardMaterial({
-      map: this.texConcrete,
-      roughness: 0.76,
+    const apronMat = applyGroundWeathering(new THREE.MeshStandardMaterial({
+      map: this.texApron,
+      color: 0xeceeee,
+      roughness: 0.82,
       metalness: 0.05,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
-    });
+    }), { tag: 'apron_ta', strength: 1.0 });
     for (const apr of g.apronsXYZ) {
       const m = addExtrudedPoly(apr.pointsXYZ, 0.14, 0.14, apronMat);
       if (m) m.renderOrder = 3;
@@ -1631,6 +1646,7 @@ export class TurnaroundScene3D {
     }
     this.camera.lookAt(this.orbit.target);
 
+    if (!this._csNext || timeSec >= this._csNext) { this._csNext = (timeSec || 0) + 1.5; ensureContactShadows(this.scene); }
     this.renderer.render(this.scene, this.camera);
   }
 

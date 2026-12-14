@@ -239,6 +239,7 @@ export const DOLLY_TYPES = {
 export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
   const g = new THREE.Group();
   const spec = DOLLY_TYPES[dollyType] || DOLLY_TYPES.ake;
+  g.userData.dollyType = dollyType; // T16: lets the realism pass add a ground contact shadow
   const matFrame = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.45 });
   const matDeck = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.35 });
   const matYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });

@@ -40,6 +40,7 @@ import { simVehicleColliders } from '../sim/simColliders.js';
 
 import { buildGse, buildTurnaroundGseMesh, TRAFFIC_GSE_KIND, buildGseInstancedGeometry } from './gseLibrary3D.js';
 import { applySkyEnvironment } from './envLighting.js';
+import { makeApronConcreteTexture, applyGroundWeathering, createSeaMaterial, buildRidgeSilhouettes, updateRidgeColors, ensureContactShadows, APRON_TILE_M } from './realism3D.js';
 
 // Zero-dependency flat-quad batcher (T09 A8): merges thousands of ground lines/pavements/badges into 1 draw call per material
 function buildMergedQuadsMesh(quads, mat, renderOrder = 4, receiveShadow = false) {
@@ -554,6 +555,7 @@ export class AirportScene3D {
     this.pointer = new THREE.Vector2();
 
     this.texConcrete = makeConcreteTexture();
+    this.texApron = makeApronConcreteTexture(); // T16: 40 m tile = 8×8 real 5 m PCC slabs
     this.texGlass = makeGlassTexture();
     this.builtAirportId = null;
     this.builtFleetId = null;
@@ -657,11 +659,11 @@ export class AirportScene3D {
 
     // 1. Vast Ise Bay / Regional Sea or Mainland Terrain (18km × 16km)
     const seaHex = (ap.seaCol[0] << 16) | (ap.seaCol[1] << 8) | ap.seaCol[2];
-    const seaMat = new THREE.MeshStandardMaterial({
-      color: seaHex,
-      roughness: ap.island ? 0.18 : 0.88,
-      metalness: ap.island ? 0.62 : 0.05
-    });
+    // T16: real water is a dielectric (metalness 0) with small moving ripples, not a dark mirror.
+    const seaMat = ap.island
+      ? createSeaMaterial(0x3f6f86, { roughness: 0.3, repeat: 300 })
+      : new THREE.MeshStandardMaterial({ color: seaHex, roughness: 0.88, metalness: 0.05 });
+    this.seaMat = seaMat;
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(18000, 16000), seaMat);
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = ap.island ? -2.2 : -0.35;
@@ -726,11 +728,19 @@ export class AirportScene3D {
     }
 
     // Distant Mie / Suzuka Mountain Silhouette across West Ise Bay (z ≈ -4,800m)
-    [[-1850, -4900, 920, 290], [-320, -5200, 1180, 360], [1420, -4950, 980, 275]].forEach(([mx, mz, mr, mh]) => {
-      const mtn = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 12), new THREE.MeshStandardMaterial({ color: ap.snow ? 0xa8bcd4 : 0x5f7896, roughness: 0.92 }));
-      mtn.position.set(mx, mh * 0.44, mz);
-      this.staticGroup.add(mtn);
+    // T16: hazy layered ridges (Suzuka range ~25 km away, scaled into the 9 km scene) instead of flat cones.
+    this.builtAirportSnow = Boolean(ap.snow);
+    if (this.ridges) { this.ridges.removeFromParent(); this.ridges = null; }
+    this.ridges = buildRidgeSilhouettes({
+      center: [0, 0],
+      angleFrom: -Math.PI + 0.55, angleTo: -0.55,
+      baseColor: ap.snow ? 0x8fa3ba : 0x4a5e70,
+      layers: [
+        { dist: 9600, height: 560, rough: 0.5, haze: 0.62, seed: 11 },
+        { dist: 8600, height: 330, rough: 0.75, haze: 0.44, seed: 23 }
+      ]
     });
+    this.staticGroup.add(this.ridges);
 
     if (ap.city) {
       [[-950, 1450, 65, 140], [-740, 1520, 75, 185], [680, 1480, 70, 165], [920, 1420, 64, 130]].forEach(([bx, bz, bw, bh]) => {
@@ -988,9 +998,16 @@ export class AirportScene3D {
     });
 
     // 6. FULL 1:1 CONCRETE APRONS covering all 99 AIP stands (T1, Pier, T2, Remote 200–600, Cargo 101–119 & North GA)
-    this.apronMat = new THREE.MeshStandardMaterial({ map: this.texConcrete, color: 0xdcd8cf, roughness: 0.82, metalness: 0.0 }); // T15: less blown-out
+    // T16: real 5 m slab pattern (UVs in metres / 40) + world-space weathering so 3.5 km of apron never looks tiled.
+    this.apronMat = applyGroundWeathering(
+      new THREE.MeshStandardMaterial({ map: this.texApron, color: 0xeceeee, roughness: 0.84, metalness: 0.0 }),
+      { tag: 'apron', strength: 1.0 }
+    );
     const addApronSlab = (w, d, cx, cz) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.apronMat);
+      const geo = new THREE.PlaneGeometry(w, d);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w + cx) / APRON_TILE_M, (uv.getY(i) * d - cz) / APRON_TILE_M);
+      const m = new THREE.Mesh(geo, this.apronMat);
       m.rotation.x = -Math.PI / 2;
       m.position.set(cx, 0.04, cz);
       m.receiveShadow = true;
@@ -2748,7 +2765,10 @@ export class AirportScene3D {
     if (this.playerVeh && this.playerVeh.userData.beams) this.playerVeh.userData.beams.forEach(b => { b.visible = isNight || wx === 'fog'; });
     this._updateEnvironment(isNight ? 'night' : (isSunset ? 'sunset' : (wx === 'rain' || wx === 'fog' || wx === 'snow' ? 'overcast' : 'day')));
     if (this.runwayMat) this.runwayMat.roughness = wx === 'rain' ? 0.14 : 0.72;
-    if (this.apronMat) this.apronMat.roughness = wx === 'rain' ? 0.18 : 0.78;
+    if (this.apronMat) {
+      this.apronMat.roughness = wx === 'rain' ? 0.5 : 0.84;
+      if (this.apronMat.userData.weatherWet) this.apronMat.userData.weatherWet.value = wx === 'rain' ? 1 : 0; // T16: damp darkening + puddle sheen
+    }
 
     const fogHex = isNight ? 0x0a1428 : (isSunset ? 0xd98f6c : (wx === 'fog' || wx === 'snow' ? 0xc6d3e1 : (wx === 'rain' ? 0x7c90a6 : 0xc4d6ea)));
     this.scene.fog.color.setHex(fogHex);
@@ -2760,6 +2780,16 @@ export class AirportScene3D {
     this.skyMat.uniforms.uHorizonCol.value.setHex(fogHex);
     this.skyMat.uniforms.uSunDir.value.set(sunDirOff[0], sunDirOff[1], sunDirOff[2]).normalize();
     this.skyMat.uniforms.uNight.value = isNight ? 1.0 : 0.0;
+    // T16: distant ridges fade into the same horizon haze; sea ripples drift; ground contact shadows on new objects
+    if (this.ridges) updateRidgeColors(this.ridges, fogHex, isNight ? 0x0d1626 : (isSunset ? 0x4a3d52 : (this.builtAirportSnow ? 0x8fa3ba : 0x4a5e70)));
+    const tNow = (now || 0) * 0.001;
+    const dtW = Math.min(0.1, Math.max(0, tNow - (this._lastWaterT || tNow)));
+    this._lastWaterT = tNow;
+    if (this.seaMat && this.seaMat.userData.scrollWater) this.seaMat.userData.scrollWater(dtW);
+    if (!this._csNext || tNow >= this._csNext) {
+      this._csNext = tNow + 1.5;
+      if (state.gfxQuality !== 'low') { const _n = ensureContactShadows(this.scene); if (globalThis.__RL_DEBUG) console.log("contact shadows added", _n); }
+    }
 
     const isFlight = state.subtab === 'flight';
     const isOps3d = state.subtab === 'ops3d';

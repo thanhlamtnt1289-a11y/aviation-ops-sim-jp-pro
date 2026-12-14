@@ -1,5 +1,6 @@
 // Module G: Three.js PBR 5-Airport Simulator + Direct 3D Raycasting + 10 POVs + GSE Drive + 100pt 3D Exam
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
+import { suggestGfxQuality } from '../three3d/realism3D.js';
 import { INITIAL_WORLD_DOLLIES, generatePoolDollies, computeSpotStandbyPositions } from '../three3d/spotLayout.js';
 import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, NGO_TRAFFIC_RULES, ngoSegBox, ngoStand } from '../data/ngoLayout.js';
 import { NGO_DOLLY_POOLS, NGO_GSE_QUICK_POINTS } from '../data/ngoOpsLayout.js';
@@ -58,7 +59,7 @@ export const a3d = {
   fleetAircraftId: 'A320',
   weather: 'clear',
   timeOfDay: 'day',
-  gfxQuality: 'high',
+  gfxQuality: suggestGfxQuality(), // T16: phones start on 'med' (smooth), desktops on 'high'
   labelMode: 'smart',
   expanded: false,
   soundOn: false,
