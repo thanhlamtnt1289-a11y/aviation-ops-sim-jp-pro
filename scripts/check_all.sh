@@ -23,7 +23,7 @@ run_mjs() {
   local script="$1"
   shift
   if [ "$RUNTIME" = "node" ]; then
-    node "$script" "$@"
+    node --import ./scripts/lib/three_loader.mjs "$script" "$@" # 'three' trỏ về vendor/, không cần npm install
   else
     if [ "$#" -gt 0 ]; then
       "$JSC" -m "$script" -- "$@"
@@ -33,7 +33,7 @@ run_mjs() {
   fi
 }
 
-echo "[1/16] Syntax check: src/**/*.js + sw.js"
+echo "[1/20] Syntax check: src/**/*.js + sw.js"
 JS_COUNT=0
 while IFS= read -r -d '' f; do
   JS_COUNT=$((JS_COUNT + 1))
@@ -45,18 +45,18 @@ while IFS= read -r -d '' f; do
 done < <(find src -name '*.js' -print0; printf 'sw.js\0')
 echo "  [OK] $JS_COUNT JS files passed syntax check."
 
-echo "[2/16] ERA / ESA / 3-spot standby check"
+echo "[2/20] ERA / ESA / 3-spot standby check"
 run_mjs scripts/check_era_standby.mjs
 
-echo "[3/16] Schedule & shift role integrity check"
+echo "[3/20] Schedule & shift role integrity check"
 run_mjs scripts/check_schedule.mjs
 
-echo "[4/16] W&B shift flight-load check"
+echo "[4/20] W&B shift flight-load check"
 run_mjs scripts/check_wb_shift.mjs
 
-echo "[5/16] NGO real apron layout check (full mode: data + 3D scene)"
+echo "[5/20] NGO real apron layout check (full mode: data + 3D scene)"
 if [ "$RUNTIME" = "node" ]; then
-  node scripts/check_ngo_layout.mjs
+  run_mjs scripts/check_ngo_layout.mjs
 else
   "$JSC" -m -e "
     import * as L from './src/data/ngoLayout.js';
@@ -88,41 +88,56 @@ else
   "
 fi
 
-echo "[6/16] NGO ops layout check (dolly pools, quick points, road graph)"
+echo "[6/20] NGO ops layout check (dolly pools, quick points, road graph)"
 run_mjs scripts/check_ngo_ops.mjs
 
-echo "[7/16] Stale pre-T09 coordinate check"
+echo "[7/20] Stale pre-T09 coordinate check"
 run_mjs scripts/check_stale_frame.mjs
 
-echo "[8/16] Turnaround geo vs 3D airport sync check"
+echo "[8/20] Turnaround geo vs 3D airport sync check"
 run_mjs scripts/check_turnaround_geo.mjs
 
-echo "[9/16] Drive world bounds & road-lane collider check"
+echo "[9/20] Drive world bounds & road-lane collider check"
 run_mjs scripts/check_drive_world.mjs
 
-echo "[10/16] Shared 99-stand markings check (3D Airport vs Turnaround)"
+echo "[10/20] Shared 99-stand markings check (3D Airport vs Turnaround)"
 run_mjs scripts/check_stand_markings.mjs
 
-echo "[11/16] Parked fleet & interactive spot stop-bar check (R8/R9)"
+echo "[11/20] Parked fleet & interactive spot stop-bar check (R8/R9)"
 run_mjs scripts/check_parked_fleet.mjs
 
-echo "[12/16] NGO traffic simulation check (120 min peak)"
+echo "[12/20] NGO traffic simulation check (120 min peak)"
 run_mjs scripts/check_ngo_traffic.mjs 120 peak
 
-echo "[13/16] GSE 3D model dimensions, mesh & triangle check (T12 M2)"
+echo "[13/20] GSE 3D model dimensions, mesh & triangle check (T12 M2)"
 run_mjs scripts/check_gse_models.mjs
 
-echo "[14/16] Traffic & dolly-pool real GSE model check (T12 G1/G2)"
+echo "[14/20] Traffic & dolly-pool real GSE model check (T12 G1/G2)"
 run_mjs scripts/check_traffic_models.mjs
 
-echo "[15/16] Drive HUD keeps canvas & sim-traffic collision check (T14)"
+echo "[15/20] Drive HUD keeps canvas & sim-traffic collision check (T14)"
 run_mjs scripts/check_drive_collision.mjs
 
-echo "[16/16] License server: bind person+device, sharing detection, lock (T16)"
+echo "[16/20] Turnaround: service vehicles never overlap, every aircraft type and click order (T18)"
+run_mjs scripts/check_stand_gse.mjs
+
+echo "[17/20] ULD build-up: model answers, faults, net & straps (T18)"
+run_mjs scripts/check_uld_build.mjs
+
+echo "[18/20] NGO driving drills SC1-SC6 with autopilot (T18)"
+run_mjs scripts/check_drive_scenarios.mjs
+
 if [ "$RUNTIME" = "node" ]; then
+  echo "[19/20] Question banks, exams, spaced review, turnaround plan, W&B cases (T18)"
+  run_mjs scripts/check_learning.mjs
+  echo "[20/20] License server: bind person+device, sharing detection, lock (T16)"
   node scripts/check_license.mjs
 else
-  echo "  (skipped: needs Node.js for WebCrypto/Request)"
+  echo "[19-20/20] (skipped: needs Node.js)"
 fi
+
+echo "[build] offline-singlefile.html + sw.js file list"
+python3 scripts/build_singlefile.py
+python3 scripts/build_singlefile.py --check
 
 echo "=== ALL CHECKS PASSED ==="

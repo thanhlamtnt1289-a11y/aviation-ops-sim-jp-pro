@@ -378,7 +378,7 @@ export const QUIZ_BANK_TG2 = [
       '遅延回復を優先して出発前のFOD点検とフロアロック確認を次便まで見送る'
     ],
     optsVi: [
-      'Bỏ bớt người xi-nhan (ガイドマン) để tài xế tự quan sát gương và lùi xe nhanh hơn',
+      'Bỏ bớt người xi nhan (ガイドマン) để tài xế tự quan sát gương và lùi xe nhanh hơn',
       'Cho xe GSE tiến vào vạch đỏ ERA ngay khi tiếng động cơ giảm trước lúc đèn beacon tắt',
       'Báo Supervisor xin tăng cường, ưu tiên đường găng nhưng giữ nguyên mọi chốt an toàn',
       'Tạm bỏ qua vòng kiểm tra FOD và rà soát chốt khóa sàn để kịp đóng cửa đúng giờ bay'
@@ -481,7 +481,7 @@ export const QUIZ_BANK_TG2 = [
   {
     id: 'T2Q018', topic: 'tg2_leadership', level: 2,
     qJa: '作業中にGSE車両を後退させて機体付近へ寄せる際、作業責任者が「ガイドマン（誘導員）」の立ち位置として絶対に禁止すべき場所はどこですか？',
-    qVi: 'Khi lùi xe GSE tiếp cận tàu bay, trưởng nhóm (作業責任者) tuyệt đối CẤM người xi-nhan (ガイドマン) đứng ở vị trí nào?',
+    qVi: 'Khi lùi xe GSE tiếp cận tàu bay, trưởng nhóm (作業責任者) tuyệt đối CẤM người xi nhan (ガイドマン) đứng ở vị trí nào?',
     qEn: 'When guiding a reversing GSE vehicle toward an aircraft, where must the supervisor strictly PROHIBIT the guideman from standing?',
     optsJa: [
       'ドライバーの運転席側ミラーから姿が確認でき、横方向へ十分な離隔を保てる位置',
@@ -1388,7 +1388,7 @@ export const QUIZ_BANK_TG2 = [
     optsVi: [
       'Chỉ báo họ tên, ngày sinh và mã số chứng chỉ vận hành của tài xế xe phun chống băng',
       'Loại dung dịch (Type I/II/IV), tỷ lệ pha, giờ bắt đầu phun bước cuối (HOT) và xác nhận sạch băng',
-      'Chỉ báo chỉ số công-tơ-mét trước/sau khi phun và lượng dung dịch còn dư lại trong bồn xe',
+      'Chỉ báo chỉ số công tơ mét trước/sau khi phun và lượng dung dịch còn dư lại trong bồn xe',
       'Chỉ báo đơn giá hóa chất, tổng số lít đã tiêu thụ và mã hóa đơn thanh toán cho hãng bay'
     ],
     optsEn: [
@@ -1436,27 +1436,27 @@ export const QUIZ_BANK_TG2 = [
     qVi: 'Khi xếp chung các loại hàng nguy hiểm vào cùng một ULD hoặc khoang hàng theo Bảng phân tách IATA DGR (Segregation Table), cặp chất nào CẤM xếp sát/chung với nhau?',
     qEn: 'According to the IATA DGR Segregation Table, which pair of dangerous goods classes generally requires strict segregation (must not be loaded together/adjacent)?',
     optsJa: [
-      'Class 3（引火性液体）・4.1（可燃性固体）と、Class 5.1（酸化性物質）等の組合せ',
+      'Class 3（引火性液体）と Class 5.1（酸化性物質）の組合せ',
       'Class 9（ドライアイス）と、温度管理の不要な一般衣料品や印刷物などの非危険物',
       '同一のUN番号および同一の危険分類に属し、包装等級も一致している危険物同士の組合せ',
       'リチウム電池組込機器（UN3481）と、一般的なプラスチック製文房具や日用品の組合せ'
     ],
     optsVi: [
-      'Chất dễ cháy (Class 3/4.1) xếp sát cùng Chất oxy hóa (Class 5.1) theo bảng phân tách DGR',
+      'Chất lỏng dễ cháy (Class 3) xếp cạnh chất oxy hoá (Class 5.1)',
       'Đá khô (Class 9) xếp chung cùng lô quần áo thông thường hoặc ấn phẩm không phải hàng nguy hiểm',
       'Hai kiện hàng nguy hiểm có cùng số UN, cùng phân loại rủi ro và cùng nhóm đóng gói (PG)',
       'Thiết bị lắp sẵn pin lithium (UN3481) xếp cạnh đồ văn phòng phẩm bằng nhựa thông thường'
     ],
     optsEn: [
-      'Flammable liquids/solids (Class 3/4.1) stowed beside Oxidizers (Class 5.1) per DGR table',
+      'Flammable liquids (Class 3) stowed beside oxidizers (Class 5.1)',
       'Dry Ice (Class 9) consolidated alongside general non-dangerous garments or printed goods',
       'Two dangerous goods cartons sharing the exact same UN number, hazard class, and packing group',
       'Equipment containing UN3481 lithium batteries loaded near ordinary plastic office supplies'
     ],
     ans: 0,
-    expJa: '酸化性物質（5.1）は可燃性・引火性物質（Class 3/4）と接触すると激しい燃焼・爆発を引き起こすため、同一ULDへの混載禁止および機内での隔離搭載が義務付けられています。',
-    expVi: 'Chất oxy hóa (Class 5.1) khi tiếp xúc hoặc rò rỉ lẫn với chất dễ cháy (Class 3, 4) sẽ kích hoạt cháy nổ cực mạnh, nên bị cấm xếp chung sát nhau theo Bảng phân tách DGR.',
-    expEn: 'Oxidizers (Class 5.1) react violently with flammable materials (Class 3/4), requiring strict separation in ULD build-up and aircraft stowage per the Segregation Table.'
+    expJa: '漏れた引火性液体（Class 3）に酸化性物質（5.1）が触れると激しく燃えます。隔離表で離すよう定められた組合せなので、同じULDに隣り合わせで積みません。',
+    expVi: 'Chất lỏng dễ cháy (Class 3) rò ra gặp chất oxy hoá (Class 5.1) sẽ bốc cháy dữ dội. Đây là cặp phải tách riêng theo Bảng phân tách, không được xếp cạnh nhau trong cùng một ULD.',
+    expEn: 'If a flammable liquid (Class 3) leaks onto an oxidizer (Class 5.1), it burns fiercely. The Segregation Table requires this pair to be kept apart, so never load them side by side in one ULD.'
   },
   {
     id: 'T2Q053', topic: 'tg2_dgr_advanced', level: 2,

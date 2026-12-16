@@ -125,6 +125,20 @@ export function ngoStandMarkings(st) {
   };
 }
 
+// Vạch sơn cho vị trí đỗ của NRT, HND, KIX, CTS (mô hình rút gọn, không có số đo AIP từng vị trí):
+// đường ERA đỏ ôm cánh, vạch dẫn vàng, vạch dừng bánh mũi. Mũi mọi loại tàu dừng ở z = noseZ.
+export function genericStandMarkings({ no, x, z, yaw, wide = true, noseZ }) {
+  const halfL = wide ? 31.4 : 19.75, halfSpan = wide ? 32.4 : 17.9, fuseR = wide ? 2.95 : 1.95;
+  const toW = (lx, lz) => { const [wx, wz] = spotLocalToWorld({ cx: x, cz: z, yaw }, lx, lz); return { x: wx, y: 0, z: wz }; };
+  return {
+    no,
+    mars: false,
+    era: computeWingHuggingEraPolyline(halfL, halfSpan, fuseR).map(([lx, lz]) => toW(lx, lz + noseZ - halfL)),
+    lead: [toW(0, noseZ - halfL * 2 - 18), toW(0, noseZ)],
+    stopBar: [toW(-4.2, noseZ - 6), toW(4.2, noseZ - 6)]
+  };
+}
+
 // ESA staging bays for interactive spots (Spot 6, 7 forward-of-ERA; Spot 14 pier side-of-stand — T09 B2–B4 + T10 R9)
 export function computeSpotEsaBoxes(spot) {
   if (spot.heading === '+x') {

@@ -13,6 +13,7 @@ import {
   getScheduleDay, getRotationsForShift, parseTimeMin, formatTimeMin
 } from '../data/flightSchedule.js';
 import { ensureShiftClock, startScheduleClockLoop, stopScheduleClockLoop } from './scheduleModule.js';
+import { shuffled } from '../core/drillUtil.js';
 
 let _nav = null;
 const shiftUI = {
@@ -414,13 +415,15 @@ function startNewShift() {
   clk.paused = true;
 
   const tasks = buildTasksForShift(shiftUI.selDayId, shiftUI.selShiftId, shiftUI.selRoleId, pro);
+  // Mỗi ca Pro gặp 3 sự cố khác nhau, ưu tiên sự cố chưa gặp ở ca trước, giờ xảy ra cũng thay đổi
+  const lastEv = Array.isArray(appState.lastShiftEvents) ? appState.lastShiftEvents : [];
+  const pool = shuffled(SHIFT_EVENTS_POOL);
+  const picked = [...pool.filter(e => !lastEv.includes(e.id)), ...pool.filter(e => lastEv.includes(e.id))].slice(0, 3);
+  const jitter = () => Math.round(Math.random() * 16) - 8;
   const events = pro
-    ? [
-        { ...SHIFT_EVENTS_POOL[0], triggerMin: shDef.startMin + 25, resolved: false, choiceOk: null },
-        { ...SHIFT_EVENTS_POOL[1], triggerMin: shDef.startMin + 65, resolved: false, choiceOk: null },
-        { ...SHIFT_EVENTS_POOL[2], triggerMin: shDef.startMin + 115, resolved: false, choiceOk: null }
-      ]
+    ? picked.map((e, i) => ({ ...e, triggerMin: shDef.startMin + [25, 65, 115][i] + jitter(), resolved: false, choiceOk: null }))
     : [];
+  if (pro) appState.lastShiftEvents = picked.map(e => e.id);
 
   appState.activeShift = {
     id: `SH-${Date.now()}`,
@@ -494,6 +497,12 @@ export function renderShiftModule() {
   renderShiftActive(mount, sh);
 }
 
+// Tên vị trí theo ngôn ngữ đang dùng (lịch sử chỉ cần lưu mã vị trí)
+export function shiftRoleName(roleId) {
+  const r = SHIFT_ROLES.find(x => x.id === roleId);
+  return r ? t(r.ja, r.vi, r.en) : '';
+}
+
 function renderShiftSetup(mount) {
   const pro = isPro();
   const history = (appState.shiftHistory || []).slice(0, 3);
@@ -543,7 +552,7 @@ function renderShiftSetup(mount) {
         ${history.map(h => `
           <div class="shift-task-row ${h.passed ? 'done_ontime' : 'missed'}" style="margin-bottom:6px;">
             <div>
-              <strong>${h.roleName}</strong> · ${h.dayId} (${h.shiftId}) · <span class="mono">${h.overall}%</span>
+              <strong>${shiftRoleName(h.roleId) || h.roleName}</strong> · ${h.dayId} (${h.shiftId}) · <span class="mono">${h.overall}%</span>
             </div>
             <span class="badge ${h.passed ? 'badge-ok' : 'badge-danger'}">${h.passed ? t('合格', 'Đạt', 'PASS') : t('不合格', 'Không đạt', 'FAIL')}</span>
           </div>

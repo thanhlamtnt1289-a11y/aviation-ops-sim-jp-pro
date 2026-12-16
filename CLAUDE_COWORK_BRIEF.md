@@ -12,7 +12,7 @@
   - **100% Vanilla ES Modules + Three.js PBR** (không phụ thuộc framework nặng hay CDN bên ngoài).
   - Hoạt động ở **2 chế độ song song**:
     1. **PWA Web App (`index.html` + `src/` + `sw.js` (thư mục gốc))** — triển khai tự động lên GitHub Pages qua `.github/workflows/`.
-    2. **100% Offline Single-File (`offline-singlefile.html`)** — nhúng toàn bộ 26 ES modules, CSS, Three.js (`vendor/three.module.min.js`) và 4 model máy bay `.glb` (`vendor/models/*.glb`) vào duy nhất 1 file `.html` để mở trực tiếp không cần Internet hay server.
+    2. **100% Offline Single-File (`offline-singlefile.html`)** — nhúng toàn bộ ES modules, CSS, Three.js (`vendor/three.module.min.js`) và 4 model máy bay `.glb` (`vendor/models/*.glb`) vào duy nhất 1 file `.html` để mở trực tiếp không cần Internet hay server.
 
 ---
 
@@ -20,9 +20,10 @@
 
 ### File gốc
 - `index.html` — Điểm vào chính của PWA, khai báo font chữ và load `src/main.js`.
-- `offline-singlefile.html` — Bản đóng gói offline 1 file duy nhất (~3.96 MB), **bắt buộc phải build lại** sau mỗi lần sửa code bằng `python3 scripts/build_singlefile.py`.
-- `scripts/build_singlefile.py` — Script Python tự động đóng gói toàn bộ `src/`, `vendor/`, `public/` thành `offline-singlefile.html`.
-- `sw.js` (thư mục gốc) — Service Worker cache tài nguyên offline (`CACHE_NAME = 'aviation-ops-sim-jp-pro-v21'`, cần tăng version `v22`, `v23`... khi cập nhật).
+- `offline-singlefile.html` — Bản đóng gói offline 1 file duy nhất (~5,5 MB), **bắt buộc phải build lại** sau mỗi lần sửa code bằng `python3 scripts/build_singlefile.py`.
+- `scripts/build_singlefile.py` — Đóng gói `src/`, `vendor/`, `public/` thành `offline-singlefile.html` và ghi danh sách file + mã băm vào `sw.js`. Thêm `--check` để chỉ kiểm tra hai file đó có khớp mã nguồn không.
+- `sw.js` (thư mục gốc) — Service Worker: mở app từ bộ nhớ máy trước, file nào đổi mã băm mới tải lại. Phần giữa hai dấu `__ASSETS__` do script build ghi, không sửa tay.
+- `src/core/version.js` — `APP_VERSION` hiện ở chân menu trái; tăng mỗi lần phát hành.
 
 ### Lõi ứng dụng (`src/core/`, `src/engines/`, `src/main.js`)
 - `src/main.js` — Khởi tạo app, điều hướng các module/tab, thanh chuyển đổi 3 ngôn ngữ (`JA` / `VI` / `EN`), Command Palette.
@@ -30,6 +31,10 @@
 - `src/core/commandPalette.js` — Phím tắt / tìm kiếm nhanh các tính năng.
 - `src/core/roadmap.js` — **Menu theo lộ trình thi** (`ROADMAP`): ① 特定技能1号 → ② GSE運転許可 (NGO) → ③ 搭載・ULD → ④ 特定技能2号, mỗi mục trỏ tới module + tab con / chủ đề thi. Cấp độ `appState.userLevel` = `basic` (Người mới, ẩn các phần tử `.pro-only`) / `pro` (đầy đủ).
 - `src/core/jaPhraseWrap.js` — Ngắt dòng tiếng Nhật theo cụm từ (dùng `Intl.Segmenter`, chèn `<wbr>`), kết hợp `word-break: keep-all` trong `app.css` để không bao giờ cắt đôi một từ (VD: `シミ / ュレーション`). Tự chạy cho mọi nội dung render mới qua `MutationObserver`; thêm class `no-phrase-wrap` để bỏ qua một vùng.
+- `src/core/quizEngine.js` — Đề thi, chấm điểm, ôn ngắt quãng (không đụng giao diện). `src/core/progress.js` — nơi duy nhất tính tiến độ.
+- `src/core/driveScenario.js` + `src/data/ngoDriveScenarios.js` — 6 bài lái xe NGO (SC1–SC6) và cách chấm.
+- `src/core/uldBuild.js` + `src/data/uldBuildData.js` — Luật xếp ULD, 6 bài, chấm lỗi (không đụng giao diện).
+- `src/core/wbScenario.js`, `src/core/turnaroundPlan.js` — Chấm bài W&B; lịch song song và điểm Turnaround.
 - `src/engines/wbEngine.js` — Động cơ tính toán Weight & Balance (`calculateWB`, giới hạn `PAX_ZONE`, `ULD_POS`, `HOLD`, `MZFW/MTOW/MLW`, `%MAC`, hậu quả mất cân bằng & gợi ý điều chỉnh).
 - `src/engines/audioEngine.js` — Âm thanh cảnh báo, còi, va chạm tổng hợp bằng Web Audio API (offline 100%).
 
@@ -37,22 +42,24 @@
 - `src/data/aircraft.js` — Hồ sơ 10 dòng tàu bay (B789, B77W, B77F, A359, A321, A320, B738, B763, DHC8...) + 14 tình huống W&B (`WB_SCENARIOS`).
 - `src/data/airport_geo_data.js` — Tọa độ địa lý chuẩn WGS84 (`Lat/Lon/Alt`) và hàm `convertAirportToCartesian()` đổi sang mét 3D cho 5 sân bay: `NGO`, `HND`, `NRT`, `KIX`, `CTS`.
 - `src/data/airports.js` — Dữ liệu chi tiết 1:1 mét của sân bay **Chubu Centrair (NGO / RJGG)**: `A3D_SPOTS`, `A3D_OBSTACLES`, `A3D_FACILITIES`, `A3D_MISSIONS`, `evaluateAirportZone()`, `A3D_FLIGHT_PHASES` (10 pha), `computeFlightCyclePose()`, `A3D_VIEWPOINTS` (11 góc camera), `computeViewpointCamera()`, `TA_EVENTS`, `PAX_SCENARIOS`, `DGR_CASES`, `ULD_CATALOG`.
-- `src/data/centrairNgo.js` — Bộ dữ liệu & **50 câu hỏi thi lái xe sân bay NGO** (`JA / VI / EN`).
-- `src/data/quizBank.js` — **110 câu hỏi thi SSW Hàng không Nhật Bản (`Q01`–`Q110`)** đầy đủ `qJa/qVi/qEn`, `optsJa/optsVi/optsEn`, `expJa/expVi/expEn`.
+- `src/data/centrairNgo.js` — Bộ dữ liệu & **52 câu hỏi thi lái xe sân bay NGO** (`JA / VI / EN`).
+- `src/data/quizBank.js` — **118 câu hỏi thi SSW Hàng không Nhật Bản** đầy đủ `qJa/qVi/qEn`, `optsJa/optsVi/optsEn`, `expJa/expVi/expEn`.
 - `src/data/dictionary.js` — Từ điển thuật ngữ mặt đất, tín hiệu Marshaller (`OPS_MARSHALLING_SIGNALS`) và các bước Pushback (`OPS_PUSHBACK_STEPS`).
 
 ### Mô-đun giao diện (`src/modules/`)
 - `src/modules/dashboard.js` — Tổng quan & tiến độ học tập.
-- `src/modules/airport3dModule.js` — Module 3D Chubu Centrair (Flight 10 pha, Drive TT/Xe đầu kéo lùi chuồng `SC1–SC5`, Ops3D click trực tiếp FOD/PBB/Loader, minimap 1:1).
+- `src/modules/airport3dModule.js` — Module 3D Chubu Centrair (Flight 10 pha, Drive TT/Xe đầu kéo 6 bài `SC1–SC6`, Ops3D click trực tiếp FOD/PBB/Loader, minimap 1:1).
 - `src/modules/wbModule.js` — Thực hành Weight & Balance.
 - `src/modules/uldBuildupModule.js` — Thực hành xếp hàng ULD (AKE, AKH, PMC, PLA, PGA; hàng nhẹ xếp tay vs hàng nặng dùng Forklift + ván Spreader + đo Contour).
 - `src/modules/opsModules.js` — Turnaround Simulator 5 sân bay (`TurnaroundScene3D`), kiểm tra DGR, An toàn sân đỗ.
 - `src/modules/fieldDrillsModule.js` — Thực hành Marshaller, Pushback, Hành khách & Hành lý.
-- `src/modules/quizModule.js` — Hệ thống thi thử 160 câu (`JA / VI / EN`).
+- `src/modules/quizModule.js` — Màn hình ôn thi và thi thử, 368 câu (`quizBank.js`, `quizBankPractical.js`, `quizBankTg2.js`, `quizBankS2Official.js`, `centrairNgo.js`).
 
 ### Engine 3D Three.js (`src/three3d/` & `vendor/`)
 - `src/three3d/AirportScene3D.js` — Cảnh 3D tỷ lệ 1:1 đảo Chubu Centrair NGO (`4.370m × 1.920m`), đường băng `3.500m × 60m`, Center Pier 300m, T1/T2/Cargo/Fire/Fuel Farm/Coast Guard, cầu Skyway 2,5km và hệ thống giao thông đa làn đồng bộ (A-TWY/C-TWY jets, GSE Spine Road 2 làn trái đường, Behind-Stand Road, Perimeter 40km/h, tàu Meitetsu μ-SKY).
 - `src/three3d/TurnaroundScene3D.js` — Cảnh 3D Turnaround cho 5 sân bay `NGO/HND/NRT/KIX/CTS` với ERA cánh chim hở đuôi (Open-back Wing-Hugging Red ERA), ESA nét đứt trắng, 4 hố kỹ thuật sân đỗ, xe GSE có nâng hạ/chân chống/ống nối thật và giao thông nền.
+- `src/three3d/standGseLayout.js` — Ô chờ, đường vào, chỗ áp tàu của xe phục vụ và đường đẩy lùi ở trang Turnaround (thuần số học). Sửa xong phải chạy `scripts/check_stand_gse.mjs`.
+- `src/three3d/UldBuildupScene3D.js`, `uldCargoModels.js`, `uldDrape.js`, `uldShapes.js` — Cảnh xếp ULD, hàng hoá, lưới và dây chằng.
 - `src/three3d/aircraft_3d_models.js` — Nạp và gắn livery ANA/JAL lên các model GLB (`B787`, `A350`, `A320`, `B737`) + hiệu ứng Jet Blast Hazard Zone.
 - `src/three3d/aircraftBuilder3D.js` — Dựng tàu bay cánh quạt `DHC8` (loại duy nhất không có model GLB).
 - `src/three3d/gseLibrary3D.js` — **Thư viện GSE dùng chung cho cả 2 cảnh 3D** (`buildGse(kind, targetHeightY, extra)`): stairs, catering, cabinClean, highloader, lowloader, mdl (main-deck loader tàu hàng), belt, fuel, gpu, lav, water, tug, dolly_train, uld_dolly, tractor, ramp_bus, patrol_suv, deice, forklift, cargo_truck. Cùng bảng màu (thân trắng + dải navy + bộ phận nâng vàng an toàn + gầm tối + đèn xoay vàng), cùng cabin, bánh xe, kích thước thật.
@@ -102,7 +109,7 @@
      ```bash
      python3 scripts/build_singlefile.py
      ```
-   - Nếu thay đổi danh sách file JS hoặc cần làm mới cache PWA, tăng số phiên bản `CACHE_NAME` trong `sw.js` (thư mục gốc).
+   - Không cần tăng số cache bằng tay: script build tự ghi mã băm vào `sw.js`. Chỉ tăng `APP_VERSION` trong `src/core/version.js` khi phát hành.
 
 ---
 
@@ -113,6 +120,8 @@
 - **2026-11-27:** Thư viện GSE thống nhất `gseLibrary3D.js` (thay 3 bộ dựng cũ); mọi máy bay dùng chung model GLB + livery, đúng kích thước từng loại (thêm A320, E190, B788, B763, A359, B77F tàu hàng không cửa sổ); vị trí GSE/nhân viên/chèn bánh/cọc tiêu/PBB ở Spot 7 tính theo cửa thật; viết lại camera (POV gắn nhân vật, chuyển góc mượt, sửa xoay vòng ở Turnaround, Sky Deck không bị mái che, mây mềm hơn); dời tháp ATC sang Đông Bắc T1, sửa tần số Tower 118.85; dựng khu cargo thật (第1・第2・第3国際貨物上屋, 国内エアライン上屋, 国内フォワーダー上屋, 燻蒸施設, 貨物事務棟, トラック待機場, 北ゲート, mái che 20m, làn 無ナンバー車両通行帯, tàu hàng #103 với main-deck loader); đồng bộ cảnh Turnaround; `CACHE_NAME` → `v20`.
 
 - **2026-11-27 (2):** Menu theo lộ trình thi 4 chặng + chế độ Người mới/Pro; trang chủ thành bản đồ lộ trình; màn 3D gọn (thanh công cụ, ngăn Góc nhìn/Cài đặt, bản đồ nhỏ bật/tắt, bảng thu gọn); góc "Sau lưng Marshaller" + chế độ tập dẫn tàu (máy bay phản ứng theo tín hiệu, chấm điểm vạch dừng); đường taxi/tốc độ thật cho hạ cánh, lăn vào, đẩy lùi, lăn ra, cất cánh; sửa biển 前方優先道路 bị chồng ở giao service lane; Ground 121.8; `CACHE_NAME` → `v21`.
+
+- **2026-12-16 (T18, v64):** Quét toàn bộ app. Ôn thi và trang chủ mới, 6 bài lái NGO, xếp ULD 3D dựng lại, Turnaround 3D ở 5 sân bay, cài được lên màn hình chính, `sw.js` tự ghi mã băm. Chi tiết: `docs/tasks/T18-quet-toan-bo-app.md`.
 
 ## 6. Yêu cầu Chỉnh sửa Tiếp theo (Dành cho Người dùng điền khi gửi Claude Cowork)
 

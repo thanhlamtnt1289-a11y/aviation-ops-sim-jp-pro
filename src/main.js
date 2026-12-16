@@ -1,10 +1,12 @@
 // Aviation Ops Sim JP Pro — Main Bootstrapper, Hash Deep-Link Router, Trilingual JA/VI/EN & PWA
+import { APP_VERSION } from './core/version.js';
 import {
   appState, saveState, resetState, replaceState,
   t, applyTheme, applyStaticI18n, updateProgressBadges
 } from './core/state.js';
 import { initCommandPalette } from './core/commandPalette.js';
 import { initJaPhraseWrap } from './core/jaPhraseWrap.js';
+import { initTabReveal } from './core/tabReveal.js';
 import { updateWatermark, setWatermarkLicensee } from './core/watermark.js';
 import { ensureLicense, licenseeLabel } from './core/licenseGate.js';
 import { renderRoadmapNav, applyLevelClass, isPro } from './core/roadmap.js';
@@ -16,12 +18,12 @@ import {
 import {
   a3d, initAirport3dModule, renderAirport3dUI,
   startAirport3dLoop, stopAirport3dLoop, setA3dViewpoint,
-  openA3dSubtab, startMarshalDrill
+  openA3dSubtab, startMarshalDrill, startDriveScenario
 } from './modules/airport3dModule.js';
 import {
   renderFieldDrillsModule, openDictionaryQuery, openFieldSubtab, resetMarshalShiftSession
 } from './modules/fieldDrillsModule.js';
-import { ALL_QUESTIONS, renderQuizModule, openNgoExamMode, stopQuizTimer, openQuizTopic, openQuizExam } from './modules/quizModule.js';
+import { ALL_QUESTIONS, renderQuizModule, openNgoExamMode, stopQuizTimer, openQuizTopic, openQuizExam, openQuizReview } from './modules/quizModule.js';
 import {
   taState, renderTurnaroundModule, stopTurnaround3D, setTurnaroundNavCallback,
   renderPaxModule, renderCargoModule, openCargoSubtab, stopCargo3D, renderSafetyModule, resetSafetyShiftSession
@@ -30,34 +32,34 @@ import {
   initScheduleModule, renderScheduleModule, stopScheduleClockLoop
 } from './modules/scheduleModule.js';
 import {
-  initShiftModule, renderShiftModule, openShiftPreset
+  initShiftModule, renderShiftModule, openShiftPreset, shiftRoleName
 } from './modules/shiftModule.js';
 import { AIRCRAFT_PROFILES, WB_SCENARIOS } from './data/aircraft.js';
 import { A3D_AIRPORTS } from './data/airports.js';
 
 const MODULE_TITLES = {
-  dashboard: ['00. フライト運用ハブ（ダッシュボード）', '00. Trung tâm Điều hành (Dashboard)', '00. Flight Ops Hub Dashboard'],
-  wb: ['D. 重量重心・離陸性能 ＆ 3Dリアルタイム同期', 'D. Weight & Balance + Xem 3D trực tiếp', 'D. Weight & Balance + Live 3D Split-Screen'],
-  airport3d: ['G. 5空港 3Dシミュレーター ＆ NGOセントレア運転実習', 'G. Sân bay 3D PBR & Thực hành Lái xe NGO Centrair', 'G. 5-Airport Three.js PBR 3D & NGO Airside Driving'],
-  turnaround: ['A. ターンアラウンド・シミュレーター（5大空港）', 'A. Mô phỏng Turnaround (5 sân bay Nhật Bản)', 'A. Turnaround Simulator (5 Japanese Airports)'],
-  pax: ['B. 旅客サービス（搭乗手続・手荷物・PRM）', 'B. Dịch vụ Hành khách (Check-in, Hành lý, PRM)', 'B. Passenger Service (Check-in, Baggage, PRM)'],
-  cargo: ['C. 3D ULDビルドアップ実技ゲーム・航空貨物・IATA危険物', 'C. Trò chơi Đóng hàng ULD 3D thực tế, Hàng hóa & IATA DGR', 'C. Realistic 3D ULD Build-up Sim, Air Cargo & IATA DGR'],
-  safety: ['E. 安全管理・FOD・コンプライアンス（JCAB/SMS）', 'E. An toàn Sân đỗ, FOD & Luật JCAB/SMS', 'E. Safety, FOD & Compliance (JCAB/SMS)'],
-  quiz: [`F. 特定技能 ＆ NGO車両運転講習 総合試験（${ALL_QUESTIONS.length}問）`, `F. Ôn thi Kỹ năng Đặc định & Bằng lái Sân đỗ NGO (${ALL_QUESTIONS.length} câu)`, `F. SSW & NGO Airside Driving Exam Suite (${ALL_QUESTIONS.length} Qs)`],
-  ops: ['H. マーシャリング・ライトガン・MCA無線・音声辞典', 'H. Marshalling, Light Gun, MCA Radio & Từ điển', 'H. Marshalling, Light Gun, MCA Radio & Dictionary'],
-  schedule: ['I. フライトスケジュール（FIDS・スポット・便詳細）', 'I. Bảng giờ bay (FIDS · Biểu đồ Spot · Chi tiết)', 'I. Flight Schedule Board (FIDS · Gantt · Detail)'],
-  shift: ['J. シフト実習・勤務ミッション（8職種・KY・日報）', 'J. Nhiệm vụ theo ca làm việc (8 vị trí · KY · Báo cáo)', 'J. Shift Duty & Missions (8 Roles · KY · Daily Report)']
+  dashboard: ['ホーム', 'Trang chủ', 'Home'],
+  wb: ['重量重心 (W&B)', 'Cân bằng tải (W&B)', 'Weight & Balance'],
+  airport3d: ['3D空港・NGO構内運転', 'Sân bay 3D và lái xe NGO', '3D airport & NGO driving'],
+  turnaround: ['ターンアラウンド（5空港）', 'Quy trình Turnaround (5 sân bay)', 'Turnaround (5 airports)'],
+  pax: ['旅客サービス・PRM', 'Dịch vụ hành khách & PRM', 'Passenger service & PRM'],
+  cargo: ['ULD積付け・貨物・危険物', 'Xếp ULD, hàng hoá & hàng nguy hiểm', 'ULD build-up, cargo & DGR'],
+  safety: ['安全・FOD・SMS', 'An toàn sân đỗ, FOD & SMS', 'Safety, FOD & SMS'],
+  quiz: [`試験対策（${ALL_QUESTIONS.length}問）`, `Ôn thi (${ALL_QUESTIONS.length} câu)`, `Exam prep (${ALL_QUESTIONS.length} questions)`],
+  ops: ['合図・ライトガン・無線・辞典', 'Tín hiệu tay, Light Gun, radio & từ điển', 'Signals, light gun, radio & dictionary'],
+  schedule: ['フライト時刻表 (FIDS)', 'Bảng giờ bay (FIDS)', 'Flight schedule (FIDS)'],
+  shift: ['シフト実習', 'Ca trực thực tập', 'Shift duty']
 };
 
 const MOBILE_TITLES = {
-  dashboard: ['学習ロードマップ', 'Lộ trình học', 'Roadmap'],
+  dashboard: ['ホーム', 'Trang chủ', 'Home'],
   wb: ['重量重心 (W&B)', 'Weight & Balance', 'Weight & Balance'],
   airport3d: ['3D空港・NGO運転', 'Sân bay 3D', '3D Airport'],
   turnaround: ['ターンアラウンド', 'Turnaround', 'Turnaround'],
   pax: ['旅客・PRM', 'Hành khách', 'Passengers'],
   cargo: ['ULD・貨物・DGR', 'Xếp hàng ULD', 'ULD & Cargo'],
   safety: ['安全・FOD・SMS', 'An toàn SMS', 'Safety & SMS'],
-  quiz: [`模擬試験 (${ALL_QUESTIONS.length}問)`, `Ôn thi (${ALL_QUESTIONS.length} câu)`, `Exam (${ALL_QUESTIONS.length} Qs)`],
+  quiz: ['試験対策', 'Ôn thi', 'Exam prep'],
   ops: ['合図・無線・辞典', 'Tín hiệu & Radio', 'Signals & Radio'],
   schedule: ['フライト時刻表', 'Bảng giờ bay', 'Schedule'],
   shift: ['シフト実習', 'Ca trực thực tập', 'Shift Duty']
@@ -95,9 +97,9 @@ function closePrefsPopover() {
 
 function updateBottomTabBar() {
   const labels = {
-    dashboard: t('ロードマップ', 'Lộ trình', 'Roadmap'),
+    dashboard: t('ホーム', 'Trang chủ', 'Home'),
     airport3d: t('3D空港', '3D', '3D'),
-    quiz: t('試験', 'Thi', 'Exam'),
+    quiz: t('試験対策', 'Ôn thi', 'Exams'),
     cargo: t('搭載', 'Xếp hàng', 'ULD'),
     more: t('その他', 'Thêm', 'More')
   };
@@ -229,6 +231,12 @@ const navActions = {
     openNgoExamMode();
     setHash('#quiz/ngo');
   },
+  openExam: () => {
+    switchModule('quiz');
+    openQuizExam();
+    setHash('#quiz/exam');
+  },
+  shiftRoleName,
   openUldBuildup: () => {
     switchModule('cargo');
     openCargoSubtab('buildup');
@@ -310,7 +318,7 @@ function goRoadmap(item, opts = {}) {
     openA3dSubtab(item.sub || 'flight');
     if (item.action === 'drill') { startMarshalDrill(); renderAirport3dUI(); }
   } else if (item.mod === 'quiz') {
-    if (item.mode === 'exam') openQuizExam();
+    if (item.exam || item.mode === 'exam') openQuizExam(item.exam || null);
     else openQuizTopic(item.topic || 'all');
   } else if (item.mod === 'shift' && (item.role || item.shift)) {
     openShiftPreset(item.role, item.shift || 'early');
@@ -338,7 +346,7 @@ function renderActiveModule() {
 function applyHashRoute() {
   const raw = (window.location.hash || '').replace(/^#/, '').split('?')[0];
   if (!raw) return false;
-  const [seg, arg] = raw.split('/');
+  const [seg, arg, sub] = raw.split('/');
   if (seg === 'wb') {
     switchModule('wb', true);
     if (arg && AIRCRAFT_PROFILES[arg]) selectWbAircraft(arg);
@@ -348,6 +356,8 @@ function applyHashRoute() {
   if (seg === '3d' || seg === 'airport3d') {
     if (arg && A3D_AIRPORTS[arg]) a3d.airportId = arg;
     switchModule('airport3d', true);
+    if (['flight', 'drive', 'ops3d'].includes(arg)) openA3dSubtab(arg); // #3d/drive, #3d/drive/SC2
+    if (arg === 'drive' && sub) startDriveScenario(sub);
     return true;
   }
   if (seg === 'uld' || (seg === 'cargo' && arg)) {
@@ -355,9 +365,12 @@ function applyHashRoute() {
     openCargoSubtab(arg || 'buildup');
     return true;
   }
-  if (seg === 'quiz' && arg === 'ngo') {
+  if (seg === 'quiz' && arg) {
     switchModule('quiz', true);
-    openNgoExamMode();
+    if (arg === 'ngo') openNgoExamMode();
+    else if (arg === 'review') openQuizReview();
+    else if (arg === 'exam') openQuizExam();
+    else openQuizTopic(arg);
     return true;
   }
   if (seg === 'ops' && arg) {
@@ -386,7 +399,8 @@ function updateLangToggleUI() {
 }
 
 function registerPWA() {
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  // Máy phát triển (localhost) không dùng bộ nhớ đệm, để sửa xong là thấy ngay; muốn thử thì thêm ?sw=1
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'))) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
       reg.update().catch(() => {});
       // Re-check when the PWA comes back to the foreground (iOS keeps home-screen apps alive for days)
@@ -419,13 +433,8 @@ function registerPWA() {
       }
       if (!hadController || prompted) return;
       prompted = true;
-      // T07 Part A: NEVER auto-reload during 3D, W&B, ULD or active session — show user-controlled toast instead
-      const busy = ['airport3d', 'wb', 'cargo', 'turnaround', 'quiz', 'shift'].includes(appState.activeModule);
-      if (!busy && appState.activeModule === 'dashboard') {
-        showUpdateToast();
-      } else {
-        showUpdateToast();
-      }
+      // Không bao giờ tự tải lại trang khi đang học: chỉ báo có bản mới để người học tự bấm
+      showUpdateToast();
     });
   }
 }
@@ -434,6 +443,7 @@ function bootstrap() {
   applyTheme();
   updateLangToggleUI();
 
+  document.getElementById('app-version').textContent = APP_VERSION;
   applyLevelClass();
   if (!isPro() || window.innerWidth <= 900) a3d.ui.map = false; // beginners & phones start with the 3D mini-map hidden
   if (window.innerWidth <= 900) a3d.labelMode = 'min'; // avoid overlapping 2D labels on narrow screens
@@ -567,8 +577,10 @@ function bootstrap() {
       const a = document.createElement('a');
       a.href = url;
       a.download = `aviation-ops-sim-pro-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000); // Safari cần thời gian mở file trước khi huỷ địa chỉ
     };
   }
   const impInput = document.getElementById('input-import-json');
@@ -583,8 +595,9 @@ function bootstrap() {
         try {
           const parsed = JSON.parse(reader.result);
           replaceState(parsed);
+          applyLevelClass();
           updateLangToggleUI();
-          renderActiveModule();
+          switchModule('dashboard');
         } catch (err) {
           alert(t('無効なJSONバックアップファイルです。', 'Tệp sao lưu JSON không hợp lệ.', 'Invalid JSON backup file.'));
         }
@@ -662,6 +675,7 @@ function bootstrap() {
 
   registerPWA();
   initJaPhraseWrap();
+  initTabReveal();
 }
 
 // T16: mã đăng nhập chạy trước khi dựng app (không bật thì đi thẳng vào app như cũ)

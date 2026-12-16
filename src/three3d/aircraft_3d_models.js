@@ -277,7 +277,7 @@ Object.assign(RAW_SPECS, {
   E190: deriveSpec('B738', { id: 'E190', wbId: 'E190', name: 'Embraer E190', shortName: 'E190', lengthM: 36.24, wingspanM: 28.72, tailHeightM: 10.57, fuseRadius: 1.5, bellyClearanceM: 0.95, gseCargoType: 'belt', uldCode: 'BULK', defaultLivery: 'JAL', reg: 'JA245J' }),
   B788: deriveSpec('B789', { id: 'B788', wbId: 'B788', name: 'Boeing 787-8', shortName: 'B787-8', lengthM: 56.7, wingspanM: 60.1, tailHeightM: 16.9, fuseRadius: 2.88, defaultLivery: 'ANA', reg: 'JA801A' }),
   B763: deriveSpec('B789', { id: 'B763', wbId: 'B763', name: 'Boeing 767-300ER', shortName: 'B767-300', lengthM: 54.9, wingspanM: 47.6, tailHeightM: 15.85, fuseRadius: 2.51, defaultLivery: 'JAL', reg: 'JA623J' }),
-  A359: deriveSpec('B77W', { id: 'A359', wbId: 'A359', name: 'Airbus A350-900', shortName: 'A350-900', lengthM: 66.8, wingspanM: 64.75, tailHeightM: 17.05, fuseRadius: 2.98, defaultLivery: 'JAL', reg: 'JA01XJ' }),
+  A359: deriveSpec('B77W', { id: 'A359', wbId: 'A359', name: 'Airbus A350-900', shortName: 'A350-900', lengthM: 66.8, wingspanM: 64.75, tailHeightM: 17.05, fuseRadius: 2.98, mainGearAxles: 2, defaultLivery: 'JAL', reg: 'JA01XJ' }),
   B77F: deriveSpec('B77W', { id: 'B77F', wbId: 'B77F', name: 'Boeing 777F', shortName: 'B777F', lengthM: 63.7, wingspanM: 64.8, tailHeightM: 18.6, fuseRadius: 3.1, freighter: true, gseCargoType: 'mdl', uldCode: 'PMC', defaultLivery: 'ANA', reg: 'JA771F' })
 });
 
@@ -1030,7 +1030,10 @@ function getJetBlastCarpetTexture() {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  for (let y = 90; y <= 880; y += 110) {
+  // Chữ nằm gọn trong thảm, mũi tên chừa chỗ cho chữ
+  const textRows = [[205, 385], [575, 735]];
+  for (let y = 90; y <= 960; y += 95) {
+    if (textRows.some(([a, b]) => y + 40 > a && y - 48 < b)) continue;
     const progress = y / 1024;
     const halfW = 105 + progress * 115;
     ctx.strokeStyle = y < 480 ? 'rgba(255, 255, 255, 0.88)' : 'rgba(254, 240, 138, 0.78)';
@@ -1042,16 +1045,13 @@ function getJetBlastCarpetTexture() {
     ctx.stroke();
   }
 
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '900 44px "Arial Black", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('⚠ JET BLAST DANGER', 256, 260);
-  ctx.fillStyle = '#FEF08A';
-  ctx.font = '800 34px "Hiragino Sans", "Noto Sans JP", sans-serif';
-  ctx.fillText('ブラスト危険区域 (100m)', 256, 314);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 30px "Arial", sans-serif';
-  ctx.fillText('KEEP CLEAR — NO ENTRY', 256, 610);
+  const line = (text, y, px, color, max) => { ctx.fillStyle = color; ctx.font = `800 ${px}px "Hiragino Sans", "Noto Sans JP", Arial, sans-serif`; ctx.fillText(text, 256, y, max); };
+  line('⚠ JET BLAST', 262, 44, '#FFFFFF', 280);
+  line('ブラスト危険区域', 314, 34, '#FEF08A', 290);
+  line('100 m', 366, 44, '#FFFFFF', 300);
+  line('NO ENTRY', 640, 56, '#FFFFFF', 360);
+  line('立入禁止', 700, 46, '#FEF08A', 360);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

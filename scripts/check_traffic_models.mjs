@@ -17,11 +17,12 @@ const fail = msg => { (globalThis.console?.error ?? globalThis.print)(msg); if (
 const errs = [];
 const strip = src => src.replace(/import\s+\*\s+as\s+THREE\s+from\s+['"]three['"];?/g, '').replace(/import\s+\{[^}]*\}\s+from\s+['"][^'"]+['"];?/g, '')
   .replace(/export\s+const\s+/g, 'const ').replace(/export\s+function\s+/g, 'function ');
-const crewSrc = strip(readText('src/three3d/crewBuilder3D.js') || '');
+const shapesSrc = strip(readText('src/three3d/uldShapes.js') || ''); // shared ULD outlines, imported by both files below
+const crewSrc = `${shapesSrc}\n${strip(readText('src/three3d/crewBuilder3D.js') || '')}`;
 const crew = new Function('THREE', `${crewSrc}\nreturn { createOpenCabTowingTractor3D, createBaggageCart3D };`)(THREE);
 const gseSrc = readText('src/three3d/gseLibrary3D.js') || '';
 const G = new Function('THREE', 'createOpenCabTowingTractor3D', 'createBaggageCart3D',
-  `${strip(gseSrc)}\nreturn { buildGse, TRAFFIC_GSE_KIND: typeof TRAFFIC_GSE_KIND !== 'undefined' ? TRAFFIC_GSE_KIND : null, buildGseInstancedGeometry: typeof buildGseInstancedGeometry !== 'undefined' ? buildGseInstancedGeometry : null };`)
+  `${shapesSrc}\n${strip(gseSrc)}\nreturn { buildGse, TRAFFIC_GSE_KIND: typeof TRAFFIC_GSE_KIND !== 'undefined' ? TRAFFIC_GSE_KIND : null, buildGseInstancedGeometry: typeof buildGseInstancedGeometry !== 'undefined' ? buildGseInstancedGeometry : null };`)
   (THREE, crew.createOpenCabTowingTractor3D, crew.createBaggageCart3D);
 // 1. every vehicle type the sim emits (10 sim-min peak + normal)
 const types = new Set();

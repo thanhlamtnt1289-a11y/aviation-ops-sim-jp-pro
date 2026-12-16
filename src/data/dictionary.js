@@ -1,12 +1,12 @@
 // 8 ICAO Marshalling Signals, 5 Headset Pushback Steps & 66 Bilingual Aviation Terms
 export const OPS_MARSHALLING_SIGNALS = [
-    { id: 'marshal_straight', en: 'Straight Ahead / Move Ahead', ja: '直進せよ（前進）', vi: 'Tiến thẳng về phía trước', descJa: '両腕を曲げて頭上で前後に招き続ける。', descVi: 'Hai tay cầm gậy phát sáng vẫy đều về phía mình.', descEn: 'Bend both arms overhead and beckon rhythmically with wands toward yourself.' },
+    { id: 'marshal_straight', en: 'Straight Ahead / Move Ahead', ja: '直進せよ（前進）', vi: 'Tiến thẳng về phía trước', descJa: '両腕を真横に上げ、肘を曲げてワンドを胸から頭の高さまで上下に動かす。', descVi: 'Dang ngang hai tay, gập khuỷu rồi đưa gậy lên xuống từ ngang ngực tới ngang đầu.', descEn: 'Extend both arms to the sides, bend the elbows and move the wands up and down from chest to head height.' },
     { id: 'marshal_left', en: 'Turn Left (Pilot View)', ja: '左折せよ（機長視点で左）', vi: 'Rẽ trái (theo hướng phi công)', descJa: '右腕を水平に固定し、左腕で招き続ける。', descVi: 'Duỗi ngang tay phải giữ nguyên, tay trái vẫy liên tục.', descEn: 'Extend right arm horizontally toward aircraft left wing and beckon continuously with left wand.' },
     { id: 'marshal_right', en: 'Turn Right (Pilot View)', ja: '右折せよ（機長視点で右）', vi: 'Rẽ phải (theo hướng phi công)', descJa: '左腕を水平に固定し、右腕で招き続ける。', descVi: 'Duỗi ngang tay trái giữ nguyên, tay phải vẫy liên tục.', descEn: 'Extend left arm horizontally toward aircraft right wing and beckon continuously with right wand.' },
     { id: 'marshal_slow', en: 'Slow Down', ja: '減速せよ', vi: 'Giảm tốc độ lăn', descJa: '両腕を下げ、手のひらを下に向けて上下にゆっくり振る。', descVi: 'Hạ thấp hai tay và vẫy nhẹ lên xuống đều.', descEn: 'Extend both arms downward with palms/wands facing ground and pat slowly up and down.' },
     { id: 'marshal_stop', en: 'Normal Stop', ja: '通常停止（停止線）', vi: 'Dừng bình thường tại vạch đỗ', descJa: '停止線に合わせて両ワンドを頭上でゆっくり交差させる。', descVi: 'Từ từ đưa hai gậy giao chéo chữ X trên đỉnh đầu.', descEn: 'Raise both wands smoothly and cross them in an X above your head as nose wheel reaches stop bar.' },
     { id: 'marshal_estop', en: 'Emergency Stop', ja: '緊急停止（即時停止）', vi: 'DỪNG KHẨN CẤP NGAY', descJa: '両腕を頭上で鋭く強く交差させ保持する（衝突・危険回避）。', descVi: 'Vung mạnh và khóa chặt chữ X trên đầu để dừng tức thì.', descEn: 'Abruptly and forcefully cross both wands in an X overhead and hold to prevent collision.' },
-    { id: 'marshal_chocks', en: 'Chocks Inserted', ja: '輪止め装着完了', vi: 'Đã chèn bánh xe xong', descJa: '両腕を下げて外から内側へ素早く合わせる（撤去は逆）。', descVi: 'Đưa hai tay phía dưới khép nhanh từ ngoài vào trong.', descEn: 'Sweep both wands inward below waist with thumbs pointing inward (sweep outward for Chocks Removed).' },
+    { id: 'marshal_chocks', en: 'Chocks Inserted', ja: '輪止め装着完了', vi: 'Đã chèn bánh xe xong', descJa: '両腕を頭上に伸ばし、ワンドを内側へ動かして先端を合わせる（撤去は外側へ動かす）。', descVi: 'Giơ thẳng hai tay qua đầu, đưa hai gậy vào trong cho chạm nhau (rút chèn thì đưa ra ngoài).', descEn: 'Extend both arms fully above the head and move the wands inward until they touch (move them outward for chocks removed).' },
     { id: 'marshal_cut', en: 'Cut Engines', ja: 'エンジン停止', vi: 'Tắt động cơ', descJa: '片手を首の前で水平に横切る動作（スロートカット）。', descVi: 'Đưa một tay kéo ngang dứt khoát qua trước cổ.', descEn: 'Draw one wand horizontally across throat level in a clear throat-cut motion.' }
   ];
 
@@ -90,7 +90,7 @@ export const OPS_MARSHALLING_SIGNALS = [
   // Từ điển 66 thuật ngữ Hàng không Nhật–Việt chuẩn 特定技能 & Khai thác sân đỗ (có đọc phát âm JA offline!)
   export const OPS_DICTIONARY = [
     { cat: 'ramp', ja: '指差呼称', kana: 'しさこしょう', en: 'Pointing & Calling', vi: 'Chỉ tay và hô xác nhận (chống lỗi chủ quan)' },
-    { cat: 'ramp', ja: '駐機誘導（マーシャリング）', kana: 'ちゅうきゆうどう', en: 'Marshalling', vi: 'Xi-nhan dẫn máy bay vào bãi đỗ' },
+    { cat: 'ramp', ja: '駐機誘導（マーシャリング）', kana: 'ちゅうきゆうどう', en: 'Marshalling', vi: 'Ra hiệu dẫn máy bay vào bãi đỗ' },
     { cat: 'ramp', ja: '輪止め（チョーク）', kana: 'わどめ', en: 'Wheel Chocks', vi: 'Cục chèn bánh xe máy bay' },
     { cat: 'ramp', ja: 'セーフティコーン', kana: 'せーふてぃこーん', en: 'Safety Cones', vi: 'Cọc tiêu cảnh báo quanh mũi, cánh & động cơ' },
     { cat: 'ramp', ja: '衝突防止灯（ビーコン）', kana: 'しょうとつぼうしとう', en: 'Anti-Collision Beacon', vi: 'Đèn chớp đỏ báo động cơ đang hoạt động' },
@@ -114,7 +114,7 @@ export const OPS_MARSHALLING_SIGNALS = [
     { cat: 'ramp', ja: 'ハイリフトローダー（ローデッキ）', kana: 'はいりふとろーだー', en: 'Low-Deck High-Lift Loader', vi: 'Xe nâng sàn cắt kéo cho hầm container bụng (AKH/AKE/PMC)' },
     { cat: 'ramp', ja: 'メインデッキローダー', kana: 'めいんでっきろーだー', en: 'Main-Deck High-Lift Loader', vi: 'Xe nâng sàn cao 5.2m chuyên cho máy bay chở hàng' },
     { cat: 'ramp', ja: 'ベルトローダー', kana: 'べるとろーだー', en: 'Belt Loader', vi: 'Xe băng chuyền bốc xếp hành lý/hàng rời (Bulk)' },
-    { cat: 'ramp', ja: 'トーイングトラクター', kana: 'とーいんぐとらくたー', en: 'Baggage Towing Tractor', vi: 'Xe đầu kéo rơ-moóc hành lý & container dolly' },
+    { cat: 'ramp', ja: 'トーイングトラクター', kana: 'とーいんぐとらくたー', en: 'Baggage Towing Tractor', vi: 'Xe đầu kéo rơ moóc hành lý & container dolly' },
     { cat: 'ramp', ja: 'お見送り', kana: 'おみおくり', en: 'Departure Wave-Off', vi: 'Nghi thức vẫy tay chào tiễn máy bay đặc trưng Nhật Bản' },
     { cat: 'wb', ja: '運航自重（DOW）', kana: 'うんこうじじゅう', en: 'Dry Operating Weight', vi: 'Trọng lượng rỗng khai thác (chưa khách, hàng, xăng)' },
     { cat: 'wb', ja: '無燃料重量（ZFW）', kana: 'むねんりょうじゅうりょう', en: 'Zero Fuel Weight', vi: 'Trọng lượng không nhiên liệu (DOW + Payload)' },
@@ -169,7 +169,7 @@ export const OPS_MARSHALLING_SIGNALS = [
     { cat: 'cargo', ja: 'レンガ積み（2つの梱包に重ねる）', kana: 'れんがづみ', en: 'Interlocking Brick Stacking', vi: 'Kỹ thuật xếp tay hàng nhẹ gối chồng lên 2 kiện bên dưới để khóa lẫn nhau chống đổ sập (荷崩れ防止)' },
     { cat: 'cargo', ja: 'タイダウンベルト固縛', kana: 'たいだうんべると', en: 'Tie-Down Strap Restraint', vi: 'Chằng dây đai tăng đơ trực tiếp vào rãnh Seat Track của Pallet để giữ chặt kiện nặng/cao' },
     { cat: 'cargo', ja: '防水パン／ツナパン', kana: 'ぼうすいぱん・つなぱん', en: 'Waterproof Pan / Tuna Pan', vi: 'Khay chống rò rỉ nước/nước muối cá ngừ tươi (LD3 25kg, ツナパン 150kg) bảo vệ khung nhôm tàu bay' },
-    { cat: 'cargo', ja: 'バイクスキッド', kana: 'ばいくすきっど', en: 'Motorcycle Skid', vi: 'Khung đế chuyên dụng (220×74×49.5cm, nặng 180kg) cố định xe mô-tô thẳng đứng trên Pallet ULD' },
+    { cat: 'cargo', ja: 'バイクスキッド', kana: 'ばいくすきっど', en: 'Motorcycle Skid', vi: 'Khung đế chuyên dụng (220×74×49.5cm, nặng 180kg) cố định xe mô tô thẳng đứng trên Pallet ULD' },
     { cat: 'cargo', ja: 'クローズ・アンド・ロック', kana: 'くろーず・あんど・ろっく', en: 'Close and Lock Verification', vi: 'Kiểm tra đóng kín cửa/vải bạt container và cài chặt toàn bộ chốt khóa trước khi kéo ra sân đỗ' },
     { cat: 'cargo', ja: '機移し（シップ・トゥ・シップ）', kana: 'きうつし', en: 'Ship-to-Ship Transfer', vi: 'Chuyển thẳng hàng/ULD nối chuyến quốc tế giữa hai máy bay dưới giám sát hải quan' },
     { cat: 'cargo', ja: '仮陸揚げ貨物／保税運送（OLT）', kana: 'かりりくあげかもつ・ほぜいうんそう', en: 'Temporary Landing / Bonded Transit', vi: 'Hàng quá cảnh tạm dỡ xuống sân bay hoặc vận chuyển nguyên trạng hải quan giữa các cảng/sân bay' },
@@ -185,7 +185,7 @@ export const OPS_MARSHALLING_SIGNALS = [
     { cat: 'ramp', ja: 'クリーン・エアクラフト・コンセプト', kana: 'くりーん・えあくらふと・こんせぷと', en: 'Clean Aircraft Concept (De/Anti-Icing ≥60°C)', vi: 'Quy tắc tuyệt đối không cất cánh khi cánh/đuôi còn bám sương giá, băng tuyết (phun dung dịch nóng ≥60°C)' },
     { cat: 'ramp', ja: 'エプロンピット識別色（白・青・赤・黄）', kana: 'えぷろんぴっとしきべつしょく', en: 'Apron Utility Pit Color Codes', vi: 'Màu nắp hố ngầm sân đỗ: Trắng = Xăng Hydrant, Xanh = Điều hòa PC-Air, Đỏ = Điện/Tiếp địa dầu, Vàng = Chống sét' },
     { cat: 'ramp', ja: 'エンジン監視員（ウォッチマン 5m）', kana: 'うぉっちまん', en: 'Engine Watchman (≥5m Clearance)', vi: 'Nhân viên cảnh giới động cơ luôn đứng bên ngoài vỏ động cơ tối thiểu 5m (エンジン外側5m以上)' },
-    { cat: 'ramp', ja: '誘導ホイッスル合図（ピッピッ／ピーッ）', kana: 'ほいっするあいず', en: 'Guideman Whistle Signals', vi: 'Còi xi-nhan GSE: "Pi-pi" (ngắn lặp) = Lùi/Tiến chậm; "Piii!" (dài dứt khoát) = DỪNG NGAY' },
+    { cat: 'ramp', ja: '誘導ホイッスル合図（ピッピッ／ピーッ）', kana: 'ほいっするあいず', en: 'Guideman Whistle Signals', vi: 'Còi xi nhan GSE: "Pi-pi" (ngắn lặp) = Lùi/Tiến chậm; "Piii!" (dài dứt khoát) = DỪNG NGAY' },
     { cat: 'safety', ja: '航空輸送の4大使命（安全・定時・快適・社会性）', kana: 'よんだいしめい', en: 'Safety, Punctuality, Comfort, Sociality', vi: '4 giá trị cốt lõi của ngành hàng không Nhật Bản, trong đó An toàn (安全性) luôn đứng tối thượng' },
     { cat: 'safety', ja: 'ハインリッヒの法則（1:29:300）', kana: 'はいんりっひのほうそく', en: 'Heinrich\'s Law (1:29:300)', vi: 'Sau 1 tai nạn nặng luôn có 29 tai nạn nhẹ và 300 sự cố suýt xảy ra (ヒヤリハット)' },
     { cat: 'safety', ja: 'SHELLモデル', kana: 'しぇるもでる', en: 'SHELL Human Factors Model', vi: 'Mô hình yếu tố con người ICAO: Software (Quy trình), Hardware (Thiết bị), Environment, Liveware (Con người)' },

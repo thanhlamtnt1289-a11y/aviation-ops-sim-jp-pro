@@ -19,16 +19,17 @@ export const NGO_DOLLY_POOLS = [
 ];
 
 // GSE quick-placement points (T12): where the learner's vehicle can be dropped instantly. yaw = heading in radians (scene, 0 = +x).
+// Every point sits in the LEFT lane for its heading (checked by scripts/check_drive_scenarios.mjs).
 export const NGO_GSE_QUICK_POINTS = [
   { id: 'R1_W', label: { ja: 'R1 西端', vi: 'Đầu Tây đường R1', en: 'R1 west end' }, x: -1240, z: 47.4, yaw: 0 },
   { id: 'R1_PIER', label: { ja: 'R1 センターピア下トンネル前', vi: 'R1 trước hầm Pier', en: 'R1 at pier tunnel' }, x: -300, z: 47.4, yaw: 0 },
   { id: 'R1_E', label: { ja: 'R1 東端（R6合流）', vi: 'Đầu Đông R1 (nhập R6)', en: 'R1 east end (R6 merge)' }, x: 400, z: 52.6, yaw: Math.PI },
-  { id: 'R3N', label: { ja: '北ウイング スポット後方通行帯', vi: 'Đường sau đuôi cánh Bắc', en: 'North spot-rear lane' }, x: 100, z: -69.2, yaw: Math.PI },
-  { id: 'R3S', label: { ja: '南ウイング スポット後方通行帯', vi: 'Đường sau đuôi cánh Nam', en: 'South spot-rear lane' }, x: -700, z: -65.8, yaw: 0 },
-  { id: 'B200', label: { ja: '200番台 中央道路', vi: 'Đường giữa khối 200', en: 'Block 200 centre road' }, x: 191.2, z: -170, yaw: -Math.PI / 2 },
-  { id: 'B300', label: { ja: '300番台 中央道路', vi: 'Đường giữa khối 300', en: 'Block 300 centre road' }, x: -641, z: -170, yaw: -Math.PI / 2 },
+  { id: 'R3N', label: { ja: '北ウイング スポット後方通行帯', vi: 'Đường sau đuôi cánh Bắc', en: 'North spot-rear lane' }, x: 100, z: -65.8, yaw: Math.PI },
+  { id: 'R3S', label: { ja: '南ウイング スポット後方通行帯', vi: 'Đường sau đuôi cánh Nam', en: 'South spot-rear lane' }, x: -700, z: -69.2, yaw: 0 },
+  { id: 'B200', label: { ja: '200番台 中央道路', vi: 'Đường giữa khối 200', en: 'Block 200 centre road' }, x: 189.2, z: -170, yaw: -Math.PI / 2 },
+  { id: 'B300', label: { ja: '300番台 中央道路', vi: 'Đường giữa khối 300', en: 'Block 300 centre road' }, x: -643, z: -170, yaw: -Math.PI / 2 },
   { id: 'CARGO', label: { ja: '貨物地区 GSE通路', vi: 'Đường GSE khu hàng hóa', en: 'Cargo GSE road' }, x: 760, z: -187.5, yaw: 0 },
-  { id: 'T2', label: { ja: 'T2 エプロン道路', vi: 'Đường sân đỗ T2', en: 'T2 apron road' }, x: -1000, z: 87, yaw: Math.PI }
+  { id: 'T2', label: { ja: 'T2 エプロン道路', vi: 'Đường sân đỗ T2', en: 'T2 apron road' }, x: -1000, z: 89, yaw: Math.PI }
 ];
 
 // Road graph for AI vehicles (T11): nodes are road centre-line ends and crossings of NGO_ROADS; edges follow one road.

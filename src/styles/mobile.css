@@ -17,7 +17,6 @@
 .sidebar-backdrop,
 .title-short,
 .qz-mobile-topic-bar,
-.qz-mobile-lbl,
 .a3d-hud-info-btn,
 .a3d-land-panel-btn,
 .a3d-land-exit-btn,
@@ -100,10 +99,7 @@
   .card,
   .workspace-grid,
   .workspace-grid > *,
-  .dash-hero,
-  .a3d-side,
-  .uld-sim-grid,
-  .uld-sim-grid > * {
+  .a3d-side {
     min-width: 0;
     max-width: 100%;
   }
@@ -124,6 +120,12 @@
   .sidebar.open {
     transform: translateX(0);
     box-shadow: 6px 0 28px rgba(0, 0, 0, 0.35);
+  }
+  /* Đóng lại thì ẩn hẳn: không để bóng đổ lọt vào mép trái màn hình, VoiceOver cũng không đọc menu đang ẩn */
+  body .sidebar:not(.open) {
+    box-shadow: none;
+    visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
   }
   .sidebar-backdrop {
     display: block;
@@ -513,9 +515,6 @@
   .quiz-opt,
   .phase-chip,
   .roadmap-item,
-  .facility-btn,
-  .uld-mode-btn,
-  .uld-cargo-item,
   .a3d-panel > summary,
   .cmdk-item {
     min-height: 44px;
@@ -561,18 +560,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
-  .dash-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
   .wb-workspace {
     grid-template-columns: 1fr;
   }
   .wb-col-results {
     order: -1;
-  }
-  .uld-sim-grid {
-    grid-template-columns: 1fr;
   }
 
   /* Ensure SVGs never cause horizontal overflow */
@@ -611,24 +603,17 @@
   }
   .field-hint,
   .kpi-label,
-  .kpi-sub,
   .badge,
   .efb-stat-lbl,
   .efb-stat-sub,
   .efb-chip,
-  .ta-hud-pill,
-  .ta-tool-lbl,
-  .ta-attach-strip,
   .a3d-set,
   .kbd-hint,
   .q-src,
   .mono,
   .drill-help,
   .drill-gauges,
-  .pov-label,
   .wb-split-3d-label,
-  .three-badge,
-  .efb-fleet-spec-bar,
   .efb-pulse-strip,
   footer {
     font-size: 12px !important;
@@ -657,7 +642,6 @@
   /* Keep compact HUD pills & badges at crisp 12px so they don't bloat */
   .badge,
   .efb-chip,
-  .ta-hud-pill,
   .hud-pill,
   .btab-lbl,
   .kbd-hint {
@@ -667,9 +651,7 @@
   /* Single-column grids on narrow screens */
   @media (max-width: 760px) {
     .roadmap-grid,
-    .dash-grid,
-    .form-grid-2,
-    .form-grid-3 {
+    .form-grid-2 {
       grid-template-columns: 1fr;
     }
     #wb-kpi-grid {
@@ -680,18 +662,6 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
-  }
-
-  /* -----------------------------------------------------------------
-     DASHBOARD / ROADMAP (Sec 6)
-     ----------------------------------------------------------------- */
-  .dash-hero {
-    padding: 16px;
-    gap: 12px;
-  }
-  .dash-hero h2 {
-    font-size: 18px !important;
-    line-height: 1.4;
   }
   .roadmap-head h3 {
     font-size: 17px;
@@ -798,8 +768,7 @@
     font-size: 17px !important;
     line-height: 1.55 !important;
   }
-  .quiz-opt,
-  .qz-practice-opt {
+  .quiz-opt {
     min-height: 52px !important;
     padding: 13px 14px !important;
     font-size: 16px !important;
@@ -808,59 +777,6 @@
   }
   .qz-opts-col {
     gap: 10px !important;
-  }
-  .qz-mobile-lbl {
-    display: inline;
-  }
-  .qz-top-nav-btns {
-    display: none !important;
-  }
-  .qz-sticky-nav {
-    position: sticky;
-    bottom: calc(60px + env(safe-area-inset-bottom));
-    z-index: 40;
-    display: flex !important;
-    gap: 8px;
-    margin-top: 14px;
-    padding: 10px;
-    border-radius: 12px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
-  }
-  .qz-sticky-nav .btn {
-    min-height: 48px;
-    font-size: 14px;
-    font-weight: 700;
-    flex: 1;
-    white-space: nowrap;
-    padding: 8px 10px;
-  }
-  .qz-sticky-nav #qz-rand,
-  .qz-sticky-nav #qz-m-rand {
-    flex: 0 0 48px;
-    padding: 8px 4px;
-  }
-  .qz-exam-sticky-head {
-    position: sticky;
-    top: calc(52px + env(safe-area-inset-top));
-    z-index: 45;
-    background: var(--bg-surface);
-    margin: -14px -14px 12px;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
-    border-radius: 10px 10px 0 0;
-  }
-  .qz-header-stats {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 6px;
-    width: 100%;
-    padding-bottom: 2px;
-  }
-  .qz-header-stats .badge {
-    flex-shrink: 0;
   }
 
   /* -----------------------------------------------------------------
@@ -1004,17 +920,6 @@
   .pov-bar .btn {
     scroll-snap-align: start;
   }
-  .drive-pad {
-    grid-template-columns: repeat(3, 48px);
-    grid-template-rows: repeat(2, 46px);
-    gap: 6px;
-    padding: 6px;
-  }
-  .drive-key {
-    font-size: 16px;
-    min-width: 44px;
-    min-height: 44px;
-  }
   .a3d-panel > summary {
     min-height: 50px;
     font-size: 15px;
@@ -1045,78 +950,9 @@
     line-height: 1;
   }
 
-  /* -----------------------------------------------------------------
-     ULD BUILDUP & TURNAROUND & W&B & FIELD DRILLS (Sec 6)
-     ----------------------------------------------------------------- */
-  .uld-stage-wrap {
-    height: clamp(290px, 46dvh, 390px);
-  }
-  .uld-desktop-hint,
-  #ta-3d-hint {
-    display: none !important;
-  }
-  .uld-hud-bottom .btn,
-  .ta-cam-bar .btn {
-    min-height: 44px;
-    padding: 8px 10px;
-    font-size: 13px;
-  }
-  .uld-hud-cam-row {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
-    gap: 8px !important;
-    width: 100%;
-    scroll-snap-type: x proximity;
-  }
-  .uld-hud-cam-row .btn {
-    white-space: nowrap;
-    flex-shrink: 0;
-    scroll-snap-align: start;
-  }
-  .uld-mode-switch {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .uld-mode-btn {
-    min-height: 56px;
-    font-size: 15px;
-  }
-  .uld-kpi-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .uld-queue-list {
-    max-height: none;
-  }
-  .uld-cargo-item {
-    min-height: 50px;
-    padding: 10px 12px;
-  }
-  .uld-check-row {
-    min-height: 44px;
-    padding: 6px 4px;
-    font-size: 14px !important;
-  }
-
   /* Turnaround 3D */
   .ta-3d-stage {
     height: clamp(290px, 46dvh, 380px);
-  }
-  .ta-3d-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-  .ta-cam-bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    justify-content: flex-start;
-    gap: 8px;
-    padding-bottom: 2px;
-  }
-  .ta-cam-bar .btn {
-    white-space: nowrap;
-    flex-shrink: 0;
   }
 
   /* W&B controls: compact wrapping & full-width selects */
@@ -1129,14 +965,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-  .uld-brief-body {
-    max-height: 68px;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-  .wb-action-row {
-    gap: 8px !important;
   }
   .wb-split-3d canvas {
     height: 240px !important;
@@ -1199,22 +1027,6 @@
     flex-direction: row;
     gap: 5px;
     min-height: 44px;
-  }
-
-  /* Bug 2 (T02b): Quiz screen in phone landscape — unstick nav & exam head so question + Option A show above the fold */
-  .qz-sticky-nav {
-    position: static;
-    margin-top: 10px;
-    padding: 6px;
-    box-shadow: none;
-  }
-  .qz-sticky-nav .btn {
-    min-height: 44px;
-  }
-  .qz-exam-sticky-head {
-    position: static;
-    margin: 0 0 8px;
-    padding: 6px 8px;
   }
   .qz-mobile-topic-bar {
     margin-bottom: 6px;
@@ -1356,9 +1168,6 @@
   #turnaround-mount canvas { max-width: 100%; }
 }
 @media (max-width: 900px) {
-  /* Turnaround camera/tool groups: wrap inside the card instead of running 400px off-screen */
-  .ta-3d-toolbar .ta-tool-grp { min-width: 0; max-width: 100%; flex-wrap: wrap; }
-  .ta-3d-toolbar .ta-tool-grp .h-scroll-row { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scroll-snap-type: x proximity; }
 
   /* Bug 1 (T02b): W&B CG & Consequence SVGs scale to >= 12px rendered text inside horizontal scroll container */
   #wb-svg-wrap,
@@ -1396,6 +1205,16 @@
   .sched-filter-row.open {
     display: flex;
   }
+  .sched-jump-grp {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .sched-jump-grp .btn {
+    padding: 4px 6px;
+    line-height: 1.25;
+    white-space: normal;
+  }
   #screen-shift .select,
   #screen-schedule .select {
     width: 100%;
@@ -1413,7 +1232,28 @@
     font-size: 13px;
   }
   .fids-table th, .fids-table td {
-    padding: 9px 6px;
+    padding: 10px 3px;
+  }
+  .fids-table th {
+    font-size: 11.5px;
+  }
+  .fids-table .badge {
+    font-size: 11.5px;
+    padding: 3px 6px;
+  }
+  .sched-clock-ctrls {
+    width: 100%;
+  }
+  .sched-clock-ctrls .btn {
+    flex: 1 1 auto;
+  }
+  .sched-speed {
+    flex: 1 1 200px;
+  }
+  .sched-speed button {
+    flex: 1;
+    min-height: 42px;
+    font-size: 15px;
   }
   .sched-kpi-grid,
   .shift-score-grid {

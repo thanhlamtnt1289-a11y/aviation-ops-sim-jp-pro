@@ -28,9 +28,14 @@ async function readText(relPath) {
 
 // Load gseLibrary3D.js with injected vendor THREE (zero node_modules dependency, works on Node & jsc)
 const gseSrc = await readText('../src/three3d/gseLibrary3D.js');
+const shapesSrc = (await readText('../src/three3d/uldShapes.js'))
+  .replace(/import\s+\*\s+as\s+THREE\s+from\s+['"]three['"];?/, '')
+  .replace(/export\s+const\s+/g, 'const ')
+  .replace(/export\s+function\s+/g, 'function ');
 const body = gseSrc
   .replace(/import\s+\*\s+as\s+THREE\s+from\s+['"]three['"];?/, '')
   .replace(/import\s+\{[^}]*\}\s+from\s+['"]\.\/crewBuilder3D\.js['"];?/, 'const createOpenCabTowingTractor3D = () => new THREE.Group(); const createBaggageCart3D = () => new THREE.Group();')
+  .replace(/import\s+\{[^}]*\}\s+from\s+['"]\.\/uldShapes\.js['"];?/, () => shapesSrc)
   .replace(/export\s+const\s+/g, 'const ')
   .replace(/export\s+function\s+/g, 'function ');
 
