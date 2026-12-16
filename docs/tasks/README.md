@@ -29,7 +29,8 @@ Xong thì báo Claude: **"review PR T0x"** — Claude sẽ kiểm tra, sửa n�
 | [T13](T13-fan-corner-stands.md) | Stand 8 & 18 (sát Sky Deck, gốc Centre Pier) đỗ chéo ~45° như cái quạt — dữ liệu xoay, vạch sơn, Turnaround, sim (làm ngay sau T12) | **Antigravity** | Cao nhất | ✅ Đã gộp (PR #29) |
 | [T16](T16-realism-login.md) | 3D chân thật (bê tông tấm 5 m, bóng tiếp đất, biển, núi xa) + mã đăng nhập gắn người dùng, phát hiện chia sẻ, khoá mã | **Claude** | Cao | ✅ Đã gộp (PR #34, #35) |
 | [T17](T17-drive-controls.md) | Nút lái xe kéo: chọn Joystick hoặc Nút điều hướng (đổi ngay trên màn hình + trong Cài đặt, lưu lựa chọn) | **Claude** | Vừa | ✅ Đã gộp (PR #36) |
-| [T18](T18-quet-toan-bo-app.md) | Quét toàn bộ app: ôn thi, trang chủ, lái xe NGO, xếp ULD 3D, Turnaround 3D, cài lên màn hình chính | **Claude** | Cao | Đang làm |
+| [T18](T18-quet-toan-bo-app.md) | Quét toàn bộ app: ôn thi, trang chủ, lái xe NGO, xếp ULD 3D, Turnaround 3D, cài lên màn hình chính | **Claude** | Cao | ✅ Đã gộp (PR #37) |
+| [T19](T19-lich-thi-han-dang-ky.md) | Đầu trang chủ: hạn đăng ký và lịch thi trong năm (特定技能1号・2号, theo JAEA) | **Claude** | Cao | Đang làm |
 
 Làm **song song** được: T01 và T03 sửa file dữ liệu khác nhau, T02 chỉ sửa CSS/markup. Mỗi task 1 PR riêng.
 

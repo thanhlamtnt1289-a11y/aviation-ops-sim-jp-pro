@@ -1,9 +1,10 @@
-// 00. Trang chủ: hôm nay cần làm gì → lộ trình 4 chặng → kỹ năng thực hành
+// 00. Trang chủ: lịch thi và hạn đăng ký → hôm nay cần làm gì → lộ trình 4 chặng → kỹ năng thực hành
 import { QUESTION_BY_ID, openQuizReview } from './quizModule.js';
 import { ROADMAP, isPro, nextItem } from '../core/roadmap.js';
 import { stageProgress, computeOverallProgress, itemDone, doneCounts, TOTALS } from '../core/progress.js';
 import { dueIds, todayStats, examLeftMs, EXAM_PRESETS } from '../core/quizEngine.js';
 import { appState, saveState, dayIndex, t } from '../core/state.js';
+import { examCalendarHtml, bindExamCalendar } from './examCalendarUI.js';
 
 const isStandalone = () => typeof window !== 'undefined'
   && (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
@@ -77,6 +78,7 @@ export function renderDashboard(actions) {
   const shifts = (appState.shiftHistory || []).slice(0, 3);
 
   mount.innerHTML = `
+    ${examCalendarHtml(left)}
     <section class="card home-today">
       <div class="home-main">
         <span class="home-kicker">${t('今日やること', 'Việc nên làm hôm nay', 'Today')}</span>
@@ -89,7 +91,7 @@ export function renderDashboard(actions) {
       </div>
       <div class="home-facts">
         <label class="home-fact">
-          <span>${t('試験日', 'Ngày thi', 'Exam date')}<small>${left === null ? t('日付を入れると残り日数が出ます', 'Nhập ngày để đếm ngược', 'Set a date to count down') : left < 0 ? t('終了', 'đã qua', 'passed') : left === 0 ? t('今日です', 'là hôm nay', 'today') : t(`あと${left}日`, `còn ${left} ngày`, `${left} day(s) left`)}</small></span>
+          <span>${t('試験日', 'Ngày thi', 'Exam date')}<small>${left === null ? t('入力するか、上の日程で選択', 'Nhập hoặc chọn ở lịch trên', 'Type it or select above') : left < 0 ? t('終了', 'đã qua', 'passed') : left === 0 ? t('今日です', 'là hôm nay', 'today') : t(`あと${left}日`, `còn ${left} ngày`, `${left} day(s) left`)}</small></span>
           <input type="date" id="home-exam-date" value="${/^\d{4}-\d{2}-\d{2}$/.test(appState.examDate || '') ? appState.examDate : ''}" aria-label="${t('試験日', 'Ngày thi', 'Exam date')}" />
         </label>
         <div class="home-fact"><span>${t('連続学習', 'Học liên tục', 'Study streak')}</span><strong>${t(`${day.streak}日`, `${day.streak} ngày`, `${day.streak} day(s)`)}</strong></div>
@@ -153,6 +155,7 @@ export function renderDashboard(actions) {
     </section>` : ''}
   `;
 
+  bindExamCalendar(document.getElementById('exam-cal'), () => renderDashboard(actions));
   const cta = document.getElementById('home-cta');
   cta.onclick = () => {
     if (task.kind === 'next') openItem(task.item.id);

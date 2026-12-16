@@ -22,6 +22,7 @@ export function initCommandPalette(actions) {
     const totalQ = ALL_QUESTIONS.length;
     const items = [
       { cat: 'NAV', label: t('00. フライト運用ハブ（ダッシュボード）', '00. Trung tâm Điều hành (Dashboard)', '00. Flight Ops Hub Dashboard'), keys: 'home dashboard hub overview', run: () => actions.go('dashboard') },
+      { cat: 'NAV', label: t('試験日程と申込期限（特定技能1号・2号）', 'Lịch thi và hạn đăng ký (đặc định số 1, số 2)', 'Exam dates and deadlines (SSW (i), (ii))'), keys: 'jaea exam date schedule deadline apply calendar nagoya tokyo osaka fukuoka chiba lịch thi hạn đăng ký ngày thi lich thi han dang ky ngay thi 試験日 申込 締切 日程 受験', run: () => actions.openExamDates() },
       { cat: 'NAV', label: t('D. 重量重心・搭載計画 (10機種)', 'D. Weight & Balance / Lập kế hoạch tải (10 tàu bay)', 'D. Weight & Balance / Load Planning (10 Fleet)'), keys: 'wb weight balance load sheet lir mac', run: () => actions.go('wb') },
       { cat: 'NAV', label: t('G. 3D空港シミュレーター ＆ NGO運転実習', 'G. Sân bay 3D PBR & Thực hành lái xe NGO', 'G. 3D Airport PBR & NGO Driving Sim'), keys: '3d airport threejs gse pbb fod ngo centrair era', run: () => actions.go('airport3d') },
       { cat: 'NAV', label: t(`F. セントレア車両運転講習 模擬試験 (${ngoCount}問)`, `F. Thi thử Bằng lái Sân đỗ NGO Centrair (${ngoCount} câu)`, `F. NGO Centrair Airside Driving Exam (${ngoCount} Qs)`), keys: 'ngo centrair driving license exam test quiz', run: () => actions.openNgoExam() },
