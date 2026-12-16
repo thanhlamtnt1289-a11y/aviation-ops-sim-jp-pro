@@ -5,7 +5,7 @@
 import { NGO_FRAME, NGO_STANDS, NGO_TAXIWAYS, NGO_ROADS, NGO_BUILDINGS, ngoStand } from './ngoLayout.js';
 import { NGO_RAPID_EXITS, NGO_CROSSOVERS } from './ngoOpsLayout.js';
 import { A3D_SPOTS, NGO_DEMO_PARKED } from './airports.js';
-import { ngoStandMarkings } from '../three3d/spotLayout.js';
+import { ngoStandMarkings, genericStandMarkings } from '../three3d/spotLayout.js';
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -98,6 +98,8 @@ function createAirportFrame(origin, axisHdgDeg) {
     hasPbb: opts.hasPbb !== false,
     terminal: opts.terminal || 'T1',
     widebodyCapable: opts.widebodyCapable !== false,
+    ...(opts.maxCode ? { maxCode: opts.maxCode } : {}),
+    standNo: opts.standNo || String(id).replace(/^S0?/, ''),
     gseEntry: pt(rightM + (opts.entryDR ?? 65), alongM + (opts.entryDA ?? 52))
   });
 
@@ -218,7 +220,8 @@ export const AIRPORT_GEO_DATA = {
       widthM: r.width,
       points: fNGO.poly([_ngoPt(r.cl[0][0], r.cl[0][1]), _ngoPt(r.cl[1][0], r.cl[1][1])])
     })),
-    spots: ['5', '6', '7', '8', '10', '14', '15', '18', '71', '74', '203', '302', '105'].map(no => {
+    // Chỉ vị trí đỗ tàu chở khách: trang Turnaround có bước đón khách xuống, lên
+    spots: ['5', '6', '7', '8', '10', '14', '15', '18', '71', '74', '203', '302'].map(no => {
       const st = ngoStand(no) || NGO_STANDS[0];
       const [rightM, alongM] = _ngoPt(st.x, st.z);
       const hdg = typeof st.headingDeg === 'number'
@@ -333,7 +336,7 @@ export const AIRPORT_GEO_DATA = {
     ],
     atcTower: { ...fHND.pt(-790, -340), alt: 6.4, heightM: 115.7 },
     gseServiceRoad: fHND.poly([
-      [-455, -720], [-455, 720]
+      [-471.5, -720], [-471.5, 720]
     ]),
     spots: [
       fHND.spot('S51', 'Spot 51 (T2 North ANA)', -420, 340, 270, { terminal: 'T2', entryDR: -30, entryDA: -95 }),
@@ -400,7 +403,7 @@ export const AIRPORT_GEO_DATA = {
     ],
     atcTower: { ...fNRT.pt(980, -60), alt: 43.0, heightM: 87.3 },
     gseServiceRoad: fNRT.poly([
-      [755, -720], [755, 460], [1620, 620], [1620, 1280]
+      [791.5, -720], [791.5, 480], [1671.5, 620], [1671.5, 1280]
     ]),
     spots: [
       fNRT.spot('S21', 'Spot 21 (T1 North)', 740, 290, 90, { terminal: 'T1', entryDR: 25, entryDA: -95 }),
@@ -476,7 +479,7 @@ export const AIRPORT_GEO_DATA = {
     ],
     atcTower: { ...fKIX.pt(815, -150), alt: 5.2, heightM: 86.4 },
     gseServiceRoad: fKIX.poly([
-      [615, -840], [615, 840]
+      [631.5, -840], [631.5, 840]
     ]),
     spots: [
       fKIX.spot('S05', 'Spot 5 (T1 North Wing)', 580, 560, 90, { terminal: 'T1', entryDR: 30, entryDA: -95 }),
@@ -486,7 +489,7 @@ export const AIRPORT_GEO_DATA = {
       fKIX.spot('S20', 'Spot 20 (T1 Center)', 580, -70, 90, { terminal: 'T1', entryDR: 30, entryDA: 95 }),
       fKIX.spot('S26', 'Spot 26 (T1 South Wing)', 580, -260, 90, { terminal: 'T1', entryDR: 30, entryDA: 95 }),
       fKIX.spot('S31', 'Spot 31 (T1 South Wing)', 580, -480, 90, { terminal: 'T1', entryDR: 30, entryDA: 95 }),
-      fKIX.spot('S91', 'Spot 91 (T2 Peach Island 2)', -1890, 260, 270, { terminal: 'T2', hasPbb: false, widebodyCapable: false, entryDR: -30, entryDA: -85 })
+      fKIX.spot('S91', 'Spot 91 (T2 Peach Island 2)', -1867, 260, 90, { terminal: 'T2', hasPbb: false, widebodyCapable: false, maxCode: 'C', entryDR: -30, entryDA: -85 })
     ]
   },
 
@@ -532,23 +535,23 @@ export const AIRPORT_GEO_DATA = {
     ],
     terminals: [
       fCTS.terminal('CTS-DOM-C', 'Domestic Semi-Circular Center', -680, 0, 96, 300, 24, 0, 0xf1f5f9),
-      fCTS.terminal('CTS-DOM-N', 'Domestic North Arc (ANA)', -595, 275, 58, 290, 19, -30, 0xe2e8f0),
-      fCTS.terminal('CTS-DOM-S', 'Domestic South Arc (JAL)', -595, -275, 58, 290, 19, 30, 0xe2e8f0),
+      fCTS.terminal('CTS-DOM-N', 'Domestic North Arc (ANA)', -730, 261, 58, 290, 19, -30, 0xe2e8f0),
+      fCTS.terminal('CTS-DOM-S', 'Domestic South Arc (JAL)', -730, -261, 58, 290, 19, 30, 0xe2e8f0),
       fCTS.terminal('CTS-LINK', 'Center Mall Concourse', -840, -120, 220, 44, 16, 0, 0xe2e8f0),
       fCTS.terminal('CTS-INTL', 'International Terminal (West)', -1020, -240, 108, 360, 23, 0, 0xdbeafe)
     ],
     atcTower: { ...fCTS.pt(-805, 195), alt: 25.0, heightM: 68 },
     gseServiceRoad: fCTS.poly([
-      [-515, -660], [-515, 660]
+      [-765, 408], [-617.5, 153.5], [-617.5, -153.5], [-765, -408]
     ]),
     spots: [
-      fCTS.spot('S03', 'Spot 3 (Domestic North ANA)', -485, 315, 270, { terminal: 'DOM', entryDR: -30, entryDA: -90 }),
-      fCTS.spot('S05', 'Spot 5 (Domestic North ANA)', -495, 210, 270, { terminal: 'DOM', entryDR: -30, entryDA: -90 }),
-      fCTS.spot('S07', 'Spot 7 (Domestic Center)', -535, 105, 270, { terminal: 'DOM', entryDR: -25, entryDA: -90 }),
-      fCTS.spot('S09', 'Spot 9 (Domestic Center)', -545, 0, 270, { terminal: 'DOM', entryDR: -25, entryDA: -90 }),
-      fCTS.spot('S11', 'Spot 11 (Domestic South JAL)', -535, -105, 270, { terminal: 'DOM', entryDR: -25, entryDA: 90 }),
-      fCTS.spot('S14', 'Spot 14 (Domestic South JAL)', -495, -210, 270, { terminal: 'DOM', entryDR: -30, entryDA: 90 }),
-      fCTS.spot('S65', 'Spot 65 (International)', -900, -160, 270, { terminal: 'INTL', entryDR: -30, entryDA: 85 }),
+      fCTS.spot('S03', 'Spot 3 (Domestic North ANA)', -664.8, 338.9, 240, { terminal: 'DOM', entryDR: -30, entryDA: -90 }),
+      fCTS.spot('S05', 'Spot 5 (Domestic North ANA)', -609.8, 243.6, 240, { terminal: 'DOM', entryDR: -30, entryDA: -90 }),
+      fCTS.spot('S07', 'Spot 7 (Domestic Center)', -566, 105, 270, { terminal: 'DOM', entryDR: -25, entryDA: -90 }),
+      fCTS.spot('S09', 'Spot 9 (Domestic Center)', -566, 0, 270, { terminal: 'DOM', entryDR: -25, entryDA: -90 }),
+      fCTS.spot('S11', 'Spot 11 (Domestic South JAL)', -566, -105, 270, { terminal: 'DOM', entryDR: -25, entryDA: 90 }),
+      fCTS.spot('S14', 'Spot 14 (Domestic South JAL)', -609.8, -243.6, 300, { terminal: 'DOM', entryDR: -30, entryDA: 90 }),
+      fCTS.spot('S65', 'Spot 65 (International)', -900, -195, 270, { terminal: 'INTL', entryDR: -30, entryDA: 85 }),
       fCTS.spot('S68', 'Spot 68 (International)', -900, -310, 270, { terminal: 'INTL', entryDR: -30, entryDA: 85 })
     ]
   }
@@ -594,7 +597,8 @@ export function convertAirportToCartesian(airportCode) {
       // -> Three.js Y rotation for aircraft whose nose points along local +Z:
       rotY: Math.PI - sp.headingDeg * DEG_TO_RAD
     })),
-    standMarkingsXYZ: (ap.standMarkings || []).map(m => ({
+    // NGO: vạch sơn theo AIP; 4 sân bay còn lại: cùng một kiểu vạch, dựng từ vị trí đỗ
+    standMarkingsXYZ: !ap.standMarkings ? ap.spots.map(sp => genericStandMarkings({ no: sp.standNo, ...toXYZ(sp), yaw: Math.PI - sp.headingDeg * DEG_TO_RAD, wide: sp.widebodyCapable, noseZ: SPOT_NOSE_M })) : ap.standMarkings.map(m => ({
       no: m.no,
       mars: m.mars,
       era: (m.era || []).map(toXYZ),
@@ -607,6 +611,15 @@ export function convertAirportToCartesian(airportCode) {
       rotY: Math.PI - p.headingDeg * DEG_TO_RAD
     }))
   };
+}
+
+// Tâm tàu bay tại một vị trí đỗ bất kỳ. Mũi của mọi loại tàu dừng ở cùng một vạch, nên tàu dài hay ngắn
+// đều không chạm nhà ga và cửa trước luôn nằm trong tầm ống lồng.
+export const SPOT_NOSE_M = 31.4;
+export function spotAircraftCenterXYZ(airportCode, spotXYZ, lengthM) {
+  if (airportCode === 'NGO') return ngoAircraftCenterXYZ(spotXYZ, lengthM);
+  const h = spotXYZ.headingDeg * DEG_TO_RAD, shift = SPOT_NOSE_M - lengthM * 0.5;
+  return { x: spotXYZ.pos.x + Math.sin(h) * shift, y: spotXYZ.pos.y || 0, z: spotXYZ.pos.z - Math.cos(h) * shift };
 }
 
 /**

@@ -661,9 +661,9 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
     const tt = createOpenCabTowingTractor3D();
     tt.position.set(0, 0, 3.2);
     g.add(tt);
-    const uldCode = extra.uldCode || null;
+    const uldCode = extra.uldCode || null, n = extra.carts || 2; // carts: số dolly / xe hành lý kéo theo
     if (uldCode) {
-      [-0.4, -3.9].forEach((z, i) => {
+      [-0.4, -3.9].slice(0, n).forEach((z, i) => {
         const d = buildGse('uld_dolly', 0.5, { uldCode });
         d.position.set(0, 0, z);
         g.add(d);
@@ -671,9 +671,12 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
     } else {
       const c1 = createBaggageCart3D(0);
       c1.position.set(0, 0, -0.4);
-      const c2 = createBaggageCart3D(1);
-      c2.position.set(0, 0, -3.9);
-      g.add(c1, c2);
+      g.add(c1);
+      if (n > 1) {
+        const c2 = createBaggageCart3D(1);
+        c2.position.set(0, 0, -3.9);
+        g.add(c2);
+      }
     }
     g.userData.tt = tt;
   } else if (kind === 'tractor') {

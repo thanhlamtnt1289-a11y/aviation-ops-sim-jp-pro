@@ -1,9 +1,9 @@
 // Real-Geo 5-Airport Three.js 3D Engine + Authentic Textbook ERA/ESA/PBB Markings
 // + Realistic GSE Staging, 5m Brake-Check, Mechanical Lifts/Hoses/ULDs + Articulated 3D Ground Crew
 import * as THREE from 'three';
-import { getSpotEraPolygon, isInsideEra } from './spotLayout.js';
-export { getSpotEraPolygon, isInsideEra };
-import { convertAirportToCartesian, ngoAircraftCenterXYZ } from '../data/airport_geo_data.js';
+import { layoutStandGse, standEsaRects, activeGse, stepStand, poseOnPath, pushbackPose, DOCK_HOLD_S } from './standGseLayout.js';
+export { getSpotEraPolygon, isInsideEra } from './spotLayout.js';
+import { convertAirportToCartesian, spotAircraftCenterXYZ, SPOT_NOSE_M } from '../data/airport_geo_data.js';
 import { AIRCRAFT_PROFILES } from '../data/aircraft.js';
 import { createDetailedAirliner3D } from './aircraftBuilder3D.js';
 import { registerProceduralFallback, createFleetAircraft3D } from './aircraft_3d_models.js';
@@ -244,11 +244,7 @@ function populateTextbookSpotMarkings(group, opts = {}) {
   // kept strictly within the stand envelope so nothing crosses a neighbour's ERA.
   const bodyW = fuseR + 5.8;
   const wingW = Math.min(halfSpan, 24.0);
-  const fwdEsaZMin = Math.max(halfL * 0.56, halfL * 0.42 + 3.0);
-  // Starboard-Forward ESA (ahead of right wing leading edge, outside red ERA, compact width)
-  addDashedRect(-(wingW + 1.5), fwdEsaZMin, -(bodyW + 2.0), halfL + 7.5, whiteLineMat);
-  // Port-Forward ESA (ahead of left wing & PBB zone, outside red ERA, compact width)
-  addDashedRect(bodyW + 2.0, halfL + 1.2, wingW + 1.5, halfL + 7.5, whiteLineMat);
+  standEsaRects(halfL, fuseR).forEach(([x1, z1, x2, z2]) => addDashedRect(x1, z1, x2, z2, whiteLineMat));
 
   // Port (+X) PBB Red Cross-Hatched Movement Zone (PBB稼働区域) + White [ ] Standby Box (PBB待機位置)
   if (hasPbb) {
@@ -270,7 +266,7 @@ function populateTextbookSpotMarkings(group, opts = {}) {
   // Spot Number Placard ahead of Nose Apex
   const numPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(8.6, 5.4),
-    new THREE.MeshBasicMaterial({ map: makeSpotNumberTexture(spotLabel), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -7 })
+    new THREE.MeshBasicMaterial({ map: makeSpotNumberTexture(spotLabel), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -7, userData: { ownMap: true } })
   );
   numPlane.rotation.x = -Math.PI / 2;
   numPlane.position.set(0, 0.03, halfL + 10.2);
@@ -401,6 +397,7 @@ export class TurnaroundScene3D {
         const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
         this.orbit.goalTarget.addScaledVector(right, -dx * panScale);
         this.orbit.goalTarget.addScaledVector(forward, dy * panScale);
+        this.orbit.panned = true;
       } else {
         this.orbit.goalSpherical.theta -= dx * 0.0065;
         this.orbit.goalSpherical.phi = Math.max(0.14, Math.min(1.48, this.orbit.goalSpherical.phi - dy * 0.0055));
@@ -411,6 +408,7 @@ export class TurnaroundScene3D {
       e.preventDefault();
       const factor = e.deltaY > 0 ? 1.12 : 0.89;
       this.orbit.goalSpherical.radius = Math.max(24, Math.min(6500, this.orbit.goalSpherical.radius * factor));
+      this.orbit.zoomed = true;
     };
     this._onContext = e => e.preventDefault();
 
@@ -427,7 +425,7 @@ export class TurnaroundScene3D {
     this.activeSpot = this.geoData.spotsXYZ.find(s => s.id === spotId) || this.geoData.spotsXYZ[0];
     this.spotId = this.activeSpot.id;
 
-    while (this.airportGroup.children.length) this.airportGroup.remove(this.airportGroup.children[0]);
+    this._clear(this.airportGroup);
     this._buildAirportTerrainAndInfra();
     this._rebuildSpotAircraftAndGse();
     this.setCameraPreset(this.cameraPreset, true);
@@ -446,11 +444,8 @@ export class TurnaroundScene3D {
   _getActiveSpotCenter() {
     const sp = this.activeSpot;
     if (!sp) return { x: 0, y: 0, z: 0 };
-    if (this.airportCode === 'NGO') {
-      const spec = AIRCRAFT_3D_SPECS[this.aircraftType];
-      return ngoAircraftCenterXYZ(sp, (spec && spec.lengthM) || 37.6);
-    }
-    return sp.pos;
+    const spec = AIRCRAFT_3D_SPECS[this.aircraftType];
+    return spotAircraftCenterXYZ(this.airportCode, sp, (spec && spec.lengthM) || 37.6);
   }
 
   setAircraftAndLivery(acType, liveryId) {
@@ -467,37 +462,14 @@ export class TurnaroundScene3D {
     this.pushbackActive = pushing;
     if (!pushing) this.pushbackProgress = 0;
 
-    const setActor = (id, active) => {
-      if (this.gseActors[id]) this.gseActors[id].active = Boolean(active) && !pushing;
-    };
-
-    if (this.chocksGroup) {
-      this.chocksGroup.visible = has('chock') && !pushing;
-    }
-    if (this.pbbActor) {
-      this.pbbActor.active = (has('unload') || has('clean') || has('board')) && !pushing;
-    }
-
-    setActor('gpu', has('gpu'));
-    setActor('stairsL1', has('unload') || has('clean') || has('board'));
-    setActor('cateringR1', has('clean'));
-    setActor('cabinCleanL4', has('clean'));
-    setActor('cargoFwd', has('unload') || has('load'));
-    setActor('dollyFwd', has('unload') || has('load'));
-    setActor('cargoAft', has('load'));
-    setActor('bulkBelt', has('unload') || has('load'));
-    setActor('dollyBulk', has('unload') || has('load'));
-    setActor('fuel', has('fuel'));
-    setActor('lav', has('lav'));
-    setActor('water', has('water'));
-
-    if (this.gseActors.tug) {
-      this.gseActors.tug.active = pushing;
-    }
+    if (this.chocksGroup) this.chocksGroup.visible = has('chock') && !pushing;
+    if (this.pbbActor) this.pbbActor.active = (has('unload') || has('clean') || has('board')) && !pushing;
+    this.gseOn = activeGse(doneStepIds, Object.keys(this.gseActors));
   }
 
   setCameraPreset(preset = 'spot', instant = false) {
     this.cameraPreset = preset;
+    this.orbit.panned = this.orbit.zoomed = false;
     if (!this.geoData || !this.activeSpot) return;
     const sp = this._getActiveSpotCenter();
 
@@ -525,7 +497,7 @@ export class TurnaroundScene3D {
     } else {
       const rotY = this.activeSpot.rotY;
       this.orbit.goalTarget.set(sp.x, 5.5, sp.z);
-      this.orbit.goalSpherical.radius = this.aircraftType === 'B77W' || this.aircraftType === 'B789' ? 105 : 80;
+      this.orbit.goalSpherical.radius = AIRCRAFT_3D_SPECS[this.aircraftType].lengthM > 50 ? 105 : 80;
       this.orbit.goalSpherical.theta = rotY - 0.88;
       this.orbit.goalSpherical.phi = 1.06;
     }
@@ -811,9 +783,7 @@ export class TurnaroundScene3D {
       polygonOffsetUnits: -6
     });
     // GSE SERVICE ROADS (T10 A4/C2: use full NGO gseRoadsXYZ when present, else legacy gseServiceRoadXYZ)
-    const roadList = (g.gseRoadsXYZ && g.gseRoadsXYZ.length)
-      ? g.gseRoadsXYZ
-      : [{ widthM: 12, pointsXYZ: g.gseServiceRoadXYZ }];
+    const roadList = this._serviceRoads();
     for (const rd of roadList) {
       const pts = rd.pointsXYZ || [];
       const rw = rd.widthM || 12;
@@ -960,89 +930,76 @@ export class TurnaroundScene3D {
       buildMerged(yelQuads, 0xfacc15, 6, -6);
       buildMerged(bluQuads, 0x3b82f6, 6, -6);
       buildMerged(redQuads, 0xef233c, 6, -7);
-    } else {
-      // Non-NGO airports (HND/NRT/KIX/CTS): compact operational markings per non-active stand
+    }
+    // Tàu đậu, ô ESA, biển số của từng vị trí đỗ. Vị trí đang làm việc thì ẩn đi, đổi vị trí thì hiện lại
+    this.standProps = [];
+    if (this.airportCode !== 'NGO') {
       for (const sp of g.spotsXYZ) {
-        if (this.activeSpot && sp.id === this.activeSpot.id) continue;
-        const sg = new THREE.Group();
-        sg.position.set(sp.pos.x, 0.50, sp.pos.z);
+        const sg = new THREE.Group(), wide = sp.widebodyCapable !== false, halfL = wide ? SPOT_NOSE_M : 19.75;
+        const c = spotAircraftCenterXYZ(this.airportCode, sp, halfL * 2);
+        sg.position.set(c.x, 0.50, c.z);
         sg.rotation.y = sp.rotY;
-        const isWb = sp.widebodyCapable !== false;
-        populateTextbookSpotMarkings(sg, {
-          halfL: isWb ? 33.5 : 22.0,
-          halfSpan: isWb ? 31.5 : 18.0,
-          fuseR: isWb ? 2.95 : 1.95,
-          hasPbb: sp.hasPbb !== false,
-          spotLabel: sp.id
-        });
+        populateTextbookSpotMarkings(sg, { halfL, halfSpan: wide ? 31.5 : 18.0, fuseR: wide ? 2.95 : 1.95, hasPbb: sp.hasPbb !== false, spotLabel: sp.id });
         this.airportGroup.add(sg);
+        this.standProps.push({ no: sp.standNo, obj: sg });
       }
     }
 
     // LIVE AMBIENT AIRSIDE & TAXIWAY TRAFFIC + PARKED NEIGHBOR FLEET (T10 R8: exact shared parkedFleetXYZ on NGO!)
     this.ambientTraffic = [];
-    if (g.parkedFleetXYZ && g.parkedFleetXYZ.length) {
-      const activeStandNo = this.activeSpot ? String(this.activeSpot.standNo || this.activeSpot.id.replace(/^S0?/, '')) : '';
-      g.parkedFleetXYZ.forEach(pf => {
-        if (String(pf.no) === activeStandNo) return;
-        const prof = AIRCRAFT_PROFILES[pf.prof] || AIRCRAFT_PROFILES.A320;
-        const spec = AIRCRAFT_3D_SPECS[pf.prof] || AIRCRAFT_3D_SPECS.A320;
-        const parked = createFleetAircraft3D(pf.prof, pf.liveryId, prof.visual3d);
-        const ctr = ngoAircraftCenterXYZ(pf, (spec && spec.lengthM) || 37.6);
-        parked.position.set(ctr.x, 0.30, ctr.z);
-        parked.rotation.y = pf.rotY;
-        this.airportGroup.add(parked);
-      });
-    } else {
-      const nonActiveSpots = g.spotsXYZ.filter(s => !this.activeSpot || s.id !== this.activeSpot.id);
-      nonActiveSpots.filter((_, i) => i % 2 === 1).slice(0, 5).forEach((sp, idx) => {
-        const profKey = sp.terminal === 'CARGO' ? 'B77F' : 'B738';
-        const prof = AIRCRAFT_PROFILES[profKey] || AIRCRAFT_PROFILES.B738;
-        const liv = idx % 2 === 0 ? 'ANA' : 'JAL';
-        const parked = createFleetAircraft3D(prof.id || 'A320', liv, prof.visual3d);
-        parked.position.set(sp.pos.x, 0.30, sp.pos.z);
-        parked.rotation.y = sp.rotY;
-        this.airportGroup.add(parked);
-      });
-    }
+    const park = (type, liveryId, sp) => {
+      const prof = AIRCRAFT_PROFILES[type] || AIRCRAFT_PROFILES.A320, spec = AIRCRAFT_3D_SPECS[type] || AIRCRAFT_3D_SPECS.A320;
+      const parked = createFleetAircraft3D(type, liveryId, prof.visual3d), c = spotAircraftCenterXYZ(this.airportCode, sp, spec.lengthM);
+      parked.position.set(c.x, 0.30, c.z);
+      parked.rotation.y = sp.rotY;
+      this.airportGroup.add(parked);
+      this.standProps.push({ no: String(sp.standNo || sp.no), obj: parked });
+    };
+    if (g.parkedFleetXYZ && g.parkedFleetXYZ.length) g.parkedFleetXYZ.forEach(pf => park(pf.prof, pf.liveryId, pf));
+    else g.spotsXYZ.filter((_, i) => i % 2 === 1).forEach((sp, i) => park('B738', i % 2 === 0 ? 'ANA' : 'JAL', sp));
 
-    if (g.taxiwaysXYZ && g.taxiwaysXYZ.length > 0 && g.taxiwaysXYZ[0].pointsXYZ.length >= 2) {
-      const twyJet = createFleetAircraft3D('A320', 'ANA');
-      this.airportGroup.add(twyJet);
-      this.ambientTraffic.push({
-        mesh: twyJet,
-        pts: g.taxiwaysXYZ[0].pointsXYZ,
-        speed: 0.0085,
-        offset: 0.18,
-        y: 0.30,
-        latOff: 0
-      });
-    }
-    if (g.gseServiceRoadXYZ && g.gseServiceRoadXYZ.length >= 2) {
-      [
-        { mesh: buildTurnaroundGseMesh('dolly_train', 1.0), speed: 0.014, offset: 0.12, latOff: -2.8, rev: false },
-        { mesh: buildTurnaroundGseMesh('dolly_train', 1.0), speed: 0.013, offset: 0.62, latOff: 2.8, rev: true },
-        { mesh: buildTurnaroundGseMesh('fuel', 2.4), speed: 0.019, offset: 0.45, latOff: -2.8, rev: false }
-      ].forEach(cfg => {
-        const pts = cfg.rev ? [...g.gseServiceRoadXYZ].reverse() : g.gseServiceRoadXYZ;
-        this.airportGroup.add(cfg.mesh);
-        this.ambientTraffic.push({
-          mesh: cfg.mesh,
-          pts,
-          speed: cfg.speed,
-          offset: cfg.offset,
-          y: 0.50,
-          latOff: cfg.latOff
-        });
-      });
+    // Xe và tàu bay đang chạy: đi bên trái, đúng tốc độ (kéo dolly 15 km/h, xe nhiên liệu 25 km/h, tàu lăn khoảng 20 kt)
+    const run = (mesh, pts, kmh, aheadM, latOff, y) => {
+      let len = 0, near = 0, best = Infinity;
+      const sp = this.activeSpot.pos;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const k = Math.max(0, Math.min(1, ((sp.x - a.x) * (b.x - a.x) + (sp.z - a.z) * (b.z - a.z)) / (l * l)));
+        const d = Math.hypot(a.x + (b.x - a.x) * k - sp.x, a.z + (b.z - a.z) * k - sp.z);
+        if (d < best) { best = d; near = len + k * l; }
+        len += l;
+      }
+      const speed = kmh / 3.6 / len; // phần đường đi được mỗi giây
+      this.airportGroup.add(mesh);
+      this.ambientTraffic.push({ mesh, pts, speed, latOff, y, offset: (near + aheadM) / len - performance.now() * 0.001 * speed });
+    };
+    const twy = (g.taxiwaysXYZ || [])[0], road = g.gseServiceRoadXYZ;
+    if (twy && twy.pointsXYZ.length >= 2) run(createFleetAircraft3D('A320', 'ANA'), twy.pointsXYZ, 36, -420, 0, 0.30);
+    if (road && road.length >= 2) {
+      const back = [...road].reverse(), L = 2.6; // +latOff = bên trái theo hướng chạy
+      run(buildTurnaroundGseMesh('dolly_train', 1.0), road, 15, -70, L, 0.50);
+      run(buildTurnaroundGseMesh('dolly_train', 1.0), road, 15, -330, L, 0.50);
+      run(buildTurnaroundGseMesh('fuel', 2.4), back, 25, -160, L, 0.50);
+      run(buildTurnaroundGseMesh('catering', 4.8), back, 25, -420, L, 0.50);
     }
   }
 
   // -------------------------------------------------------------------
   // REBUILD ACTIVE AIRCRAFT + TEXTBOOK ERA/ESA/PBB + GSE FLEET + 3D CREW
   // -------------------------------------------------------------------
+  // Gỡ mọi vật trong nhóm và trả bộ nhớ đồ hoạ. Hình dùng chung (trong bộ nhớ đệm) tự nạp lại khi cần
+  _clear(group) {
+    for (const ch of [...group.children]) {
+      group.remove(ch);
+      ch.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material && o.material.userData && o.material.userData.ownMap) { o.material.map.dispose(); o.material.dispose(); }
+      });
+    }
+  }
+
   _rebuildSpotAircraftAndGse() {
-    while (this.spotOpsGroup.children.length) this.spotOpsGroup.remove(this.spotOpsGroup.children[0]);
+    this._clear(this.spotOpsGroup);
     this.gseActors = {};
     this.crewActors = {};
     this.pbbActor = null;
@@ -1050,10 +1007,14 @@ export class TurnaroundScene3D {
     const sp = this.activeSpot;
     if (!sp) return;
 
+    const no = String(sp.standNo || '');
+    (this.standProps || []).forEach(p => { p.obj.visible = p.no !== no; });
+
     const ctr = this._getActiveSpotCenter();
     this.spotOpsGroup.position.set(ctr.x, 0.30, ctr.z);
     this.spotOpsGroup.rotation.y = sp.rotY;
 
+    this.pushDepth = this._taxilaneBehind(ctr, sp.rotY);
     this.sunLight.target.position.set(ctr.x, 0, ctr.z);
     this.sunLight.position.set(ctr.x + 260, 390, ctr.z + 220);
 
@@ -1115,13 +1076,10 @@ export class TurnaroundScene3D {
     addChock(spec.mainGearTrackX, spec.mainGearZOffset + 1.35);
     addChock(spec.mainGearTrackX, spec.mainGearZOffset - 1.35);
 
-    [
-      [0, halfL + 2.2], [0, -(halfL + 2.2)],
-      [halfSpan + 1.5, -halfSpan * 0.22], [-(halfSpan + 1.5), -halfSpan * 0.22],
-      [spec.engineSpanX, spec.engineZOffset + 4.2], [-spec.engineSpanX, spec.engineZOffset + 4.2]
-    ].forEach(([cx, cz]) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.08, 8), coneMat);
-      cone.position.set(cx, 0.54, cz);
+    this.stand = layoutStandGse(spec, { hasPbb });
+    this.stand.cones.forEach(({ x, z }) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.9, 12), coneMat);
+      cone.position.set(x, 0.45, z);
       chocks.add(cone);
     });
     chocks.visible = false;
@@ -1138,22 +1096,44 @@ export class TurnaroundScene3D {
       const doorZ = ap.doorL1.z;
       const doorH = ap.doorL1.y;
 
+      // Sàn cầu cố định cao hơn xe chạy bên dưới; thân ống dốc từ đó xuống bậu cửa tàu
+      const floorY = Math.max(4.6, doorH - 0.3);
       const pbbGrp = new THREE.Group();
-      const rotunda = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.1, 2.2, doorH + 3.2, 16),
-        new THREE.MeshStandardMaterial({ color: 0xdbe4ef, roughness: 0.35, metalness: 0.25 })
-      );
-      rotunda.position.set(rotX, (doorH + 3.2) * 0.5, rotZ);
-      rotunda.castShadow = true;
-      pbbGrp.add(rotunda);
+      const pbbWhite = new THREE.MeshStandardMaterial({ color: 0xdbe4ef, roughness: 0.35, metalness: 0.25 });
+      const rotunda = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 3.3, 20), pbbWhite);
+      rotunda.position.set(rotX, floorY + 1.4, rotZ);
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, floorY, 14), pbbWhite);
+      column.position.set(rotX, floorY * 0.5, rotZ);
+      rotunda.castShadow = column.castShadow = true;
+      pbbGrp.add(rotunda, column);
 
-      // Fixed walkway linking Rotunda toward Terminal
-      const linkWalk = new THREE.Mesh(
-        new THREE.BoxGeometry(8.5, 3.0, 3.2),
+      const wall = this._nearestTerminalWall(rotX, rotZ) || { x: rotX, z: rotZ + 9 };
+      const lx = wall.x - rotX, lz = wall.z - rotZ, linkLen = Math.hypot(lx, lz);
+      const linkWalk = new THREE.Group();
+      linkWalk.position.set(rotX, 0, rotZ);
+      linkWalk.rotation.y = Math.atan2(lx, lz);
+      const linkBox = new THREE.Mesh(
+        new THREE.BoxGeometry(2.9, 2.6, linkLen),
         new THREE.MeshStandardMaterial({ map: this.texGlass, color: 0xdbeafe, roughness: 0.25, metalness: 0.45 })
       );
-      linkWalk.position.set(rotX + 4.5, doorH + 1.35, rotZ + 1.8);
-      linkWalk.rotation.y = -0.35;
+      linkBox.position.set(0, floorY + 1.4, linkLen * 0.5);
+      linkBox.castShadow = true;
+      linkWalk.add(linkBox);
+      [[0.16, floorY + 0.02], [0.2, floorY + 2.78]].forEach(([h, y]) => { // dầm sàn và mái
+        const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, h, linkLen), pbbWhite);
+        m.position.set(0, y, linkLen * 0.5);
+        linkWalk.add(m);
+      });
+      // Chân đỡ cách nhau khoảng 16 m, không đặt vào lòng đường xe chạy bên dưới
+      for (let d = 13, last = 0; d < linkLen - 2; d += 1) {
+        if (d - last < 13 || this._onServiceRoad(rotX + lx * d / linkLen, rotZ + lz * d / linkLen, 1.8)) continue;
+        last = d;
+        [-1.1, 1.1].forEach(x => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, floorY, 10), pbbWhite);
+          leg.position.set(x, floorY * 0.5, d);
+          linkWalk.add(leg);
+        });
+      }
       pbbGrp.add(linkWalk);
 
       const tunnel = new THREE.Mesh(
@@ -1167,10 +1147,9 @@ export class TurnaroundScene3D {
       );
       const bogie = new THREE.Group();
       const leg = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.32, doorH + 0.4, 10),
+        new THREE.CylinderGeometry(0.32, 0.32, 1, 10),
         new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5 })
       );
-      leg.position.y = (doorH + 0.4) * 0.5;
       const bWheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
       [-0.65, 0.65].forEach(wz => {
         const bw = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.28, 12), bWheelMat);
@@ -1186,6 +1165,8 @@ export class TurnaroundScene3D {
         tunnel,
         canopy,
         bogie,
+        leg,
+        floorY,
         rotX,
         rotZ,
         doorX,
@@ -1199,135 +1180,15 @@ export class TurnaroundScene3D {
       this._updateSpotPbb(0);
     }
 
-    // 5. Register All Authentic GSE Vehicles — Staged VISIBLY in White-Dashed ESA Bays Outside Red ERA!
-    const registerGse = (id, kind, targetY, waypoints, finalYaw, extra = {}) => {
-      const mesh = buildTurnaroundGseMesh(kind, targetY, extra);
-      mesh.position.set(waypoints[0].x, 0, waypoints[0].z);
-      mesh.rotation.y = extra.stageYaw ?? finalYaw;
-      mesh.visible = true; // Visible inside ESA staging box outside ERA just like a real ramp!
+    // 5. Xe phục vụ: ô chờ, đường vào và chỗ áp tàu do standGseLayout.js tính (scripts/check_stand_gse.mjs kiểm tra không chồng nhau)
+    for (const v of Object.values(this.stand.gse)) {
+      const mesh = buildTurnaroundGseMesh(v.kind, v.y, { uldCode: v.uldCode, carts: v.carts });
+      const p = poseOnPath(v, 0);
+      mesh.position.set(p.x, 0, p.z);
+      mesh.rotation.y = p.yaw;
       this.spotOpsGroup.add(mesh);
-      this.gseActors[id] = {
-        id,
-        kind,
-        mesh,
-        waypoints,
-        finalYaw,
-        stageYaw: extra.stageYaw ?? finalYaw,
-        progress: 0,
-        brakeHoldTimer: 0,
-        active: false
-      };
-    };
-
-    // All GSE staged strictly in Forward-of-Wing ESA bays (z >= wingRootLeadZ + 3.5, outside red ERA).
-    // Aft-docking vehicles route wide around the wingtips (clearX = ±(halfSpan + 5.8)) ONLY after chocks & beacon OFF.
-    const stbdInnerX = -(bodyW + 6.0);
-    const stbdMidX = -(bodyW + 13.5);
-    const stbdOuterX = -(wingW + 4.5);
-    const portInnerX = bodyW + 6.5;
-    const portOuterX = bodyW + 15.0;
-    const clearStbdX = -(halfSpan + 5.8);
-    const clearPortX = halfSpan + 5.8;
-    const fwdZTop = halfL + 8.0;
-    const fwdZMid = Math.max(halfL * 0.62, halfL * 0.36 + 5.5);
-    const fwdZLow = Math.max(halfL * 0.48, halfL * 0.36 + 3.8);
-
-    // Only spawn Passenger Stairs on remote/LCC non-PBB stands!
-    if (!hasPbb) {
-      registerGse('stairsL1', 'stairs', ap.doorL1.y, [
-        { x: portInnerX, z: halfL + 4.8 },
-        { x: ap.doorL1.x + 9.2, z: ap.doorL1.z },
-        { x: ap.doorL1.x + 3.55, z: ap.doorL1.z }
-      ], -Math.PI / 2, { stageYaw: -Math.PI / 2 });
+      this.gseActors[v.id] = Object.assign(v, { mesh });
     }
-
-    // GPU Cart -> Starboard Nose (gpuPort)
-    registerGse('gpu', 'gpu', ap.gpuPort.y, [
-      { x: stbdInnerX, z: fwdZTop },
-      { x: -(fuseR + 6.8), z: ap.gpuPort.z + 2.8 },
-      { x: -(fuseR + 3.2), z: ap.gpuPort.z + 1.2 }
-    ], Math.PI * 0.36, { stageYaw: Math.PI * 0.5 });
-
-    // Catering Food Loader -> Starboard Forward Galley Door R1
-    registerGse('cateringR1', 'catering', ap.doorR1.y, [
-      { x: stbdInnerX, z: fwdZTop - 4.2 },
-      { x: ap.doorR1.x - 9.2, z: ap.doorR1.z },
-      { x: ap.doorR1.x - 3.72, z: ap.doorR1.z }
-    ], Math.PI / 2, { stageYaw: Math.PI / 2 });
-
-    // Cabin Cleaning Lift Truck -> Port Aft Door L4 (staged in Port-Forward ESA, routes around Port wingtip!)
-    registerGse('cabinCleanL4', 'cabinClean', ap.doorL4.y, [
-      { x: portOuterX, z: halfL + 5.2 },
-      { x: clearPortX, z: halfL + 5.2 },
-      { x: clearPortX, z: ap.doorL4.z },
-      { x: ap.doorL4.x + 3.72, z: ap.doorL4.z }
-    ], -Math.PI / 2, { stageYaw: -Math.PI / 2 });
-
-    // Forward Cargo Loader -> cargoFwd
-    const cargoKind = ap.cargoFwd.gseKind || 'belt';
-    const fwdDockDist = cargoKind === 'highloader' ? 4.15 : 3.35;
-    registerGse('cargoFwd', cargoKind, ap.cargoFwd.y, [
-      { x: stbdInnerX, z: fwdZMid },
-      { x: ap.cargoFwd.x - 9.5, z: ap.cargoFwd.z },
-      { x: ap.cargoFwd.x - fwdDockDist, z: ap.cargoFwd.z }
-    ], Math.PI / 2, { stageYaw: Math.PI / 2, uldCode: spec.uldCode });
-
-    // TT Tractor + 2 Container Dollies behind Fwd Loader
-    if (cargoKind === 'highloader') {
-      registerGse('dollyFwd', 'dolly_train', 1.0, [
-        { x: stbdMidX, z: fwdZTop - 1.0 },
-        { x: ap.cargoFwd.x - 11.5, z: ap.cargoFwd.z + 6.0 },
-        { x: ap.cargoFwd.x - 9.8, z: ap.cargoFwd.z - 0.5 }
-      ], 0, { stageYaw: 0 });
-    }
-
-    // Aft Cargo Loader -> cargoAft (staged in Starboard-Forward ESA, routes around Starboard wingtip!)
-    registerGse('cargoAft', cargoKind, ap.cargoAft.y, [
-      { x: stbdMidX, z: fwdZLow + 1.0 },
-      { x: clearStbdX, z: fwdZLow + 1.0 },
-      { x: clearStbdX, z: ap.cargoAft.z },
-      { x: ap.cargoAft.x - fwdDockDist, z: ap.cargoAft.z }
-    ], Math.PI / 2, { stageYaw: Math.PI / 2, uldCode: spec.uldCode });
-
-    // Aft Bulk Belt Loader + TT Baggage Cart Train -> bulkDoor (staged forward of wing, routes around wingtip!)
-    registerGse('bulkBelt', 'belt', ap.bulkDoor.y, [
-      { x: stbdOuterX, z: fwdZTop - 3.5 },
-      { x: clearStbdX, z: ap.bulkDoor.z - 1.5 },
-      { x: ap.bulkDoor.x - 3.35, z: ap.bulkDoor.z - 0.6 }
-    ], Math.PI * 0.44, { stageYaw: Math.PI / 2 });
-
-    registerGse('dollyBulk', 'dolly_train', 1.0, [
-      { x: stbdOuterX - 4.5, z: fwdZTop - 1.0 },
-      { x: clearStbdX, z: ap.bulkDoor.z - 5.5 },
-      { x: ap.bulkDoor.x - 8.6, z: ap.bulkDoor.z - 1.2 }
-    ], 0, { stageYaw: 0 });
-
-    // Hydrant Fuel Servicer -> Under Starboard Wing (staged forward of wing, routes around wingtip!)
-    registerGse('fuel', 'fuel', ap.fuelPort.y, [
-      { x: stbdOuterX, z: fwdZMid },
-      { x: clearStbdX, z: ap.fuelPort.z - 8.5 },
-      { x: ap.fuelPort.x, z: ap.fuelPort.z + 1.85 }
-    ], 0, { stageYaw: 0 });
-
-    // Lavatory Truck (Starboard Tailcone) & Potable Water Truck (Port Aft) — staged forward of wings!
-    registerGse('lav', 'lav', ap.lavPort.y, [
-      { x: stbdOuterX, z: fwdZLow },
-      { x: clearStbdX, z: ap.lavPort.z },
-      { x: ap.lavPort.x - 3.35, z: ap.lavPort.z }
-    ], Math.PI / 2, { stageYaw: Math.PI / 2 });
-
-    registerGse('water', 'water', ap.waterPort.y, [
-      { x: portOuterX + 5.5, z: halfL + 5.2 },
-      { x: clearPortX, z: ap.waterPort.z },
-      { x: ap.waterPort.x + 3.35, z: ap.waterPort.z }
-    ], -Math.PI / 2, { stageYaw: -Math.PI / 2 });
-
-    // Pushback Tractor + Towbar -> Staged in Port-Forward ESA until pushback!
-    registerGse('tug', 'tug', 0.6, [
-      { x: portInnerX, z: halfL + 8.5 },
-      { x: 0, z: halfL + 9.5 },
-      { x: 0, z: ap.noseGear.z + 7.15 }
-    ], Math.PI, { stageYaw: -Math.PI / 2 });
 
     // 6. Articulated 3D Ground Crew Team (strictly outside ERA & wing-sweep corridor during aircraft movement!)
     const addCrew = (id, role, x, z, yaw) => {
@@ -1337,16 +1198,56 @@ export class TurnaroundScene3D {
       this.spotOpsGroup.add(c);
       this.crewActors[id] = c;
     };
-    addCrew('marshaller', 'marshaller', 0, halfL + 8.8, Math.PI);
-    addCrew('watchmanL',  'watchman',   halfSpan + 4.8, -2.5, Math.PI);
-    addCrew('watchmanR',  'watchman',  -(halfSpan + 4.8), -2.5, Math.PI);
-    addCrew('headset',    'headset',   -(bodyW + 2.8), halfL + 2.8, Math.PI * 0.65);
-    addCrew('guidemanFwd','guideman',   ap.cargoFwd.x - 6.2, ap.cargoFwd.z + 3.2, -Math.PI / 2);
-    addCrew('guidemanCat','guideman',   ap.doorR1.x - 5.8, ap.doorR1.z + 2.8, -Math.PI / 2);
-    addCrew('loadmaster', 'loadmaster', ap.cargoFwd.x - 8.2, (ap.cargoFwd.z + ap.cargoAft.z) * 0.5, Math.PI / 2);
-    addCrew('fueler',     'fueler',     ap.fuelPort.x - 3.2, ap.fuelPort.z + 1.5, Math.PI * 0.5);
+    for (const [id, role] of [['marshaller', 'marshaller'], ['watchmanL', 'watchman'], ['watchmanR', 'watchman'], ['headset', 'headset'],
+      ['guidemanFwd', 'guideman'], ['guidemanCat', 'guideman'], ['loadmaster', 'loadmaster'], ['fueler', 'fueler']]) addCrew(id, role, 0, halfL + 9, Math.PI);
 
     this.syncTurnaroundSteps(Array.from(this.doneSteps));
+  }
+
+  // Khoảng cách từ tâm tàu tới tim đường lăn chạy ngang phía sau vị trí đỗ (không có trong dữ liệu thì lấy mức thường gặp)
+  _taxilaneBehind(c, rotY) {
+    const fx = Math.sin(rotY), fz = Math.cos(rotY), halfL = AIRCRAFT_3D_SPECS[this.aircraftType].lengthM / 2;
+    let best = Infinity;
+    for (const t of this.geoData.taxiwaysXYZ || []) t.pointsXYZ.forEach((b, i, pts) => {
+      if (!i) return;
+      const a = pts[i - 1], ex = b.x - a.x, ez = b.z - a.z, el = Math.hypot(ex, ez) || 1;
+      if (Math.abs(ex * fx + ez * fz) / el > 0.3) return;                                      // chỉ nhận đường lăn gần như vuông góc
+      const nx = -ez / el, nz = ex / el, d = ((c.x - a.x) * nx + (c.z - a.z) * nz) / (fx * nx + fz * nz);
+      const k = ((c.x - fx * d - a.x) * ex + (c.z - fz * d - a.z) * ez) / (el * el);
+      if (d > halfL + 20 && d < 140 && k > -0.02 && k < 1.02) best = Math.min(best, d);
+    });
+    return best < Infinity ? best : halfL + 48;
+  }
+
+  _serviceRoads() {
+    const g = this.geoData;
+    return (g.gseRoadsXYZ && g.gseRoadsXYZ.length) ? g.gseRoadsXYZ : [{ widthM: 10, pointsXYZ: g.gseServiceRoadXYZ || [] }];
+  }
+
+  // Điểm (lx, lz) trong hệ của tàu bay có nằm trên đường nội bộ không (cộng lề marginM)
+  _onServiceRoad(lx, lz, marginM = 0) {
+    const c = this._getActiveSpotCenter(), r = this.activeSpot.rotY;
+    const x = c.x + lx * Math.cos(r) + lz * Math.sin(r), z = c.z - lx * Math.sin(r) + lz * Math.cos(r);
+    return this._serviceRoads().some(rd => (rd.pointsXYZ || []).some((b, i, pts) => {
+      if (!i) return false;
+      const a = pts[i - 1], l2 = (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1, k = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / l2));
+      return Math.hypot(a.x + (b.x - a.x) * k - x, a.z + (b.z - a.z) * k - z) < (rd.widthM || 12) / 2 + marginM;
+    }));
+  }
+
+  // Điểm gần nhất trên tường nhà ga, phía trước điểm (lx, lz); toạ độ theo hệ của tàu bay (+z = hướng mũi)
+  _nearestTerminalWall(lx, lz, maxM = 110) {
+    const c = this._getActiveSpotCenter(), r = this.activeSpot.rotY, cs = Math.cos(r), sn = Math.sin(r);
+    const wx = c.x + lx * cs + lz * sn, wz = c.z - lx * sn + lz * cs;
+    let best = null;
+    for (const tm of this.geoData.terminalsXYZ) {
+      const a = -(tm.rotDeg * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), px = wx - tm.pos.x, pz = wz - tm.pos.z;
+      const u = Math.max(-tm.widthM / 2, Math.min(tm.widthM / 2, px * ca - pz * sa)), v = Math.max(-tm.depthM / 2, Math.min(tm.depthM / 2, px * sa + pz * ca));
+      const dx = tm.pos.x + u * ca + v * sa - c.x, dz = tm.pos.z - u * sa + v * ca - c.z;
+      const x = dx * cs - dz * sn, z = dx * sn + dz * cs, d = Math.hypot(x - lx, z - lz);
+      if (d > 6 && d < maxM && z > lz && (!best || d < best.d)) best = { x, z, d };
+    }
+    return best;
   }
 
   _updateSpotPbb(ext) {
@@ -1359,11 +1260,16 @@ export class TurnaroundScene3D {
     const dz = tipZ - p.rotZ;
     const len = Math.max(3.5, Math.hypot(dx, dz));
     const yaw = Math.atan2(dx, dz);
-    p.tunnel.scale.z = len;
-    p.tunnel.position.set((p.rotX + tipX) * 0.5, p.doorH + 1.32, (p.rotZ + tipZ) * 0.5);
-    p.tunnel.rotation.y = yaw;
-    p.canopy.position.set(tipX, p.doorH + 1.38, tipZ);
+    const tipY = p.floorY + (p.doorH - p.floorY) * Math.min(1, ext * 1.6); // hạ xuống ngang bậu cửa trước khi áp vào tàu
+    const slope = Math.atan2(p.floorY - tipY, len);
+    p.tunnel.scale.z = Math.hypot(len, p.floorY - tipY);
+    p.tunnel.position.set((p.rotX + tipX) * 0.5, (p.floorY + tipY) * 0.5 + 1.4, (p.rotZ + tipZ) * 0.5);
+    p.tunnel.rotation.set(slope, yaw, 0, 'YXZ');
+    p.canopy.position.set(tipX, tipY + 1.4, tipZ);
     p.canopy.rotation.y = yaw;
+    const legH = tipY + (p.floorY - tipY) * 0.22 + 0.05;
+    p.leg.scale.y = legH;
+    p.leg.position.y = legH * 0.5;
     p.bogie.position.set(tipX + (p.rotX - tipX) * 0.22, 0, tipZ + (p.rotZ - tipZ) * 0.22);
   }
 
@@ -1433,7 +1339,7 @@ export class TurnaroundScene3D {
     if (this.radarDish) this.radarDish.rotation.y += dt * 1.4;
     if (this.ambientTraffic && this.ambientTraffic.length) {
       for (const item of this.ambientTraffic) {
-        const u = (timeSec * item.speed + item.offset) % 1.0;
+        const u = (((timeSec * item.speed + item.offset) % 1) + 1) % 1;
         const pose = this._samplePolyline(item.pts, u);
         const nx = pose.x + Math.cos(pose.yaw) * (item.latOff || 0);
         const nz = pose.z - Math.sin(pose.yaw) * (item.latOff || 0);
@@ -1443,20 +1349,21 @@ export class TurnaroundScene3D {
     }
 
     const has = id => this.doneSteps.has(id);
-    const beaconOn = !has('chock') || this.pushbackActive;
+    // Đèn beacon và vùng phản lực: lúc tàu vừa vào bãi và khi đẩy lùi, không phải lúc xe còn đang rút
+    const beaconOn = !has('chock') || this.pushbackProgress > 0, enginesOn = !has('chock') || this.pushbackProgress > 0.45;
     const cargoOpen = (has('unload') || has('load')) && !this.pushbackActive;
     const galleyOpen = has('clean') && !this.pushbackActive;
 
     animateAircraft3D(this.aircraftMesh, timeSec, {
       dt,
-      enginesRunning: !has('chock') || this.pushbackProgress > 0.45,
+      enginesRunning: enginesOn,
       beaconOn,
       strobeOn: this.pushbackProgress > 0.55,
       cargoOpen,
       galleyOpen
     });
     if (this.blastZone) {
-      animateJetBlastZone3D(this.blastZone, timeSec, this.showBlastZone && beaconOn);
+      animateJetBlastZone3D(this.blastZone, timeSec, this.showBlastZone && enginesOn);
     }
 
     // Animate PBB Docking / Retracting onto Port L1 Door
@@ -1466,44 +1373,17 @@ export class TurnaroundScene3D {
       this._updateSpotPbb(nextExt);
     }
 
-    // Update All GSE Vehicles: ESA Staging -> Approach -> Mandatory 5m Brake-Check Pause -> Final Slow Dock -> Mechanical Operations!
+    // Xe phục vụ: rời ô chờ → dừng hẳn cách tàu 5 m → bò vào áp tàu → nâng hạ; xong việc thì rút về
+    stepStand(this.gseActors, this.gseOn || new Set(), dt);
     for (const actor of Object.values(this.gseActors)) {
-      const targetP = actor.active ? 1 : 0;
-      if (actor.active && actor.progress < 1) {
-        // Mandatory 5m Brake-Check Full Stop at waypoint 1 (progress ~ 0.68)!
-        if (actor.progress >= 0.66 && actor.progress <= 0.70 && actor.brakeHoldTimer < 0.75 && actor.kind !== 'dolly_train') {
-          actor.brakeHoldTimer += dt;
-        } else {
-          // ≤15 km/h outside 5m, creeping ≤10 km/h inside 5m!
-          const spd = actor.progress > 0.68 ? 0.20 : 0.34;
-          actor.progress = Math.min(1, actor.progress + dt * spd);
-        }
-      } else if (!actor.active && actor.progress > 0) {
-        actor.brakeHoldTimer = 0;
-        actor.progress = Math.max(0, actor.progress - dt * 0.38);
-      }
-
-      const m = actor.mesh;
-      const ud = m.userData || {};
-      const docked = actor.active && actor.progress >= 0.98;
-
+      const m = actor.mesh, ud = m.userData || {}, docked = actor.s >= actor.length - 0.02;
       if (!(actor.id === 'tug' && this.pushbackProgress > 0.01)) {
-        const pose = this._samplePolyline(actor.waypoints, actor.progress);
+        const pose = poseOnPath(actor, actor.s);
         m.position.set(pose.x, 0, pose.z);
-        if (actor.progress <= 0.02) {
-          m.rotation.y = actor.stageYaw;
-        } else if (actor.progress >= 0.94) {
-          m.rotation.y = actor.finalYaw;
-        } else {
-          m.rotation.y = pose.yaw;
-        }
+        m.rotation.y = pose.yaw;
       }
-
-      // Spin GSE wheels while driving
-      const moving = actor.progress > 0.02 && actor.progress < 0.98 && !(actor.brakeHoldTimer > 0 && actor.brakeHoldTimer < 0.75);
-      if (ud.wheels && moving) {
-        ud.wheels.forEach(wh => { wh.rotation.x += dt * 4.5; });
-      }
+      const holding = actor.hold > 0 && actor.hold < DOCK_HOLD_S;
+      if (ud.wheels && actor.dir && !holding) ud.wheels.forEach(wh => { wh.rotation.x += dt * 6 * actor.dir; });
 
       // Deploy Outriggers & Mechanical Lifts / Hoses / Suitcases / ULDs when Docked!
       if (ud.outriggers) {
@@ -1573,7 +1453,7 @@ export class TurnaroundScene3D {
         ud.serviceLift.position.y += (goalL - ud.serviceLift.position.y) * Math.min(1, dt * 3.0);
         ud.serviceHose.visible = docked;
       } else if (actor.kind === 'tug' && ud.beacon) {
-        ud.beacon.visible = !actor.active || Math.floor(timeSec * 4) % 2 === 0;
+        ud.beacon.visible = !actor.s || Math.floor(timeSec * 4) % 2 === 0;
       }
     }
 
@@ -1585,29 +1465,20 @@ export class TurnaroundScene3D {
     const bodyW = spec.fuseRadius + 6.8;
 
     let acX = 0, acZ = 0, acYaw = 0;
-    if (this.pushbackActive && this.gseActors.tug && this.gseActors.tug.progress >= 0.98) {
-      this.pushbackProgress = Math.min(1, this.pushbackProgress + dt * 0.12);
-      const pb = this.pushbackProgress;
-      const straightBack = Math.min(pb * 1.55, 1) * 28;
-      const turnPhase = Math.max(0, (pb - 0.36) / 0.64);
-      acYaw = turnPhase * 1.18;
-      acX = -Math.sin(acYaw) * turnPhase * 22;
-      acZ = -straightBack - turnPhase * 24;
-
+    if (this.pushbackActive && this.gseActors.tug && this.gseActors.tug.s >= this.gseActors.tug.length) {
+      this.pushbackProgress = Math.min(1, this.pushbackProgress + dt / 15);
+      const pb = this.pushbackProgress, pose = pushbackPose(spec, this.pushDepth, pb), tug = this.gseActors.tug.mesh;
+      acX = pose.x; acZ = pose.z; acYaw = pose.yaw;
       if (this.aircraftMesh) {
         this.aircraftMesh.position.set(acX, 0, acZ);
         this.aircraftMesh.rotation.y = acYaw;
       }
-      const tugDist = ap.noseGear.z + 7.15;
-      const tugMesh = this.gseActors.tug.mesh;
-      if (pb < 0.86) {
-        tugMesh.position.set(acX + Math.sin(acYaw) * tugDist, 0, acZ + Math.cos(acYaw) * tugDist);
-        tugMesh.rotation.y = acYaw + Math.PI;
-      } else {
-        // Towbar disconnected — Tug pulls safely clear ahead-right while Headset Man shows Red Bypass Pin on Captain's Left!
-        const sep = (pb - 0.86) / 0.14;
-        tugMesh.position.set(acX + Math.sin(acYaw) * (tugDist + sep * 7.5) - sep * 3.5, 0, acZ + Math.cos(acYaw) * (tugDist + sep * 7.5));
-        tugMesh.rotation.y = acYaw + Math.PI;
+      tug.position.set(pose.tug.x, 0, pose.tug.z);
+      tug.rotation.y = pose.tug.yaw;
+      if (this.cameraPreset === 'spot' && !this.orbit.panned) { // máy quay đi theo tàu
+        const c = this.spotOpsGroup.position, r = this.activeSpot.rotY, k = 0.75;
+        this.orbit.goalTarget.set(c.x + (acX * Math.cos(r) + acZ * Math.sin(r)) * k, 5.5, c.z + (-acX * Math.sin(r) + acZ * Math.cos(r)) * k);
+        if (!this.orbit.zoomed) this.orbit.goalSpherical.radius = (spec.lengthM > 50 ? 105 : 80) + 30 * pb;
       }
     } else if (this.aircraftMesh) {
       this.aircraftMesh.position.set(0, 0, 0);
@@ -1650,163 +1521,67 @@ export class TurnaroundScene3D {
     this.renderer.render(this.scene, this.camera);
   }
 
+  // Người trên bãi. Chỗ đứng lấy từ standGseLayout (ngoài đường xe chạy), tín hiệu tay theo việc đang làm
   _updateCrewChoreography(timeSec, acX, acZ, acYaw, spec, ap, halfL, halfSpan, bodyW) {
     const c = this.crewActors;
-    if (!c.marshaller) return;
-    const has = id => this.doneSteps.has(id);
-    const pb = this.pushbackProgress;
-    const sinY = Math.sin(acYaw), cosY = Math.cos(acYaw);
-    const acToSpot = (lx, lz) => [acX + lx * cosY + lz * sinY, acZ - lx * sinY + lz * cosY];
+    if (!c.marshaller || !this.stand) return;
+    const has = id => this.doneSteps.has(id), pb = this.pushbackProgress, g = this.gseActors, at = this.stand.crew;
+    const put = (who, x, z, lookX, lookZ, signal) => {
+      const a = c[who];
+      a.visible = true;
+      a.position.set(x, 0, z);
+      a.rotation.y = Math.atan2(lookX - x, lookZ - z);
+      animateCrewSignal(a, signal, timeSec);
+    };
+    const hide = (...ids) => ids.forEach(id => { c[id].visible = false; });
 
-    if (this.pushbackActive) {
-      // Departure Phase:
-      //  - Marshaller stands clear in Port ESA
-      c.marshaller.position.set(bodyW + 3.5, 0, halfL + 6.5);
-      c.marshaller.rotation.y = Math.PI;
-      animateCrewSignal(c.marshaller, pb > 0.82 ? 'wave_off' : 'm_allclear', timeSec);
-
+    if (this.pushbackActive && pb > 0) {
+      // Đẩy lùi: người đeo tai nghe đi cạnh càng mũi bên trái, hai người canh đầu cánh đi theo; xong thì xếp hàng tiễn
+      const sinY = Math.sin(acYaw), cosY = Math.cos(acYaw), z0 = halfL + 8.5;
+      const ac = (lx, lz) => [acX + lx * cosY + lz * sinY, acZ - lx * sinY + lz * cosY];
+      put('marshaller', bodyW + 1.5, z0, acX, acZ, pb > 0.82 ? 'wave_off' : 'm_allclear');
+      put('loadmaster', bodyW + 9, z0, acX, acZ, pb > 0.78 ? 'wave_off' : 'point_and_call');
       if (pb < 0.84) {
-        // Headset Man walks alongside Nose Gear; Watchmen L/R walk alongside Wingtips (>5m clear of engines!)
-        const [hx, hz] = acToSpot(4.8, ap.noseGear.z + 2.5);
-        c.headset.position.set(hx, 0, hz);
-        c.headset.rotation.y = acYaw + Math.PI;
-        animateCrewSignal(c.headset, pb > 0.02 ? 'walk_escort' : 'point_and_call', timeSec);
-
-        const [wlx, wlz] = acToSpot(halfSpan + 4.8, -2.0);
-        c.watchmanL.position.set(wlx, 0, wlz);
-        c.watchmanL.rotation.y = acYaw + Math.PI;
-        animateCrewSignal(c.watchmanL, pb > 0.02 ? 'walk_escort' : 'watchman_clear', timeSec);
-
-        const [wrx, wrz] = acToSpot(-(halfSpan + 4.8), -2.0);
-        c.watchmanR.position.set(wrx, 0, wrz);
-        c.watchmanR.rotation.y = acYaw + Math.PI;
-        animateCrewSignal(c.watchmanR, pb > 0.02 ? 'walk_escort' : 'watchman_clear', timeSec);
+        const walk = pb > 0.02, beside = (who, lx, lz) => { const [x, z] = ac(lx, lz), [tx, tz] = ac(lx, lz - 5); put(who, x, z, tx, tz, walk ? 'walk_escort' : who === 'headset' ? 'point_and_call' : 'watchman_clear'); };
+        beside('headset', 4.8, ap.noseGear.z + 2.5);
+        beside('watchmanL', halfSpan + 4.8, -2);
+        beside('watchmanR', -(halfSpan + 4.8), -2);
       } else {
-        // Bypass Pin Display on Captain's Forward-Left (+X side of aircraft nose!) & Ramp Team Wave-Off (お見送り)!
-        const [pinX, pinZ] = acToSpot(8.5, halfL - 2.0);
-        c.headset.position.set(pinX, 0, pinZ);
-        c.headset.rotation.y = Math.atan2(acX - pinX, acZ - pinZ);
-        animateCrewSignal(c.headset, 'bypass_pin_salute', timeSec);
-
-        // Ramp Team lines up safely in Port-Forward ESA (strictly outside ERA & never in rear taxiway!)
-        c.watchmanL.position.set(bodyW + 5.5, 0, halfL + 4.5);
-        c.watchmanL.rotation.y = Math.atan2(acX - (bodyW + 5.5), acZ - (halfL + 4.5));
-        animateCrewSignal(c.watchmanL, 'wave_off', timeSec);
-
-        c.watchmanR.position.set(bodyW + 8.0, 0, halfL + 4.5);
-        c.watchmanR.rotation.y = Math.atan2(acX - (bodyW + 8.0), acZ - (halfL + 4.5));
-        animateCrewSignal(c.watchmanR, 'wave_off', timeSec);
+        const [px, pz] = ac(8.5, halfL - 2);                       // giơ chốt bypass cho cơ trưởng thấy ở phía trước bên trái
+        put('headset', px, pz, ...ac(0, halfL - 4), 'bypass_pin_salute');
+        put('watchmanL', bodyW + 4, z0, acX, acZ, 'wave_off');
+        put('watchmanR', bodyW + 6.5, z0, acX, acZ, 'wave_off');
       }
-
-      c.loadmaster.position.set(bodyW + 10.5, 0, halfL + 4.5);
-      c.loadmaster.rotation.y = Math.atan2(acX - (bodyW + 10.5), acZ - (halfL + 4.5));
-      animateCrewSignal(c.loadmaster, pb > 0.78 ? 'wave_off' : 'point_and_call', timeSec);
-      c.guidemanFwd.visible = false;
-      c.guidemanCat.visible = false;
-      c.fueler.visible = false;
+      hide('guidemanFwd', 'guidemanCat', 'fueler');
       return;
     }
-
-    // Arrival & Turnaround Servicing Phases:
     if (!has('chock')) {
-      // Step 1 (Marshalling): Marshaller on lead-in line ahead of nose; L/R Watchmen 3.8m outside wingtips (>5m clear of engines!)
-      c.marshaller.position.set(0, 0, halfL + 8.8);
-      c.marshaller.rotation.y = Math.PI;
-      animateCrewSignal(c.marshaller, has('marshal') ? 'm_stop' : 'm_straight', timeSec);
-
-      c.watchmanL.position.set(halfSpan + 4.8, 0, -2.5);
-      c.watchmanL.rotation.y = Math.PI;
-      animateCrewSignal(c.watchmanL, 'watchman_clear', timeSec);
-
-      c.watchmanR.position.set(-(halfSpan + 4.8), 0, -2.5);
-      c.watchmanR.rotation.y = Math.PI;
-      animateCrewSignal(c.watchmanR, 'watchman_clear', timeSec);
-
-      // Chock/Headset mechanic & other crew wait strictly OUTSIDE red ERA line!
-      c.headset.position.set(-(bodyW + 2.2), 0, halfL + 2.5);
-      c.headset.rotation.y = Math.PI * 0.6;
-      animateCrewSignal(c.headset, 'm_stop', timeSec);
-
-      c.guidemanFwd.visible = false;
-      c.guidemanCat.visible = false;
-      c.loadmaster.visible = false;
-      c.fueler.visible = false;
-    } else {
-      // On-Block & Ground Handling Active!
-      c.marshaller.position.set(bodyW + 3.8, 0, halfL + 5.5);
-      c.marshaller.rotation.y = -Math.PI * 0.5;
-      animateCrewSignal(c.marshaller, !has('arrcheck') ? 'm_chocks' : 'point_and_call', timeSec);
-
-      // Walkaround / Nose Mechanic performing 指差呼称 at Nose Gear & Starboard GPU
-      if (!has('arrcheck')) {
-        const wkAng = timeSec * 0.55;
-        const wx = Math.sin(wkAng) * (spec.fuseRadius + 4.5);
-        const wz = Math.cos(wkAng) * (halfL * 0.72);
-        c.headset.position.set(wx, 0, wz);
-        c.headset.rotation.y = Math.atan2(-wx, -wz);
-        animateCrewSignal(c.headset, 'point_and_call', timeSec);
-      } else {
-        c.headset.position.set(-(spec.fuseRadius + 2.6), 0, ap.gpuPort.z - 0.8);
-        c.headset.rotation.y = Math.PI * 0.35;
-        animateCrewSignal(c.headset, 'point_and_call', timeSec);
-      }
-
-      // Watchmen transition to Aft Bulk & Port Water/Safety Supervision
-      c.watchmanL.position.set(ap.waterPort.x + 2.8, 0, ap.waterPort.z + 2.2);
-      c.watchmanL.rotation.y = -Math.PI * 0.75;
-      animateCrewSignal(c.watchmanL, has('water') ? 'point_and_call' : 'spotter_clear', timeSec);
-
-      c.watchmanR.position.set(ap.bulkDoor.x - 2.6, 0, ap.bulkDoor.z + 2.2);
-      c.watchmanR.rotation.y = Math.PI * 0.75;
-      animateCrewSignal(c.watchmanR, (has('unload') || has('load')) ? 'guideman_beckon' : 'point_and_call', timeSec);
-
-      // Forward Cargo Loader Guideman (offset safely 3.0m forward of loader path — NEVER between loader & fuselage!)
-      const fwdAct = this.gseActors.cargoFwd;
-      c.guidemanFwd.visible = Boolean(fwdAct && fwdAct.progress > 0.05);
-      if (c.guidemanFwd.visible) {
-        c.guidemanFwd.position.set(ap.cargoFwd.x - 4.2, 0, ap.cargoFwd.z + 3.4);
-        c.guidemanFwd.rotation.y = -Math.PI * 0.75;
-        const sig = (fwdAct.progress >= 0.65 && fwdAct.progress <= 0.72) ? 'guideman_hold' : (fwdAct.progress < 0.98 ? 'guideman_beckon' : 'point_and_call');
-        animateCrewSignal(c.guidemanFwd, sig, timeSec);
-      }
-
-      // Catering Food Loader Guideman (offset safely ahead of R1 catering truck!)
-      const catAct = this.gseActors.cateringR1;
-      c.guidemanCat.visible = Boolean(catAct && catAct.progress > 0.05);
-      if (c.guidemanCat.visible) {
-        c.guidemanCat.position.set(ap.doorR1.x - 3.8, 0, ap.doorR1.z + 3.0);
-        c.guidemanCat.rotation.y = -Math.PI * 0.75;
-        const sig = (catAct.progress >= 0.65 && catAct.progress <= 0.72) ? 'guideman_hold' : (catAct.progress < 0.98 ? 'guideman_beckon' : 'point_and_call');
-        animateCrewSignal(c.guidemanCat, sig, timeSec);
-      }
-
-      // Loadmaster holding LIR Clipboard supervising Starboard Cargo & W&B!
-      c.loadmaster.visible = has('unload') || has('load');
-      if (c.loadmaster.visible) {
-        c.loadmaster.position.set(ap.cargoFwd.x - 7.8, 0, ap.cargoFwd.z - 4.5);
-        c.loadmaster.rotation.y = Math.PI * 0.35;
-        animateCrewSignal(c.loadmaster, 'point_and_call', timeSec);
-      }
-
-      // HazMat Class 4 Fuel Operator beside Hydrant Pit & Red Bonding Point!
-      const fuelAct = this.gseActors.fuel;
-      c.fueler.visible = Boolean(fuelAct && fuelAct.progress > 0.1);
-      if (c.fueler.visible) {
-        c.fueler.position.set(ap.fuelPort.x - 3.0, 0, ap.fuelPort.z - 0.8);
-        c.fueler.rotation.y = Math.PI * 0.45;
-        animateCrewSignal(c.fueler, fuelAct.progress < 0.96 ? 'guideman_beckon' : 'point_and_call', timeSec);
-      }
+      // Tàu đang vào bãi: mọi người đứng ngoài vạch ERA
+      put('marshaller', 0, halfL + 8.8, 0, 0, has('marshal') ? 'm_stop' : 'm_straight');
+      put('watchmanL', halfSpan + 4.8, -2.5, halfSpan + 4.8, -20, 'watchman_clear');
+      put('watchmanR', -(halfSpan + 4.8), -2.5, -(halfSpan + 4.8), -20, 'watchman_clear');
+      put('headset', 5.8, halfL + 4.8, 0, halfL - 6, 'm_stop');
+      hide('guidemanFwd', 'guidemanCat', 'loadmaster', 'fueler');
+      return;
     }
-  }
-
-  getActiveGseSummary() {
-    const list = Object.values(this.gseActors)
-      .filter(a => a.active || a.progress > 0.05)
-      .map(a => ({ id: a.id, kind: a.kind, pct: Math.round(a.progress * 100) }));
-    if (this.pbbActor && (this.pbbActor.active || this.pbbActor.ext > 0.05)) {
-      list.unshift({ id: 'pbb', kind: 'pbb', pct: Math.round(this.pbbActor.ext * 100) });
+    // Đang phục vụ, hoặc đang rút xe trước khi đẩy lùi
+    const going = v => v && (v.s > 0.05 || v.dir > 0), docked = v => v && v.s >= v.length - 0.02;
+    const guide = v => (docked(v) ? 'point_and_call' : v.hold > 0 && v.hold < DOCK_HOLD_S ? 'guideman_hold' : 'guideman_beckon');
+    put('marshaller', at.marshaller.x, at.marshaller.z, 0, halfL - 3, this.pushbackActive ? 'spotter_clear' : has('arrcheck') ? 'point_and_call' : 'm_chocks');
+    if (has('arrcheck')) put('headset', at.headset.x, at.headset.z, 0, ap.noseGear.z, 'point_and_call');
+    else {                                                          // đi vòng kiểm tra ngoại quan khi tàu vừa dừng
+      const w = timeSec * 0.55, x = Math.sin(w) * (spec.fuseRadius + 4.5), z = Math.cos(w) * halfL * 0.72;
+      put('headset', x, z, 0, 0, 'point_and_call');
     }
-    return list;
+    const aft = g.bulkBelt || g.cargoAft;
+    put('watchmanL', at.watchmanL.x, at.watchmanL.z, ap.waterPort.x, ap.waterPort.z, docked(g.water) ? 'point_and_call' : 'spotter_clear');
+    put('watchmanR', at.watchmanR.x, at.watchmanR.z, aft.path[aft.path.length - 1].x, aft.path[aft.path.length - 1].z, going(aft) ? guide(aft) : 'spotter_clear');
+    const beside = (who, v, p) => { if (going(v)) { const m = v.mesh.position; put(who, p.x, p.z, m.x, m.z, guide(v)); } else hide(who); };
+    beside('guidemanFwd', g.cargoFwd, at.guidemanFwd);
+    beside('guidemanCat', g.cateringR1, at.guidemanCat);
+    beside('fueler', g.fuel, at.fueler);
+    if (going(g.cargoFwd) || going(g.cargoAft)) put('loadmaster', at.loadmaster.x, at.loadmaster.z, ap.cargoFwd.x, ap.cargoFwd.z, 'point_and_call');
+    else hide('loadmaster');
   }
 
   dispose() {

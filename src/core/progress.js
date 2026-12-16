@@ -5,12 +5,13 @@ import { PAX_SCENARIOS, DGR_CASES, SAFETY_CHECKLIST_GROUPS } from '../data/airpo
 import { OPS_MARSHALLING_SIGNALS } from '../data/dictionary.js';
 import { NGO_LIGHT_GUN_SIGNALS } from '../data/centrairNgo.js';
 import { DRIVE_SCENARIO_IDS } from '../data/ngoDriveScenarios.js';
+import { ULD_MISSIONS } from '../data/uldBuildData.js';
 
 export const TOTALS = {
   wb: WB_SCENARIOS.length,
   pax: PAX_SCENARIOS.length,
   dgr: DGR_CASES.length,
-  uld: 6, // = số bài trong uldBuildupModule.js (scripts/check_quiz_engine.mjs đối chiếu)
+  uld: ULD_MISSIONS.length,
   safety: SAFETY_CHECKLIST_GROUPS.reduce((s, g) => s + g.items.length, 0),
   marshal: OPS_MARSHALLING_SIGNALS.length,
   lightGun: NGO_LIGHT_GUN_SIGNALS.length,
@@ -22,7 +23,7 @@ const uniq = (arr, valid) => new Set((Array.isArray(arr) ? arr : []).filter(x =>
 export function doneCounts() {
   const a = appState;
   const dgr = uniq(a.cargoSolved, DGR_CASES.map(c => c.id));
-  const uld = Math.min(TOTALS.uld, uniq(a.uldSolved));
+  const uld = uniq(a.uldSolved, ULD_MISSIONS.map(m => m.id));
   return {
     wb: uniq(a.wbSolved, WB_SCENARIOS.map(s => s.id)),
     pax: uniq(a.paxSolved, PAX_SCENARIOS.map(s => s.id)),

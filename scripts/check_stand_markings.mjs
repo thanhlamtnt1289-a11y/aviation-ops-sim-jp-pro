@@ -84,6 +84,6 @@ if (!/standMarkingsXYZ/.test(ta)) errs.push('TurnaroundScene3D.js does not draw 
 if (/halfSpan\s*\+\s*10/.test(ta)) errs.push('TurnaroundScene3D.js still draws the per-stand ABL ± (halfSpan + 10)');
 if (/computeWingHuggingEraPolyline\s*\(/.test(ta)) errs.push('TurnaroundScene3D.js still builds its own ERA (must come from ngoStandMarkings via standMarkingsXYZ)');
 if (!/ngoStandMarkings\s*\(/.test(as)) errs.push('AirportScene3D.js does not use ngoStandMarkings() for the stand paint');
-if (!/ngoAircraftCenterXYZ\s*\(/.test(ta)) errs.push('TurnaroundScene3D.js does not place the aircraft / spot-ops group with ngoAircraftCenterXYZ()');
+if (!/(ngo|spot)AircraftCenterXYZ\s*\(/.test(ta)) errs.push('TurnaroundScene3D.js does not place the aircraft / spot-ops group with spotAircraftCenterXYZ()');
 if (errs.length) fail(`✗ ${errs.length} stand-marking problem(s):\n  - ` + errs.slice(0, 40).join('\n  - '));
 log(`✓ stand markings OK — ${M.length} stands, same paint in both scenes (affine residual ${resid.toFixed(2)} m)`);

@@ -52,7 +52,7 @@ function _enforceStandMaxCode(geo, spotId) {
   if (curRank <= maxRank) { taState.maxCodeNotice = ''; return false; }
   // Pick the largest permitted aircraft (by wingspanM) with ICAO code <= sp.maxCode
   const allowed = Object.values(AIRCRAFT_3D_SPECS)
-    .filter(ac => (_TA_CODE_RANK[_taAcCode(ac.wingspanM || 36)] || 3) <= maxRank)
+    .filter(ac => !ac.freighter && (_TA_CODE_RANK[_taAcCode(ac.wingspanM || 36)] || 3) <= maxRank)
     .sort((a, b) => (b.wingspanM || 0) - (a.wingspanM || 0));
   if (!allowed.length) return false;
   const nextAc = allowed[0];
@@ -114,8 +114,9 @@ async function ensureTurnaround3D() {
       taScene3d.syncTurnaroundSteps(taState.done);
       taScene3d.start();
     } catch (err) {
-      const overlay = document.getElementById('ta-3d-status');
-      if (overlay) overlay.textContent = `3D Standby: ${err.message}`;
+      const hud = document.getElementById('ta-hud');
+      if (hud) hud.innerHTML = `<span class="ub-pill">${t('この端末では3Dを表示できません。作業リストはそのまま使えます。', 'Máy này không hiện được 3D. Danh sách việc bên cạnh vẫn dùng được.', '3D is not available on this device. The task list still works.')}</span>`;
+      console.warn('Turnaround 3D:', err);
     }
   } else {
     if (taScene3d.airportCode !== taState.airport) {
@@ -158,221 +159,108 @@ function resetTurnaround(airportCode) {
 
 function renderTurnaroundShell(mount) {
   if (mount.querySelector('#ta-3d-canvas')) return;
+  // Khung 3D dính ở trên (điện thoại) hoặc bên trái (máy tính), danh sách bước ngay cạnh: bấm bước nào thấy xe chạy bước đó
   mount.innerHTML = `
-    <div id="ta-top-bar"></div>
-    <div class="card ta-3d-card" style="margin-bottom:14px;padding:12px;">
-      <div id="ta-3d-controls"></div>
-      <div class="ta-3d-stage">
-        <canvas id="ta-3d-canvas"></canvas>
-        <div class="ta-3d-hud-top">
-          <span class="ta-hud-pill" id="ta-3d-status"></span>
-          <span class="ta-hud-pill" id="ta-3d-hint"></span>
+    <div class="tn">
+      <div class="card tn-head" id="ta-top-bar"></div>
+      <div class="tn-main">
+        <div class="tn-left">
+          <div class="ta-3d-stage" id="ta-stage">
+            <canvas id="ta-3d-canvas"></canvas>
+            <div class="ub-hud" id="ta-hud"></div>
+            <div class="ub-views" id="ta-cam-bar"></div>
+          </div>
+          <div id="ta-side"></div>
         </div>
-        <div class="ta-cam-bar" id="ta-cam-bar"></div>
+        <div class="tn-right" id="ta-body-mount"></div>
       </div>
-      <div id="ta-attach-strip" class="ta-attach-strip"></div>
+    </div>`;
+}
+
+function taSetupHtml(geo, spec) {
+  const spot = geo.spots.find(s => s.id === taState.spotId) || geo.spots[0], no = spot.standNo || spot.id;
+  const maxRank = spot.maxCode ? (_TA_CODE_RANK[spot.maxCode] || 6) : 6;
+  const note = spot.maxCode ? t(`スポット${no}は Code ${spot.maxCode} まで`, `Vị trí ${no} chỉ nhận tới Code ${spot.maxCode}`, `Stand ${no}: up to Code ${spot.maxCode}`) : '';
+  const ap = JP_AIRPORTS[taState.airport] || JP_AIRPORTS.NGO, at = spec.attachPoints;
+  return `
+    <div class="tn-field"><span>${t('機種', 'Tàu bay', 'Aircraft')}${note ? ` <small>${note}</small>` : ''}</span>
+      <div class="ub-chips">${Object.values(AIRCRAFT_3D_SPECS).filter(ac => !ac.freighter).map(ac => {
+        const over = (_TA_CODE_RANK[_taAcCode(ac.wingspanM || 36)] || 3) > maxRank;
+        return `<button class="ub-chip ${taState.aircraftType === ac.id ? 'on' : ''}" data-ta-ac="${ac.id}" ${over ? 'disabled' : ''}>${ac.shortName}</button>`;
+      }).join('')}</div>
+      ${taState.maxCodeNotice ? `<p class="ub-note warn">${taState.maxCodeNotice}</p>` : ''}</div>
+    <div class="tn-field"><span>${t('塗装', 'Màu sơn', 'Livery')}</span>
+      <div class="ub-chips">${Object.values(AIRLINE_LIVERIES).map(l => `<button class="ub-chip ${taState.liveryId === l.id ? 'on' : ''}" data-ta-liv="${l.id}">${l.shortName}</button>`).join('')}</div></div>
+    <div class="tn-row">
+      <label class="ub-field"><span>${t('スポット', 'Vị trí đỗ', 'Stand')}</span><select id="ta-spot-sel">${geo.spots.map(s => `<option value="${s.id}" ${s.id === taState.spotId ? 'selected' : ''}>${s.label}</option>`).join('')}</select></label>
+      <button class="btn ${taState.showBlastZone ? 'btn-danger-outline' : ''}" id="ta-toggle-blast" aria-pressed="${taState.showBlastZone}">${t('ブラスト危険域', 'Vùng phản lực nguy hiểm', 'Jet blast zone')}</button>
+      <button class="btn" id="ta-sync-wb">${t('この機体でW&Bを開く', 'Mở W&B của tàu này', 'Open W&B for this aircraft')}</button>
     </div>
-    <div id="ta-body-mount"></div>
-  `;
+    <p class="ub-note"><b>${bi(geo.nameJa, geo.nameVi, geo.nameEn)}</b> · ${geo.runways.map(r => `RWY ${r.label} ${r.lengthM.toLocaleString(appState.lang === 'vi' ? 'vi-VN' : 'en-US')} m`).join(' · ')}<br>${t(ap.ruleJa, ap.ruleVi, ap.ruleEn || geo.regionEn)}</p>
+    <p class="ub-note pro-only"><b>${t('機首からの接続位置', 'Vị trí áp sát tính từ mũi tàu', 'Docking points from the nose')}</b> · ${spot.hasPbb !== false ? t('PBB（左L1）', 'Ống lồng (cửa trái L1)', 'PBB (left L1)') : t('ステップ車（左L1）', 'Xe thang (cửa trái L1)', 'Stairs (left L1)')} ${at.doorL1.metersFromNose} m · ${t('ケータリング（右R1）', 'Xe suất ăn (cửa phải R1)', 'Catering (right R1)')} ${at.doorR1.metersFromNose} m · ${t('貨物室 前/後/バルク', 'Hầm hàng trước / sau / bulk', 'Holds fwd / aft / bulk')} ${at.cargoFwd.metersFromNose} / ${at.cargoAft.metersFromNose} / ${at.bulkDoor.metersFromNose} m · ${t('給油', 'Nạp nhiên liệu', 'Fuel')} ${at.fuelPort.metersFromNose} m · ${spec.gseCargoType === 'highloader' ? t(`ハイリフト（${spec.uldCode}）＋ベルト`, `Xe nâng ULD (${spec.uldCode}) + băng chuyền`, `High-loader (${spec.uldCode}) + belt loader`) : t('ベルトローダーのみ', 'Chỉ dùng băng chuyền', 'Belt loader only')}</p>`;
+}
+
+function taStepsHtml() {
+  return `<ol class="tn-steps">${TA_STEPS.map((st, i) => {
+    const done = taState.done.includes(st.id), ready = !done && st.req.every(r => taState.done.includes(r)), x = taState.sched[st.id];
+    return `<li class="${done ? 'done' : ready ? 'ready' : ''}">
+      <i>${done ? '✓' : i + 1}</i>
+      <div><b>${stepName(st.id)}</b>${done ? `<small>${t(`${x.s}〜${x.e}分`, `Phút ${x.s}–${x.e}`, `Min ${x.s}–${x.e}`)}</small>` : `<small>${t(`${st.duration}分`, `${st.duration} phút`, `${st.duration} min`)} · ${t(st.detailJa, st.detailVi, st.detailEn)}</small>`}</div>
+      ${done ? '' : `<button class="btn btn-sm ${ready ? 'btn-primary' : ''}" data-ta-step="${st.id}" ${taState.activeEvent ? 'disabled' : ''}>${t('開始', 'Bắt đầu', 'Start')}</button>`}
+    </li>`;
+  }).join('')}</ol>`;
 }
 
 function renderTurnaroundControlsAndChecklist() {
   const mount = document.getElementById('turnaround-mount');
   if (!mount) return;
+  const setupOpen = mount.querySelector('#ta-setup')?.open || false;
   renderTurnaroundShell(mount);
 
   const ap = JP_AIRPORTS[taState.airport] || JP_AIRPORTS.NGO;
   const geo = AIRPORT_GEO_DATA[taState.airport] || AIRPORT_GEO_DATA.NGO;
   const spec = AIRCRAFT_3D_SPECS[taState.aircraftType] || AIRCRAFT_3D_SPECS.B789;
-  const liv = AIRLINE_LIVERIES[taState.liveryId] || AIRLINE_LIVERIES.ANA;
   const finished = taState.done.length === TA_STEPS.length;
-  const delayMin = Math.max(0, taState.elapsedMin - ap.targetMin);
+  const late = Math.max(0, taState.elapsedMin - ap.targetMin);
   const finalScore = turnaroundScore(taState.safetyScore, taState.elapsedMin, ap.targetMin);
+  const $ = id => document.getElementById(id);
 
-  // 1. Airport Selector + Timer Bar
-  const topBar = document.getElementById('ta-top-bar');
-  if (topBar) {
-    topBar.innerHTML = `
-      <div class="card" style="margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="font-size:12px;color:var(--text-muted);">${t('空港選択（5大拠点・実測WGS84 3D同期）', 'Chọn sân bay Nhật Bản (5 sân bay thực tế · Đồng bộ 3D WGS84)', 'Select Japanese Airport (5 Real WGS84 3D Airports)')}</div>
-            <div class="h-scroll-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-              ${Object.values(JP_AIRPORTS).map(a => `
-                <button class="btn btn-sm ${taState.airport === a.code ? 'btn-primary' : ''}" data-ta-ap="${a.code}">${a.code} (${a.targetMin}m)</button>
-              `).join('')}
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <span class="badge ${delayMin ? 'badge-warn' : 'badge-accent'}">⏱ ${taState.elapsedMin} / ${ap.targetMin} ${t('分', 'phút', 'min')}</span>
-            <span class="badge ${taState.safetyScore >= 85 ? 'badge-ok' : 'badge-danger'}">🛡 ${t('安全', 'An toàn', 'Safety')} ${taState.safetyScore}</span>
-            <button class="btn btn-sm ${taState.showBlastZone ? 'btn-danger-outline' : ''}" id="ta-toggle-blast">🔥 ${t('ブラスト危険域', 'Vùng nguy hiểm sau máy bay', 'Jet Blast Zone')}</button>
-            <button class="btn btn-sm" id="ta-sync-wb">⚖ ${t('W&Bへ同期', 'Mở W&B tàu bay này', 'Sync to W&B')}</button>
-            <button class="btn btn-sm" id="ta-reset">↺ ${t('リセット', 'Làm lại', 'Reset')}</button>
-          </div>
-        </div>
-        <div class="alert alert-info" style="margin-top:10px;margin-bottom:0;font-size:12.5px;">
-          <strong class="ja">${bi(geo.nameJa, geo.nameVi, geo.nameEn)}</strong> ·
-          <span style="font-family:var(--font-mono);font-size:11.5px;">RWY ${geo.runways.map(r => `${r.label} (${r.lengthM}m)`).join(' · ')} · Elev ${geo.origin.alt}m</span><br/>
-          <span class="ja">${t(ap.ruleJa, ap.ruleVi, ap.ruleEn || geo.regionEn)}</span>
-        </div>
-      </div>
-    `;
-  }
+  $('ta-top-bar').innerHTML = `
+    <div class="ub-chips" role="tablist">${Object.values(JP_AIRPORTS).map(a => `<button class="ub-chip ${taState.airport === a.code ? 'on' : ''}" data-ta-ap="${a.code}" role="tab" aria-selected="${taState.airport === a.code}">${a.code}<small>${t(`${a.targetMin}分`, `${a.targetMin} phút`, `${a.targetMin} min`)}</small></button>`).join('')}</div>
+    <div class="tn-stat">
+      <span class="${late ? 'bad' : ''}">${t('経過', 'Đã mất', 'Elapsed')} <b>${taState.elapsedMin} / ${ap.targetMin}</b> ${t('分', 'phút', 'min')}</span>
+      <span class="${taState.safetyScore < 85 ? 'bad' : ''}">${t('安全', 'An toàn', 'Safety')} <b>${taState.safetyScore}</b></span>
+      <button class="btn btn-sm" id="ta-reset">${t('やり直す', 'Làm lại', 'Restart')}</button>
+    </div>
+    <details id="ta-setup" ${setupOpen ? 'open' : ''}><summary>${t('機種・スポットを変える', 'Đổi tàu bay, vị trí đỗ', 'Change aircraft or stand')}</summary><div class="tn-setup">${taSetupHtml(geo, spec)}</div></details>`;
 
-  // 2. 3D Aircraft + Livery + Spot Toolbar (T10 R7: disable aircraft exceeding stand maxCode + trilingual note)
-  const ctrlEl = document.getElementById('ta-3d-controls');
-  if (ctrlEl) {
-    const activeSpotObj = geo.spots.find(s => s.id === taState.spotId) || geo.spots[0];
-    const spotMaxCode = activeSpotObj && activeSpotObj.maxCode;
-    const spotNoLbl = (activeSpotObj && activeSpotObj.standNo) || (activeSpotObj && activeSpotObj.id) || '';
-    const maxRank = spotMaxCode ? (_TA_CODE_RANK[spotMaxCode] || 6) : 6;
-    const maxNote = spotMaxCode
-      ? t(`Stand ${spotNoLbl}: 最大 Code ${spotMaxCode}`, `Stand ${spotNoLbl}: tối đa code ${spotMaxCode}`, `Stand ${spotNoLbl}: max Code ${spotMaxCode}`)
-      : '';
-    ctrlEl.innerHTML = `
-      <div class="ta-3d-toolbar">
-        <div class="ta-tool-grp">
-          <span class="ta-tool-lbl">${t('機種 (3D実寸)', 'Tàu bay (Tỷ lệ thật)', 'Aircraft (1:1m)')}${maxNote ? ` <span style="font-size:11px;color:var(--text-muted);">(${maxNote})</span>` : ''}</span>
-          <div class="h-scroll-row" style="display:flex;gap:4px;flex-wrap:wrap;">
-            ${Object.values(AIRCRAFT_3D_SPECS).map(ac => {
-              const acCode = _taAcCode(ac.wingspanM || 36);
-              const over = Boolean(spotMaxCode && (_TA_CODE_RANK[acCode] || 3) > maxRank);
-              const tip = over ? `${maxNote} (${ac.shortName}: Code ${acCode})` : `${ac.shortName} (Code ${acCode})`;
-              return `<button class="btn btn-sm ${taState.aircraftType === ac.id ? 'btn-primary' : ''}" data-ta-ac="${ac.id}" title="${tip}" ${over ? 'disabled style="opacity:0.38;cursor:not-allowed;border-style:dashed;"' : ''}>${ac.shortName}</button>`;
-            }).join('')}
-          </div>
-          ${taState.maxCodeNotice ? `<div style="margin-top:4px;font-size:11.5px;color:#fbbf24;">${taState.maxCodeNotice}</div>` : ''}
-        </div>
-        <div class="ta-tool-grp">
-          <span class="ta-tool-lbl">${t('航空会社塗装', 'Màu sơn hãng (Livery)', 'Airline Livery')}</span>
-          <div class="h-scroll-row" style="display:flex;gap:4px;flex-wrap:wrap;">
-            ${Object.values(AIRLINE_LIVERIES).map(l => `
-              <button class="btn btn-sm ${taState.liveryId === l.id ? 'btn-primary' : ''}" data-ta-liv="${l.id}" style="${taState.liveryId === l.id ? `background:${l.badgeColor};border-color:${l.badgeColor};color:#fff;` : ''}">${l.shortName}</button>
-            `).join('')}
-          </div>
-        </div>
-        <div class="ta-tool-grp">
-          <span class="ta-tool-lbl">${t('駐機スポット', 'Vị trí đỗ (Spot)', 'Gate / Spot')}</span>
-          <select id="ta-spot-sel" style="min-width:170px;height:30px;font-size:12px;">
-            ${geo.spots.map(s => `<option value="${s.id}" ${s.id === taState.spotId ? 'selected' : ''}>${s.label}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-    `;
-  }
+  $('ta-hud').innerHTML = `<span class="ub-pill"><b>${geo.code}</b> ${geo.spots.find(s => s.id === taState.spotId)?.label || taState.spotId} · ${spec.shortName}</span>`;
+  $('ta-cam-bar').innerHTML = [['spot', t('機側', 'Cận cảnh', 'Stand')], ['tower', t('管制塔', 'Tháp', 'Tower')], ['overview', t('全体', 'Toàn cảnh', 'Overview')]]
+    .map(([id, l]) => `<button data-ta-cam="${id}" class="${taState.cameraPreset === id ? 'on' : ''}">${l}</button>`).join('');
 
-  // 3. Camera Presets Overlay inside 3D Viewport
-  const camBar = document.getElementById('ta-cam-bar');
-  if (camBar) {
-    const presets = [
-      { id: 'overview', icon: '🌐', ja: '空港全体 (Overview)', vi: 'Toàn cảnh sân bay (Overview)', en: 'Airport Overview' },
-      { id: 'tower', icon: '🗼', ja: '管制塔視点 (ATC Tower)', vi: 'Tháp không lưu (ATC Tower)', en: 'ATC Tower View' },
-      { id: 'spot', icon: '✈', ja: 'スポット近接 (Apron)', vi: 'Cận cảnh sân đỗ (Apron/Spot)', en: 'Apron / Spot View' }
-    ];
-    camBar.innerHTML = presets.map(p => `
-      <button class="btn btn-sm ${taState.cameraPreset === p.id ? 'btn-primary' : ''}" data-ta-cam="${p.id}">
-        ${p.icon} ${t(p.ja, p.vi, p.en)}
-      </button>
-    `).join('');
-  }
+  const ev = taState.activeEvent;
+  $('ta-body-mount').innerHTML = `
+    ${ev ? `
+      <div class="card tn-event" id="ta-event">
+        <span>${t('イレギュラー発生', 'Có sự cố', 'Irregularity')}</span>
+        <strong>${t(ev.titleJa, ev.titleVi, ev.titleEn)}</strong>
+        <p>${t(ev.descJa, ev.descVi, ev.descEn)}</p>
+        ${ev.options.map((ch, i) => `<button class="btn" data-ta-ev="${i}">${t(ch.ja, ch.vi, ch.en)}</button>`).join('')}
+      </div>` : ''}
+    ${finished ? `
+      <div class="card ub-result ${finalScore >= 80 ? 'ok' : 'bad'}" id="ta-result"><b>${finalScore}</b><strong>${t(`出発完了。所要${taState.elapsedMin}分（目標${ap.targetMin}分${late ? `、${late}分遅れ` : '、定時'}）。1分遅れるごとに2点引きます。`,
+        `Tàu bay đã rời bãi sau ${taState.elapsedMin} phút (mục tiêu ${ap.targetMin} phút${late ? `, trễ ${late} phút` : ', đúng giờ'}). Mỗi phút trễ trừ 2 điểm.`,
+        `Off block after ${taState.elapsedMin} min (target ${ap.targetMin}${late ? `, ${late} min late` : ', on time'}). Each late minute costs 2 points.`)}</strong></div>` : ''}
+    <div class="card tn-list">
+      <div class="tn-list-h"><strong>${t('12の作業', '12 việc phải làm', 'The 12 tasks')}</strong><span>${taState.done.length}/${TA_STEPS.length}</span></div>
+      ${taStepsHtml()}
+    </div>`;
 
-  const statusEl = document.getElementById('ta-3d-status');
-  if (statusEl) {
-    const hint = document.getElementById('ta-3d-hint');
-    const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-    if (hint) hint.textContent = touch
-      ? t('1本指で回転・2本指で拡大と移動', '1 ngón: xoay · 2 ngón: phóng to, dời', '1 finger: orbit · 2 fingers: zoom, pan')
-      : t('ドラッグ：回転・ホイール：拡大・Shift+ドラッグ：移動', 'Kéo: xoay · Lăn chuột: phóng to · Shift+kéo: dời', 'Drag: orbit · Wheel: zoom · Shift+drag: pan');
-    statusEl.textContent = `✈ ${geo.code} (${geo.icao}) · ${taState.spotId} · ${spec.shortName} [${liv.shortName}] · ${spec.lengthM}m × ${spec.wingspanM}m`;
-  }
-
-  // 4. Exact GSE Attach Points Telemetry Strip (proves zero clipping & exact meter coordinates!)
-  const attEl = document.getElementById('ta-attach-strip');
-  if (attEl) {
-    const apPts = spec.attachPoints;
-    const spotObj = geo.spots.find(s => s.id === taState.spotId) || geo.spots[0];
-    const paxTag = spotObj.hasPbb !== false
-      ? t('左舷L1: PBB搭乗橋', 'Cửa trái L1: Ống lồng PBB', 'Port L1: PBB Bridge')
-      : t('左舷L1: ステップ車', 'Cửa trái L1: Xe thang', 'Port L1: Pax Stairs');
-    const loaderTag = spec.gseCargoType === 'highloader'
-      ? t(`ハイリフト (${spec.uldCode}) ＋ 後部ベルト`, `High-Loader (${spec.uldCode}) + Belt hầm Bulk`, `High-Loader (${spec.uldCode}) + Bulk Belt`)
-      : t('ベルトローダー専用 (Bulk)', 'Chỉ dùng Belt Loader (Bulk)', 'Belt Loader Only (Bulk)');
-    attEl.innerHTML = `
-      <span><strong>${t('実機GSE配置・接続座標', 'Vị trí GSE chuẩn giáo trình (từ mũi tàu)', 'Textbook GSE Stations (from Nose)')}:</strong></span>
-      <span class="badge badge-neutral">${paxTag} (${apPts.doorL1.metersFromNose}m)</span>
-      <span class="badge badge-neutral">R1 Catering: ${apPts.doorR1.metersFromNose}m (-19cm)</span>
-      <span class="badge badge-neutral">Cargo Fwd/Aft/Bulk: ${apPts.cargoFwd.metersFromNose}m / ${apPts.cargoAft.metersFromNose}m / ${apPts.bulkDoor.metersFromNose}m</span>
-      <span class="badge badge-neutral">Hydrant Fuel: ${apPts.fuelPort.metersFromNose}m</span>
-      <span class="badge badge-accent">${loaderTag}</span>
-    `;
-  }
-
-  // 5. Turnaround Event + 12-Step Checklist + Log
-  const body = document.getElementById('ta-body-mount');
-  if (body) {
-    body.innerHTML = `
-      ${taState.activeEvent ? `
-        <div class="card" style="margin-bottom:14px;border:2px solid var(--warn);">
-          <div class="card-title"><span class="ja">⚡ ${bi(taState.activeEvent.titleJa, taState.activeEvent.titleVi, taState.activeEvent.titleEn)}</span><span class="badge badge-warn">${t('イレギュラー', 'Sự cố', 'Irregular')}</span></div>
-          <p class="ja" style="font-size:13px;margin-top:0;">${t(taState.activeEvent.descJa, taState.activeEvent.descVi, taState.activeEvent.descEn)}</p>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${taState.activeEvent.options.map((ch, idx) => `
-              <button class="btn" data-ta-ev="${idx}" style="justify-content:flex-start;text-align:left;height:auto;padding:10px 12px;">
-                <span class="ja">${bi(ch.ja, ch.vi, ch.en)}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      ` : ''}
-
-      ${finished ? `
-        <div class="alert ${finalScore >= 80 ? 'alert-ok' : 'alert-warn'}" style="margin-bottom:14px;">
-          <strong>🏁 ${t('オフブロック完了', 'Tàu bay đã rời bãi', 'Off-block complete')} · ${finalScore}/100</strong>
-          <div>${t(`所要 ${taState.elapsedMin}分（目標 ${ap.targetMin}分${delayMin ? `・${delayMin}分遅れ` : '・定時'}）。1分遅れるごとに2点引かれます。`,
-              `Mất ${taState.elapsedMin} phút (mục tiêu ${ap.targetMin} phút${delayMin ? `, trễ ${delayMin} phút` : ', đúng giờ'}). Mỗi phút trễ trừ 2 điểm.`,
-              `Took ${taState.elapsedMin} min (target ${ap.targetMin} min${delayMin ? `, ${delayMin} min late` : ', on time'}). Each late minute costs 2 points.`)}</div>
-        </div>
-      ` : ''}
-
-      <div class="workspace-grid">
-        <div class="card">
-          <div class="card-title">
-            <span class="ja">${t('12ステップ ターンアラウンド手順（3D GSE自動出動）', '12 bước Turnaround (Xe GSE tự động di chuyển trên sân 3D)', '12-Step Turnaround (Auto-Dispatches 3D GSE on Service Road)')}</span>
-            <span class="badge badge-neutral">${taState.done.length}/${TA_STEPS.length}</span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:7px;">
-            ${TA_STEPS.map((st, idx) => {
-              const isDone = taState.done.includes(st.id);
-              const missingReqs = st.req.filter(r => !taState.done.includes(r));
-              const ready = !isDone && missingReqs.length === 0;
-              return `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid ${isDone ? 'var(--ok)' : (ready ? 'var(--accent)' : 'var(--border)')};background:${isDone ? 'var(--ok-soft)' : 'var(--surface-2)'};">
-                  <div>
-                    <div class="ja" style="font-size:13px;font-weight:700;">${idx + 1}. ${t(st.ja, st.vi, st.en)} <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">(${st.duration}m)</span></div>
-                    <div class="ja" style="font-size:11.5px;color:var(--text-secondary);">${t(st.detailJa, st.detailVi, st.detailEn)}</div>
-                  </div>
-                  <button class="btn btn-sm ${isDone ? '' : (ready ? 'btn-primary' : '')}" data-ta-step="${st.id}" ${isDone || taState.activeEvent ? 'disabled' : ''}>
-                    ${isDone ? '✓' : t('実行', 'Thực hiện', 'Execute')}
-                  </button>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="card">
-          ${ganttHtml(ap.targetMin)}
-          <div class="card-title"><span class="ja">${t('運用ログ', 'Nhật ký vận hành', 'Operations log')}</span></div>
-          <div style="display:flex;flex-direction:column;gap:6px;max-height:540px;overflow-y:auto;">
-            ${taState.logs.length === 0
-              ? `<div style="font-size:12.5px;color:var(--text-muted);">${t('ステップ1「駐機誘導」から開始すると、3D画面上でGSE車両がサービスロードを通って自動接近します。', 'Bắt đầu từ bước 1 (Marshalling) — các xe GSE trên sân đỗ 3D sẽ tự động chạy theo đường dịch vụ tới đúng vị trí quanh tàu bay.', 'Start from Step 1 (Marshalling) to watch GSE vehicles drive along the 3D service road to exact aircraft attach points.')}</div>`
-              : taState.logs.map(l => `<div class="alert alert-${l.type}" style="margin:0;padding:7px 10px;font-size:12px;">${l.msg}</div>`).join('')}
-          </div>
-        </div>
-      </div>
-    `;
-  }
+  // Biểu đồ thời gian + nhật ký: dưới khung 3D trên máy tính, dưới danh sách bước trên điện thoại
+  $('ta-side').innerHTML = taState.logs.length ? `<div class="card tn-log">${ganttHtml(ap.targetMin)}
+      <div class="card-title"><span class="ja">${t('記録', 'Nhật ký', 'Log')}</span></div>
+      <ul>${taState.logs.map(l => `<li class="${l.type}">${l.msg}</li>`).join('')}</ul></div>`
+    : `<p class="ub-note tn-tip">${t('青いボタンの作業から始めます。並行できる作業は同時に進め、目標時間内に出発させましょう。', 'Bắt đầu từ việc có nút xanh. Việc nào làm song song được thì làm cùng lúc, để tàu bay rời bãi đúng giờ.', 'Start with the tasks that have a blue button. Run tasks in parallel where you can, so the aircraft leaves on time.')}</p>`;
 
   // Bind Listeners
   mount.querySelectorAll('[data-ta-ap]').forEach(b => { b.onclick = () => resetTurnaround(b.dataset.taAp); });
@@ -474,6 +362,7 @@ function renderTurnaroundControlsAndChecklist() {
           taState.activeEvent = pending[Math.floor(Math.random() * pending.length)];
         }
       }
+      const jump = taState.activeEvent ? 'ta-event' : taState.done.length === TA_STEPS.length ? 'ta-result' : null;
 
       if (taState.done.length === TA_STEPS.length) {
         const score = turnaroundScore(taState.safetyScore, taState.elapsedMin, ap.targetMin);
@@ -485,6 +374,7 @@ function renderTurnaroundControlsAndChecklist() {
         if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('turnaround', null, score, taState.safetyScore < 100 ? 1 : 0, null);
       }
       renderTurnaroundControlsAndChecklist();
+      if (jump) document.getElementById(jump)?.scrollIntoView({ block: innerWidth <= 1024 ? 'start' : 'nearest', behavior: 'smooth' }); // sự cố / kết quả phải nằm trong tầm mắt
     };
   });
 }
