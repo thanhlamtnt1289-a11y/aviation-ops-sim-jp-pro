@@ -189,10 +189,10 @@ export const DRIVE_SCENARIOS = [
   },
   {
     id: 'SC5', icon: '🅿️', kind: 'skill',
-    title: { ja: 'トレーラーのバック駐車', vi: 'Lùi rơ-moóc vào ô BAY 01', en: 'Reverse a trailer into BAY 01' },
+    title: { ja: 'トレーラーのバック駐車', vi: 'Lùi rơ moóc vào ô BAY 01', en: 'Reverse a trailer into BAY 01' },
     rule: {
       ja: 'バックでは、荷台を向けたい方向と反対へハンドルを切ります。折れ角が大きくなったら、前進してまっすぐに直します。',
-      vi: 'Khi lùi, đánh lái ngược với hướng muốn đưa đuôi rơ-moóc. Góc gập lớn quá thì tiến lên cho thẳng rồi lùi lại.',
+      vi: 'Khi lùi, đánh lái ngược với hướng muốn đưa đuôi rơ moóc. Góc gập lớn quá thì tiến lên cho thẳng rồi lùi lại.',
       en: 'When reversing, steer opposite to where you want the trailer to go. If it folds too far, pull forward to straighten.'
     },
     veh: 'backing',

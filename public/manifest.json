@@ -1,18 +1,20 @@
 {
+  "id": "../",
   "name": "Aviation Ops Sim JP Pro",
-  "short_name": "AviationOpsJP",
+  "short_name": "Aviation Ops",
   "description": "航空グランドハンドリング・特定技能試験対策・3D空港シミュレーター（訓練専用）",
-  "start_url": "./index.html",
+  "lang": "ja",
+  "start_url": "../",
+  "scope": "../",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#060D1A",
-  "theme_color": "#0EA5E9",
+  "background_color": "#0B1B33",
+  "theme_color": "#0F172A",
+  "categories": ["education"],
   "icons": [
-    {
-      "src": "./public/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

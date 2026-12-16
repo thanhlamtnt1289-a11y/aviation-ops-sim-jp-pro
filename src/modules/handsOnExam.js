@@ -11,7 +11,7 @@ export function makeInitialHandsOn() {
     chocksOn: false, conesOn: false,
     pbbExt: 0, pbbTo: 0, loaderH: 0, loaderTo: 0, uldLoaded: false,
     fods: [
-      { id: 'F1', x: -5.5, z: 24.5, ja: '金属ボルト（前輪の前）', vi: 'Bu-lông (trước bánh mũi)', en: 'Metal bolt (ahead of the nose gear)', cleared: false },
+      { id: 'F1', x: -5.5, z: 24.5, ja: '金属ボルト（前輪の前）', vi: 'Bu lông (trước bánh mũi)', en: 'Metal bolt (ahead of the nose gear)', cleared: false },
       { id: 'F2', x: -13.0, z: 12.0, ja: 'ビニール袋（右エンジンの前）', vi: 'Túi nilon (trước động cơ phải)', en: 'Plastic bag (ahead of the right engine)', cleared: false },
       { id: 'F3', x: 7.5, z: -2.0, ja: '手荷物ベルト（左主翼の近く）', vi: 'Dây đai hành lý (gần cánh trái)', en: 'Baggage strap (near the left wing)', cleared: false }
     ],

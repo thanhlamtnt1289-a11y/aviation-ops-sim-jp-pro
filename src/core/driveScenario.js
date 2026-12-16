@@ -184,10 +184,10 @@ export function finishDriveRun(run, score) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lùi rơ-moóc (SC5): nên đánh lái về bên nào. Dương = phải, âm = trái.
-//   lat   : rơ-moóc lệch tim ô (m, theo +z)      ang : góc của rơ-moóc so với ô (rad)
-//   hitch : góc gập giữa rơ-moóc và đầu kéo (rad)
-// Muốn đuôi rơ-moóc sang một bên thì lúc lùi phải đánh lái về bên ngược lại; khi đuôi đã hướng đúng thì trả lái để bám theo.
+// Lùi rơ moóc (SC5): nên đánh lái về bên nào. Dương = phải, âm = trái.
+//   lat   : rơ moóc lệch tim ô (m, theo +z)      ang : góc của rơ moóc so với ô (rad)
+//   hitch : góc gập giữa rơ moóc và đầu kéo (rad)
+// Muốn đuôi rơ moóc sang một bên thì lúc lùi phải đánh lái về bên ngược lại; khi đuôi đã hướng đúng thì trả lái để bám theo.
 // ---------------------------------------------------------------------------------------------
 const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
 export function backingCoach({ lat, ang, hitch }) {

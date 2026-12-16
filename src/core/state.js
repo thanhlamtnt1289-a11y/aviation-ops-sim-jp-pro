@@ -89,7 +89,7 @@ export function normalizeState(parsed) {
     if (!out.learn[id]) out.learn[id] = { n: Number(cnt) || 1, c: 0, l: 0, b: 1, d: dayIndex() };
   });
   out.srsWrong = {};
-  // Bản cũ lưu bài lùi rơ-moóc là "SC5_BAY" và có các nhiệm vụ ẩn M1–M3
+  // Bản cũ lưu bài lùi rơ moóc là "SC5_BAY" và có các nhiệm vụ ẩn M1–M3
   if (out.airport3dSolved.includes('SC5_BAY')) out.airport3dSolved.push('SC5');
   out.airport3dSolved = [...new Set(out.airport3dSolved)].filter(id => /^SC[1-6]$/.test(id));
   return out;

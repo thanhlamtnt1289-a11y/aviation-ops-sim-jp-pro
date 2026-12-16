@@ -337,3 +337,13 @@ body:not(.theme-dark) .roadmap-card.current .stage-no { color: #fff; }
 .ho-actions .btn { flex: 1; min-height: 44px; justify-content: center; }
 .ho-rows li b { color: var(--ok); }
 .ho-rows li.miss b { color: var(--danger); }
+
+/* ---------- Sổ tay lái xe NGO ---------- */
+.fd-speeds { margin: 0; padding: 0; list-style: none; }
+.fd-speeds li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.fd-speeds li:first-child { border-top: 0; padding-top: 2px; }
+.fd-speeds b { display: block; font-size: 14px; line-height: 1.5; }
+.fd-speeds small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.55; color: var(--text-secondary); }
+.fd-speeds strong { flex: 0 0 auto; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+.fd-pass-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.fd-pass-h .badge { flex: 0 0 auto; white-space: nowrap; }

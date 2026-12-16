@@ -230,14 +230,9 @@ export function renderFieldDrillsModule() {
   if (!mount) return;
 
   const tabsHtml = `
-    <div class="subtabs">
-      <button class="subtab ${opsState.subtab === 'lightgun' ? 'active' : ''}" data-ost="lightgun">🔦 ${t('1. 指向信号灯 (ライトガン)', '1. Đèn Light Gun (5 tín hiệu)', '1. ATC Light Gun Drill')}</button>
-      <button class="subtab ${opsState.subtab === 'mca' ? 'active' : ''}" data-ost="mca">📻 ${t('2. MCA無線・フォネティック', '2. MCA Radio & Phonetic', '2. MCA Radio & Phonetic')}</button>
-      <button class="subtab ${opsState.subtab === 'ngoguide' ? 'active' : ''}" data-ost="ngoguide">📘 ${t('3. NGOセントレア運転早見表', '3. Sổ tay Luật Lái xe NGO', '3. NGO Centrair Quick Guide')}</button>
-      <button class="subtab ${opsState.subtab === 'marshal' ? 'active' : ''}" data-ost="marshal">🚧 ${t('4. マーシャリング (8種)', '4. Marshalling (8 tín hiệu)', '4. Marshalling Signals (8)')}</button>
-      <button class="subtab ${opsState.subtab === 'pushback' ? 'active' : ''}" data-ost="pushback">🎧 ${t('5. プッシュバック交信', '5. Headset Pushback', '5. Pushback Intercom')}</button>
-      <button class="subtab ${opsState.subtab === 'paxbag' ? 'active' : ''}" data-ost="paxbag">🧳 ${t('6. 旅客・手荷物カウンター', '6. Quầy Khách & Hành lý (6 ca)', '6. Pax & Baggage Counter (6)')}</button>
-      <button class="subtab ${opsState.subtab === 'dict' ? 'active' : ''}" data-ost="dict">📖 ${t(`7. 3言語航空辞典 (${FULL_DICTIONARY.length}語)`, `7. Từ điển 3 Ngôn ngữ (${FULL_DICTIONARY.length} từ)`, `7. Trilingual Dictionary (${FULL_DICTIONARY.length})`)}</button>
+    <div class="subtabs" role="tablist">
+      ${[['lightgun', t('ライトガン', 'Đèn Light Gun', 'Light gun')], ['mca', t('MCA無線', 'Radio MCA', 'MCA radio')], ['ngoguide', t('NGO運転早見表', 'Sổ tay lái xe NGO', 'NGO driving guide')], ['marshal', t('マーシャリング', 'Marshalling', 'Marshalling')], ['pushback', t('プッシュバック交信', 'Đẩy lùi & liên lạc', 'Pushback intercom')], ['paxbag', t('旅客・手荷物', 'Khách & hành lý', 'Pax & baggage')], ['dict', t('用語辞典', 'Từ điển', 'Dictionary')]]
+        .map(([id, label]) => `<button class="subtab ${opsState.subtab === id ? 'active' : ''}" data-ost="${id}" role="tab" aria-selected="${opsState.subtab === id}">${label}</button>`).join('')}
     </div>
   `;
 
@@ -396,29 +391,18 @@ export function renderFieldDrillsModule() {
     mount.innerHTML = tabsHtml + `
       <div class="workspace-grid">
         <div class="card">
-          <div class="card-title"><span class="ja">⚡ ${t('NGOセントレア 制限速度一覧（7区分）', 'Bảng 7 Mức Tốc độ Giới hạn NGO Centrair', 'NGO Centrair 7-Tier Speed Limits')}</span></div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>${t('区域・条件', 'Khu vực / Điều kiện', 'Area / Condition')}</th><th>${t('制限速度', 'Tốc độ', 'Limit')}</th><th>${t('要点', 'Lưu ý', 'Key Rule')}</th></tr></thead>
-              <tbody>
-                ${ref.speeds.map(s => `
-                  <tr>
-                    <td class="ja" style="font-weight:600;">${t(s.areaJa, s.areaVi, s.areaEn)}</td>
-                    <td style="font-family:var(--font-mono);font-weight:800;color:var(--accent);white-space:nowrap;">${s.limit}</td>
-                    <td class="ja" style="font-size:12px;">${t(s.noteJa, s.noteVi, s.noteEn)}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
+          <div class="card-title"><span class="ja">${t('NGO 制限速度（7区分）', '7 mức tốc độ giới hạn ở NGO', 'NGO speed limits (7 cases)')}</span></div>
+          <ul class="fd-speeds">
+            ${ref.speeds.map(s => `<li><span><b class="ja">${t(s.areaJa, s.areaVi, s.areaEn)}</b><small class="ja">${t(s.noteJa, s.noteVi, s.noteEn)}</small></span><strong>${s.limit}</strong></li>`).join('')}
+          </ul>
         </div>
         <div class="card">
-          <div class="card-title"><span class="ja">🪪 ${t('制限区域立入証（5色のパス）', '5 Loại Màu Thẻ Ra Vào Khu Hạn Chế', '5 Restricted Area Pass Colors')}</span></div>
+          <div class="card-title"><span class="ja">${t('制限区域立入証（5色）', '5 màu thẻ ra vào khu hạn chế', 'Restricted area passes (5 colours)')}</span></div>
           <div style="margin-bottom:10px;">${renderNgoVisualSvg('ngo_pass_colors', t)}</div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${ref.passes.map(p => `
               <div style="padding:8px 10px;border-radius:8px;border-left:5px solid ${p.color};background:var(--surface-2);font-size:12.5px;">
-                <div style="display:flex;justify-content:space-between;"><strong>${t(p.nameJa, p.nameVi, p.nameEn)}</strong><span class="badge badge-neutral">${p.issuer}</span></div>
+                <div class="fd-pass-h"><strong>${t(p.nameJa, p.nameVi, p.nameEn)}</strong><span class="badge badge-neutral">${p.issuer}</span></div>
                 <div class="ja" style="color:var(--text-secondary);margin-top:2px;">${t(p.scopeJa, p.scopeVi, p.scopeEn)}</div>
               </div>
             `).join('')}
@@ -427,14 +411,14 @@ export function renderFieldDrillsModule() {
       </div>
       <div class="workspace-grid" style="margin-top:14px;">
         <div class="card">
-          <div class="card-title"><span class="ja">🛫 ${t('プッシュバック・自走アウト 6つの合図', '6 Dấu hiệu Pushback & Tàu bay tự chạy ra', '6 Indicators of Pushback & Self-Taxi-Out')}</span></div>
+          <div class="card-title"><span class="ja">${t('航空機が動き出す前の6つの合図', '6 dấu hiệu tàu bay sắp di chuyển', '6 signs an aircraft is about to move')}</span></div>
           <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;">
             ${ref.pushbackSigns.map(s => `<li class="ja">${t(s.ja, s.vi, s.en)}</li>`).join('')}
           </ol>
           <div style="margin-top:12px;">${renderNgoVisualSvg('ngo_front_priority', t)}</div>
         </div>
         <div class="card">
-          <div class="card-title"><span class="ja">🚨 ${t(ref.coc.nameJa, ref.coc.nameVi, ref.coc.nameEn)}</span><span class="badge badge-danger">${ref.coc.tel}</span></div>
+          <div class="card-title"><span class="ja">${t(ref.coc.nameJa, ref.coc.nameVi, ref.coc.nameEn)}</span><span class="badge badge-danger">${ref.coc.tel}</span></div>
           <ul style="margin:0 0 12px;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;">
             ${t(ref.coc.itemsJa, ref.coc.itemsVi, ref.coc.itemsEn).map(it => `<li class="ja">${it}</li>`).join('')}
           </ul>

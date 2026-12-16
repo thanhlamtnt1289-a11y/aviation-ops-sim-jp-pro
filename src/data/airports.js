@@ -194,11 +194,11 @@ export const JP_AIRPORTS = {
           en: 'Request backup from Supervisor, prioritize critical-path tasks, and NEVER skip guidemen or Point-and-Call safety checks (+3 min)' },
         { ok: false, timeDelta: 0, safetyDelta: -14, procDelta: -10,
           ja: '時間短縮のため安全監視員（ガイドマン）や指差呼称を省いて一人で車両を後退させる',
-          vi: 'Bỏ người xi-nhan (guideman) và bỏ bước 指差呼称 để lùi xe GSE nhanh hơn',
+          vi: 'Bỏ người xi nhan (guideman) và bỏ bước 指差呼称 để lùi xe GSE nhanh hơn',
           en: 'Skip guideman marshalling and Point-and-Call to reverse GSE solo and save time' }
       ],
       reasonJa: '人員不足時こそ車両接触事故が多発します。ガイドマン配置や指差呼称などの安全基本動作は絶対に省略できません。',
-      reasonVi: 'Thiếu người là lúc dễ xảy ra va chạm xe GSE vào tàu bay nhất. Tuyệt đối không được cắt bỏ người xi-nhan hay bước 指差呼称.',
+      reasonVi: 'Thiếu người là lúc dễ xảy ra va chạm xe GSE vào tàu bay nhất. Tuyệt đối không được cắt bỏ người xi nhan hay bước 指差呼称.',
       reasonEn: 'Understaffed rushes cause most GSE-to-aircraft collisions; guidemen and Point-and-Call checks must never be omitted.'
     },
     {
@@ -461,7 +461,7 @@ export const ULD_CATALOG = [
       maxGross: 1587,
       ac: 'Wet Cargo (WET) / Fresh Tuna / Motorcycles',
       noteJa: '機体腐食を防ぐ塩水・水漏れ防止パン（防水パン・ツナパン）および二輪車固定用バイクスキッド（180kg）。',
-      noteVi: 'Khay chống thấm (防水パン), khay cá ngừ tươi (ツナパン, 150kg) ngăn nước muối ăn mòn khung tàu & khung cố định mô-tô (180kg).',
+      noteVi: 'Khay chống thấm (防水パン), khay cá ngừ tươi (ツナパン, 150kg) ngăn nước muối ăn mòn khung tàu & khung cố định mô tô (180kg).',
       noteEn: 'Leak-proof Waterproof Pans, Tuna Pans (prevents salt-water fuselage corrosion), and Motorbike Skids (180 kg).'
     }
   ];
@@ -1142,7 +1142,7 @@ export const A3D_FLIGHT_PHASES = [
       roles: [
         { roleJa: 'ハイリフトローダー操作員', roleVi: 'Vận hành Low-Deck High-Lift Loader', roleEn: 'High-Lift Loader Operator', badge: 'LOW-DECK',
           tasksJa: ['ガイドマン誘導で右舷前部貨物室へ装着し、ULDをコンテナドーリーへ移載'],
-          tasksVi: ['Theo còi xi-nhan Guideman áp sát hầm trước mạn PHẢI, hạ container ULD xuống đoàn xe Dolly'],
+          tasksVi: ['Theo còi xi nhan Guideman áp sát hầm trước mạn PHẢI, hạ container ULD xuống đoàn xe Dolly'],
           tasksEn: ['Follow guideman whistle signals to dock at Fwd cargo door and transfer ULDs onto dollies'] },
         { roleJa: 'ベルトローダー担当（バルク室）', roleVi: 'Nhân viên Belt Loader (Hầm Bulk)', roleEn: 'Bulk Hold Belt Loader Crew', badge: 'BULK BELT',
           tasksJa: ['右舷後部バルク室から手荷物を50cm間隔で取卸し、TT牽引車列で手荷物仕分け場へ搬送'],
@@ -1662,7 +1662,7 @@ export const A3D_VIEWPOINTS = [
       descEn: 'First-person open-cab TT tractor driver view for airside lane markings, red ERA lines, and spotter signals' },
     { id: 'backing', key: 'B', ja: '🅿 牽引バック視点', vi: '🅿 Lùi chuồng đầu kéo', en: '🅿 Trailer Backing',
       descJa: 'トレーラー牽引バック車庫入れ専用カメラ：TT頭・ヒッチ折れ角・荷台後端とBAY 01枠線を一望',
-      descVi: 'Góc nhìn chuyên dụng lùi rơ-moóc vào chuồng như xe đầu kéo: thấy rõ góc gập moóc và vạch BAY 01',
+      descVi: 'Góc nhìn chuyên dụng lùi rơ moóc vào chuồng như xe đầu kéo: thấy rõ góc gập moóc và vạch BAY 01',
       descEn: 'Dedicated semi-trailer reverse bay-parking camera showing tractor, hitch angle, trailer tail, and BAY 01' },
     { id: 'marshal_rear', key: 'M', ja: '🧍 マーシャラー後方', vi: '🧍 Sau lưng Marshaller', en: '🧍 Behind Marshaller',
       descJa: 'マーシャラーの背後から：腕・パドルの動きと、合図に反応する航空機を同時に確認',
@@ -1758,7 +1758,7 @@ export function computeViewpointCamera(camMode, isFlightMode, flightPose, veh, o
       };
     }
     if (camMode === 'backing') {
-      // Điện thoại dọc: khung hẹp nên lùi camera ra để thấy cả đầu kéo, rơ-moóc và ô đỗ
+      // Điện thoại dọc: khung hẹp nên lùi camera ra để thấy cả đầu kéo, rơ moóc và ô đỗ
       const zMul = ((extra && extra.driveZoom) ? extra.driveZoom : 1.0) * (extra && extra.aspect && extra.aspect < 1 ? 1.45 : 1);
       const tr = (extra && extra.trailerPose) ? extra.trailerPose : veh;
       const bay = (extra && extra.backingBay) ? extra.backingBay : null;

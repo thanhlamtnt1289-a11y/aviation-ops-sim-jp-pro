@@ -1,10 +1,12 @@
 // Aviation Ops Sim JP Pro — Main Bootstrapper, Hash Deep-Link Router, Trilingual JA/VI/EN & PWA
+import { APP_VERSION } from './core/version.js';
 import {
   appState, saveState, resetState, replaceState,
   t, applyTheme, applyStaticI18n, updateProgressBadges
 } from './core/state.js';
 import { initCommandPalette } from './core/commandPalette.js';
 import { initJaPhraseWrap } from './core/jaPhraseWrap.js';
+import { initTabReveal } from './core/tabReveal.js';
 import { updateWatermark, setWatermarkLicensee } from './core/watermark.js';
 import { ensureLicense, licenseeLabel } from './core/licenseGate.js';
 import { renderRoadmapNav, applyLevelClass, isPro } from './core/roadmap.js';
@@ -397,7 +399,8 @@ function updateLangToggleUI() {
 }
 
 function registerPWA() {
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  // Máy phát triển (localhost) không dùng bộ nhớ đệm, để sửa xong là thấy ngay; muốn thử thì thêm ?sw=1
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'))) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
       reg.update().catch(() => {});
       // Re-check when the PWA comes back to the foreground (iOS keeps home-screen apps alive for days)
@@ -440,6 +443,7 @@ function bootstrap() {
   applyTheme();
   updateLangToggleUI();
 
+  document.getElementById('app-version').textContent = APP_VERSION;
   applyLevelClass();
   if (!isPro() || window.innerWidth <= 900) a3d.ui.map = false; // beginners & phones start with the 3D mini-map hidden
   if (window.innerWidth <= 900) a3d.labelMode = 'min'; // avoid overlapping 2D labels on narrow screens
@@ -671,6 +675,7 @@ function bootstrap() {
 
   registerPWA();
   initJaPhraseWrap();
+  initTabReveal();
 }
 
 // T16: mã đăng nhập chạy trước khi dựng app (không bật thì đi thẳng vào app như cũ)
