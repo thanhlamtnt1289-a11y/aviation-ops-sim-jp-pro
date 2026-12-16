@@ -347,3 +347,26 @@ body:not(.theme-dark) .roadmap-card.current .stage-no { color: #fff; }
 .fd-speeds strong { flex: 0 0 auto; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
 .fd-pass-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .fd-pass-h .badge { flex: 0 0 auto; white-space: nowrap; }
+
+/* ---------- Từ điển: mỗi từ một dòng, nghĩa nằm ngay cạnh (điện thoại không phải kéo ngang) ---------- */
+.dict-bar { display: flex; gap: 8px; margin-bottom: 8px; }
+.dict-bar input { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; font: inherit; font-size: 16px; color: var(--text-primary); background: var(--bg-canvas); border: 1px solid var(--border-strong); border-radius: 10px; }
+.dict-cats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.dict-list { list-style: none; margin: 0; padding: 0; }
+.dict-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 4px 16px; align-items: center; padding: 10px 2px; border-top: 1px solid var(--border); }
+.dict-ja strong, .dict-mean b { display: block; font-size: 15px; line-height: 1.45; }
+.dict-ja span, .dict-mean span { display: block; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.dict-mean b { font-weight: 600; }
+.dict-list.hide li { cursor: pointer; }
+.dict-list.hide li:not(.on) .dict-mean { border-radius: 8px; background: var(--bg-subtle); }
+.dict-list.hide li:not(.on) .dict-mean > * { visibility: hidden; }
+.dict-list .dict-none { display: block; padding: 18px 2px; color: var(--text-secondary); }
+@media (max-width: 640px) {
+  .dict-bar { flex-wrap: wrap; }
+  .dict-bar input { flex: 1 1 100%; }
+  .dict-bar .btn { flex: 1; }
+  .dict-cats { flex-wrap: nowrap; }
+  .dict-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .dict-list .dict-mean { grid-column: 1; }
+  .dict-list .btn { grid-column: 2; grid-row: 1 / span 2; min-width: 48px; }
+}

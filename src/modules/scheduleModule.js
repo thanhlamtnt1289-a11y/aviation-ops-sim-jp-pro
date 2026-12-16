@@ -164,7 +164,7 @@ export function renderScheduleModule() {
         </div>
         <div class="sched-clock-ctrls">
           <button class="btn btn-sm ${clk.paused ? 'btn-primary' : ''}" id="sched-toggle-pause">${clk.paused ? '▶ ' + t('再開', 'Chạy', 'Play') : '⏸ ' + t('一時停止', 'Tạm dừng', 'Pause')}</button>
-          ${[1, 5, 20, 60].map(sp => `<button class="btn btn-sm ${clk.speed === sp ? 'btn-primary' : ''}" data-spd="${sp}">×${sp}</button>`).join('')}
+          <span class="sched-speed" role="group" aria-label="${t('時計の速さ', 'Tốc độ đồng hồ', 'Clock speed')}">${[1, 5, 20, 60].map(sp => `<button class="${clk.speed === sp ? 'on' : ''}" data-spd="${sp}" aria-pressed="${clk.speed === sp}">×${sp}</button>`).join('')}</span>
           <button class="btn btn-sm sched-filter-toggle ${scheduleUI.filtersOpen ? 'btn-primary' : ''}" id="sched-toggle-filters">⚙ ${t('絞込', 'Bộ lọc', 'Filters')}</button>
           <button class="btn btn-sm btn-primary" id="sched-go-shift">👷 ${t('この日のシフト実習へ', 'Vào ca trực ngày này', 'Start Shift Duty')}</button>
         </div>
@@ -197,9 +197,9 @@ export function renderScheduleModule() {
 
   const subtabs = `
     <div class="subtabs">
-      <button class="subtab ${scheduleUI.tab === 'fids' ? 'active' : ''}" data-stab="fids">🛫 ${t('到着・出発 (FIDS)', 'Bảng Đến / Đi (FIDS)', 'Arrivals & Departures (FIDS)')}</button>
-      <button class="subtab ${scheduleUI.tab === 'gantt' ? 'active' : ''}" data-stab="gantt">📊 ${t('スポット・タイムライン (Gantt)', 'Biểu đồ Spot (Gantt)', 'Spot Timeline (Gantt)')}</button>
-      <button class="subtab ${scheduleUI.tab === 'detail' ? 'active' : ''}" data-stab="detail">📋 ${t('便詳細・ターンアラウンド', 'Chi tiết chuyến bay', 'Flight Detail & Milestones')}</button>
+      <button class="subtab ${scheduleUI.tab === 'fids' ? 'active' : ''}" data-stab="fids">${t('到着・出発', 'Đến · Đi', 'Arrivals · Departures')}</button>
+      <button class="subtab ${scheduleUI.tab === 'gantt' ? 'active' : ''}" data-stab="gantt">${t('スポット別', 'Theo vị trí đỗ', 'By stand')}</button>
+      <button class="subtab ${scheduleUI.tab === 'detail' ? 'active' : ''}" data-stab="detail">${t('便の詳細', 'Chi tiết chuyến', 'Flight detail')}</button>
     </div>
   `;
 
@@ -308,13 +308,13 @@ function renderFidsTab(list, clockMin) {
   return `
     <div class="fids-grid">
       <div class="card fids-panel">
-        <div class="card-title">🛬 ${t('到着便 (ARRIVALS)', 'CHUYẾN ĐẾN (ARRIVALS)', 'ARRIVALS')} (${arrSorted.length})</div>
+        <div class="card-title"><span class="ja">${t('到着便', 'Chuyến đến', 'Arrivals')}</span><span class="badge badge-accent">${arrSorted.length}</span></div>
         <div class="fids-table-wrap">
           <table class="fids-table">${head(false)}<tbody>${renderRows(arrSorted, false)}</tbody></table>
         </div>
       </div>
       <div class="card fids-panel">
-        <div class="card-title">🛫 ${t('出発便 (DEPARTURES)', 'CHUYẾN ĐI (DEPARTURES)', 'DEPARTURES')} (${depSorted.length})</div>
+        <div class="card-title"><span class="ja">${t('出発便', 'Chuyến đi', 'Departures')}</span><span class="badge badge-accent">${depSorted.length}</span></div>
         <div class="fids-table-wrap">
           <table class="fids-table">${head(true)}<tbody>${renderRows(depSorted, true)}</tbody></table>
         </div>

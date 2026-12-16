@@ -575,13 +575,12 @@ export function renderFieldDrillsModule() {
     mount.innerHTML = tabsHtml + `
       <div class="card">
         <div class="card-title"><span class="ja">${t('日・英・越 航空用語辞典', 'Từ điển hàng không Nhật · Anh · Việt', 'Aviation dictionary JA · EN · VI')}</span><span class="badge badge-accent" id="ops-dict-count"></span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <input type="search" id="ops-dict-search" value="${escapeHtml(opsState.dictQuery)}" placeholder="${t('日本語・読み・英語・ベトナム語で検索', 'Tìm bằng tiếng Nhật, Kana, Anh hoặc Việt', 'Search in Japanese, kana, English or Vietnamese')}" autocomplete="off" style="flex:1;min-width:220px;" />
-          <div class="h-scroll-row" style="display:flex;gap:4px;flex-wrap:wrap;">${cats.map(([id, lbl]) => `<button class="btn btn-sm ${opsState.dictCat === id ? 'btn-primary' : ''}" data-dcat="${id}">${lbl}</button>`).join('')}</div>
+        <div class="dict-bar">
+          <input type="search" id="ops-dict-search" value="${escapeHtml(opsState.dictQuery)}" placeholder="${t('日・英・越で検索', 'Tìm tiếng Nhật, Anh, Việt', 'Search JA, EN or VI')}" autocomplete="off" />
+          <button class="btn" id="ops-dict-hide" aria-pressed="${!!opsState.dictHide}">${opsState.dictHide ? t('意味を表示', 'Hiện nghĩa', 'Show meanings') : t('意味を隠して覚える', 'Che nghĩa để tự nhớ', 'Hide meanings')}</button>
         </div>
-        <div class="table-wrap" style="max-height:520px;overflow-y:auto;">
-          <table><thead><tr><th>日本語 / 読み</th><th>English</th><th>Tiếng Việt</th><th>🔊</th></tr></thead><tbody id="ops-dict-body"></tbody></table>
-        </div>
+        <div class="h-scroll-row dict-cats">${cats.map(([id, lbl]) => `<button class="btn btn-sm ${opsState.dictCat === id ? 'btn-primary' : ''}" data-dcat="${id}">${lbl}</button>`).join('')}</div>
+        <ul class="dict-list ${opsState.dictHide ? 'hide' : ''}" id="ops-dict-body"></ul>
       </div>
     `;
     // Chỉ vẽ lại danh sách kết quả: giữ nguyên ô tìm để gõ tiếng Nhật / tiếng Việt có dấu không bị ngắt giữa chừng
@@ -591,13 +590,23 @@ export function renderFieldDrillsModule() {
       const rows = FULL_DICTIONARY.filter(d => (opsState.dictCat === 'all' || d.cat === opsState.dictCat)
         && (!q || d.ja.toLowerCase().includes(q) || d.kana.includes(q) || d.en.toLowerCase().includes(q) || plain(d.vi).includes(qp)));
       document.getElementById('ops-dict-count').textContent = t(`${rows.length}語`, `${rows.length} từ`, `${rows.length} terms`);
-      document.getElementById('ops-dict-body').innerHTML = rows.map(d => `<tr><td><strong class="ja">${d.ja}</strong><div style="font-size:12px;color:var(--text-muted);">${d.kana}</div></td><td style="font-size:13px;">${d.en}</td><td>${d.vi}</td><td><button class="btn btn-sm" data-speak="${escapeHtml(d.ja)}" aria-label="${t('読み上げ', 'Nghe', 'Listen')}">🔊</button></td></tr>`).join('')
-        || `<tr><td colspan="4" style="padding:18px;color:var(--text-secondary);">${t('該当する用語がありません。', 'Không có từ nào khớp.', 'No matching terms.')}</td></tr>`;
+      // Thứ tự nghĩa theo ngôn ngữ đang dùng: người Việt thấy nghĩa Việt trước, bản tiếng Anh thấy tiếng Anh trước
+      const mean = d => (appState.lang === 'en' ? [d.en, d.vi] : [d.vi, d.en]);
+      document.getElementById('ops-dict-body').innerHTML = rows.map(d => `<li>
+          <div class="dict-ja" lang="ja"><strong class="ja">${d.ja}</strong><span>${d.kana}</span></div>
+          <div class="dict-mean"><b>${mean(d)[0]}</b><span>${mean(d)[1]}</span></div>
+          <button class="btn btn-sm" data-speak="${escapeHtml(d.ja)}" aria-label="${t('読み上げ', 'Nghe', 'Listen')}">🔊</button>
+        </li>`).join('') || `<li class="dict-none">${t('該当する用語がありません。', 'Không có từ nào khớp.', 'No matching terms.')}</li>`;
     };
     fillDict();
     const inp = document.getElementById('ops-dict-search');
     inp.oninput = () => { opsState.dictQuery = inp.value; fillDict(); };
-    document.getElementById('ops-dict-body').onclick = e => { const b = e.target.closest('[data-speak]'); if (b) speakJapaneseTerm(b.dataset.speak); };
+    document.getElementById('ops-dict-body').onclick = e => {
+      const b = e.target.closest('[data-speak]');
+      if (b) { speakJapaneseTerm(b.dataset.speak); return; }
+      if (opsState.dictHide) e.target.closest('li')?.classList.toggle('on'); // chạm vào dòng để mở nghĩa
+    };
+    document.getElementById('ops-dict-hide').onclick = () => { opsState.dictHide = !opsState.dictHide; renderFieldDrillsModule(); };
     mount.querySelectorAll('[data-dcat]').forEach(b => { b.onclick = () => { opsState.dictCat = b.dataset.dcat; renderFieldDrillsModule(); }; });
   }
 

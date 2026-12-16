@@ -309,6 +309,7 @@
     [style*="display:flex"] > .card + .card,
     [style*="display: flex"] > .card + .card,
     .workspace-grid > .card + .card,
+    .fids-grid > .card + .card,
     .form-grid-2 > .card + .card {
       margin-top: 0;
     }
@@ -880,7 +881,7 @@
     /* In Load Sheet & LIR: chỉ in đúng tờ Load Sheet, nền trắng chữ đen dù đang dùng giao diện tối */
     @page { margin: 14mm; }
     @media print {
-      .sidebar, .topbar, .bottom-tab-bar, .modal-backdrop { display: none !important; }
+      .sidebar, .topbar, .bottom-tab-bar { display: none !important; }
       .main-area { margin: 0 !important; }
       .content { padding: 0 !important; max-width: none !important; }
       #screen-wb .card:not(#wb-print-sheet), #wb-split-3d-wrap { display: none !important; }
@@ -1312,29 +1313,6 @@ body:not(.theme-dark) .seg-tab.active {
   height: 100%;
   display: block;
 }
-
-/* Turnaround Real-Geo 3D Viewport & Controls */
-.ta-3d-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-.ta-tool-grp {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.ta-tool-lbl {
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-}
 .ta-3d-stage {
   position: relative;
   width: 100%;
@@ -1352,62 +1330,6 @@ body:not(.theme-dark) .seg-tab.active {
 }
 .ta-3d-stage canvas:active {
   cursor: grabbing;
-}
-.ta-3d-hud-top {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px;
-  pointer-events: none;
-  z-index: 5;
-}
-.ta-hud-pill {
-  background: rgba(7, 14, 28, 0.78);
-  color: #E2E8F0;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  font-family: var(--font-mono);
-  backdrop-filter: blur(6px);
-}
-.ta-cam-bar {
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-  right: 10px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
-  z-index: 6;
-}
-.ta-cam-bar .btn {
-  background: rgba(10, 20, 38, 0.84);
-  color: #F8FAFC;
-  border-color: rgba(148, 163, 184, 0.45);
-  backdrop-filter: blur(6px);
-}
-.ta-cam-bar .btn.btn-primary {
-  background: #0284C7;
-  border-color: #38BDF8;
-  color: #FFFFFF;
-}
-.ta-attach-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 9px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-  font-size: 11.5px;
-  color: var(--text-secondary);
 }
 
 @media (max-width: 1024px) {
@@ -1697,6 +1619,10 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .sched-clock-time { font-family: var(--font-mono); font-size: 22px; font-weight: 800; color: var(--accent); letter-spacing: 0.04em; }
 .sched-wx-pill { font-size: 12.5px; color: var(--text-secondary); }
 .sched-clock-ctrls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.sched-speed { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; background: var(--bg-surface); }
+.sched-speed button { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-primary); padding: 5px 11px; cursor: pointer; }
+.sched-speed button + button { border-left: 1px solid var(--border); }
+.sched-speed button.on { background: var(--accent); color: #fff; }
 .sched-filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .sched-jump-grp { display: flex; gap: 6px; flex-wrap: wrap; }
 .fids-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1704,7 +1630,7 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .fids-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 .fids-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fids-table th, .fids-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
-.fids-table th { font-size: 12px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+.fids-table th { font-size: 12px; color: var(--text-muted); font-weight: 700; }
 .fids-col-flt { position: sticky; left: 0; z-index: 2; background: var(--bg-surface); box-shadow: 2px 0 6px rgba(0, 0, 0, 0.08); }
 .fids-row:hover .fids-col-flt { background: var(--bg-subtle); }
 .fids-row { cursor: pointer; transition: background 0.12s; }
@@ -1725,6 +1651,7 @@ body.a3d-immersive:has(#screen-airport3d.active .a3d-main-card.immersive) { over
 .gantt-now-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); z-index: 3; pointer-events: none; }
 .gantt-bar { position: absolute; top: 5px; height: 38px; box-sizing: border-box; border-radius: 6px; padding: 3px 6px; background: var(--bg-surface); border: 1.5px solid var(--accent); color: var(--text-primary); display: flex; flex-direction: column; justify-content: center; text-align: left; overflow: hidden; cursor: pointer; font-size: 12px; line-height: 1.15; z-index: 2; }
 .gantt-bar.is-narrow { padding: 3px 4px; align-items: flex-start; }
+.gantt-bar.is-narrow .gantt-sub { letter-spacing: -0.5px; }
 .gantt-lbl, .gantt-sub { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gantt-bar.is-delayed { border-color: var(--warn); }
 .gantt-bar.is-conflict { border-color: var(--danger); }

@@ -121,6 +121,12 @@
     transform: translateX(0);
     box-shadow: 6px 0 28px rgba(0, 0, 0, 0.35);
   }
+  /* Đóng lại thì ẩn hẳn: không để bóng đổ lọt vào mép trái màn hình, VoiceOver cũng không đọc menu đang ẩn */
+  body .sidebar:not(.open) {
+    box-shadow: none;
+    visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+  }
   .sidebar-backdrop {
     display: block;
     position: fixed;
@@ -601,9 +607,6 @@
   .efb-stat-lbl,
   .efb-stat-sub,
   .efb-chip,
-  .ta-hud-pill,
-  .ta-tool-lbl,
-  .ta-attach-strip,
   .a3d-set,
   .kbd-hint,
   .q-src,
@@ -639,7 +642,6 @@
   /* Keep compact HUD pills & badges at crisp 12px so they don't bloat */
   .badge,
   .efb-chip,
-  .ta-hud-pill,
   .hud-pill,
   .btab-lbl,
   .kbd-hint {
@@ -947,34 +949,10 @@
     font-size: 18px;
     line-height: 1;
   }
-  #ta-3d-hint {
-    display: none !important;
-  }
-  .ta-cam-bar .btn {
-    min-height: 44px;
-    padding: 8px 10px;
-    font-size: 13px;
-  }
 
   /* Turnaround 3D */
   .ta-3d-stage {
     height: clamp(290px, 46dvh, 380px);
-  }
-  .ta-3d-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-  .ta-cam-bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    justify-content: flex-start;
-    gap: 8px;
-    padding-bottom: 2px;
-  }
-  .ta-cam-bar .btn {
-    white-space: nowrap;
-    flex-shrink: 0;
   }
 
   /* W&B controls: compact wrapping & full-width selects */
@@ -1190,9 +1168,6 @@
   #turnaround-mount canvas { max-width: 100%; }
 }
 @media (max-width: 900px) {
-  /* Turnaround camera/tool groups: wrap inside the card instead of running 400px off-screen */
-  .ta-3d-toolbar .ta-tool-grp { min-width: 0; max-width: 100%; flex-wrap: wrap; }
-  .ta-3d-toolbar .ta-tool-grp .h-scroll-row { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scroll-snap-type: x proximity; }
 
   /* Bug 1 (T02b): W&B CG & Consequence SVGs scale to >= 12px rendered text inside horizontal scroll container */
   #wb-svg-wrap,
@@ -1230,6 +1205,16 @@
   .sched-filter-row.open {
     display: flex;
   }
+  .sched-jump-grp {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .sched-jump-grp .btn {
+    padding: 4px 6px;
+    line-height: 1.25;
+    white-space: normal;
+  }
   #screen-shift .select,
   #screen-schedule .select {
     width: 100%;
@@ -1247,7 +1232,28 @@
     font-size: 13px;
   }
   .fids-table th, .fids-table td {
-    padding: 9px 6px;
+    padding: 10px 3px;
+  }
+  .fids-table th {
+    font-size: 11.5px;
+  }
+  .fids-table .badge {
+    font-size: 11.5px;
+    padding: 3px 6px;
+  }
+  .sched-clock-ctrls {
+    width: 100%;
+  }
+  .sched-clock-ctrls .btn {
+    flex: 1 1 auto;
+  }
+  .sched-speed {
+    flex: 1 1 200px;
+  }
+  .sched-speed button {
+    flex: 1;
+    min-height: 42px;
+    font-size: 15px;
   }
   .sched-kpi-grid,
   .shift-score-grid {

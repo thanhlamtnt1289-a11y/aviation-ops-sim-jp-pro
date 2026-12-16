@@ -74,9 +74,10 @@
 .ub-marks .red { border-color: var(--danger); color: var(--danger); }
 .ub-field { display: grid; gap: 5px; }
 .ub-field > span { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
-body .ub-field select, body.theme-dark .ub-field select { width: 100%; min-width: 0; min-height: 40px; padding: 0 34px 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text-primary); font: inherit; font-size: 14px; text-overflow: ellipsis; appearance: none; -webkit-appearance: none;
+body .ub-field select, body.theme-dark .ub-field select, body .select, body.theme-dark .select { width: 100%; min-width: 0; min-height: 40px; padding: 0 34px 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text-primary); font: inherit; font-size: 14px; text-overflow: ellipsis; appearance: none; -webkit-appearance: none;
   background: var(--bg-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2376859b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center; }
-body .ub-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+body .select, body.theme-dark .select { width: auto; max-width: 100%; min-height: 34px; font-size: 13.5px; }
+body .ub-field select:focus-visible, body .select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ub-press { display: grid; gap: 5px; font-size: 13px; }
 .ub-press > div { display: flex; justify-content: space-between; gap: 10px; }
 .ub-press span, .ub-press small { color: var(--text-secondary); }
@@ -158,7 +159,7 @@ body .ub-field select:focus-visible { outline: 2px solid var(--accent); outline-
   .ub-hud { right: 84px; }
   .ub-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ub-item { min-height: 46px; font-size: 14px; }
-  body .ub-field select, body.theme-dark .ub-field select { min-height: 44px; font-size: 16px; }
+  body .ub-field select, body.theme-dark .ub-field select, body .select, body.theme-dark .select { min-height: 44px; font-size: 16px; }
   .ub-pad .btn { min-width: 44px; min-height: 44px; }
   .ub-step button { width: 42px; height: 42px; }
   .ub-strap { padding-left: 0; }

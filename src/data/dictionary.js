@@ -90,7 +90,7 @@ export const OPS_MARSHALLING_SIGNALS = [
   // Từ điển 66 thuật ngữ Hàng không Nhật–Việt chuẩn 特定技能 & Khai thác sân đỗ (có đọc phát âm JA offline!)
   export const OPS_DICTIONARY = [
     { cat: 'ramp', ja: '指差呼称', kana: 'しさこしょう', en: 'Pointing & Calling', vi: 'Chỉ tay và hô xác nhận (chống lỗi chủ quan)' },
-    { cat: 'ramp', ja: '駐機誘導（マーシャリング）', kana: 'ちゅうきゆうどう', en: 'Marshalling', vi: 'Xi nhan dẫn máy bay vào bãi đỗ' },
+    { cat: 'ramp', ja: '駐機誘導（マーシャリング）', kana: 'ちゅうきゆうどう', en: 'Marshalling', vi: 'Ra hiệu dẫn máy bay vào bãi đỗ' },
     { cat: 'ramp', ja: '輪止め（チョーク）', kana: 'わどめ', en: 'Wheel Chocks', vi: 'Cục chèn bánh xe máy bay' },
     { cat: 'ramp', ja: 'セーフティコーン', kana: 'せーふてぃこーん', en: 'Safety Cones', vi: 'Cọc tiêu cảnh báo quanh mũi, cánh & động cơ' },
     { cat: 'ramp', ja: '衝突防止灯（ビーコン）', kana: 'しょうとつぼうしとう', en: 'Anti-Collision Beacon', vi: 'Đèn chớp đỏ báo động cơ đang hoạt động' },
