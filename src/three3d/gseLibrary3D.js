@@ -821,8 +821,12 @@ export function buildGse(kind, targetHeightY = 2.8, extra = {}) {
     // Dual-stage lifting mast + backrest carriage + 2 steel forks (z = +0.58 .. +1.68 -> total L = 3.40 m)
     [-0.28, 0.28].forEach(x => k.box(0.09, 2.10, 0.11, M.chassis(), x, 1.18, 0.56));
     k.box(0.68, 0.10, 0.08, M.chassis(), 0, 2.18, 0.56);
-    k.box(0.92, 0.46, 0.07, M.safety(), 0, 0.44, 0.65);
-    [-0.28, 0.28].forEach(x => k.box(0.11, 0.05, 1.05, M.steel(), x, 0.16, 1.18));
+    const lift = new THREE.Group(); // giá nâng + hai càng: cảnh xếp ULD nâng hạ bằng userData.lift.position.y
+    g.add(lift);
+    k.box(0.92, 0.46, 0.07, M.safety(), 0, 0.44, 0.65, lift);
+    [-0.28, 0.28].forEach(x => k.box(0.11, 0.05, 1.05, M.steel(), x, 0.16, 1.18, lift));
+    g.userData.lift = lift;
+    g.userData.forkTopY = 0.185;
     k.wheels(0.49, [-1.15, 0.22], 0.27, 0.18);
   } else if (kind === 'cargo_truck') {
     // 4t box cargo truck (4トン車) — T12 M: 7.5 × 2.2 × 3.2 m (cab + box + dual rear wheels + rear door)

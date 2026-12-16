@@ -37,16 +37,16 @@ import { A3D_AIRPORTS } from './data/airports.js';
 
 const MODULE_TITLES = {
   dashboard: ['ホーム', 'Trang chủ', 'Home'],
-  wb: ['D. 重量重心・離陸性能 ＆ 3Dリアルタイム同期', 'D. Weight & Balance + Xem 3D trực tiếp', 'D. Weight & Balance + Live 3D Split-Screen'],
-  airport3d: ['G. 3D空港・NGO構内運転', 'G. Sân bay 3D & Lái xe NGO', 'G. 3D Airport & NGO Driving'],
-  turnaround: ['A. ターンアラウンド・シミュレーター（5大空港）', 'A. Mô phỏng Turnaround (5 sân bay Nhật Bản)', 'A. Turnaround Simulator (5 Japanese Airports)'],
-  pax: ['B. 旅客サービス（搭乗手続・手荷物・PRM）', 'B. Dịch vụ Hành khách (Check-in, Hành lý, PRM)', 'B. Passenger Service (Check-in, Baggage, PRM)'],
-  cargo: ['C. 3D ULDビルドアップ実技ゲーム・航空貨物・IATA危険物', 'C. Trò chơi Đóng hàng ULD 3D thực tế, Hàng hóa & IATA DGR', 'C. Realistic 3D ULD Build-up Sim, Air Cargo & IATA DGR'],
-  safety: ['E. 安全管理・FOD・コンプライアンス（JCAB/SMS）', 'E. An toàn Sân đỗ, FOD & Luật JCAB/SMS', 'E. Safety, FOD & Compliance (JCAB/SMS)'],
-  quiz: [`F. 特定技能・NGO構内運転 試験対策（${ALL_QUESTIONS.length}問）`, `F. Ôn thi Kỹ năng đặc định & bằng lái NGO (${ALL_QUESTIONS.length} câu)`, `F. SSW & NGO driving exam prep (${ALL_QUESTIONS.length} Qs)`],
-  ops: ['H. マーシャリング・ライトガン・MCA無線・音声辞典', 'H. Marshalling, Light Gun, MCA Radio & Từ điển', 'H. Marshalling, Light Gun, MCA Radio & Dictionary'],
-  schedule: ['I. フライトスケジュール（FIDS・スポット・便詳細）', 'I. Bảng giờ bay (FIDS · Biểu đồ Spot · Chi tiết)', 'I. Flight Schedule Board (FIDS · Gantt · Detail)'],
-  shift: ['J. シフト実習・勤務ミッション（8職種・KY・日報）', 'J. Nhiệm vụ theo ca làm việc (8 vị trí · KY · Báo cáo)', 'J. Shift Duty & Missions (8 Roles · KY · Daily Report)']
+  wb: ['重量重心 (W&B)', 'Cân bằng tải (W&B)', 'Weight & Balance'],
+  airport3d: ['3D空港・NGO構内運転', 'Sân bay 3D và lái xe NGO', '3D airport & NGO driving'],
+  turnaround: ['ターンアラウンド（5空港）', 'Quy trình Turnaround (5 sân bay)', 'Turnaround (5 airports)'],
+  pax: ['旅客サービス・PRM', 'Dịch vụ hành khách & PRM', 'Passenger service & PRM'],
+  cargo: ['ULD積付け・貨物・危険物', 'Xếp ULD, hàng hoá & hàng nguy hiểm', 'ULD build-up, cargo & DGR'],
+  safety: ['安全・FOD・SMS', 'An toàn sân đỗ, FOD & SMS', 'Safety, FOD & SMS'],
+  quiz: [`試験対策（${ALL_QUESTIONS.length}問）`, `Ôn thi (${ALL_QUESTIONS.length} câu)`, `Exam prep (${ALL_QUESTIONS.length} questions)`],
+  ops: ['合図・ライトガン・無線・辞典', 'Tín hiệu tay, Light Gun, radio & từ điển', 'Signals, light gun, radio & dictionary'],
+  schedule: ['フライト時刻表 (FIDS)', 'Bảng giờ bay (FIDS)', 'Flight schedule (FIDS)'],
+  shift: ['シフト実習', 'Ca trực thực tập', 'Shift duty']
 };
 
 const MOBILE_TITLES = {

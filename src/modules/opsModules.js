@@ -904,10 +904,10 @@ export function renderCargoModule() {
 
   mount.innerHTML = `
     <div class="seg-tabs" style="margin-bottom:12px;">
-      <button class="seg-tab ${cargoState.tab === 'buildup' ? 'active' : ''}" data-ctab="buildup">🏗 ${t('3D ULDビルドアップ実技ゲーム', 'Trò chơi Đóng hàng ULD 3D thực tế', '3D ULD Build-up Simulator')}</button>
-      <button class="seg-tab ${cargoState.tab === 'uld' ? 'active' : ''}" data-ctab="uld">📦 ${t('ULD規格図鑑 (ANA/JEAE 11種)', 'Danh mục chuẩn ULD (PMC/PLA/PGA/AKE/AKH)', 'ULD Specs Guide (11 Types)')}</button>
-      <button class="seg-tab ${cargoState.tab === 'dgr' ? 'active' : ''}" data-ctab="dgr">☢ ${t('IATA 危険物 (DGR / TI) 実践', 'Hàng nguy hiểm IATA DGR & TI (6 Case)', 'IATA DGR & TI Cases (6)')}</button>
-      <button class="seg-tab ${cargoState.tab === 'flow' ? 'active' : ''}" data-ctab="flow">🔄 ${t('輸出入・NACCS業務フロー', 'Quy trình Xuất/Nhập khẩu & NACCS', 'Export/Import & NACCS Flow')}</button>
+      <button class="seg-tab ${cargoState.tab === 'buildup' ? 'active' : ''}" data-ctab="buildup">${t('3D ULD積付け', 'Xếp ULD 3D', '3D ULD build-up')}</button>
+      <button class="seg-tab ${cargoState.tab === 'uld' ? 'active' : ''}" data-ctab="uld">${t('ULD図鑑', 'Danh mục ULD', 'ULD types')}</button>
+      <button class="seg-tab ${cargoState.tab === 'dgr' ? 'active' : ''}" data-ctab="dgr">${t('危険物 (DGR)', 'Hàng nguy hiểm', 'Dangerous goods')}</button>
+      <button class="seg-tab ${cargoState.tab === 'flow' ? 'active' : ''}" data-ctab="flow">${t('輸出入・NACCS', 'Xuất nhập khẩu', 'Export & import')}</button>
     </div>
     ${content}
   `;

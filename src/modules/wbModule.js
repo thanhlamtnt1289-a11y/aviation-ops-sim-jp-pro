@@ -833,7 +833,7 @@ export function recalcAndRenderWb() {
         { id: 'refuse', ja: '🚫 残搭載余裕超過 — 追加搭載拒否（MTOW/MZFW保護）', vi: '🚫 Vượt Underload — Từ chối nhận thêm tải', en: '🚫 Exceeds Underload — Refuse Extra Load' }
       ];
       return `
-        <div style="margin-top:14px;padding:12px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface-2);">
+        <div class="no-print" style="margin-top:14px;padding:12px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface-2);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <strong class="ja" style="font-size:13px;">⏱ ${t('直前変更 (LMC) 判断トレーニング', 'Thực hành xử lý LMC giờ chót (4 tình huống)', 'Last Minute Change (LMC) Decision Drill (4)')}</strong>
             <span class="badge badge-accent">${(wbState.lmcIdx % WB_LMC_CASES.length) + 1}/${WB_LMC_CASES.length} · Best ${appState.wbLmcBest || 0}/${WB_LMC_CASES.length}</span>

@@ -191,6 +191,28 @@ export function createOpenCabTowingTractor3D() {
   return g;
 }
 
+// Người lái ngồi (xe nâng trong kho). Gốc toạ độ ở mặt ghế, mặt hướng +Z.
+export function createSeatedDriver3D() {
+  const g = new THREE.Group();
+  const M = (color, roughness = 0.65) => new THREE.MeshStandardMaterial({ color, roughness });
+  const navy = M(0x1e293b, 0.75), vest = M(0x84cc16, 0.5), sleeve = M(0x1e3a8a), skin = M(0xf1c27d, 0.55), glove = M(0xf8fafc, 0.6), white = M(0xf8fafc, 0.3);
+  const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+  part(new THREE.BoxGeometry(0.38, 0.5, 0.22), vest, 0, 0.3, 0);
+  part(new THREE.BoxGeometry(0.39, 0.055, 0.23), glove, 0, 0.26, 0);
+  part(new THREE.SphereGeometry(0.115, 14, 12), skin, 0, 0.69, 0.02);
+  part(new THREE.SphereGeometry(0.135, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), white, 0, 0.71, 0.01);
+  part(new THREE.BoxGeometry(0.19, 0.02, 0.1), white, 0, 0.73, 0.13);
+  for (const s of [-1, 1]) {
+    part(new THREE.CylinderGeometry(0.075, 0.065, 0.42, 10), navy, s * 0.11, 0.06, 0.2, Math.PI / 2);
+    part(new THREE.CylinderGeometry(0.06, 0.055, 0.4, 10), navy, s * 0.11, -0.14, 0.42, -0.12);
+    part(new THREE.BoxGeometry(0.1, 0.08, 0.24), navy, s * 0.11, -0.34, 0.48);
+    part(new THREE.CylinderGeometry(0.052, 0.046, 0.3, 10), sleeve, s * 0.235, 0.39, 0.06, -0.55, 0, s * 0.12);
+    part(new THREE.CylinderGeometry(0.044, 0.038, 0.28, 10), sleeve, s * 0.2, 0.31, 0.24, -1.25, 0, -s * 0.25);
+    part(new THREE.SphereGeometry(0.045, 10, 8), glove, s * 0.155, 0.35, 0.37);
+  }
+  return g;
+}
+
 // Animate TT Driver: Steering Glance + Reverse Mirror Check + 指差呼称 (Yubisasikoshou) Point & Call!
 export function animateTractorDriver(ttMesh, opts = {}) {
   const ud = ttMesh && ttMesh.userData;
@@ -408,14 +430,17 @@ export function createArticulatedCrew3D(role = 'marshaller') {
   // Torso + Reflective Safety Vest
   const torso = new THREE.Group();
   torso.position.set(0, 1.18, 0);
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.64, 0.25), matVest);
+  // Thân thuôn (vai rộng, eo hẹp), hai đầu vai tròn che khớp tay, cổ và hông nối liền
+  const ring = (rt, rb, h, m, y) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 16), m); o.scale.z = 0.58; o.position.y = y; torso.add(o); return o; };
+  const chest = ring(0.25, 0.212, 0.5, matVest, -0.05);
   chest.castShadow = true;
-  torso.add(chest);
-  const band1 = new THREE.Mesh(new THREE.BoxGeometry(0.475, 0.07, 0.265), matReflect);
-  band1.position.y = -0.14;
-  const band2 = new THREE.Mesh(new THREE.BoxGeometry(0.475, 0.07, 0.265), matReflect);
-  band2.position.y = 0.08;
-  torso.add(band1, band2);
+  const yoke = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), matVest);
+  yoke.scale.set(1, 0.5, 0.58); yoke.position.y = 0.2; torso.add(yoke);
+  ring(0.226, 0.222, 0.06, matReflect, -0.16);
+  ring(0.245, 0.241, 0.06, matReflect, 0.05);
+  ring(0.21, 0.205, 0.12, matPants, -0.345);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.075, 0.12, 10), matSkin);
+  neck.position.y = 0.34; torso.add(neck);
   scaleWrap.add(torso);
 
   // Head + Helmet + Hearing Protection Earmuffs (+ Boom Mic for Headset Man!)
@@ -444,8 +469,12 @@ export function createArticulatedCrew3D(role = 'marshaller') {
   // Articulated Arms + Optional Wands / Red Bypass Pin Streamer / LIR Clipboard
   const buildArm = side => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.29, 1.44, 0);
+    shoulder.position.set(side * 0.272, 1.405, 0);
 
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.086, 12, 10), matVest);
+    cap.scale.set(1, 1.05, 1.1);
+    cap.position.set(-side * 0.018, 0, 0);
+    shoulder.add(cap);
     const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.06, 0.34, 10), matSleeve);
     upperArm.position.y = -0.17;
     upperArm.castShadow = true;
@@ -458,7 +487,8 @@ export function createArticulatedCrew3D(role = 'marshaller') {
     const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.32, 10), matSleeve);
     foreArm.position.y = -0.16;
     foreArm.castShadow = true;
-    elbow.add(foreArm);
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.059, 10, 8), matSleeve);
+    elbow.add(foreArm, joint);
 
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 })); // White safety gloves!
     hand.position.y = -0.32;
@@ -582,16 +612,16 @@ export function animateCrewSignal(crew, signalId, tSec) {
   } else if (signalId === 'm_stop') {
     // 5. NORMAL STOP (停止): Cross wands overhead in crisp X!
     sL.set(-0.25, 0, 2.75);
-    eL.set(0, 0, 0.52);
+    eL.set(0, 0, 0.98); // gập đủ để hai gậy bắt chéo trên đầu (ICAO: "until wands cross")
     sR.set(-0.25, 0, -2.75);
-    eR.set(0, 0, -0.52);
+    eR.set(0, 0, -0.98);
   } else if (signalId === 'm_emerg_stop' || signalId === 'spotter_stop') {
     // 6. EMERGENCY STOP / SPOTTER DANGER ALERT: Rapid high X-cross + urgent wave!
     const pulse = Math.sin(tSec * 12.0) * 0.22;
     sL.set(-0.35, 0, 2.68 + pulse);
-    eL.set(0, 0, 0.58);
+    eL.set(0, 0, 1.0);
     sR.set(-0.35, 0, -2.68 - pulse);
-    eR.set(0, 0, -0.58);
+    eR.set(0, 0, -1.0);
     headGroup.rotation.y = Math.sin(tSec * 6) * 0.18;
   } else if (signalId === 'm_chocks') {
     // 7. CHOCKS INSERTED (輪止め設置): hai tay giơ thẳng qua đầu, đưa gậy vào trong tới khi chạm nhau (ICAO Annex 2, App.1)
