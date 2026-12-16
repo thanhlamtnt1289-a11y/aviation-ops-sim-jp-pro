@@ -2,11 +2,12 @@
 import { OPS_DICTIONARY, OPS_MARSHALLING_SIGNALS, OPS_PUSHBACK_STEPS } from '../data/dictionary.js';
 import {
   NGO_LIGHT_GUN_SIGNALS, ICAO_PHONETIC_CODE, NGO_MCA_RADIO_DRILLS,
-  NGO_QUICK_REFERENCE, NGO_EXTRA_DICTIONARY, renderNgoVisualSvg
+  NGO_QUICK_REFERENCE, NGO_EXTRA_DICTIONARY
 } from '../data/centrairNgo.js';
-import { renderQuizVisualSvg } from '../data/quizBank.js';
+import { renderQuizVisualSvg, renderNgoVisualSvg } from '../data/quizVisuals.js';
 import { a3dAudio, speakJapaneseTerm } from '../engines/audioEngine.js';
 import { appState, saveState, t } from '../core/state.js';
+import { newRound, roundIndex, roundIsLast, answerRound, nextInRound, pickDistractors, reshuffleOptions, shuffled, escapeHtml } from '../core/drillUtil.js';
 
 export const FULL_DICTIONARY = [...OPS_DICTIONARY, ...NGO_EXTRA_DICTIONARY];
 
@@ -76,9 +77,9 @@ const PAX_COUNTER_DRILLS = [
       { ok: false, ja: '100Wh以下なのでスーツケースに入れたまま貨物室へ預け入れてよい', vi: 'Vì dưới 100Wh nên cứ để nguyên trong vali gửi xuống hầm hàng bình thường', en: 'Since it is under 100 Wh, leave it inside the gate-checked suitcase for the cargo hold' },
       { ok: false, ja: 'すべてのモバイルバッテリーは機内持込も不可なので没収・廃棄する', vi: 'Tịch thu và tiêu hủy ngay vì mọi sạc dự phòng đều bị cấm mang lên máy bay', en: 'Confiscate and dispose of it because all power banks are banned onboard' }
     ],
-    expJa: '予備リチウム電池・モバイルバッテリーは発火時に客室乗務員が即時消火できるよう貨物室預け厳禁・機内持込必須です。',
-    expVi: 'Pin dự phòng tuyệt đối cấm trong hầm hàng — luôn phải mang lên cabin để tiếp viên xử lý ngay nếu quá nhiệt.',
-    expEn: 'Spare lithium batteries are strictly prohibited in checked holds and must remain in the cabin.'
+    expJa: '発火しても客室乗務員がすぐ対応できるよう、貨物室には預けられません。機内へは1人2個・各160Wh以下まで、機内での充電や給電も禁止です（2026年4月24日から）。',
+    expVi: 'Cấm để trong hầm hàng, phải mang lên khoang để tiếp viên xử lý ngay nếu cháy. Mỗi khách tối đa 2 cục, mỗi cục không quá 160 Wh, và không được sạc trên máy bay (từ 24/4/2026).',
+    expEn: 'They may not go in the hold; in the cabin the crew can deal with a fire at once. Two per passenger at most, 160 Wh or less each, no charging on board (since 24 April 2026).'
   },
   {
     id: 'PAX3', badge: 'PPBM',
@@ -142,47 +143,58 @@ const PAX_COUNTER_DRILLS = [
   }
 ];
 
+// Đáp án đúng trong dữ liệu gốc luôn đứng đầu: xáo khi mở app và mỗi khi bắt đầu lượt mới
+reshuffleOptions(PHONETIC_CHALLENGES, 'opts');
+reshuffleOptions(PAX_COUNTER_DRILLS, 'opts');
+reshuffleOptions(NGO_MCA_RADIO_DRILLS, 'opts');
+reshuffleOptions(OPS_PUSHBACK_STEPS, 'opts');
+
 export const opsState = {
   subtab: 'lightgun', // 'lightgun' | 'mca' | 'ngoguide' | 'marshal' | 'pushback' | 'paxbag' | 'dict'
-  // Light Gun drill state
   lgMode: 'study', // 'study' | 'drill'
-  lgIdx: 0,
-  lgAnswered: null,
-  lgScore: 0,
-  lgStreak: 0,
-  // MCA Radio & Phonetic state
+  lg: newRound(NGO_LIGHT_GUN_SIGNALS.length),
   mcaMode: 'radio', // 'radio' | 'phonetic'
   mcaIdx: 0,
   mcaChosen: null,
-  phonIdx: 0,
-  phonChosen: null,
-  phonScore: 0,
-  // Marshalling state
+  phon: newRound(PHONETIC_CHALLENGES.length),
   marshalMode: 'study',
-  marshalQuizIdx: 0,
-  marshalScore: 0,
-  marshalAnswered: null,
+  marshal: newRound(OPS_MARSHALLING_SIGNALS.length),
   marshalShiftCount: 0,
   marshalShiftCorrect: 0,
-  // Pushback state
   pbStepIdx: 0,
   pbChosen: null,
   pbScore: 0,
-  // Pax & Baggage Counter state
-  paxIdx: 0,
-  paxChosen: null,
-  paxScore: 0,
-  // Dictionary state
+  pax: newRound(PAX_COUNTER_DRILLS.length),
   dictQuery: '',
   dictCat: 'all'
 };
 
 export function resetMarshalShiftSession() {
   opsState.marshalMode = 'drill';
-  opsState.marshalAnswered = null;
+  opsState.marshal = newRound(OPS_MARSHALLING_SIGNALS.length);
   opsState.marshalShiftCount = 0;
   opsState.marshalShiftCorrect = 0;
 }
+
+// Bảng điểm dùng chung cho mọi bài tập theo lượt
+function scoreCard(title, r, best, extra = '') {
+  return `<div class="card">
+    <div class="card-title"><span>${title}</span><span class="badge badge-neutral" style="font-family:var(--font-sans);">${t(`${r.i + 1} / ${r.order.length}問目`, `Câu ${r.i + 1} / ${r.order.length}`, `${r.i + 1} of ${r.order.length}`)}</span></div>
+    <div class="kpi-grid">
+      <div class="kpi-box ok"><div class="kpi-label">${t('今回', 'Lượt này', 'This round')}</div><div class="kpi-val">${r.score}/${r.order.length}</div></div>
+      <div class="kpi-box"><div class="kpi-label">${t('最高記録', 'Cao nhất', 'Best')}</div><div class="kpi-val">${Math.min(best || 0, r.order.length)}/${r.order.length}</div></div>
+    </div>${extra}
+  </div>`;
+}
+// Bỏ phần "Ca 1:" vì thứ tự mỗi lượt một khác
+const caseTitle = c => t(c.titleJa, c.titleVi, c.titleEn).replace(/^(ケース\d+：|Ca \d+: |Case \d+: )/, '');
+const nextLabel = r => (roundIsLast(r)
+  ? t(`結果 ${r.score}/${r.order.length}・もう一度`, `Kết quả ${r.score}/${r.order.length} · Làm lượt mới`, `Result ${r.score}/${r.order.length} · New round`)
+  : t('次へ →', 'Tiếp →', 'Next →'));
+function saveBest(key, score) {
+  if (score > (appState[key] || 0)) { appState[key] = score; saveState(); }
+}
+const optHtml = (attr, val, cls, disabled, txt, n) => `<button class="quiz-opt ${cls}" ${attr}="${val}" ${disabled ? 'disabled' : ''}>${n !== undefined ? `${String.fromCharCode(65 + n)}. ` : ''}${txt}</button>`;
 
 export function openFieldSubtab(tab) {
   const valid = ['lightgun', 'mca', 'ngoguide', 'marshal', 'pushback', 'paxbag', 'dict'];
@@ -230,7 +242,9 @@ export function renderFieldDrillsModule() {
   `;
 
   if (opsState.subtab === 'lightgun') {
-    const sig = NGO_LIGHT_GUN_SIGNALS[opsState.lgIdx % NGO_LIGHT_GUN_SIGNALS.length];
+    const lg = opsState.lg;
+    const sig = NGO_LIGHT_GUN_SIGNALS[roundIndex(lg)];
+    if (!lg.opts) lg.opts = shuffled(NGO_LIGHT_GUN_SIGNALS);
     mount.innerHTML = tabsHtml + `
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
         <button class="btn btn-sm ${opsState.lgMode === 'study' ? 'btn-primary' : ''}" id="lg-mode-study">${t('5信号 発光確認カード', 'Thẻ học 5 tín hiệu phát sáng', '5-Signal Study Cards')}</button>
@@ -257,61 +271,43 @@ export function renderFieldDrillsModule() {
           <div class="card">
             <div class="card-title">
               <span class="ja">${t('管制塔から照射されたライトガンの指示を選択してください', 'Chọn đúng mệnh lệnh của tín hiệu Light Gun từ Đài kiểm soát', 'Select the correct ATC Light Gun instruction from Control Tower')}</span>
-              <span class="badge badge-accent">${(opsState.lgIdx % 5) + 1} / 5</span>
             </div>
             <div style="margin:12px 0;">${renderLightGunLamp(sig)}</div>
-            <div style="text-align:center;font-weight:700;margin-bottom:10px;color:${opsState.lgAnswered !== null ? 'var(--accent)' : 'var(--text-secondary)'};">
-              ${opsState.lgAnswered !== null ? t(sig.labelJa, sig.labelVi, sig.labelEn) : t('🔦 発光パターンを目視判別してください（実戦モード）', '🔦 Quan sát màu & kiểu nhấp nháy của đèn (Chế độ thực chiến)', '🔦 Identify the flashing/steady lamp pattern directly (Blind Reflex Mode)')}
+            <div style="text-align:center;font-weight:700;margin-bottom:10px;color:${lg.picked !== null ? 'var(--accent)' : 'var(--text-secondary)'};">
+              ${lg.picked !== null ? t(sig.labelJa, sig.labelVi, sig.labelEn) : t('🔦 発光パターンを目視判別してください（実戦モード）', '🔦 Quan sát màu & kiểu nhấp nháy của đèn (Chế độ thực chiến)', '🔦 Identify the flashing/steady lamp pattern directly (Blind Reflex Mode)')}
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;">
-              ${NGO_LIGHT_GUN_SIGNALS.map(o => {
-                let cls = '';
-                if (opsState.lgAnswered !== null) cls = o.id === sig.id ? 'correct' : (o.id === opsState.lgAnswered ? 'wrong' : '');
-                return `<button class="quiz-opt ${cls}" data-lgans="${o.id}" ${opsState.lgAnswered !== null ? 'disabled' : ''}>${t(o.meaningJa, o.meaningVi, o.meaningEn)}</button>`;
-              }).join('')}
+              ${lg.opts.map(o => optHtml('data-lgans', o.id, lg.picked === null ? '' : o.id === sig.id ? 'correct' : (o.id === lg.picked ? 'wrong' : ''), lg.picked !== null, t(o.meaningJa, o.meaningVi, o.meaningEn))).join('')}
             </div>
-            ${opsState.lgAnswered !== null ? `
-              <div class="alert ${opsState.lgAnswered === sig.id ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(sig.detailJa, sig.detailVi, sig.detailEn)}</div>
-              <button class="btn btn-sm btn-primary" id="lg-next">${t('次の信号 →', 'Tín hiệu tiếp →', 'Next Signal →')}</button>
+            ${lg.picked !== null ? `
+              <div class="alert ${lg.picked === sig.id ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(sig.detailJa, sig.detailVi, sig.detailEn)}</div>
+              <button class="btn btn-sm btn-primary" id="lg-next">${nextLabel(lg)}</button>
             ` : ''}
           </div>
-          <div class="card">
-            <div class="card-title"><span>${t('ライトガン判別スコア', 'Điểm phản xạ Light Gun', 'Light Gun Drill Score')}</span></div>
-            <div class="kpi-grid">
-              <div class="kpi-box ok"><div class="kpi-label">${t('現在スコア', 'Hiện tại', 'Score')}</div><div class="kpi-val">${opsState.lgScore}</div></div>
-              <div class="kpi-box"><div class="kpi-label">${t('連続正解', 'Chuỗi đúng', 'Streak')}</div><div class="kpi-val">${opsState.lgStreak || 0}</div></div>
-              <div class="kpi-box"><div class="kpi-label">${t('最高記録', 'Cao nhất', 'Best')}</div><div class="kpi-val">${appState.opsBestLightGun || 0}</div></div>
-            </div>
-          </div>
+          ${scoreCard(t('ライトガン判別スコア', 'Điểm Light Gun', 'Light gun score'), lg, appState.opsBestLightGun)}
         </div>
       `}
     `;
     document.getElementById('lg-mode-study').onclick = () => { opsState.lgMode = 'study'; renderFieldDrillsModule(); };
-    document.getElementById('lg-mode-drill').onclick = () => { opsState.lgMode = 'drill'; opsState.lgAnswered = null; renderFieldDrillsModule(); };
+    document.getElementById('lg-mode-drill').onclick = () => { opsState.lgMode = 'drill'; opsState.lg = newRound(NGO_LIGHT_GUN_SIGNALS.length); renderFieldDrillsModule(); };
     mount.querySelectorAll('[data-lgans]').forEach(b => {
       b.onclick = () => {
-        opsState.lgAnswered = b.dataset.lgans;
-        if (b.dataset.lgans === sig.id) {
-          opsState.lgScore += 1;
-          opsState.lgStreak = (opsState.lgStreak || 0) + 1;
-          a3dAudio.playChirp();
-          if (opsState.lgScore > (appState.opsBestLightGun || 0)) { appState.opsBestLightGun = opsState.lgScore; saveState(); }
-        } else {
-          opsState.lgStreak = 0;
-          a3dAudio.playBeep(360, 0.2);
-        }
+        const ok = b.dataset.lgans === sig.id;
+        if (!answerRound(lg, b.dataset.lgans, ok)) return;
+        if (ok) { a3dAudio.playChirp(); saveBest('opsBestLightGun', lg.score); } else a3dAudio.playBeep(360, 0.2);
         renderFieldDrillsModule();
       };
     });
     const lgn = document.getElementById('lg-next');
-    if (lgn) lgn.onclick = () => { opsState.lgIdx = (opsState.lgIdx + 1) % NGO_LIGHT_GUN_SIGNALS.length; opsState.lgAnswered = null; renderFieldDrillsModule(); };
+    if (lgn) lgn.onclick = () => { nextInRound(lg); renderFieldDrillsModule(); };
   } else if (opsState.subtab === 'mca') {
     const st = NGO_MCA_RADIO_DRILLS[opsState.mcaIdx];
-    const pc = PHONETIC_CHALLENGES[opsState.phonIdx % PHONETIC_CHALLENGES.length];
+    const ph = opsState.phon;
+    const pc = PHONETIC_CHALLENGES[roundIndex(ph)];
     mount.innerHTML = tabsHtml + `
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
         <button class="btn btn-sm ${opsState.mcaMode === 'radio' ? 'btn-primary' : ''}" id="mca-mode-radio">📻 ${t('管制塔交信手順 (MCA)', 'Quy trình bộ đàm MCA', 'MCA Tower Intercom')}</button>
-        <button class="btn btn-sm ${opsState.mcaMode === 'phonetic' ? 'btn-primary' : ''}" id="mca-mode-phon">🔤 ${t('コールサイン復唱テスト', 'Test đọc mã Phonetic', 'Callsign Phonetic Drill')} (${opsState.phonScore}/${PHONETIC_CHALLENGES.length})</button>
+        <button class="btn btn-sm ${opsState.mcaMode === 'phonetic' ? 'btn-primary' : ''}" id="mca-mode-phon">🔤 ${t('コールサイン復唱テスト', 'Test đọc mã Phonetic', 'Callsign Phonetic Drill')} (${Math.min(PHONETIC_CHALLENGES.length, appState.opsBestPhonetic || 0)}/${PHONETIC_CHALLENGES.length})</button>
       </div>
       <div class="workspace-grid">
         ${opsState.mcaMode === 'radio' ? `
@@ -320,7 +316,7 @@ export function renderFieldDrillsModule() {
             <span class="ja">${t(st.phaseJa, st.phaseVi, st.phaseEn)}</span>
             <span class="badge badge-accent">STEP ${st.step} / ${NGO_MCA_RADIO_DRILLS.length}</span>
           </div>
-          <div class="radio-bar" style="margin-bottom:12px;"><span class="radio-dot"></span><strong style="color:#38BDF8;">[MCA RADIO]</strong><span class="ja">${st.towerLine}</span></div>
+          <div class="radio-bar" style="margin-bottom:12px;"><span class="radio-dot"></span><strong style="color:#38BDF8;">${st.towerJa ? t('管制塔', 'Đài kiểm soát', 'Tower') : t('状況', 'Tình huống', 'Scene')}</strong><span class="ja">${st.towerJa ? `<span lang="ja">${st.towerJa}</span>${appState.lang === 'ja' ? '' : `<br/><small>${t('', st.sceneVi, st.sceneEn)}</small>`}` : t(st.sceneJa, st.sceneVi, st.sceneEn)}</span></div>
           <p class="ja" style="font-weight:700;margin:0 0 10px;">${t(st.qJa, st.qVi, st.qEn)}</p>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${st.opts.map((o, idx) => {
@@ -338,7 +334,7 @@ export function renderFieldDrillsModule() {
         <div class="card">
           <div class="card-title">
             <span class="ja">🎙 ${t('フォネティック・コールサイン実践テスト', 'Bài test đọc Callsign chuẩn ICAO', 'ICAO Callsign Phonetic Test')}</span>
-            <span class="badge badge-accent">${(opsState.phonIdx % PHONETIC_CHALLENGES.length) + 1} / ${PHONETIC_CHALLENGES.length}</span>
+            <span class="badge badge-accent">${ph.i + 1} / ${PHONETIC_CHALLENGES.length}</span>
           </div>
           <div style="text-align:center;padding:16px;border-radius:10px;background:var(--surface-2);margin-bottom:12px;border:1px solid var(--border-strong);">
             <div style="font-size:11px;color:var(--text-secondary);letter-spacing:1px;">${t('送信コード', 'MÃ CẦN ĐỌC QUA BỘ ĐÀM', 'CALLSIGN TO READ BACK')}</div>
@@ -346,15 +342,11 @@ export function renderFieldDrillsModule() {
           </div>
           <p class="ja" style="font-weight:700;margin:0 0 10px;">${t(pc.promptJa, pc.promptVi, pc.promptEn)}</p>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            ${pc.opts.map((o, idx) => {
-              let cls = '';
-              if (opsState.phonChosen !== null) cls = o.ok ? 'correct' : (opsState.phonChosen === idx ? 'wrong' : '');
-              return `<button class="quiz-opt ${cls}" data-phonans="${idx}" ${opsState.phonChosen !== null ? 'disabled' : ''}>${String.fromCharCode(65 + idx)}. ${o.txt}</button>`;
-            }).join('')}
+            ${pc.opts.map((o, idx) => optHtml('data-phonans', idx, ph.picked === null ? '' : o.ok ? 'correct' : (ph.picked === idx ? 'wrong' : ''), ph.picked !== null, o.txt, idx)).join('')}
           </div>
-          ${opsState.phonChosen !== null ? `
-            <div class="alert ${pc.opts[opsState.phonChosen].ok ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(pc.expJa, pc.expVi, pc.expEn)}</div>
-            <button class="btn btn-sm btn-primary" id="phon-next">${t('次のコード →', 'Mã tiếp theo →', 'Next Callsign →')}</button>
+          ${ph.picked !== null ? `
+            <div class="alert ${pc.opts[ph.picked].ok ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(pc.expJa, pc.expVi, pc.expEn)}</div>
+            <button class="btn btn-sm btn-primary" id="phon-next">${nextLabel(ph)}</button>
           ` : ''}
         </div>
         `}
@@ -382,23 +374,22 @@ export function renderFieldDrillsModule() {
       };
     });
     const mcan = document.getElementById('mca-next');
-    if (mcan) mcan.onclick = () => { opsState.mcaIdx = (opsState.mcaIdx + 1) % NGO_MCA_RADIO_DRILLS.length; opsState.mcaChosen = null; renderFieldDrillsModule(); };
+    if (mcan) mcan.onclick = () => {
+      opsState.mcaIdx = (opsState.mcaIdx + 1) % NGO_MCA_RADIO_DRILLS.length;
+      if (opsState.mcaIdx === 0) reshuffleOptions(NGO_MCA_RADIO_DRILLS, 'opts');
+      opsState.mcaChosen = null;
+      renderFieldDrillsModule();
+    };
     mount.querySelectorAll('[data-phonans]').forEach(b => {
       b.onclick = () => {
-        const idx = Number(b.dataset.phonans);
-        opsState.phonChosen = idx;
-        if (pc.opts[idx].ok) {
-          opsState.phonScore += 1;
-          a3dAudio.playChirp();
-          if (opsState.phonScore > (appState.opsBestPhonetic || 0)) { appState.opsBestPhonetic = opsState.phonScore; saveState(); }
-        } else {
-          a3dAudio.playBeep(360, 0.2);
-        }
+        const idx = Number(b.dataset.phonans), ok = pc.opts[idx].ok;
+        if (!answerRound(ph, idx, ok)) return;
+        if (ok) { a3dAudio.playChirp(); saveBest('opsBestPhonetic', ph.score); } else a3dAudio.playBeep(360, 0.2);
         renderFieldDrillsModule();
       };
     });
     const phn = document.getElementById('phon-next');
-    if (phn) phn.onclick = () => { opsState.phonIdx = (opsState.phonIdx + 1) % PHONETIC_CHALLENGES.length; opsState.phonChosen = null; renderFieldDrillsModule(); };
+    if (phn) phn.onclick = () => { if (roundIsLast(ph)) reshuffleOptions(PHONETIC_CHALLENGES, 'opts'); nextInRound(ph); renderFieldDrillsModule(); };
     mount.querySelectorAll('[data-phon]').forEach(b => { b.onclick = () => speakJapaneseTerm(b.dataset.phon); });
   } else if (opsState.subtab === 'ngoguide') {
     const ref = NGO_QUICK_REFERENCE;
@@ -423,7 +414,7 @@ export function renderFieldDrillsModule() {
         </div>
         <div class="card">
           <div class="card-title"><span class="ja">🪪 ${t('制限区域立入証（5色のパス）', '5 Loại Màu Thẻ Ra Vào Khu Hạn Chế', '5 Restricted Area Pass Colors')}</span></div>
-          <div style="margin-bottom:10px;">${renderNgoVisualSvg('ngo_pass_colors')}</div>
+          <div style="margin-bottom:10px;">${renderNgoVisualSvg('ngo_pass_colors', t)}</div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${ref.passes.map(p => `
               <div style="padding:8px 10px;border-radius:8px;border-left:5px solid ${p.color};background:var(--surface-2);font-size:12.5px;">
@@ -440,22 +431,21 @@ export function renderFieldDrillsModule() {
           <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;">
             ${ref.pushbackSigns.map(s => `<li class="ja">${t(s.ja, s.vi, s.en)}</li>`).join('')}
           </ol>
-          <div style="margin-top:12px;">${renderNgoVisualSvg('ngo_front_priority')}</div>
+          <div style="margin-top:12px;">${renderNgoVisualSvg('ngo_front_priority', t)}</div>
         </div>
         <div class="card">
           <div class="card-title"><span class="ja">🚨 ${t(ref.coc.nameJa, ref.coc.nameVi, ref.coc.nameEn)}</span><span class="badge badge-danger">${ref.coc.tel}</span></div>
           <ul style="margin:0 0 12px;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;">
             ${t(ref.coc.itemsJa, ref.coc.itemsVi, ref.coc.itemsEn).map(it => `<li class="ja">${it}</li>`).join('')}
           </ul>
-          <div>${renderNgoVisualSvg('ngo_ils_sign')}</div>
+          <div>${renderNgoVisualSvg('ngo_ils_sign', t)}</div>
         </div>
       </div>
     `;
   } else if (opsState.subtab === 'marshal') {
-    const sig = OPS_MARSHALLING_SIGNALS[opsState.marshalQuizIdx % OPS_MARSHALLING_SIGNALS.length];
-    const opts = [sig];
-    OPS_MARSHALLING_SIGNALS.forEach(s => { if (opts.length < 4 && s.id !== sig.id) opts.push(s); });
-    opts.sort((a, b) => a.id.localeCompare(b.id));
+    const mr = opsState.marshal;
+    const sig = OPS_MARSHALLING_SIGNALS[roundIndex(mr)];
+    if (!mr.opts) mr.opts = shuffled([sig, ...pickDistractors(OPS_MARSHALLING_SIGNALS, [sig], 3)]);
 
     mount.innerHTML = tabsHtml + `
       <div style="display:flex;gap:8px;margin-bottom:12px;">
@@ -476,32 +466,26 @@ export function renderFieldDrillsModule() {
       ` : `
         <div class="workspace-grid">
           <div class="card">
-            <div class="card-title"><span class="ja">${t('合図の意味を選択', 'Chọn ý nghĩa tín hiệu', 'Select Signal Meaning')}</span><span class="badge badge-accent">${(opsState.marshalQuizIdx % 8) + 1}/8</span></div>
+            <div class="card-title"><span class="ja">${t('合図の意味を選択', 'Chọn ý nghĩa tín hiệu', 'Select the signal meaning')}</span></div>
             <div style="margin:12px 0;">${renderQuizVisualSvg(sig.id)}</div>
             <div style="display:flex;flex-direction:column;gap:8px;">
-              ${opts.map(o => {
-                let cls = '';
-                if (opsState.marshalAnswered !== null) cls = o.id === sig.id ? 'correct' : (o.id === opsState.marshalAnswered ? 'wrong' : '');
-                return `<button class="quiz-opt ${cls}" data-mans="${o.id}" ${opsState.marshalAnswered !== null ? 'disabled' : ''}>${t(o.ja, o.vi, o.en)}</button>`;
-              }).join('')}
+              ${mr.opts.map(o => optHtml('data-mans', o.id, mr.picked === null ? '' : o.id === sig.id ? 'correct' : (o.id === mr.picked ? 'wrong' : ''), mr.picked !== null, t(o.ja, o.vi, o.en))).join('')}
             </div>
-            ${opsState.marshalAnswered !== null ? `<div class="alert ${opsState.marshalAnswered === sig.id ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(sig.descJa, sig.descVi, sig.descEn || sig.en)}</div><button class="btn btn-sm btn-primary" id="m-next">${t('次へ →', 'Tiếp →', 'Next →')}</button>` : ''}
+            ${mr.picked !== null ? `<div class="alert ${mr.picked === sig.id ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(sig.descJa, sig.descVi, sig.descEn || sig.en)}</div><button class="btn btn-sm btn-primary" id="m-next">${nextLabel(mr)}</button>` : ''}
           </div>
-          <div class="card"><div class="card-title"><span>${t('スコア', 'Điểm số', 'Score')}</span><span class="badge badge-info">${t('連続演習', 'Chuỗi 5 tín hiệu', '5-Signal Drill')}: ${Math.min(5, opsState.marshalShiftCount)}/5</span></div><div class="kpi-grid"><div class="kpi-box ok"><div class="kpi-label">${t('現在', 'Hiện tại', 'Score')}</div><div class="kpi-val">${opsState.marshalScore}</div></div><div class="kpi-box"><div class="kpi-label">${t('最高', 'Cao nhất', 'Best')}</div><div class="kpi-val">${appState.opsBestMarshal || 0}</div></div></div></div>
+          ${scoreCard(t('手信号スコア', 'Điểm tín hiệu tay', 'Signal score'), mr, appState.opsBestMarshal,
+            appState.activeShift ? `<p class="ta-gantt-note">${t(`シフト任務：${Math.min(5, opsState.marshalShiftCount)}/5 合図`, `Nhiệm vụ trong ca: ${Math.min(5, opsState.marshalShiftCount)}/5 tín hiệu`, `Shift task: ${Math.min(5, opsState.marshalShiftCount)}/5 signals`)}</p>` : '')}
         </div>
       `}
     `;
     document.getElementById('m-mode-study').onclick = () => { opsState.marshalMode = 'study'; renderFieldDrillsModule(); };
-    document.getElementById('m-mode-drill').onclick = () => { opsState.marshalMode = 'drill'; opsState.marshalAnswered = null; renderFieldDrillsModule(); };
+    document.getElementById('m-mode-drill').onclick = () => { opsState.marshalMode = 'drill'; opsState.marshal = newRound(OPS_MARSHALLING_SIGNALS.length); renderFieldDrillsModule(); };
     mount.querySelectorAll('[data-speak]').forEach(b => { b.onclick = () => speakJapaneseTerm(b.dataset.speak); });
     mount.querySelectorAll('[data-mans]').forEach(b => {
       b.onclick = () => {
-        opsState.marshalAnswered = b.dataset.mans;
         const ok = b.dataset.mans === sig.id;
-        if (ok) {
-          opsState.marshalScore += 1;
-          if (opsState.marshalScore > (appState.opsBestMarshal || 0)) { appState.opsBestMarshal = opsState.marshalScore; saveState(); }
-        }
+        if (!answerRound(mr, b.dataset.mans, ok)) return;
+        if (ok) saveBest('opsBestMarshal', mr.score);
         // T06c #4: Require 5-signal sequence before completing shift marshaller task (score = % correct)
         opsState.marshalShiftCount = (opsState.marshalShiftCount || 0) + 1;
         if (ok) opsState.marshalShiftCorrect = (opsState.marshalShiftCorrect || 0) + 1;
@@ -518,7 +502,7 @@ export function renderFieldDrillsModule() {
       };
     });
     const mn = document.getElementById('m-next');
-    if (mn) mn.onclick = () => { opsState.marshalQuizIdx = (opsState.marshalQuizIdx + 1) % 8; opsState.marshalAnswered = null; renderFieldDrillsModule(); };
+    if (mn) mn.onclick = () => { nextInRound(mr); renderFieldDrillsModule(); };
   } else if (opsState.subtab === 'pushback') {
     const st = OPS_PUSHBACK_STEPS[opsState.pbStepIdx];
     mount.innerHTML = tabsHtml + `
@@ -549,7 +533,8 @@ export function renderFieldDrillsModule() {
         if (st.opts[idx].ok) {
           opsState.pbScore += 1;
           a3dAudio.playChirp();
-          if (opsState.pbStepIdx === 4) { appState.opsPushbackDone = true; saveState(); }
+          // Đạt khi trả lời đúng ít nhất 4/5 bước trong cùng một lượt, không chỉ bước cuối
+          if (opsState.pbStepIdx === 4 && opsState.pbScore >= 4) { appState.opsPushbackDone = true; saveState(); }
         }
         if (opsState.pbStepIdx === 4 && typeof window !== 'undefined' && window.__reportShiftTaskResult) {
           window.__reportShiftTaskResult('ops', 'pushback', Math.round((opsState.pbScore / 5) * 100), st.opts[idx].ok ? 0 : 1, null);
@@ -560,102 +545,76 @@ export function renderFieldDrillsModule() {
     const pn = document.getElementById('pb-next');
     if (pn) pn.onclick = () => {
       if (opsState.pbStepIdx < 4) opsState.pbStepIdx += 1;
-      else { opsState.pbStepIdx = 0; opsState.pbScore = 0; }
+      else { opsState.pbStepIdx = 0; opsState.pbScore = 0; reshuffleOptions(OPS_PUSHBACK_STEPS, 'opts'); }
       opsState.pbChosen = null;
       renderFieldDrillsModule();
     };
   } else if (opsState.subtab === 'paxbag') {
-    const px = PAX_COUNTER_DRILLS[opsState.paxIdx % PAX_COUNTER_DRILLS.length];
+    const pr = opsState.pax;
+    const px = PAX_COUNTER_DRILLS[roundIndex(pr)];
     mount.innerHTML = tabsHtml + `
       <div class="workspace-grid">
         <div class="card">
-          <div class="card-title">
-            <span class="ja">🧳 ${t(px.titleJa, px.titleVi, px.titleEn)}</span>
-            <span class="badge badge-warn">${px.badge} · ${(opsState.paxIdx % PAX_COUNTER_DRILLS.length) + 1}/${PAX_COUNTER_DRILLS.length}</span>
-          </div>
+          <div class="card-title"><span class="ja">🧳 ${caseTitle(px)}</span></div>
           <div class="alert alert-info" style="margin-bottom:12px;font-size:13px;">${t(px.sitJa, px.sitVi, px.sitEn)}</div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            ${px.opts.map((o, idx) => {
-              let cls = '';
-              if (opsState.paxChosen !== null) cls = o.ok ? 'correct' : (opsState.paxChosen === idx ? 'wrong' : '');
-              return `<button class="quiz-opt ${cls}" data-paxans="${idx}" ${opsState.paxChosen !== null ? 'disabled' : ''}>${String.fromCharCode(65 + idx)}. ${t(o.ja, o.vi, o.en)}</button>`;
-            }).join('')}
+            ${px.opts.map((o, idx) => optHtml('data-paxans', idx, pr.picked === null ? '' : o.ok ? 'correct' : (pr.picked === idx ? 'wrong' : ''), pr.picked !== null, t(o.ja, o.vi, o.en), idx)).join('')}
           </div>
-          ${opsState.paxChosen !== null ? `
-            <div class="alert ${px.opts[opsState.paxChosen].ok ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(px.expJa, px.expVi, px.expEn)}</div>
-            <button class="btn btn-sm btn-primary" id="pax-next">${opsState.paxIdx < PAX_COUNTER_DRILLS.length - 1 ? t('次のケース →', 'Tình huống tiếp →', 'Next Case →') : t('最初から復習', 'Làm lại từ đầu', 'Restart Cases')}</button>
+          ${pr.picked !== null ? `
+            <div class="alert ${px.opts[pr.picked].ok ? 'alert-ok' : 'alert-danger'}" style="margin-top:10px;">${t(px.expJa, px.expVi, px.expEn)}</div>
+            <button class="btn btn-sm btn-primary" id="pax-next">${nextLabel(pr)}</button>
           ` : ''}
         </div>
-        <div class="card">
-          <div class="card-title"><span>${t('旅客・手荷物スコア', 'Điểm Quầy Khách & Hành lý', 'Pax & Baggage Drill Score')}</span></div>
-          <div class="kpi-grid" style="margin-bottom:10px;">
-            <div class="kpi-box ok"><div class="kpi-label">${t('現在スコア', 'Hiện tại', 'Score')}</div><div class="kpi-val">${opsState.paxScore}/${PAX_COUNTER_DRILLS.length}</div></div>
-            <div class="kpi-box"><div class="kpi-label">${t('最高記録', 'Cao nhất', 'Best')}</div><div class="kpi-val">${appState.opsBestPaxCounter || 0}/${PAX_COUNTER_DRILLS.length}</div></div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:5px;">
-            ${PAX_COUNTER_DRILLS.map((c, i) => `
-              <button class="btn btn-sm ${i === (opsState.paxIdx % PAX_COUNTER_DRILLS.length) ? 'btn-primary' : ''}" data-paxjump="${i}" style="justify-content:space-between;height:auto;padding:7px 10px;">
-                <span class="ja" style="text-align:left;">${t(c.titleJa, c.titleVi, c.titleEn)}</span>
-                <span class="badge badge-neutral">${c.badge}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
+        ${scoreCard(t('旅客・手荷物スコア', 'Điểm quầy khách & hành lý', 'Passenger & baggage score'), pr, appState.opsBestPaxCounter,
+          `<ul class="drill-list">${PAX_COUNTER_DRILLS.map((c, i) => { const pos = pr.order.indexOf(i); return `<li class="${pos < pr.i || (pos === pr.i && pr.picked !== null) ? 'done' : pos === pr.i ? 'cur' : ''}">${caseTitle(c)}</li>`; }).join('')}</ul>`)}
       </div>
     `;
     mount.querySelectorAll('[data-paxans]').forEach(b => {
       b.onclick = () => {
-        const idx = Number(b.dataset.paxans);
-        opsState.paxChosen = idx;
-        if (px.opts[idx].ok) {
-          opsState.paxScore = Math.min(PAX_COUNTER_DRILLS.length, opsState.paxScore + 1);
-          a3dAudio.playChirp();
-          if (opsState.paxScore > (appState.opsBestPaxCounter || 0)) { appState.opsBestPaxCounter = opsState.paxScore; saveState(); }
-        } else {
-          a3dAudio.playBeep(360, 0.2);
-        }
+        const idx = Number(b.dataset.paxans), ok = px.opts[idx].ok;
+        if (!answerRound(pr, idx, ok)) return;
+        if (ok) { a3dAudio.playChirp(); saveBest('opsBestPaxCounter', pr.score); } else a3dAudio.playBeep(360, 0.2);
         renderFieldDrillsModule();
       };
     });
-    mount.querySelectorAll('[data-paxjump]').forEach(b => {
-      b.onclick = () => { opsState.paxIdx = Number(b.dataset.paxjump); opsState.paxChosen = null; renderFieldDrillsModule(); };
-    });
     const pxn = document.getElementById('pax-next');
-    if (pxn) pxn.onclick = () => {
-      if (opsState.paxIdx < PAX_COUNTER_DRILLS.length - 1) opsState.paxIdx += 1;
-      else { opsState.paxIdx = 0; opsState.paxScore = 0; }
-      opsState.paxChosen = null;
-      renderFieldDrillsModule();
-    };
+    if (pxn) pxn.onclick = () => { if (roundIsLast(pr)) reshuffleOptions(PAX_COUNTER_DRILLS, 'opts'); nextInRound(pr); renderFieldDrillsModule(); };
   } else {
-    const q = (opsState.dictQuery || '').trim().toLowerCase();
-    const filtered = FULL_DICTIONARY.filter(d => (opsState.dictCat === 'all' || d.cat === opsState.dictCat) && (!q || d.ja.toLowerCase().includes(q) || d.kana.toLowerCase().includes(q) || d.en.toLowerCase().includes(q) || d.vi.toLowerCase().includes(q)));
     const cats = [
       ['all', t('すべて', 'Tất cả', 'All')],
-      ['ramp', t('ランプ・GSE', 'Ramp/GSE', 'Ramp/GSE')],
+      ['ramp', t('ランプ・GSE', 'Sân đỗ & GSE', 'Ramp & GSE')],
       ['wb', 'W&B'],
-      ['cargo', t('貨物・DGR', 'Cargo/DGR', 'Cargo/DGR')],
-      ['pax', t('旅客', 'Hành khách', 'Pax')],
-      ['safety', t('安全・NGO運転', 'An toàn / NGO', 'Safety / NGO')]
+      ['cargo', t('貨物・DGR', 'Hàng hóa & DGR', 'Cargo & DGR')],
+      ['pax', t('旅客', 'Hành khách', 'Passengers')],
+      ['safety', t('安全・NGO運転', 'An toàn & NGO', 'Safety & NGO')]
     ];
     mount.innerHTML = tabsHtml + `
       <div class="card">
-        <div class="card-title"><span class="ja">${t('日・英・越 3言語航空専門辞典 (音声付)', 'Từ điển Hàng không 3 Ngôn ngữ Nhật–Anh–Việt (Phát âm)', 'Trilingual Aviation & NGO Dictionary (JA · EN · VI + Audio)')}</span><span class="badge badge-accent">${filtered.length}/${FULL_DICTIONARY.length}</span></div>
+        <div class="card-title"><span class="ja">${t('日・英・越 航空用語辞典', 'Từ điển hàng không Nhật · Anh · Việt', 'Aviation dictionary JA · EN · VI')}</span><span class="badge badge-accent" id="ops-dict-count"></span></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <input type="text" id="ops-dict-search" value="${opsState.dictQuery}" placeholder="${t('日本語・読み・English・Tiếng Việt で検索…', 'Tìm kiếm tiếng Nhật, Kana, tiếng Anh, tiếng Việt…', 'Search Japanese, Kana, English, or Vietnamese…')}" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--border-strong);border-radius:6px;" />
+          <input type="search" id="ops-dict-search" value="${escapeHtml(opsState.dictQuery)}" placeholder="${t('日本語・読み・英語・ベトナム語で検索', 'Tìm bằng tiếng Nhật, Kana, Anh hoặc Việt', 'Search in Japanese, kana, English or Vietnamese')}" autocomplete="off" style="flex:1;min-width:220px;" />
           <div class="h-scroll-row" style="display:flex;gap:4px;flex-wrap:wrap;">${cats.map(([id, lbl]) => `<button class="btn btn-sm ${opsState.dictCat === id ? 'btn-primary' : ''}" data-dcat="${id}">${lbl}</button>`).join('')}</div>
         </div>
         <div class="table-wrap" style="max-height:520px;overflow-y:auto;">
-          <table><thead><tr><th>日本語 / 読み</th><th>English</th><th>Tiếng Việt</th><th>🔊</th></tr></thead><tbody>
-            ${filtered.map(d => `<tr><td><strong class="ja">${d.ja}</strong><div style="font-size:11px;color:var(--text-muted);">${d.kana}</div></td><td style="font-family:var(--font-mono);font-size:12px;">${d.en}</td><td>${d.vi}</td><td><button class="btn btn-sm" data-speak="${d.ja}">🔊</button></td></tr>`).join('')}
-          </tbody></table>
+          <table><thead><tr><th>日本語 / 読み</th><th>English</th><th>Tiếng Việt</th><th>🔊</th></tr></thead><tbody id="ops-dict-body"></tbody></table>
         </div>
       </div>
     `;
+    // Chỉ vẽ lại danh sách kết quả: giữ nguyên ô tìm để gõ tiếng Nhật / tiếng Việt có dấu không bị ngắt giữa chừng
+    const plain = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').normalize('NFC');
+    const fillDict = () => {
+      const q = (opsState.dictQuery || '').trim().toLowerCase(), qp = plain(q);
+      const rows = FULL_DICTIONARY.filter(d => (opsState.dictCat === 'all' || d.cat === opsState.dictCat)
+        && (!q || d.ja.toLowerCase().includes(q) || d.kana.includes(q) || d.en.toLowerCase().includes(q) || plain(d.vi).includes(qp)));
+      document.getElementById('ops-dict-count').textContent = t(`${rows.length}語`, `${rows.length} từ`, `${rows.length} terms`);
+      document.getElementById('ops-dict-body').innerHTML = rows.map(d => `<tr><td><strong class="ja">${d.ja}</strong><div style="font-size:12px;color:var(--text-muted);">${d.kana}</div></td><td style="font-size:13px;">${d.en}</td><td>${d.vi}</td><td><button class="btn btn-sm" data-speak="${escapeHtml(d.ja)}" aria-label="${t('読み上げ', 'Nghe', 'Listen')}">🔊</button></td></tr>`).join('')
+        || `<tr><td colspan="4" style="padding:18px;color:var(--text-secondary);">${t('該当する用語がありません。', 'Không có từ nào khớp.', 'No matching terms.')}</td></tr>`;
+    };
+    fillDict();
     const inp = document.getElementById('ops-dict-search');
-    if (inp) inp.oninput = () => { opsState.dictQuery = inp.value; const pos = inp.selectionStart; renderFieldDrillsModule(); const re = document.getElementById('ops-dict-search'); if (re) { re.focus(); try { re.setSelectionRange(pos, pos); } catch {} } };
+    inp.oninput = () => { opsState.dictQuery = inp.value; fillDict(); };
+    document.getElementById('ops-dict-body').onclick = e => { const b = e.target.closest('[data-speak]'); if (b) speakJapaneseTerm(b.dataset.speak); };
     mount.querySelectorAll('[data-dcat]').forEach(b => { b.onclick = () => { opsState.dictCat = b.dataset.dcat; renderFieldDrillsModule(); }; });
-    mount.querySelectorAll('[data-speak]').forEach(b => { b.onclick = () => speakJapaneseTerm(b.dataset.speak); });
   }
 
   mount.querySelectorAll('[data-ost]').forEach(b => { b.onclick = () => { opsState.subtab = b.dataset.ost; renderFieldDrillsModule(); }; });

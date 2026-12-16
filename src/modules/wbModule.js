@@ -12,7 +12,8 @@ import {
   kgToLb,
   lbToKg
 } from '../engines/wbEngine.js';
-import { appState, saveState, t } from '../core/state.js';
+import { appState, saveState, updateProgressBadges, t } from '../core/state.js';
+import { judgeLoad } from '../core/wbScenario.js';
 
 export const wbState = {
   aircraftId: 'A320',
@@ -24,7 +25,8 @@ export const wbState = {
   env: { airport: 'NGO', oatC: 15, windKt: 0, surface: 'DRY' },
   simError: { unreportedAftKg: 0, unreportedFwdKg: 0 },
   activeFaultPreset: 'normal',
-  split3dOpen: true,
+  base: null, // bài đang nạp (kịch bản hoặc chuyến của ca trực), dùng để chấm
+  split3dOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true, // điện thoại: mở khi cần để đỡ nặng máy
   lastResult: null,
   lastConseq: null,
   lmcIdx: 0,
@@ -89,9 +91,13 @@ function fromDisp(val) {
 
 export function stopWbSplit3D() {
   if (splitRaf) { cancelAnimationFrame(splitRaf); splitRaf = null; }
+  // Điện thoại: trả lại bộ nhớ đồ hoạ khi rời màn hình
+  if (splitScene && typeof window !== 'undefined' && window.innerWidth <= 900) { splitScene.dispose(); splitScene = null; }
 }
 
 export async function ensureWbSplit3D() {
+  // Trước đây hàm này chạy cả khi mở app ở màn hình khác, nên lần nào mở app cũng dựng ngầm một sân bay 3D
+  if (appState.activeModule !== 'wb') return;
   const wrap = document.getElementById('wb-split-3d-wrap');
   const canvas = document.getElementById('wb-split-3d-canvas');
   if (!wrap || !canvas) return;
@@ -103,6 +109,7 @@ export async function ensureWbSplit3D() {
   if (!splitScene) {
     try {
       const { AirportScene3D } = await import('../three3d/AirportScene3D.js');
+      if (splitScene || appState.activeModule !== 'wb' || !wbState.split3dOpen) return;
       splitScene = new AirportScene3D(canvas, null, { compact: true });
     } catch (err) {
       wrap.innerHTML = `<div style="padding:18px;font-size:12px;color:#94A3B8;font-family:var(--font-mono);">Three.js preview standby (${err.message}).</div>`;
@@ -167,27 +174,7 @@ export function initWbModule(actions) {
     box.style.display = box.style.display === 'none' ? 'block' : 'none';
     box.innerHTML = `<strong>${t('解答例:', 'Lời giải tham khảo:', 'Reference Solution:')}</strong> ${t(sc.solutionNoteJa, sc.solutionNoteVi, sc.solutionNoteEn || sc.solutionNoteVi)}`;
   };
-  document.getElementById('wb-verify-scenario').onclick = () => {
-    const prof = AIRCRAFT_PROFILES[wbState.aircraftId];
-    const res = calculateWeightAndBalance(getCurrentWbInputKg(), prof);
-    const box = document.getElementById('wb-solution-box');
-    box.style.display = 'block';
-    if (res.status === 'PASS') {
-      if (!appState.wbSolved.includes(wbState.scenarioId)) {
-        appState.wbSolved.push(wbState.scenarioId);
-        saveState();
-      }
-      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('wb', null, 100, 0, null);
-      box.className = 'alert alert-ok';
-      box.innerHTML = t(`合格（PASS）！シナリオ ${wbState.scenarioId} の制限をすべて満たしています。`, `ĐẠT (PASS)! Kịch bản ${wbState.scenarioId} thỏa mãn toàn bộ giới hạn.`, `PASS! Scenario ${wbState.scenarioId} satisfies all weight & CG limits.`);
-      document.getElementById('wb-solved-count').textContent = `${appState.wbSolved.length} / ${WB_SCENARIOS.length}`;
-    } else {
-      const failScore = Math.max(20, 70 - res.violations.length * 15);
-      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('wb', null, failScore, res.violations.length, null);
-      box.className = 'alert alert-danger';
-      box.innerHTML = t(`未達成（FAIL）: ${res.violations.length} 件の制限違反があります。`, `CHƯA ĐẠT (FAIL): Còn ${res.violations.length} vi phạm giới hạn.`, `FAIL: ${res.violations.length} limit violation(s) remaining.`);
-    }
-  };
+  document.getElementById('wb-verify-scenario').onclick = verifyLoad;
   document.getElementById('wb-unit-toggle').onclick = () => {
     appState.unit = appState.unit === 'kg' ? 'lb' : 'kg';
     saveState();
@@ -217,8 +204,38 @@ export function initWbModule(actions) {
   loadWbScenario('S01', false);
 }
 
+// Chấm bài đang nạp: giới hạn trọng lượng / trọng tâm và phải giữ đúng khách, hàng, nhiên liệu của chuyến
+function verifyLoad() {
+  const prof = AIRCRAFT_PROFILES[wbState.aircraftId];
+  const base = wbState.base;
+  const judge = judgeLoad(base, wbState, prof, calculateWeightAndBalance(getCurrentWbInputKg(), prof));
+  const report = (score, errs) => { if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('wb', null, score, errs, null); };
+  const box = document.getElementById('wb-solution-box');
+  box.style.display = 'block';
+  if (judge.ok) {
+    box.className = 'alert alert-ok';
+    if (base.auto) {
+      box.innerHTML = t('これは解答例です。「シナリオ読込」から自分で調整すると達成になります。', 'Đây là lời giải mẫu. Bấm “Tải kịch bản” rồi tự điều chỉnh để được tính.', 'This is the reference solution. Use “Load Case” and solve it yourself to get credit.');
+      return;
+    }
+    if (base.id !== 'SHIFT' && !appState.wbSolved.includes(base.id)) {
+      appState.wbSolved.push(base.id);
+      saveState();
+      updateProgressBadges();
+    }
+    report(100, 0);
+    box.innerHTML = `<strong>${t('✓ 合格', '✓ Đạt', '✓ Passed')}</strong> ${t('すべての制限内で、旅客・貨物・燃料も計画どおりです。', 'Mọi giới hạn đều đạt, khách, hàng và nhiên liệu vẫn đúng kế hoạch.', 'All limits are met and the passengers, cargo and fuel match the plan.')}`;
+    renderWbScenarioInfo();
+  } else {
+    if (base) report(Math.max(20, 70 - judge.issues.length * 15), judge.issues.length);
+    box.className = 'alert alert-danger';
+    box.innerHTML = `<strong>${t('✗ まだ合格ではありません', '✗ Chưa đạt', '✗ Not yet')}</strong><ul style="margin:6px 0 0;padding-left:18px;">${judge.issues.map(i => `<li class="ja">${t(i.ja, i.vi, i.en)}</li>`).join('')}</ul>`;
+  }
+}
+
 export function selectWbAircraft(acId) {
   if (!AIRCRAFT_PROFILES[acId]) return;
+  wbState.base = null;
   wbState.aircraftId = acId;
   const p = AIRCRAFT_PROFILES[acId];
   wbState.dow = p.dow;
@@ -243,6 +260,7 @@ export function loadWbScenario(scId, useSolution = false) {
   wbState.simError = { unreportedAftKg: 0, unreportedFwdKg: 0 };
   wbState.activeFaultPreset = 'normal';
   wbState.input = JSON.parse(JSON.stringify(useSolution ? sc.solutionInput : sc.input));
+  wbState.base = { id: sc.id, aircraft: sc.aircraft, input: sc.input, ref: sc.solutionInput, auto: useSolution };
 
   const acSel = document.getElementById('wb-aircraft');
   const scSel = document.getElementById('wb-scenario');
@@ -496,6 +514,7 @@ export function loadWbFromShiftFlight(flightInfo) {
   wbState.simError = { unreportedAftKg: 0, unreportedFwdKg: 0 };
   wbState.activeFaultPreset = 'normal';
   wbState.input = inp;
+  wbState.base = { id: 'SHIFT', aircraft: acId, input: JSON.parse(JSON.stringify(inp)), ref: built.solution && built.solution.solved ? built.solution.input : null, auto: false };
 
   const acSel = document.getElementById('wb-aircraft');
   if (acSel) acSel.value = acId;
@@ -514,6 +533,7 @@ export function loadWbFromShiftFlight(flightInfo) {
 
 export function applyWbFaultPreset(presetId) {
   const p = AIRCRAFT_PROFILES[wbState.aircraftId];
+  wbState.base = null;
   wbState.activeFaultPreset = presetId;
   if (presetId === 'normal') {
     wbState.simError = { unreportedAftKg: 0, unreportedFwdKg: 0 };
@@ -555,11 +575,11 @@ export function applyWbFaultPreset(presetId) {
 export function renderWbScenarioInfo() {
   const sc = WB_SCENARIOS.find(s => s.id === wbState.scenarioId) || WB_SCENARIOS[0];
   const solved = appState.wbSolved.includes(sc.id);
-  document.getElementById('wb-solved-count').textContent = `${appState.wbSolved.length} / ${WB_SCENARIOS.length} Solved`;
+  document.getElementById('wb-solved-count').textContent = t(`達成 ${appState.wbSolved.length}/${WB_SCENARIOS.length}`, `Đã đạt ${appState.wbSolved.length}/${WB_SCENARIOS.length}`, `Solved ${appState.wbSolved.length}/${WB_SCENARIOS.length}`);
   document.getElementById('wb-scenario-box').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
       <strong>${t(sc.titleJa, sc.titleVi, sc.titleEn)}</strong>
-      ${solved ? '<span class="badge badge-ok">SOLVED</span>' : '<span class="badge badge-neutral">PENDING</span>'}
+      <span class="badge ${solved ? 'badge-ok' : 'badge-neutral'}" style="font-family:var(--font-sans);">${solved ? t('✓ 達成', '✓ Đã đạt', '✓ Solved') : t('未達成', 'Chưa đạt', 'Not yet')}</span>
     </div>
     <div style="margin-top:4px;font-size:12.5px;">${t(sc.descJa, sc.descVi, sc.descEn)}</div>
   `;
@@ -569,7 +589,7 @@ export function renderWbInputs() {
   const p = AIRCRAFT_PROFILES[wbState.aircraftId];
   const u = appState.unit;
   document.querySelectorAll('.wb-u').forEach(el => { el.textContent = u; });
-  document.getElementById('wb-unit-badge').textContent = `Unit: ${u} / m`;
+  document.getElementById('wb-unit-badge').textContent = `${u} · m`;
   document.getElementById('wb-unit-toggle').textContent = `${t('単位', 'Đơn vị', 'Unit')}: ${u.toUpperCase()} ⇄ ${u === 'kg' ? 'LB' : 'KG'}`;
 
   const specBar = document.getElementById('wb-fleet-spec');
@@ -692,7 +712,7 @@ export function recalcAndRenderWb() {
 
   document.getElementById('wb-doi-hint').textContent = `DOI: ${res.doi.toFixed(1)} | LEMAC ${p.lemac}m`;
   const badge = document.getElementById('wb-overall-status');
-  badge.textContent = res.status === 'PASS' ? 'PASS · NOMINAL' : `FAIL · ${res.violations.length} ALERTS`;
+  badge.textContent = res.status === 'PASS' ? t('制限内', 'Trong giới hạn', 'Within limits') : t(`制限超過 ${res.violations.length}件`, `Vượt ${res.violations.length} giới hạn`, `${res.violations.length} limit(s) exceeded`);
   badge.className = `badge ${res.status === 'PASS' ? 'badge-ok' : 'badge-danger'}`;
   const pulseEl = document.getElementById('wb-efb-pulse');
   if (pulseEl) pulseEl.className = `efb-pulse ${res.status === 'PASS' ? '' : 'err'}`;

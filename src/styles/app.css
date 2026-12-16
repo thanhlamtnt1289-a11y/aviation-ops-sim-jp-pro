@@ -36,6 +36,9 @@
     html[lang="ja"] {
       --font-sans: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif;
     }
+    /* Chữ Việt trong phông đơn cách (nhãn, huy hiệu) hay bị lệch dấu khi máy không có JetBrains Mono: dùng phông thường, số vẫn thẳng cột */
+    html[lang="vi"] { --font-mono: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+    html[lang="vi"] body { font-variant-numeric: tabular-nums; }
 
     /* Chế độ Glass-Cockpit Tương lai cho toàn ứng dụng (Dark EFB Mode) */
     body.theme-dark {
@@ -989,13 +992,14 @@
       vertical-align: middle;
     }
     .phase-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+      display: flex;
+      flex-wrap: wrap; /* mỗi ô rộng theo chữ, không cắt tên bước */
       gap: 6px;
       margin-top: 10px;
     }
     .phase-chip {
-      padding: 6px 8px;
+      flex: 1 1 auto;
+      padding: 6px 10px;
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       background: #fff;
@@ -1033,8 +1037,8 @@
       border-radius: 6px;
       background: #141D2B;
       color: #E2E8F0;
-      font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 13px;
+      line-height: 1.5;
       border: 1px solid #26354D;
     }
     .radio-dot {

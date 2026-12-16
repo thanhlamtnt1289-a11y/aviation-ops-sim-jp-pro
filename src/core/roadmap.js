@@ -2,6 +2,7 @@
 //   ① 特定技能1号 → ② GSE運転許可 (NGO構内運転) → ③ 搭載・ULDビルドアップ → ④ 特定技能2号
 // + Beginner / Pro level: beginners see a short, focused menu; Pro sees every tool.
 import { appState, saveState, t } from './state.js';
+import { stageProgress, itemDone } from './progress.js';
 
 export const ROADMAP = [
   {
@@ -16,7 +17,7 @@ export const ROADMAP = [
       { id: 'tg1_safety', mod: 'safety', icon: '🛡', ja: '安全・FOD・SMS', vi: 'An toàn, FOD & SMS', en: 'Safety, FOD & SMS' },
       { id: 'tg1_dict', mod: 'ops', sub: 'dict', icon: '📖', ja: '3言語用語辞典', vi: 'Từ điển thuật ngữ', en: 'Trilingual glossary', pro: true },
       { id: 'tg1_shift', mod: 'shift', role: 'ramp_loader', shift: 'early', icon: '🗓', ja: 'シフト実習（ランプ・旅客）', vi: 'Ca thực tập (Bốc xếp / Quầy)', en: 'Shift duty (Ramp / Pax)' },
-      { id: 'tg1_exam', mod: 'quiz', topic: 'stage_tg1', icon: '📝', ja: '1号 模擬試験', vi: 'Thi thử Số 1', en: 'SSW (i) mock exam', exam: true }
+      { id: 'tg1_exam', mod: 'quiz', exam: 'tg1', icon: '📝', ja: '1号 模擬試験', vi: 'Thi thử Số 1', en: 'SSW (i) mock exam' }
     ]
   },
   {
@@ -30,7 +31,7 @@ export const ROADMAP = [
       { id: 'gse_ops3d', mod: 'airport3d', sub: 'ops3d', icon: '🖱', ja: '3D実技（FOD・PBB）', vi: 'Thực hành 3D (FOD, PBB)', en: '3D hands-on (FOD, PBB)' },
       { id: 'gse_mca', mod: 'ops', sub: 'mca', icon: '📻', ja: 'MCA無線・フォネティック', vi: 'Bộ đàm MCA & phiên âm', en: 'MCA radio & phonetics', pro: true },
       { id: 'gse_shift', mod: 'shift', role: 'gse_driver', shift: 'early', icon: '🗓', ja: 'シフト実習（GSE運転）', vi: 'Ca thực tập (Lái xe GSE)', en: 'Shift duty (GSE Driver)' },
-      { id: 'gse_exam', mod: 'quiz', topic: 'ngo_driving', icon: '📝', ja: 'NGO運転 模擬試験', vi: 'Thi thử bằng lái NGO', en: 'NGO driving mock exam', exam: true }
+      { id: 'gse_exam', mod: 'quiz', exam: 'gse', icon: '📝', ja: 'NGO運転 模擬試験', vi: 'Thi thử bằng lái NGO', en: 'NGO driving mock exam' }
     ]
   },
   {
@@ -43,7 +44,7 @@ export const ROADMAP = [
       { id: 'cg_dgr', mod: 'cargo', sub: 'dgr', icon: '☢', ja: '危険物 (DGR)', vi: 'Hàng nguy hiểm (DGR)', en: 'Dangerous goods (DGR)' },
       { id: 'cg_flow', mod: 'cargo', sub: 'flow', icon: '🔄', ja: '輸出入・NACCS', vi: 'Xuất nhập khẩu & NACCS', en: 'Export/import & NACCS', pro: true },
       { id: 'cg_shift', mod: 'shift', role: 'uld_buildup', shift: 'night', icon: '🗓', ja: 'シフト実習（夜勤ULD）', vi: 'Ca thực tập (Đóng ULD đêm)', en: 'Shift duty (Night ULD)' },
-      { id: 'cg_exam', mod: 'quiz', topic: 'cargo', icon: '📝', ja: '貨物 模擬試験', vi: 'Thi thử Hàng hóa', en: 'Cargo mock exam', exam: true }
+      { id: 'cg_exam', mod: 'quiz', exam: 'cargo', icon: '📝', ja: '貨物 模擬試験', vi: 'Thi thử Hàng hóa', en: 'Cargo mock exam' }
     ]
   },
   {
@@ -54,9 +55,8 @@ export const ROADMAP = [
       { id: 'tg2_wb', mod: 'wb', icon: '⚖', ja: '重量重心 (W&B)', vi: 'Cân bằng tải (W&B)', en: 'Weight & Balance' },
       { id: 'tg2_drill', mod: 'airport3d', sub: 'flight', action: 'drill', icon: '🚧', ja: '3D誘導実習（マーシャラー）', vi: 'Tập dẫn tàu 3D (Marshaller)', en: '3D marshalling drill' },
       { id: 'tg2_cycle', mod: 'airport3d', sub: 'flight', icon: '✈', ja: '離着陸〜出発 全工程3D', vi: 'Toàn chu trình bay 3D', en: 'Full flight cycle 3D', pro: true },
-      { id: 'tg2_shift', mod: 'shift', role: 'load_control', shift: 'late', icon: '🗓', ja: 'シフト実習（搭載管理・誘導）', vi: 'Ca thực tập (Load Control / 2号)', en: 'Shift duty (Load Control)' },
-      { id: 'tg2_exam', mod: 'quiz', topic: 'stage_tg2', icon: '📝', ja: '2号 総合模擬試験', vi: 'Thi thử Số 2 tổng hợp', en: 'SSW (ii) full mock', exam: true },
-      { id: 'tg2_timed', mod: 'quiz', mode: 'exam', icon: '⏱', ja: '本番形式タイマー試験', vi: 'Thi tính giờ như thật', en: 'Timed real-format exam', pro: true }
+      { id: 'tg2_shift', mod: 'shift', role: 'load_control', shift: 'late', icon: '🗓', ja: 'シフト実習（搭載管理・誘導）', vi: 'Ca thực tập (Load Control / dẫn tàu)', en: 'Shift duty (Load Control)' },
+      { id: 'tg2_exam', mod: 'quiz', exam: 'tg2', icon: '📝', ja: '2号 模擬試験', vi: 'Thi thử Số 2', en: 'SSW (ii) mock exam' }
     ]
   }
 ];
@@ -69,19 +69,15 @@ export function applyLevelClass() {
   document.body.classList.toggle('level-pro', isPro());
 }
 
-const clamp01 = v => Math.max(0, Math.min(1, v || 0));
-export function stageProgress(stageId) {
-  const a = appState;
-  const safetyDone = Object.values(a.safetyChecked || {}).filter(Boolean).length;
-  const parts = {
-    tg1: [clamp01((a.taBestScore || 0) / 100), clamp01((a.paxSolved || []).length / 5), clamp01(safetyDone / 16),
-      clamp01((a.opsBestMarshal || 0) / 8), a.opsPushbackDone ? 1 : 0, clamp01((a.quizStats.bestExam || 0) / 70)],
-    gse: [clamp01((a.airport3dSolved || []).length / 3), clamp01((a.exam3dBest || 0) / 80), clamp01((a.opsBestLightGun || 0) / 5),
-      clamp01((a.quizStats.bestNgoExam || 0) / 80)],
-    cargo: [clamp01(((a.uldSolved || []).length) / 5), clamp01(((a.cargoSolved || []).length) / 6)],
-    tg2: [clamp01((a.wbSolved || []).length / 14), a.marshalDrillPassed ? 1 : 0, clamp01((a.quizStats.bestExam || 0) / 80)]
-  }[stageId] || [0];
-  return Math.round((parts.reduce((x, y) => x + y, 0) / parts.length) * 100);
+// Mục nên làm tiếp: mục chưa đạt đầu tiên của chặng đang học, rồi tới các chặng sau
+export function nextItem() {
+  const cur = Math.max(0, ROADMAP.findIndex(s => s.id === (appState.activeStage || 'tg1')));
+  const order = [...ROADMAP.slice(cur), ...ROADMAP.slice(0, cur)];
+  for (const st of order) {
+    const it = st.items.find(x => (isPro() || !x.pro) && itemDone(x.id) === false);
+    if (it) return { st, it };
+  }
+  return null;
 }
 
 function findItem(id) {
@@ -102,7 +98,7 @@ export function renderRoadmapNav(onGo) {
   const hub = `
     <button class="nav-btn ${activeMod === 'dashboard' ? 'active' : ''}" data-hub="1">
       <span class="nav-code">⌂</span>
-      <span>${t('学習ロードマップ', 'Lộ trình học', 'Learning roadmap')}</span>
+      <span>${t('ホーム', 'Trang chủ', 'Home')}</span>
       <span class="nav-badge" id="badge-dashboard">0%</span>
     </button>
     <button class="nav-btn ${activeMod === 'schedule' ? 'active' : ''}" data-quick-mod="schedule">
@@ -119,11 +115,12 @@ export function renderRoadmapNav(onGo) {
     const isCur = st.id === curStage;
     const open = openMap[st.id] !== undefined ? openMap[st.id] : (pro || isCur);
     const items = st.items.filter(it => pro || !it.pro).map(it => {
-      const active = it.id === curItemId || (!curItemId && it.mod === activeMod && isCur && !it.sub && !it.topic);
+      const active = it.id === curItemId || (!curItemId && it.mod === activeMod && isCur && !it.sub && !it.exam);
+      const done = itemDone(it.id);
       return `<button class="nav-btn ${active ? 'active' : ''}" data-item="${it.id}">
         <span class="nav-code">${it.icon}</span>
         <span>${t(it.ja, it.vi, it.en)}</span>
-        ${it.exam ? `<span class="nav-badge">${t('試験', 'Thi', 'Exam')}</span>` : ''}
+        ${done ? '<span class="nav-done" aria-hidden="true">✓</span>' : it.exam ? `<span class="nav-badge">${t('試験', 'Thi', 'Exam')}</span>` : ''}
       </button>`;
     }).join('');
     return `

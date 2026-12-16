@@ -1,6 +1,7 @@
 // Articulated 3D Airport Ground Crew (Authentic ICAO/JCAB/JEAE Marshaller, Watchman, Guideman, Loadmaster & Headset Kinematics)
 // & Realistic Japanese Airport Open-Cab Baggage Towing Tractor ("TT Mui Trần") w/ Turning Wheels & Towed Dollies
 import * as THREE from 'three';
+import { uldShellGeometry, uldUpper } from './uldShapes.js';
 
 // =========================================================================
 // 1. REALISTIC OPEN-CAB AIRPORT TOWING TRACTOR ("TT MUI TRẦN" — Toyota 2TD/3TD Style)
@@ -256,6 +257,15 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
     g.add(m);
     return m;
   };
+  // Hàng trên dolly: ẩn được khi kéo dolly rỗng (AirportScene3D đọc userData.cargo)
+  g.userData.cargo = [];
+  const load = (...a) => { const m = add(...a); g.userData.cargo.push(m); return m; };
+  // Thùng ULD đặt dọc theo dolly (phần vát hướng về sau), sọc màu của hãng ở nửa trên
+  const loadUld = code => {
+    const u = uldUpper(code), y = 0.53;
+    load(uldShellGeometry(code), matAlu, 0, y, 0, 0, Math.PI / 2);
+    load(new THREE.BoxGeometry(u.depth + 0.02, 0.2, u.width + 0.02), new THREE.MeshStandardMaterial({ color: stripeCol, roughness: 0.35 }), 0, y + u.height * 0.8, -u.cx);
+  };
   const addWheels = (wx, wzArr, r = 0.25) => {
     wzArr.forEach(wz => {
       [-wx, wx].forEach(x => {
@@ -291,9 +301,9 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
     add(new THREE.BoxGeometry(0.10, 0.22, 3.30), matYellow, -1.24, 0.62, 0);
     add(new THREE.BoxGeometry(0.10, 0.22, 3.30), matYellow, 1.24, 0.62, 0);
     // Aluminum PMC base + cargo stack + tarpaulin
-    add(new THREE.BoxGeometry(2.38, 0.08, 3.12), matAlu, 0, 0.61, 0);
-    add(new THREE.BoxGeometry(2.24, 1.38, 2.94), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.62 }), 0, 1.34, 0);
-    add(new THREE.BoxGeometry(2.28, 0.14, 2.98), matYellow, 0, 1.85, 0);
+    load(new THREE.BoxGeometry(2.38, 0.08, 3.12), matAlu, 0, 0.61, 0);
+    load(new THREE.BoxGeometry(2.24, 1.38, 2.94), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.62 }), 0, 1.34, 0);
+    load(new THREE.BoxGeometry(2.28, 0.14, 2.98), matYellow, 0, 1.85, 0);
     addWheels(1.18, [1.18, -1.18], 0.27);
   } else if (dollyType === 'bulk') {
     // Covered Bulk Baggage Cart with cage rails + blue canvas roof + colorful suitcases inside
@@ -305,7 +315,7 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
     add(new THREE.BoxGeometry(1.58, 0.10, 2.48), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 }), 0, 1.84, 0);
     add(new THREE.BoxGeometry(1.58, 0.55, 2.48), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.72, transparent: true, opacity: 0.85 }), 0, 1.54, 0);
     [0xdc2626, 0xf59e0b, 0x334155, 0x10b981].forEach((bc, bi) => {
-      add(new THREE.BoxGeometry(0.55, 0.34, 0.72), new THREE.MeshStandardMaterial({ color: bc, roughness: 0.5 }), (bi % 2 === 0 ? -0.32 : 0.32), 0.70 + Math.floor(bi / 2) * 0.36, (bi < 2 ? 0.45 : -0.45));
+      load(new THREE.BoxGeometry(0.55, 0.34, 0.72), new THREE.MeshStandardMaterial({ color: bc, roughness: 0.5 }), (bi % 2 === 0 ? -0.32 : 0.32), 0.70 + Math.floor(bi / 2) * 0.36, (bi < 2 ? 0.45 : -0.45));
     });
     addWheels(0.74, [0.85, -0.85], 0.24);
   } else if (dollyType === 'akh') {
@@ -314,8 +324,7 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
     addArticulatedDrawbar(0.44, 0.10, 0.08);
     add(new THREE.BoxGeometry(0.08, 0.20, 2.38), matYellow, -0.82, 0.56, 0);
     add(new THREE.BoxGeometry(0.08, 0.20, 2.38), matYellow, 0.82, 0.56, 0);
-    add(new THREE.BoxGeometry(1.56, 1.06, 1.98), matAlu, 0, 1.05, 0);
-    add(new THREE.BoxGeometry(1.58, 0.18, 2.00), new THREE.MeshStandardMaterial({ color: stripeCol, roughness: 0.35 }), 0, 1.24, 0);
+    loadUld('AKH');
     addWheels(0.78, [0.84, -0.84], 0.24);
   } else {
     // Standard AKE (LD-3) Container Dolly with outboard bevel & airline stripe
@@ -323,8 +332,7 @@ export function createDollyUnit3D(dollyType = 'ake', idx = 0) {
     addArticulatedDrawbar(0.44, 0.10, 0.08);
     add(new THREE.BoxGeometry(0.08, 0.22, 2.42), matYellow, -0.79, 0.58, 0);
     add(new THREE.BoxGeometry(0.08, 0.22, 2.42), matYellow, 0.79, 0.58, 0);
-    add(new THREE.BoxGeometry(1.50, 1.44, 1.92), matAlu, 0, 1.24, 0);
-    add(new THREE.BoxGeometry(1.52, 0.22, 1.94), new THREE.MeshStandardMaterial({ color: stripeCol, roughness: 0.35 }), 0, 1.48, 0);
+    loadUld('AKE');
     addWheels(0.75, [0.85, -0.85], 0.24);
   }
   return g;
@@ -586,12 +594,12 @@ export function animateCrewSignal(crew, signalId, tSec) {
     eR.set(0, 0, -0.58);
     headGroup.rotation.y = Math.sin(tSec * 6) * 0.18;
   } else if (signalId === 'm_chocks') {
-    // 7. CHOCKS INSERTED (輪止め設置): Arms down-front swinging wands inward together
-    const swing = (Math.sin(tSec * 3.8) + 1) * 0.5;
-    sL.set(-0.65, 0, 0.58 - swing * 0.42);
-    eL.set(-0.45, 0, 0);
-    sR.set(-0.65, 0, -0.58 + swing * 0.42);
-    eR.set(-0.45, 0, 0);
+    // 7. CHOCKS INSERTED (輪止め設置): hai tay giơ thẳng qua đầu, đưa gậy vào trong tới khi chạm nhau (ICAO Annex 2, App.1)
+    const jab = (Math.sin(tSec * 3.8) + 1) * 0.5;
+    sL.set(-0.12, 0, 2.92);
+    eL.set(0, 0, 0.10 + jab * 0.46);
+    sR.set(-0.12, 0, -2.92);
+    eR.set(0, 0, -0.10 - jab * 0.46);
   } else if (signalId === 'm_allclear' || signalId === 'm_start') {
     // 8. ALL CLEAR / DEPARTURE OK: Right arm raised in crisp salute, Left at side
     sR.set(-0.20, 0, -2.55);

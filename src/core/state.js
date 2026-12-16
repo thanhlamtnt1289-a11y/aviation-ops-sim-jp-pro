@@ -1,5 +1,5 @@
 // Global State, LocalStorage Persistence, Pure Trilingual JA/VI/EN i18n Helper, Theme & Progress Badges
-import { WB_SCENARIOS } from '../data/aircraft.js';
+import { computeOverallProgress } from './progress.js';
 
 export const STORAGE_KEY = 'aviation_ops_sim_jp_pro_v3';
 
@@ -17,12 +17,31 @@ export const DEFAULT_STATE = {
   uldSolved: [],
   safetyChecked: {},
   safetyReports: [],
-  quizStats: { answered: 0, correct: 0, bestExam: null, bestNgoExam: null, bestTg2Exam: null },
-  srsWrong: {},
+  quizStats: { answered: 0, correct: 0, bestExam: null, bestNgoExam: null, bestTg2Exam: null, bestCargoExam: null },
+  srsWrong: {}, // bản cũ: được chuyển sang `learn` khi mở app
+  learn: {}, // mỗi câu: { n: số lần làm, c: số lần đúng, l: lần cuối đúng?, b: ngăn ôn, d: ngày đến hạn }
+  quizBookmarks: {},
+  quizShowJa: true, // giao diện VI/EN: hiện kèm câu tiếng Nhật (đề thật bằng tiếng Nhật)
+  examInJa: true, // làm đề thi bằng tiếng Nhật như thi thật
+  examRun: null,
+  examLast: null,
+  examHistory: [],
+  examBest: {},
+  examSeen: {},
+  examDate: '',
+  daily: { d: 0, n: 0, c: 0 },
+  streak: { last: 0, len: 0 },
   airport3dSolved: [],
+  driveBest: {}, // điểm cao nhất từng bài lái xe: { SC1: 95, … }
   opsBestMarshal: 0,
   opsBestLightGun: 0,
+  opsBestPhonetic: 0,
+  opsBestPaxCounter: 0,
   opsPushbackDone: false,
+  dgrSegBest: 0,
+  notocAuditDone: false,
+  wbLmcBest: 0,
+  safetyDrillBest: 0,
   exam3dBest: null,
   userLevel: 'basic', // 'basic' (Người mới: giao diện gọn) | 'pro' (đầy đủ công cụ)
   activeStage: 'tg1', // current roadmap stage: 'tg1' | 'gse' | 'cargo' | 'tg2'
@@ -39,23 +58,49 @@ function clone(obj) {
   return typeof structuredClone === 'function' ? structuredClone(obj) : JSON.parse(JSON.stringify(obj));
 }
 
+// Số thứ tự của ngày theo giờ máy (đổi lúc 0 giờ địa phương), dùng cho lịch ôn và mục tiêu trong ngày
+export function dayIndex(ts = Date.now()) {
+  return Math.floor((ts - new Date(ts).getTimezoneOffset() * 60000) / 86400000);
+}
+
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+// Nhận dữ liệu cũ, file sao lưu hoặc dữ liệu hỏng: trường nào sai kiểu thì trả về giá trị mặc định,
+// để một file nhập lỗi không làm app trắng màn hình.
+export function normalizeState(parsed) {
+  const base = clone(DEFAULT_STATE);
+  if (!isObj(parsed)) return base;
+  const out = { ...base, ...parsed };
+  Object.entries(base).forEach(([k, def]) => {
+    const v = out[k];
+    if (Array.isArray(def)) { if (!Array.isArray(v)) out[k] = def; }
+    else if (isObj(def)) { out[k] = isObj(v) ? { ...def, ...v } : def; }
+    else if (typeof def === 'number') { if (!Number.isFinite(v)) out[k] = def; }
+    else if (typeof def === 'boolean') { out[k] = typeof v === 'boolean' ? v : def; }
+    else if (typeof def === 'string') { if (typeof v !== 'string') out[k] = def; }
+    else if (def === null) { if (v === undefined) out[k] = null; }
+  });
+  if (!['ja', 'vi', 'en'].includes(out.lang)) out.lang = 'ja';
+  if (!['dark', 'light'].includes(out.theme)) out.theme = 'dark';
+  if (!['basic', 'pro'].includes(out.userLevel)) out.userLevel = 'basic';
+  if (out.examRun && !(isObj(out.examRun) && Array.isArray(out.examRun.ids) && isObj(out.examRun.ans))) out.examRun = null;
+  // Danh sách câu sai của bản cũ → lịch ôn mới, đến hạn ngay hôm nay
+  Object.entries(out.srsWrong).forEach(([id, cnt]) => {
+    if (!out.learn[id]) out.learn[id] = { n: Number(cnt) || 1, c: 0, l: 0, b: 1, d: dayIndex() };
+  });
+  out.srsWrong = {};
+  // Bản cũ lưu bài lùi rơ-moóc là "SC5_BAY" và có các nhiệm vụ ẩn M1–M3
+  if (out.airport3dSolved.includes('SC5_BAY')) out.airport3dSolved.push('SC5');
+  out.airport3dSolved = [...new Set(out.airport3dSolved)].filter(id => /^SC[1-6]$/.test(id));
+  return out;
+}
+
 export function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
       || localStorage.getItem('aviation_ops_sim_jp_pro_v2')
       || localStorage.getItem('aviation_ops_sim_jp_v1');
-    if (!raw) return clone(DEFAULT_STATE);
-    const parsed = JSON.parse(raw);
-    const validLang = ['ja', 'vi', 'en'].includes(parsed.lang) ? parsed.lang : 'ja';
-    return {
-      ...clone(DEFAULT_STATE),
-      ...parsed,
-      lang: validLang,
-      quizStats: { ...DEFAULT_STATE.quizStats, ...(parsed.quizStats || {}) },
-      shiftClock: { ...DEFAULT_STATE.shiftClock, ...(parsed.shiftClock || {}) },
-      shiftHistory: Array.isArray(parsed.shiftHistory) ? parsed.shiftHistory : [],
-      activeShift: parsed.activeShift || null
-    };
+    return raw ? normalizeState(JSON.parse(raw)) : clone(DEFAULT_STATE);
   } catch {
     return clone(DEFAULT_STATE);
   }
@@ -64,19 +109,16 @@ export function loadState() {
 export let appState = loadState();
 
 export function resetState() {
-  localStorage.removeItem(STORAGE_KEY);
-  appState = clone(DEFAULT_STATE);
+  // Xoá tiến độ học nhưng giữ ngôn ngữ, giao diện và cấp độ đang dùng
+  const { lang, theme, userLevel, livery } = appState;
+  try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  appState = { ...clone(DEFAULT_STATE), lang, theme, userLevel, livery };
   saveState();
 }
 
 export function replaceState(parsed) {
-  const validLang = ['ja', 'vi', 'en'].includes(parsed.lang) ? parsed.lang : 'ja';
-  appState = {
-    ...clone(DEFAULT_STATE),
-    ...parsed,
-    lang: validLang,
-    quizStats: { ...DEFAULT_STATE.quizStats, ...(parsed.quizStats || {}) }
-  };
+  if (!isObj(parsed) || !('quizStats' in parsed || 'lang' in parsed)) throw new Error('not a backup file');
+  appState = normalizeState(parsed);
   saveState();
 }
 
@@ -100,7 +142,7 @@ export function bi(ja, vi, en) {
 }
 
 export const STATIC_I18N = {
-  brandSub: ['Three.js PBR・EFB・特定技能＆NGO運転講習', 'Three.js PBR · EFB · Hàng không & Bằng lái NGO', 'Three.js PBR · EFB · SSW & NGO Airside'],
+  brandSub: ['特定技能・NGO構内運転・搭載', 'Kỹ năng đặc định · Lái xe NGO · Xếp hàng', 'SSW · NGO driving · Loading'],
   grpHub: ['運用ハブ', 'TRUNG TÂM ĐIỀU HÀNH', 'COMMAND HUB'],
   grpSim: ['運航 ＆ 3Dシミュレーション', 'MÔ PHỎNG BAY & 3D', 'FLIGHT & 3D SIMULATION'],
   grpOps: ['ランプ・旅客・貨物実務', 'NGHIỆP VỤ SÂN ĐỖ & HÀNG HÓA', 'RAMP, PAX & CARGO OPS'],
@@ -114,9 +156,10 @@ export const STATIC_I18N = {
   navSafety: ['安全管理・FOD・SMS', 'An toàn Sân đỗ, FOD & SMS', 'Safety, FOD & SMS'],
   navQuiz: ['特定技能＆NGO運転試験', 'Ôn thi Hàng không & Bằng lái NGO', 'SSW & NGO Driving Exams'],
   navOps: ['合図・無線・ライトガン・辞典', 'Tín hiệu, Light Gun, Radio & Từ điển', 'Signals, Light Gun, Radio & Dict'],
-  readinessLbl: ['総合習熟度', 'MỨC ĐỘ SẴN SÀNG', 'READINESS'],
-  btnExport: ['保存', 'Xuất file', 'Export'],
-  btnImport: ['読込', 'Nhập file', 'Import'],
+  readinessLbl: ['総合習熟度', 'Mức độ sẵn sàng', 'Overall readiness'],
+  btnReset: ['学習記録を消す', 'Xóa tiến độ học', 'Reset progress'],
+  btnExport: ['保存', 'Sao lưu', 'Back up'],
+  btnImport: ['読込', 'Khôi phục', 'Restore'],
   cmdkTrigger: ['🔍 クイック検索・移動…', '🔍 Tìm nhanh / Nhảy mục…', '🔍 Quick Jump / Search…'],
   cmdkPlaceholder: [
     '機種 (B77F)・空港 (NGO/CTS)・シナリオ (S12)・用語 (ERA/ILS/FOD) を検索…',
@@ -127,7 +170,7 @@ export const STATIC_I18N = {
   wbSplit3dBtn: ['🖥 3D分割ライブ表示', '🖥 Xem 3D song song', '🖥 Split 3D Live Preview'],
   wbOpen3dBtn: ['🛫 3D離陸シミュレーション', '🛫 Mở mô phỏng cất cánh 3D', '🛫 Full 3D Takeoff Sim'],
   wbPrintBtn: ['🖨 ロードシート印刷', '🖨 In Load Sheet', '🖨 Print Load Sheet'],
-  wbTestsBtn: ['🧪 13件 物理テスト', '🧪 13 kiểm thử vật lý', '🧪 13 Unit Tests'],
+  wbTestsBtn: ['🧪 計算の自己診断', '🧪 Tự kiểm tra công thức', '🧪 Formula self-test'],
   wbScenarioLbl: ['実務シナリオ (14題):', 'Kịch bản thực hành (14 bài):', 'Scenario (14 Cases):'],
   wbLoadScBtn: ['シナリオ読込', 'Tải kịch bản', 'Load Case'],
   wbVerifyScBtn: ['✓ 合格判定', '✓ Chấm đạt chuẩn', '✓ Verify Pass'],
@@ -175,6 +218,10 @@ export function applyStaticI18n() {
     const entry = STATIC_I18N[el.dataset.i18n];
     if (entry) el.textContent = entry[idx];
   });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    const entry = STATIC_I18N[el.dataset.i18nTitle];
+    if (entry) { el.title = entry[idx]; el.setAttribute('aria-label', entry[idx]); }
+  });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
     const entry = STATIC_I18N[el.dataset.i18nPlaceholder];
     if (entry) el.placeholder = entry[idx];
@@ -192,46 +239,11 @@ export function applyTheme() {
   }
 }
 
-export function computeOverallProgress() {
-  const wbTotal = WB_SCENARIOS.length;
-  const wbDone = appState.wbSolved.length;
-  const paxDone = appState.paxSolved.length;
-  const cargoDone = appState.cargoSolved.length + (appState.uldSolved || []).length;
-  const safetyDone = Object.values(appState.safetyChecked).filter(Boolean).length;
-  const a3dDone = (appState.airport3dSolved || []).length + ((appState.exam3dBest || 0) >= 80 ? 1 : 0);
-  const bestQuiz = Math.max(appState.quizStats.bestExam || 0, appState.quizStats.bestNgoExam || 0);
-  const scores = [
-    Math.min(1, wbDone / wbTotal),
-    appState.taBestScore !== null ? Math.min(1, appState.taBestScore / 100) : 0,
-    Math.min(1, paxDone / 5),
-    Math.min(1, cargoDone / 11),
-    Math.min(1, safetyDone / 16),
-    bestQuiz > 0 ? Math.min(1, bestQuiz / 100) : Math.min(0.6, appState.quizStats.answered / 50),
-    Math.min(1, a3dDone / 4)
-  ];
-  return Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100);
-}
-
 export function updateProgressBadges() {
-  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  const wbTotal = WB_SCENARIOS.length;
-  const wbDone = appState.wbSolved.length;
-  const safetyDone = Object.values(appState.safetyChecked).filter(Boolean).length;
-  const a3dDone = (appState.airport3dSolved || []).length + ((appState.exam3dBest || 0) >= 80 ? 1 : 0);
-  const cargoTotalDone = appState.cargoSolved.length + (appState.uldSolved || []).length;
+  if (typeof document === 'undefined') return;
   const overall = computeOverallProgress();
-
-  setTxt('badge-dashboard', `${overall}%`);
-  setTxt('badge-wb', `${wbDone}/${wbTotal}`);
-  setTxt('badge-turnaround', appState.taBestScore !== null ? `${appState.taBestScore}pt` : '—');
-  setTxt('badge-pax', `${appState.paxSolved.length}/5`);
-  setTxt('badge-cargo', `${cargoTotalDone}/11`);
-  setTxt('badge-safety', `${safetyDone}/16`);
-  const bestQuiz = Math.max(appState.quizStats.bestExam || 0, appState.quizStats.bestNgoExam || 0);
-  setTxt('badge-quiz', bestQuiz > 0 ? `${bestQuiz}%` : `${appState.quizStats.answered}Q`);
-  setTxt('badge-airport3d', `${a3dDone}/4`);
-  setTxt('badge-ops', '128');
-
+  const badge = document.getElementById('badge-dashboard');
+  if (badge) badge.textContent = `${overall}%`;
   const bar = document.getElementById('overall-bar');
   if (bar) bar.style.width = `${overall}%`;
 }

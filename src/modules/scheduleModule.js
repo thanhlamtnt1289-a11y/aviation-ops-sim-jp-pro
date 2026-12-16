@@ -406,7 +406,7 @@ function renderDetailTab(rot, clockMin) {
           <div class="mono" style="font-size:18px;font-weight:800;">${rot.airline} · ${rot.arrNo} / ${rot.depNo} · ${rot.acType} (${rot.reg})</div>
           <div style="color:var(--text-secondary);margin-top:4px;">
             ${rot.from} → <strong>NGO (Spot ${rot.spot} / ${rot.terminal})</strong> → ${rot.to} · ${rot.intl ? t('国際線', 'Quốc tế', 'International') : t('国内線', 'Nội địa', 'Domestic')}
-            ${ac ? ` · ${ac.name}` : ''}
+            ${ac ? ` · ${t(ac.name, ac.nameVi || ac.name, ac.nameEn || ac.name)}` : ''}
           </div>
         </div>
         <div>${statusLabel(st)}</div>

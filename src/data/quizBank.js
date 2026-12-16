@@ -1,13 +1,4 @@
 // 90 Bilingual Tokutei Ginou Questions + 24 Visual SVG Generators
-export const QUIZ_TOPICS = {
-    all: { ja: '全分野', vi: 'Tất cả chủ đề', en: 'All Topics' },
-    turnaround: { ja: 'ターンアラウンド・GSE', vi: 'Turnaround & GSE', en: 'Turnaround & GSE' },
-    pax: { ja: '旅客サービス', vi: 'Dịch vụ Hành khách', en: 'Passenger Service' },
-    cargo: { ja: '貨物・ULD・危険物', vi: 'Hàng hóa, ULD & DGR', en: 'Cargo, ULD & DGR' },
-    wb: { ja: '重量重心計算 (W&B)', vi: 'Weight & Balance', en: 'Weight & Balance' },
-    safety: { ja: '法令・安全 (SMS/FOD)', vi: 'Pháp luật & An toàn', en: 'Law & Safety (SMS/FOD)' }
-  };
-
 export const QUIZ_BANK = [
     // --- Turnaround & GSE (6) ---
     { id: 'Q01', topic: 'turnaround',
@@ -748,8 +739,8 @@ export const QUIZ_BANK = [
       optsJa: ['預け入れ厳禁。短絡防止処置をして必ず機内持込で携行', '衝撃保護のため必ず硬質スーツケースに入れて預け入れる', '容量100Wh以下であれば個数制限なく預け入れ可能である', '火災リスクがあるため機内持込も預け入れも全面禁止'],
       optsVi: ['Cấm ký gửi hầm hàng; bọc chống chập & mang xách tay lên cabin', 'Bắt buộc xếp vào vali vỏ cứng để ký gửi xuống hầm hàng dưới', 'Nếu dưới 100Wh thì được ký gửi không giới hạn số lượng viên', 'Do nguy cơ cháy nên cấm hoàn toàn cả xách tay lẫn ký gửi'],
       optsEn: ['Banned from hold; protect terminals & carry in cabin only', 'Must be packed inside hard-shell checked suitcases only', 'Unlimited quantities under 100 Wh allowed in checked bags', 'Completely prohibited in both cabin and checked baggage'],
-      ans: 0, expJa: '予備リチウム電池は発火時に客室乗務員が即時消火できるよう、預け入れ厳禁・機内持込のみと定められています。', expVi: 'Pin dự phòng phải mang lên cabin để tiếp viên phát hiện và dập lửa kịp thời nếu quá nhiệt; cấm ký gửi hầm hàng.',
-      expEn: 'Spare lithium batteries must be carried in the cabin so cabin crew can immediately cool/contain any thermal runaway; checked hold carriage is prohibited.' },
+      ans: 0, src: '国土交通省 報道発表 2026-04-14', expJa: '発火しても客室乗務員がすぐ対応できるよう、預け入れは禁止です。2026年4月24日からは1人2個（各160Wh以下）まで、機内での充電や給電も禁止です。', expVi: 'Cấm ký gửi để nếu cháy thì tiếp viên xử lý được ngay trong khoang. Từ 24/4/2026 mỗi khách chỉ được mang tối đa 2 cục (mỗi cục không quá 160 Wh), không được sạc pin hay dùng pin sạc thiết bị khác trên máy bay.',
+      expEn: 'They are banned from the hold so that cabin crew can deal with a fire at once. Since 24 April 2026 each passenger may carry at most two (160 Wh or less each) and may not charge them or charge from them on board.' },
     { id: 'Q75', topic: 'pax',
       qJa: '車椅子支援コード「WCHR」「WCHS」「WCHC」のうち、機内座席まで完全に介助・機内用車椅子が必要な旅客コードは？',
       qVi: 'Trong 3 mã SSR hỗ trợ xe lăn WCHR, WCHS, WCHC, mã nào chỉ hành khách cần hỗ trợ hoàn toàn và cần xe lăn chuyên dụng trong cabin?',
@@ -1325,144 +1316,4 @@ export const QUIZ_BANK = [
       expEn: 'Heavy cargo generates multi-ton inertial loads in flight (training ref.: 1.5g horiz / 2.0g up; actual WBM factors vary by aircraft) — tie directly to seat tracks with ≥5,000 lbf straps in addition to the net.' }
   ];
 
-  // Vẽ hình minh họa SVG trực quan cho Câu hỏi Hình ảnh (Marshalling, Biển báo sân bay, Nhãn DGR) — dùng chung cho Module F & H!
-  export function renderQuizVisualSvg(key) {
-    if (!key) return '';
-    // 1. Nhãn DGR
-    if (key.startsWith('dgr_')) {
-      const dm = (bg, fg, num, l1, l2, extra = '') => `
-        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
-          <polygon points="110,12 156,58 110,104 64,58" fill="${bg}" stroke="#111" stroke-width="2.5"/>
-          ${extra}
-          <text x="110" y="54" text-anchor="middle" font-size="10" font-weight="800" fill="${fg}">${l1}</text>
-          <text x="110" y="66" text-anchor="middle" font-size="9" font-weight="700" fill="${fg}">${l2}</text>
-          <text x="110" y="89" text-anchor="middle" font-size="15" font-weight="900" fill="${fg}">${num}</text>
-        </svg>`;
-      if (key === 'dgr_c1') return dm('#F97316', '#111', '1', 'EXPLOSIVE', '火薬類');
-      if (key === 'dgr_c3') return dm('#DC2626', '#FFF', '3', 'FLAMMABLE', 'LIQUID 🔥');
-      if (key === 'dgr_c4') return dm('#FFF', '#111', '4', 'FLAMMABLE', 'SOLID 🔥',
-        '<line x1="88" y1="34" x2="88" y2="82" stroke="#DC2626" stroke-width="6"/><line x1="103" y1="19" x2="103" y2="97" stroke="#DC2626" stroke-width="6"/><line x1="117" y1="19" x2="117" y2="97" stroke="#DC2626" stroke-width="6"/><line x1="132" y1="34" x2="132" y2="82" stroke="#DC2626" stroke-width="6"/><rect x="76" y="42" width="68" height="28" fill="#FFF" fill-opacity="0.88"/>');
-      if (key === 'dgr_c5') return dm('#FACC15', '#111', '5.1', 'OXIDIZER', '🔥 over O', '<circle cx="110" cy="36" r="7" fill="none" stroke="#111" stroke-width="2"/>');
-      if (key === 'dgr_c6') return dm('#FFF', '#111', '6', 'TOXIC ☠', 'POISON');
-      if (key === 'dgr_c8') return `
-        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
-          <polygon points="110,12 156,58 110,104 64,58" fill="#FFF" stroke="#111" stroke-width="2.5"/>
-          <polygon points="156,58 110,104 64,58" fill="#111"/>
-          <text x="110" y="44" text-anchor="middle" font-size="10" font-weight="800" fill="#111">🧪 → 🖐/⬛</text>
-          <text x="110" y="72" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FFF">CORROSIVE</text>
-          <text x="110" y="92" text-anchor="middle" font-size="15" font-weight="900" fill="#FFF">8</text>
-        </svg>`;
-      if (key === 'dgr_c9_li') return `
-        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
-          <rect x="44" y="16" width="132" height="84" fill="#FFF" stroke="#DC2626" stroke-width="5" stroke-dasharray="10 5"/>
-          <text x="110" y="46" text-anchor="middle" font-size="12" font-weight="900" fill="#111">🔋 LITHIUM</text>
-          <text x="110" y="66" text-anchor="middle" font-size="13" font-weight="900" fill="#DC2626">UN3480 / UN3481</text>
-          <text x="110" y="84" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">BATTERY MARK</text>
-        </svg>`;
-      if (key === 'dgr_cao') return `
-        <svg viewBox="0 0 220 116" width="220" height="116" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="216" height="112" rx="8" fill="#0F172A" stroke="#334155"/>
-          <rect x="34" y="18" width="152" height="80" rx="5" fill="#F97316" stroke="#111" stroke-width="2.5"/>
-          <text x="110" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#111">CARGO AIRCRAFT</text>
-          <text x="110" y="66" text-anchor="middle" font-size="16" font-weight="900" fill="#111">ONLY</text>
-          <text x="110" y="86" text-anchor="middle" font-size="9.5" font-weight="800" fill="#111">FORBIDDEN ON PASSENGER AC</text>
-        </svg>`;
-    }
-
-    // 2. Biển báo & Vạch kẻ sân bay
-    if (key.startsWith('sign_')) {
-      if (key === 'sign_holdshort') return `
-        <svg viewBox="0 0 240 110" width="240" height="110" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="236" height="106" rx="8" fill="#334155" stroke="#475569"/>
-          <line x1="18" y1="44" x2="222" y2="44" stroke="#FACC15" stroke-width="5"/>
-          <line x1="18" y1="53" x2="222" y2="53" stroke="#FACC15" stroke-width="5"/>
-          <line x1="18" y1="63" x2="222" y2="63" stroke="#FACC15" stroke-width="5" stroke-dasharray="16 10"/>
-          <line x1="18" y1="72" x2="222" y2="72" stroke="#FACC15" stroke-width="5" stroke-dasharray="16 10"/>
-          <text x="120" y="26" text-anchor="middle" font-size="10" font-weight="700" fill="#CBD5E1" font-family="monospace">← TAXIWAY (SOLID SIDE) | RUNWAY (DASHED SIDE) →</text>
-          <text x="120" y="96" text-anchor="middle" font-size="10" font-weight="800" fill="#FDE047" font-family="monospace">HOLD SHORT MARKING</text>
-        </svg>`;
-      if (key === 'sign_rwy_mand') return `
-        <svg viewBox="0 0 240 100" width="240" height="100" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="236" height="96" rx="8" fill="#0F172A" stroke="#334155"/>
-          <rect x="34" y="22" width="172" height="56" rx="4" fill="#DC2626" stroke="#FFF" stroke-width="3"/>
-          <text x="120" y="59" text-anchor="middle" font-size="28" font-weight="900" fill="#FFF" font-family="monospace">36-18</text>
-        </svg>`;
-      if (key === 'sign_twy_loc') return `
-        <svg viewBox="0 0 240 100" width="240" height="100" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="236" height="96" rx="8" fill="#1E293B" stroke="#334155"/>
-          <rect x="78" y="18" width="84" height="64" rx="4" fill="#0B0F19" stroke="#FACC15" stroke-width="4"/>
-          <text x="120" y="62" text-anchor="middle" font-size="34" font-weight="900" fill="#FACC15" font-family="monospace">A</text>
-        </svg>`;
-      if (key === 'sign_era_red') return `
-        <svg viewBox="0 0 240 106" width="240" height="106" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="236" height="102" rx="8" fill="#CBD5E1" stroke="#64748B"/>
-          <rect x="28" y="16" width="184" height="74" fill="rgba(220,38,38,0.12)" stroke="#DC2626" stroke-width="4"/>
-          <line x1="120" y1="16" x2="120" y2="88" stroke="#EAB308" stroke-width="3"/>
-          <text x="120" y="56" text-anchor="middle" font-size="13" font-weight="900" fill="#B91C1C" font-family="monospace">ERA RED BOUNDARY</text>
-          <text x="120" y="74" text-anchor="middle" font-size="10" font-weight="700" fill="#1E293B" font-family="monospace">SPOT 7 (STOP &amp; BRAKE CHECK)</text>
-        </svg>`;
-      if (key === 'sign_hydrant') return `
-        <svg viewBox="0 0 240 106" width="240" height="106" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="236" height="102" rx="8" fill="#94A3B8" stroke="#475569"/>
-          <rect x="52" y="18" width="136" height="70" fill="#FACC15" stroke="#DC2626" stroke-width="4"/>
-          <circle cx="120" cy="53" r="18" fill="#334155" stroke="#DC2626" stroke-width="3"/>
-          <text x="120" y="57" text-anchor="middle" font-size="9" font-weight="900" fill="#FDE047" font-family="monospace">JET A-1</text>
-          <text x="120" y="83" text-anchor="middle" font-size="8.5" font-weight="900" fill="#991B1B" font-family="monospace">HYDRANT FUEL PIT</text>
-        </svg>`;
-      if (key === 'sign_papi_ok') return `
-        <svg viewBox="0 0 240 96" width="240" height="96" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="236" height="92" rx="8" fill="#0B1322" stroke="#334155"/>
-          <circle cx="54" cy="44" r="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
-          <circle cx="98" cy="44" r="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
-          <circle cx="142" cy="44" r="14" fill="#EF4444" stroke="#FCA5A5" stroke-width="2"/>
-          <circle cx="186" cy="44" r="14" fill="#EF4444" stroke="#FCA5A5" stroke-width="2"/>
-          <text x="120" y="80" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7DD3FC" font-family="monospace">PAPI: 2 WHITE · 2 RED</text>
-        </svg>`;
-      if (key === 'sign_noentry') return `
-        <svg viewBox="0 0 240 100" width="240" height="100" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="236" height="96" rx="8" fill="#0F172A" stroke="#334155"/>
-          <circle cx="120" cy="50" r="34" fill="#DC2626" stroke="#FFF" stroke-width="3"/>
-          <rect x="96" y="43" width="48" height="14" rx="2" fill="#FFF"/>
-        </svg>`;
-      if (key === 'sign_apron_road') return `
-        <svg viewBox="0 0 240 104" width="240" height="104" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="236" height="100" rx="8" fill="#475569" stroke="#64748B"/>
-          <line x1="12" y1="22" x2="228" y2="22" stroke="#FFF" stroke-width="4"/>
-          <line x1="12" y1="52" x2="228" y2="52" stroke="#FFF" stroke-width="2.5" stroke-dasharray="14 10"/>
-          <line x1="12" y1="82" x2="228" y2="82" stroke="#FFF" stroke-width="4"/>
-          <text x="120" y="43" text-anchor="middle" font-size="11" font-weight="800" fill="#F8FAFC" font-family="monospace">SERVICE ROAD (MAX 30 km/h)</text>
-          <text x="120" y="72" text-anchor="middle" font-size="9.5" font-weight="700" fill="#BAE6FD" font-family="monospace">YIELD TO AIRCRAFT</text>
-        </svg>`;
-    }
-
-    // 3. Tín hiệu tay Marshalling (ICAO Standard Marshaller Silhouette + Orange Illuminated Wands)
-    if (key.startsWith('marshal_')) {
-      const arms = {
-        marshal_straight: `<path d="M 96 58 L 76 42 L 84 22" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 144 42 L 136 22" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="84" y1="22" x2="90" y2="8" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><line x1="136" y1="22" x2="130" y2="8" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 74 18 Q 84 10 94 18" stroke="#FDE047" stroke-width="2" fill="none" stroke-dasharray="3 2"/><path d="M 126 18 Q 136 10 146 18" stroke="#FDE047" stroke-width="2" fill="none" stroke-dasharray="3 2"/>`,
-        marshal_stop: `<path d="M 96 58 L 90 36 L 122 16" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 130 36 L 98 16" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="112" y1="22" x2="130" y2="10" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><line x1="108" y1="22" x2="90" y2="10" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/>`,
-        marshal_estop: `<rect x="8" y="8" width="204" height="104" rx="6" fill="rgba(225,29,72,0.18)" stroke="#F43F5E" stroke-width="2"/><path d="M 96 58 L 88 34 L 126 14" stroke="#FDA4AF" stroke-width="6.5" fill="none" stroke-linecap="round"/><path d="M 124 58 L 132 34 L 94 14" stroke="#FDA4AF" stroke-width="6.5" fill="none" stroke-linecap="round"/><line x1="110" y1="22" x2="134" y2="8" stroke="#F43F5E" stroke-width="6" stroke-linecap="round"/><line x1="110" y1="22" x2="86" y2="8" stroke="#F43F5E" stroke-width="6" stroke-linecap="round"/><text x="110" y="114" text-anchor="middle" font-size="9" font-weight="900" fill="#FDA4AF" font-family="monospace">RAPID CROSS &amp; HOLD!</text>`,
-        marshal_left: `<path d="M 96 58 L 56 58" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="56" y1="58" x2="38" y2="58" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 124 58 L 146 42 L 138 22" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="138" y1="22" x2="132" y2="8" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 128 18 Q 140 10 150 20" stroke="#FDE047" stroke-width="2" fill="none" stroke-dasharray="3 2"/>`,
-        marshal_right: `<path d="M 124 58 L 164 58" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="164" y1="58" x2="182" y2="58" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 96 58 L 74 42 L 82 22" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="82" y1="22" x2="88" y2="8" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><path d="M 70 20 Q 80 10 92 18" stroke="#FDE047" stroke-width="2" fill="none" stroke-dasharray="3 2"/>`,
-        marshal_slow: `<path d="M 96 58 L 66 78" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 154 78" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="66" y1="78" x2="52" y2="88" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><line x1="154" y1="78" x2="168" y2="88" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><text x="44" y="76" font-size="11" fill="#FDE047">↕</text><text x="168" y="76" font-size="11" fill="#FDE047">↕</text>`,
-        marshal_chocks: `<path d="M 96 58 L 80 86 L 98 92" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 140 86 L 122 92" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="94" y1="91" x2="105" y2="94" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><line x1="126" y1="91" x2="115" y2="94" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><text x="110" y="110" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FDE047" font-family="monospace">→ SWING INWARD ←</text>`,
-        marshal_cut: `<path d="M 96 58 L 90 88" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 124 58 L 138 52 L 96 48" stroke="#38BDF8" stroke-width="6" fill="none" stroke-linecap="round"/><line x1="104" y1="48" x2="80" y2="48" stroke="#FB923C" stroke-width="5" stroke-linecap="round"/><text x="110" y="110" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FDE047" font-family="monospace">← ACROSS THROAT →</text>`
-      };
-      return `
-        <svg viewBox="0 0 220 120" width="220" height="120" style="display:block;margin:0 auto;">
-          <rect x="2" y="2" width="216" height="116" rx="8" fill="#0B1324" stroke="#334155"/>
-          <!-- Marshaller Head + Helmet + Hi-Vis Vest + Legs -->
-          <circle cx="110" cy="36" r="10" fill="#FDE68A" stroke="#FFF" stroke-width="1.5"/>
-          <path d="M 100 34 Q 110 22 120 34 Z" fill="#F8FAFC"/>
-          <rect x="96" y="50" width="28" height="32" rx="5" fill="#A3E635" stroke="#ECFCCB" stroke-width="1.4"/>
-          <line x1="96" y1="64" x2="124" y2="64" stroke="#F8FAFC" stroke-width="3"/>
-          <line x1="103" y1="82" x2="101" y2="106" stroke="#1E293B" stroke-width="7" stroke-linecap="round"/>
-          <line x1="117" y1="82" x2="119" y2="106" stroke="#1E293B" stroke-width="7" stroke-linecap="round"/>
-          ${arms[key] || ''}
-        </svg>
-      `;
-    }
-    return '';
-  }
+export { renderQuizVisualSvg } from './quizVisuals.js';

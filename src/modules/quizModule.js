@@ -1,13 +1,21 @@
-// Module F: Unified Exam Suite — SSW-1 bank + SSW-2 official-textbook bank + SSW-2 applied bank + NGO Centrair Airside Driving
-// Pure Trilingual: Japanese (ja) · Vietnamese (vi) · English (en) — Zero Language Mixing!
-import { QUIZ_TOPICS, QUIZ_BANK, renderQuizVisualSvg } from '../data/quizBank.js';
+// Module F: Ôn thi — luyện theo chủ đề · ôn ngắt quãng · câu đã lưu · thi thử đúng cấu trúc đề 1号/2号
+// Phần tính toán (lịch ôn, rút đề, chấm điểm, giờ thi) nằm ở src/core/quizEngine.js; file này chỉ lo giao diện.
+import { QUIZ_BANK } from '../data/quizBank.js';
+import { renderQuizVisualSvg, renderNgoVisualSvg } from '../data/quizVisuals.js';
+import { QUIZ_BANK_P1 } from '../data/quizBankPractical.js';
 import { QUIZ_BANK_TG2 } from '../data/quizBankTg2.js';
 import { QUIZ_BANK_S2 } from '../data/quizBankS2Official.js';
-import { NGO_DRIVING_QUIZ, renderNgoVisualSvg } from '../data/centrairNgo.js';
+import { NGO_DRIVING_QUIZ, NGO_EXTRA_DICTIONARY } from '../data/centrairNgo.js';
+import { OPS_DICTIONARY } from '../data/dictionary.js';
 import { appState, saveState, updateProgressBadges, t } from '../core/state.js';
+import {
+  EXAM_PRESETS, passMark, startExam, finishExam, dropExam, pauseExam, resumeExam, examLeftMs,
+  recordAnswer, dueIds, queueIds, nextDueIn, learnRec, listProgress, firstOpenIndex
+} from '../core/quizEngine.js';
+import { speakJapaneseTerm } from '../engines/audioEngine.js';
 
-// Options are stored with the correct answer mostly in slot A; shuffle them once per question with a
-// deterministic seed (question id) so the answer position is spread evenly and stays stable across reloads.
+// Đáp án đúng trong dữ liệu gốc phần lớn nằm ở ô A: xáo một lần theo mã câu, nên vị trí trải đều
+// và không đổi giữa các lần mở (bài đang làm dở vẫn khớp đáp án đã chọn).
 function hashId(id) { let h = 2166136261; for (const c of String(id)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function shuffleOptions(q) {
   if (!Array.isArray(q.optsJa) || q.optsJa.length < 2) return q;
@@ -18,607 +26,658 @@ function shuffleOptions(q) {
   const pick = arr => (Array.isArray(arr) ? order.map(i => arr[i]) : arr);
   return { ...q, optsJa: pick(q.optsJa), optsVi: pick(q.optsVi), optsEn: pick(q.optsEn), ans: order.indexOf(q.ans) };
 }
-const BANK_TG1 = QUIZ_BANK.map(shuffleOptions);
+const BANK_TG1 = [...QUIZ_BANK, ...QUIZ_BANK_P1].map(shuffleOptions);
 const BANK_S2 = QUIZ_BANK_S2.map(shuffleOptions);
 const BANK_TG2 = QUIZ_BANK_TG2.map(shuffleOptions);
 const BANK_NGO = NGO_DRIVING_QUIZ.map(shuffleOptions);
 export const ALL_QUESTIONS = [...BANK_TG1, ...BANK_S2, ...BANK_TG2, ...BANK_NGO];
+export const QUESTION_BY_ID = Object.fromEntries(ALL_QUESTIONS.map(q => [q.id, q]));
+
+const STAGE_TOPICS = {
+  stage_tg1: ['turnaround', 'pax', 'cargo', 'safety'],
+  stage_tg2: ['s2_ramp', 's2_load', 's2_gse', 's2_safety', 's2_quality', 's2_rules', 's2_pax', 's2_fuel', 'tg2_loadcontrol', 'tg2_leadership', 'tg2_safety_sms', 'tg2_irregular', 'tg2_winter_wx', 'tg2_dgr_advanced', 'wb'],
+  stage_cargo: ['cargo', 's2_load', 'tg2_dgr_advanced']
+};
+
+// Nhóm câu dùng để rút đề. 実技 = câu phải nhìn hình hoặc xử lý tình huống.
+const isSituation = q => !!q.visual || String(q.id).startsWith('PR');
+export const EXAM_POOLS = {
+  ssw1_written: BANK_TG1.filter(q => STAGE_TOPICS.stage_tg1.includes(q.topic) && !isSituation(q)),
+  ssw1_practical: BANK_TG1.filter(q => STAGE_TOPICS.stage_tg1.includes(q.topic) && isSituation(q)),
+  ssw2_written: BANK_S2,
+  ssw2_practical: BANK_TG2,
+  ngo: BANK_NGO,
+  cargo: ALL_QUESTIONS.filter(q => STAGE_TOPICS.stage_cargo.includes(q.topic))
+};
 
 const UNIFIED_TOPICS = {
-  all: { ja: `全分野 (${ALL_QUESTIONS.length}問)`, vi: `Tất cả (${ALL_QUESTIONS.length} câu)`, en: `All Topics (${ALL_QUESTIONS.length} Qs)` },
-  ngo_driving: { ja: `🚗 NGOセントレア車両運転講習 (${BANK_NGO.length}問)`, vi: `🚗 Bằng lái Sân đỗ NGO Centrair (${BANK_NGO.length} câu)`, en: `🚗 NGO Centrair Airside Driving (${BANK_NGO.length} Qs)` },
+  all: { ja: '全分野', vi: 'Tất cả', en: 'All topics' },
   stage_tg1: { ja: '① 特定技能1号', vi: '① Kỹ năng đặc định số 1', en: '① SSW (i)' },
-  stage_tg2: { ja: '④ 特定技能2号（総合）', vi: '④ Kỹ năng đặc định số 2 (tổng hợp)', en: '④ SSW (ii) (all topics)' },
-  s2_ramp: { ja: '2号テキスト：ランプ・イン／アウト（誘導）', vi: 'Số 2 (giáo trình): Dẫn tàu vào/ra (Ramp in/out)', en: 'SSW-2 textbook: Ramp In/Out' },
-  s2_load: { ja: '2号テキスト：搭載・取り降ろし', vi: 'Số 2 (giáo trình): Xếp dỡ hàng & Load plan', en: 'SSW-2 textbook: Loading & Load Planning' },
-  s2_gse: { ja: '2号テキスト：客室・GSE器材', vi: 'Số 2 (giáo trình): Khoang khách & Thiết bị GSE', en: 'SSW-2 textbook: Cabin Work & GSE' },
-  s2_safety: { ja: '2号テキスト：安全管理', vi: 'Số 2 (giáo trình): Quản lý an toàn', en: 'SSW-2 textbook: Safety Management' },
-  s2_quality: { ja: '2号テキスト：品質管理', vi: 'Số 2 (giáo trình): Quản lý chất lượng', en: 'SSW-2 textbook: Quality Management' },
-  s2_rules: { ja: '2号テキスト：制限区域安全管理規程', vi: 'Số 2 (giáo trình): Quy định an toàn khu hạn chế', en: 'SSW-2 textbook: Restricted Area Rules' },
-  s2_pax: { ja: '2号テキストvol.2：旅客サービス', vi: 'Số 2 (giáo trình vol.2): Phục vụ hành khách', en: 'SSW-2 textbook vol.2: Passenger Service' },
-  s2_fuel: { ja: '2号テキストvol.2：燃料搭載', vi: 'Số 2 (giáo trình vol.2): Tra nạp nhiên liệu', en: 'SSW-2 textbook vol.2: Fueling' },
-  tg2_loadcontrol: { ja: '2号応用：ロードコントロール・LIR/W&B', vi: 'Số 2 (nâng cao): Load Control · LIR / W&B', en: 'SSW-2 applied: Load Control · LIR / W&B' },
-  tg2_leadership: { ja: '2号応用：作業責任者・現場統括', vi: 'Số 2 (nâng cao): Trưởng nhóm (作業責任者)', en: 'SSW-2 applied: Ramp Supervision & Leadership' },
-  tg2_safety_sms: { ja: '2号応用：SMS・ヒヤリハット・安全', vi: 'Số 2 (nâng cao): SMS · Near-miss · An toàn', en: 'SSW-2 applied: SMS, Near-Miss & Ramp Safety' },
-  tg2_irregular: { ja: '2号応用：イレギュラー・緊急対応', vi: 'Số 2 (nâng cao): Xử lý bất thường & Khẩn cấp', en: 'SSW-2 applied: Irregular Ops & Emergencies' },
-  tg2_winter_wx: { ja: '2号応用：防除雪氷・悪天候対策', vi: 'Số 2 (nâng cao): Chống băng tuyết & Thời tiết xấu', en: 'SSW-2 applied: De-icing & Adverse Weather' },
-  tg2_dgr_advanced: { ja: '2号応用：危険物(DGR)実務管理', vi: 'Số 2 (nâng cao): DGR Nâng cao & NOTOC', en: 'SSW-2 applied: Advanced DGR & NOTOC' },
+  ngo_driving: { ja: '② NGO構内運転', vi: '② Bằng lái sân đỗ NGO', en: '② NGO airside driving' },
+  stage_cargo: { ja: '③ 貨物・搭載・危険物', vi: '③ Hàng hóa, xếp dỡ & DGR', en: '③ Cargo, loading & DGR' },
+  stage_tg2: { ja: '④ 特定技能2号', vi: '④ Kỹ năng đặc định số 2', en: '④ SSW (ii)' },
   turnaround: { ja: 'ターンアラウンド・GSE', vi: 'Turnaround & GSE', en: 'Turnaround & GSE' },
-  pax: { ja: '旅客サービス', vi: 'Dịch vụ Hành khách', en: 'Passenger Service' },
-  cargo: { ja: '貨物・ULDビルドアップ・危険物', vi: 'Hàng hóa, ULD Buildup & DGR', en: 'Cargo, ULD Buildup & DGR' },
-  wb: { ja: '重量重心計算 (W&B)', vi: 'Weight & Balance', en: 'Weight & Balance' },
-  safety: { ja: '法令・安全 (SMS/SHELL/FOD)', vi: 'Pháp luật & An toàn (SMS/SHELL)', en: 'Law & Safety (SMS/SHELL/FOD)' }
+  pax: { ja: '旅客サービス', vi: 'Dịch vụ hành khách', en: 'Passenger service' },
+  cargo: { ja: '貨物・ULD・危険物', vi: 'Hàng hóa, ULD & DGR', en: 'Cargo, ULD & DGR' },
+  safety: { ja: '法令・安全', vi: 'Pháp luật & An toàn', en: 'Law & safety' },
+  wb: { ja: '重量重心 (W&B)', vi: 'Cân bằng tải (W&B)', en: 'Weight & Balance' },
+  s2_ramp: { ja: 'ランプイン・アウト（誘導）', vi: 'Dẫn tàu vào/ra', en: 'Ramp in/out' },
+  s2_load: { ja: '搭載・取り降ろし', vi: 'Xếp dỡ & kế hoạch tải', en: 'Loading & load planning' },
+  s2_gse: { ja: '客室・GSE器材', vi: 'Khoang khách & GSE', en: 'Cabin work & GSE' },
+  s2_safety: { ja: '安全管理', vi: 'Quản lý an toàn', en: 'Safety management' },
+  s2_quality: { ja: '品質管理', vi: 'Quản lý chất lượng', en: 'Quality management' },
+  s2_rules: { ja: '制限区域安全管理規程', vi: 'Quy định khu hạn chế', en: 'Restricted area rules' },
+  s2_pax: { ja: '旅客サービス（vol.2）', vi: 'Phục vụ hành khách (vol.2)', en: 'Passenger service (vol.2)' },
+  s2_fuel: { ja: '燃料搭載（vol.2）', vi: 'Tra nạp nhiên liệu (vol.2)', en: 'Fueling (vol.2)' },
+  tg2_loadcontrol: { ja: 'ロードコントロール・LIR', vi: 'Load Control & LIR', en: 'Load control & LIR' },
+  tg2_leadership: { ja: '作業責任者・現場統括', vi: 'Trưởng nhóm (作業責任者)', en: 'Ramp supervision' },
+  tg2_safety_sms: { ja: 'SMS・ヒヤリハット', vi: 'SMS & suýt xảy ra sự cố', en: 'SMS & near-miss' },
+  tg2_irregular: { ja: 'イレギュラー・緊急対応', vi: 'Bất thường & khẩn cấp', en: 'Irregular ops & emergency' },
+  tg2_winter_wx: { ja: '防除雪氷・悪天候', vi: 'Băng tuyết & thời tiết xấu', en: 'De-icing & weather' },
+  tg2_dgr_advanced: { ja: '危険物 (DGR) 実務', vi: 'DGR nâng cao & NOTOC', en: 'Advanced DGR & NOTOC' }
 };
 
 const TOPIC_GROUPS = [
-  { ja: '総合', vi: 'Tổng hợp', en: 'Overview', ids: ['all', 'stage_tg1', 'stage_tg2', 'ngo_driving'] },
-  { ja: '1号 分野別', vi: 'Số 1 theo chủ đề', en: 'SSW-1 topics', ids: ['turnaround', 'pax', 'cargo', 'wb', 'safety'] },
-  { ja: '2号 公式テキスト', vi: 'Số 2 · Giáo trình chính thức', en: 'SSW-2 · Official textbook', ids: ['s2_ramp', 's2_load', 's2_gse', 's2_safety', 's2_quality', 's2_rules', 's2_pax', 's2_fuel'] },
-  { ja: '2号 応用（テキスト外）', vi: 'Số 2 · Nâng cao (ngoài giáo trình)', en: 'SSW-2 · Applied (beyond textbook)', ids: ['tg2_loadcontrol', 'tg2_leadership', 'tg2_safety_sms', 'tg2_irregular', 'tg2_winter_wx', 'tg2_dgr_advanced'] }
+  { ja: '試験別', vi: 'Theo kỳ thi', en: 'By exam', ids: ['all', 'stage_tg1', 'ngo_driving', 'stage_cargo', 'stage_tg2'] },
+  { ja: '1号 分野別', vi: 'Số 1 theo chủ đề', en: 'SSW (i) topics', ids: ['turnaround', 'pax', 'cargo', 'safety'] },
+  { ja: '2号 公式テキスト', vi: 'Số 2 · giáo trình', en: 'SSW (ii) · textbook', ids: ['s2_ramp', 's2_load', 's2_gse', 's2_safety', 's2_quality', 's2_rules', 's2_pax', 's2_fuel'] },
+  { ja: '2号 応用・事例', vi: 'Số 2 · tình huống', en: 'SSW (ii) · applied', ids: ['tg2_loadcontrol', 'tg2_leadership', 'tg2_safety_sms', 'tg2_irregular', 'tg2_winter_wx', 'tg2_dgr_advanced', 'wb'] }
 ];
-const TOPIC_PREFIX_RE = /^(2号テキスト(vol\.2)?：|2号応用：|Số 2 \((giáo trình( vol\.2)?|nâng cao)\): |SSW-2 (textbook( vol\.2)?|applied): )/;
+const topicName = id => { const tp = UNIFIED_TOPICS[id]; return tp ? t(tp.ja, tp.vi, tp.en) : id; };
+
+const EXAM_NAMES = {
+  ssw1_w: { ja: '1号 学科試験', vi: 'Số 1 · Lý thuyết (学科)', en: 'SSW (i) · Written' },
+  ssw1_p: { ja: '1号 実技試験', vi: 'Số 1 · Thực hành (実技)', en: 'SSW (i) · Practical' },
+  ssw2_w: { ja: '2号 学科試験', vi: 'Số 2 · Lý thuyết (学科)', en: 'SSW (ii) · Written' },
+  ssw2_p: { ja: '2号 実技試験', vi: 'Số 2 · Thực hành (実技)', en: 'SSW (ii) · Practical' },
+  ngo: { ja: 'NGO構内運転 模擬試験', vi: 'Bằng lái sân đỗ NGO', en: 'NGO airside driving' },
+  ngo_all: { ja: 'NGO構内運転 全問', vi: 'Bằng lái NGO · toàn bộ câu', en: 'NGO driving · full set' },
+  cargo: { ja: '貨物・搭載 模擬試験', vi: 'Hàng hóa & xếp dỡ', en: 'Cargo & loading' },
+  sprint: { ja: '15分ミニテスト', vi: 'Đề nhanh 15 phút', en: '15-minute mini test' }
+};
+const examName = id => t(EXAM_NAMES[id].ja, EXAM_NAMES[id].vi, EXAM_NAMES[id].en);
 
 export const quizState = {
-  mode: 'practice', // 'practice' | 'srs' | 'exam'
+  mode: 'practice', // 'practice' | 'review' | 'bookmarks' | 'exam'
   topic: 'all',
   idx: 0,
-  answeredMap: {},
-  examType: 'ssw', // 'ssw' | 'ngo'
-  examActive: false,
-  examFinished: false,
-  examQuestions: [],
-  examAnswers: {},
-  examDurationSec: 900,
-  examRemainingSec: 900,
-  examTimer: null
+  bmIdx: 0,
+  picks: {}, // câu đã trả lời trong lượt luyện này (khoá lại, không chấm hai lần)
+  after: {}, // lịch ôn mới của câu vừa trả lời
+  review: null, // { ids, i, picks, after }
+  examFocus: null, // 'tg1' | 'gse' | 'cargo' | 'tg2'
+  examConfirm: false,
+  examShowAll: false,
+  examView: 'menu' // 'menu' | 'result'
 };
 
+// ---------- Điều hướng từ ngoài ----------
+let ticker = null;
 export function stopQuizTimer() {
-  if (quizState.examTimer) {
-    clearInterval(quizState.examTimer);
-    quizState.examTimer = null;
-  }
+  // Chỉ dừng việc vẽ đồng hồ. Giờ thi tính theo mốc kết thúc đã lưu nên vẫn chạy đúng khi quay lại.
+  if (ticker) { clearInterval(ticker); ticker = null; }
 }
+const toTop = () => { if (typeof window !== 'undefined') window.scrollTo(0, 0); };
 
-// Roadmap stage exams: ① 1号 = turnaround + passengers + safety · ④ 2号 = all tg2_* + cargo + wb
-const STAGE_TOPICS = {
-  stage_tg1: ['turnaround', 'pax', 'safety'],
-  stage_tg2: ['s2_ramp', 's2_load', 's2_gse', 's2_safety', 's2_quality', 's2_rules', 's2_pax', 's2_fuel', 'tg2_loadcontrol', 'tg2_leadership', 'tg2_safety_sms', 'tg2_irregular', 'tg2_winter_wx', 'tg2_dgr_advanced', 'cargo', 'wb']
-};
 export function questionsForTopic(tp) {
   if (tp === 'all') return ALL_QUESTIONS;
   if (STAGE_TOPICS[tp]) return ALL_QUESTIONS.filter(q => STAGE_TOPICS[tp].includes(q.topic));
   return ALL_QUESTIONS.filter(q => q.topic === tp);
 }
+function setTopic(topic) {
+  quizState.topic = UNIFIED_TOPICS[topic] ? topic : 'all';
+  quizState.idx = firstOpenIndex(questionsForTopic(quizState.topic));
+}
 export function openQuizTopic(topic = 'all') {
-  stopQuizTimer();
   quizState.mode = 'practice';
-  quizState.topic = topic;
-  quizState.idx = 0;
+  setTopic(topic);
   renderQuizModule();
-  if (typeof window !== 'undefined') window.scrollTo(0, 0);
+  toTop();
 }
-export function openQuizExam() {
-  stopQuizTimer();
+export function openQuizExam(stage = null) {
   quizState.mode = 'exam';
-  quizState.examActive = false;
-  quizState.examFinished = false;
+  quizState.examView = 'menu';
+  quizState.examFocus = stage;
   renderQuizModule();
-  if (typeof window !== 'undefined') window.scrollTo(0, 0);
+  toTop();
 }
-
-export function openNgoExamMode() {
-  stopQuizTimer();
-  quizState.mode = 'practice';
-  quizState.topic = 'ngo_driving';
-  quizState.idx = 0;
+export function openNgoExamMode() { openQuizExam('gse'); }
+export function openQuizReview() {
+  quizState.mode = 'review';
+  const due = dueIds().filter(id => QUESTION_BY_ID[id]);
+  quizState.review = due.length ? { ids: due, i: 0, picks: {}, after: {} } : null;
   renderQuizModule();
-  if (typeof window !== 'undefined') window.scrollTo(0, 0);
+  toTop();
 }
 
-function renderVisual(visualKey) {
-  if (!visualKey) return '';
-  if (visualKey.startsWith('ngo_')) return renderNgoVisualSvg(visualKey);
-  return renderQuizVisualSvg(visualKey);
+// ---------- Nội dung câu hỏi ----------
+function renderVisual(key) {
+  if (!key) return '';
+  return key.startsWith('ngo_') ? renderNgoVisualSvg(key) : renderQuizVisualSvg(key);
 }
-
-function getQText(q) {
-  return t(q.qJa, q.qVi, q.qEn || q.qVi);
-}
-function getQOpts(q) {
-  if (appState.lang === 'ja') return q.optsJa;
-  if (appState.lang === 'en') return q.optsEn || q.optsVi;
-  return q.optsVi;
-}
-function getQExp(q) {
+const qText = (q, lang = appState.lang) => (lang === 'ja' ? q.qJa : lang === 'en' ? (q.qEn || q.qVi) : q.qVi);
+const qOpts = (q, lang = appState.lang) => (lang === 'ja' ? q.optsJa : lang === 'en' ? (q.optsEn || q.optsVi) : q.optsVi);
+function qExp(q) {
   const exp = t(q.expJa, q.expVi, q.expEn || q.expVi);
   return q.src ? `${exp}<span class="q-src">📖 ${t('出典', 'Nguồn', 'Source')}: ${q.src}</span>` : exp;
 }
+const isForeign = () => appState.lang !== 'ja';
 
-function getFilteredQuestions() {
-  if (quizState.mode === 'srs') {
-    const wrongIds = Object.keys(appState.srsWrong || {});
-    return ALL_QUESTIONS.filter(q => wrongIds.includes(q.id));
+// Từ vựng trong câu: so khớp từ điển 3 ngôn ngữ của app với câu tiếng Nhật
+const GLOSS = [...OPS_DICTIONARY, ...NGO_EXTRA_DICTIONARY].flatMap(d => {
+  const base = d.ja.replace(/[（(].*?[）)]/g, '').trim();
+  const inner = [...d.ja.matchAll(/[（(](.*?)[）)]/g)].map(m => m[1].trim());
+  return [base, ...inner]
+    .filter(w => /[一-龠々]/.test(w) ? w.length >= 2 : (/^[ァ-ヶー・]{4,}$/.test(w) || /^[A-Z]{3,}$/.test(w)))
+    .map(w => ({ w, d }));
+}).sort((a, b) => b.w.length - a.w.length);
+function glossFor(q) {
+  const text = [q.qJa, ...q.optsJa, q.expJa].join(' ');
+  const out = [];
+  for (const g of GLOSS) {
+    if (out.length >= 8) break;
+    if (text.includes(g.w) && !out.some(o => o.d === g.d || o.w.includes(g.w))) out.push(g);
   }
-  if (quizState.mode === 'bookmarks') {
-    const bm = appState.quizBookmarks || {};
-    return ALL_QUESTIONS.filter(q => bm[q.id]);
-  }
-  return questionsForTopic(quizState.topic);
+  return out;
+}
+function glossHtml(q) {
+  const list = glossFor(q);
+  if (!list.length) return '';
+  return `<details class="qz-gloss"><summary>📖 ${t(`用語（${list.length}）`, `Từ vựng trong câu (${list.length})`, `Vocabulary (${list.length})`)}</summary>
+    <dl>${list.map(({ w, d }) => `<div><dt class="ja" lang="ja">${w}<small>${d.kana}</small></dt><dd>${appState.lang === 'en' ? d.en : appState.lang === 'ja' ? d.en : d.vi}</dd></div>`).join('')}</dl>
+  </details>`;
 }
 
-function startTimedExam(pool, count, minutes, examType) {
-  stopQuizTimer();
-  // T08 L6: Unbiased Fisher-Yates shuffle
-  const copy = [...pool];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+// Thẻ câu hỏi dùng chung cho luyện tập, ôn lại, câu đã lưu và đề thi.
+//   picked = lựa chọn đã bấm (undefined nếu chưa) · graded = hiện đúng/sai
+function questionBody(q, { picked, graded, attr, lang = appState.lang }) {
+  const withJa = isForeign() && lang !== 'ja' && appState.quizShowJa;
+  const opts = qOpts(q, lang);
+  return `
+    ${q.visual ? `<div class="quiz-visual-box">${renderVisual(q.visual)}</div>` : ''}
+    <div class="ja qz-question-text" ${lang === 'ja' ? 'lang="ja"' : ''}>${qText(q, lang)}</div>
+    ${withJa ? `<div class="ja qz-ja-line" lang="ja">${q.qJa}</div>` : ''}
+    <div class="qz-opts-col">
+      ${opts.map((txt, oi) => {
+        const cls = graded ? (oi === q.ans ? 'correct' : (oi === picked ? 'wrong' : 'dimmed')) : (oi === picked ? 'selected' : '');
+        return `<button class="quiz-opt ${cls}" ${attr}="${oi}" ${graded ? 'disabled' : ''} aria-pressed="${oi === picked}">
+          <span class="qz-letter">${graded && oi === q.ans ? '✓' : graded && oi === picked ? '✗' : LETTERS[oi]}</span>
+          <span class="ja qz-opt-txt" ${lang === 'ja' ? 'lang="ja"' : ''}>${txt}${withJa ? `<small class="qz-ja-line" lang="ja">${q.optsJa[oi]}</small>` : ''}</span>
+        </button>`;
+      }).join('')}
+    </div>`;
+}
+
+function nextSeenText(after) {
+  if (!after) return '';
+  if (after.retired) return t('この問題は卒業です。復習リストから外れました。', 'Đã nhớ chắc câu này, bỏ khỏi danh sách ôn.', 'Mastered. Removed from your review list.');
+  if (!after.inQueue) return '';
+  if (after.days <= 0) return t('今日の復習にもう一度出ます。', 'Câu này sẽ quay lại trong phần ôn hôm nay.', 'This one returns in today\'s review.');
+  return t(`次は${after.days}日後に出ます。`, `Gặp lại câu này sau ${after.days} ngày.`, `You will see it again in ${after.days} day(s).`);
+}
+function feedbackHtml(q, picked, after) {
+  const ok = picked === q.ans;
+  const next = nextSeenText(after);
+  return `<div class="alert ${ok ? 'alert-ok' : 'alert-danger'} qz-feedback">
+    <strong>${ok ? t('✓ 正解', '✓ Đúng', '✓ Correct') : t(`✗ 不正解。正解は ${LETTERS[q.ans]}`, `✗ Sai. Đáp án đúng là ${LETTERS[q.ans]}`, `✗ Incorrect. The answer is ${LETTERS[q.ans]}`)}</strong>
+    <div class="ja">${qExp(q)}</div>
+    ${next ? `<div class="qz-next-seen">${next}</div>` : ''}
+  </div>`;
+}
+
+function cardTools(q) {
+  const bm = !!(appState.quizBookmarks && appState.quizBookmarks[q.id]);
+  return `<div class="qz-tools">
+    ${isForeign() ? `<button class="btn btn-sm qz-tool ${appState.quizShowJa ? 'on' : ''}" id="qz-ja-toggle" aria-pressed="${!!appState.quizShowJa}" title="${t('日本語', 'Kèm tiếng Nhật', 'Show Japanese')}">日本語</button>` : ''}
+    <button class="btn btn-sm qz-tool" id="qz-speak" title="${t('読み上げ', 'Nghe câu hỏi tiếng Nhật', 'Listen in Japanese')}" aria-label="${t('読み上げ', 'Nghe câu hỏi tiếng Nhật', 'Listen in Japanese')}">🔊</button>
+    <button class="btn btn-sm qz-tool ${bm ? 'on' : ''}" id="qz-bm-btn" aria-pressed="${bm}" title="${t('保存', 'Lưu câu này', 'Save question')}" aria-label="${t('保存', 'Lưu câu này', 'Save question')}">${bm ? '★' : '☆'}</button>
+  </div>`;
+}
+
+// ---------- Luyện tập · Câu đã lưu ----------
+function listView(list, idxKey, emptyHtml) {
+  if (!list.length) return emptyHtml;
+  if (quizState[idxKey] >= list.length) quizState[idxKey] = 0;
+  const i = quizState[idxKey];
+  const q = list[i];
+  const picked = quizState.picks[q.id];
+  const graded = picked !== undefined;
+  const rec = learnRec(q.id);
+  return `
+    <div class="card qz-card">
+      <div class="qz-card-head">
+        <span class="qz-count">${t(`${i + 1} / ${list.length}問`, `Câu ${i + 1} / ${list.length}`, `Question ${i + 1} / ${list.length}`)}</span>
+        <span class="qz-hist">${!graded && rec && rec.n ? (rec.l ? t('前回 正解', 'lần trước đúng', 'last time: correct') : t('前回 不正解', 'lần trước sai', 'last time: wrong')) : ''}</span>
+        ${cardTools(q)}
+      </div>
+      ${questionBody(q, { picked, graded, attr: 'data-popt' })}
+      ${graded ? feedbackHtml(q, picked, quizState.after[q.id]) : ''}
+      ${glossHtml(q)}
+    </div>
+    <div class="qz-nav">
+      <button class="btn" id="qz-prev" ${i === 0 ? 'disabled' : ''}>◀ ${t('前へ', 'Trước', 'Prev')}</button>
+      <button class="btn qz-nav-mid" id="qz-rand" title="${t('ランダム', 'Câu ngẫu nhiên', 'Random question')}" aria-label="${t('ランダム', 'Câu ngẫu nhiên', 'Random question')}">🎲</button>
+      <button class="btn ${graded ? 'btn-primary' : ''}" id="qz-next" ${i >= list.length - 1 ? 'disabled' : ''}>${t('次へ', 'Tiếp', 'Next')} ▶</button>
+    </div>`;
+}
+
+function practiceHtml() {
+  const list = questionsForTopic(quizState.topic);
+  const pr = listProgress(list);
+  const chips = (cls) => g => g.ids.map(id => {
+    const n = questionsForTopic(id).length;
+    const p = listProgress(questionsForTopic(id));
+    return `<button class="btn ${cls} ${quizState.topic === id ? 'btn-primary' : ''}" data-qtop="${id}"><span>${topicName(id)}</span><span class="qz-chip-n">${p.done}/${n}</span></button>`;
+  }).join('');
+  return `
+    <div class="qz-mobile-topic-bar">
+      <button class="btn qz-mobile-topic-btn" id="qz-mobile-topic-btn"><span class="qz-mobile-topic-name">${topicName(quizState.topic)}</span><span>▾</span></button>
+    </div>
+    <div class="qz-topic-groups">
+      ${TOPIC_GROUPS.map(g => `<div class="qz-topic-row"><span class="qz-topic-label">${t(g.ja, g.vi, g.en)}</span><div class="qz-topic-chips">${chips('btn-sm qz-topic-chip')(g)}</div></div>`).join('')}
+    </div>
+    <div class="sheet-backdrop" id="qz-topic-sheet-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head"><strong>${t('分野を選ぶ', 'Chọn chủ đề', 'Choose a topic')}</strong><button class="sheet-close-btn" id="qz-topic-sheet-close" aria-label="Close">✕</button></div>
+        <div class="sheet-body">
+          ${TOPIC_GROUPS.map(g => `<div class="qz-sheet-group"><div class="qz-sheet-group-lbl">${t(g.ja, g.vi, g.en)}</div><div class="qz-sheet-chips">${chips('qz-sheet-chip')(g)}</div></div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="qz-progress" aria-label="${t('進み具合', 'Tiến độ', 'Progress')}">
+      <div class="qz-progress-bar"><i class="ok" style="width:${(pr.ok / pr.total) * 100}%"></i><i class="ng" style="width:${((pr.done - pr.ok) / pr.total) * 100}%"></i></div>
+      <span>${t(`学習済み ${pr.done}/${pr.total}問${pr.done ? `・正解 ${Math.round((pr.ok / pr.done) * 100)}%` : ''}`,
+        `Đã làm ${pr.done}/${pr.total} câu${pr.done ? ` · đúng ${Math.round((pr.ok / pr.done) * 100)}%` : ''}`,
+        `${pr.done}/${pr.total} done${pr.done ? ` · ${Math.round((pr.ok / pr.done) * 100)}% correct` : ''}`)}</span>
+    </div>
+    ${listView(list, 'idx', '')}`;
+}
+
+function bookmarkList() { const bm = appState.quizBookmarks || {}; return ALL_QUESTIONS.filter(q => bm[q.id]); }
+function bookmarksHtml() {
+  return listView(bookmarkList(), 'bmIdx', `<div class="card qz-empty"><strong>${t('保存した問題はまだありません', 'Chưa có câu nào được lưu', 'No saved questions yet')}</strong>
+    <p>${t('問題カードの ☆ を押すと、ここに集まります。', 'Bấm ☆ trên thẻ câu hỏi để gom câu khó vào đây.', 'Tap ☆ on a question card to collect it here.')}</p></div>`);
+}
+
+// ---------- Ôn lại (ngắt quãng) ----------
+function reviewHtml() {
+  const r = quizState.review;
+  const due = dueIds().filter(id => QUESTION_BY_ID[id]);
+  const queue = queueIds().filter(id => QUESTION_BY_ID[id]);
+  const how = t('間違えた問題はその日のうちに、その後は 1・3・7・14日後に出ます。すべて正解すると卒業です。',
+    'Câu sai quay lại ngay trong ngày, rồi sau 1, 3, 7 và 14 ngày. Đúng đủ các lần thì coi như đã nhớ chắc.',
+    'Missed questions return the same day, then after 1, 3, 7 and 14 days. Answer them all correctly and they are mastered.');
+  if (r && r.i < r.ids.length) {
+    const q = QUESTION_BY_ID[r.ids[r.i]];
+    const picked = r.picks[q.id];
+    const graded = picked !== undefined;
+    return `
+      <div class="card qz-card">
+        <div class="qz-card-head">
+          <span class="qz-count">${t(`復習 ${r.i + 1} / ${r.ids.length}`, `Ôn lại ${r.i + 1} / ${r.ids.length}`, `Review ${r.i + 1} / ${r.ids.length}`)}</span>
+          <span class="qz-hist">${topicName(q.topic)}</span>
+          ${cardTools(q)}
+        </div>
+        <div class="qz-progress-bar thin"><i class="ok" style="width:${((r.i + (graded ? 1 : 0)) / r.ids.length) * 100}%"></i></div>
+        ${questionBody(q, { picked, graded, attr: 'data-ropt' })}
+        ${graded ? feedbackHtml(q, picked, r.after[q.id]) : ''}
+        ${glossHtml(q)}
+      </div>
+      <div class="qz-nav">
+        <button class="btn" id="qz-review-stop">${t('ここまで', 'Dừng ôn', 'Stop here')}</button>
+        <button class="btn btn-primary" id="qz-review-next" ${graded ? '' : 'disabled'}>${r.i >= r.ids.length - 1 ? t('結果を見る', 'Xem kết quả', 'See result') : t('次へ', 'Tiếp', 'Next')} ▶</button>
+      </div>`;
   }
-  const shuffled = copy.slice(0, Math.min(count, copy.length));
+  if (r) {
+    const done = Object.keys(r.picks).length;
+    const ok = r.ids.filter(id => r.picks[id] === QUESTION_BY_ID[id].ans).length;
+    return `<div class="card qz-empty">
+      <div class="qz-big">${ok} / ${done}</div>
+      <strong>${t('今回の復習が終わりました', 'Xong lượt ôn này', 'Review finished')}</strong>
+      <p>${due.length ? t(`まだ ${due.length}問 残っています。`, `Còn ${due.length} câu cần ôn trong hôm nay.`, `${due.length} question(s) still due today.`) : t('今日の分はすべて終わりました。', 'Đã hết câu cần ôn hôm nay.', 'Nothing more is due today.')}</p>
+      <div class="qz-actions">
+        ${due.length ? `<button class="btn btn-primary" id="qz-review-start">${t(`残り ${due.length}問 を復習`, `Ôn tiếp ${due.length} câu`, `Review ${due.length} more`)}</button>` : ''}
+        <button class="btn ${due.length ? '' : 'btn-primary'}" data-qmode="practice">${t('新しい問題を解く', 'Luyện câu mới', 'Practise new questions')}</button>
+      </div></div>`;
+  }
+  const nd = nextDueIn();
+  return `<div class="card qz-empty">
+    <div class="qz-big">${due.length}</div>
+    <strong>${due.length ? t('今日復習する問題', 'câu cần ôn hôm nay', 'questions due today') : t('今日の復習はありません', 'Hôm nay không có câu nào cần ôn', 'Nothing due today')}</strong>
+    <p>${how}</p>
+    <div class="qz-actions">
+      ${due.length ? `<button class="btn btn-primary" id="qz-review-start">${t('復習を始める', 'Bắt đầu ôn', 'Start review')}</button>` : `<button class="btn btn-primary" data-qmode="practice">${t('新しい問題を解く', 'Luyện câu mới', 'Practise new questions')}</button>`}
+      ${!due.length && queue.length ? `<button class="btn" id="qz-review-ahead">${t(`先に復習する（${queue.length}問）`, `Ôn trước hạn (${queue.length} câu)`, `Review ahead (${queue.length})`)}</button>` : ''}
+    </div>
+    ${queue.length ? `<p class="qz-note">${t(`リスト全体 ${queue.length}問${nd ? `・次の復習は ${nd}日後` : ''}`, `Trong danh sách: ${queue.length} câu${nd ? ` · đợt kế tiếp sau ${nd} ngày` : ''}`, `${queue.length} in your list${nd ? ` · next batch in ${nd} day(s)` : ''}`)}</p>` : ''}
+  </div>`;
+}
+
+// ---------- Thi thử ----------
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const examLang = () => (isForeign() && appState.examInJa ? 'ja' : appState.lang);
+
+function examRow(id) {
+  const p = EXAM_PRESETS[id], pool = EXAM_POOLS[p.pool], n = Math.min(p.n, pool.length), best = (appState.examBest || {})[id];
+  return `<div class="qz-exam-row">
+    <div class="qz-exam-info">
+      <strong>${examName(id)}</strong>
+      <span>${t(`${n}問・${p.min}分・合格 ${passMark(id, n)}問`, `${n} câu · ${p.min} phút · đỗ từ ${passMark(id, n)} câu`, `${n} Q · ${p.min} min · pass ${passMark(id, n)}`)}</span>
+      ${best ? `<span class="qz-exam-best ${best.ok ? 'ok' : 'ng'}">${best.ok ? '✓ ' : ''}${t(`最高 ${best.c}/${best.n}`, `Cao nhất ${best.c}/${best.n}`, `Best ${best.c}/${best.n}`)}</span>` : ''}
+    </div>
+    <button class="btn btn-primary" data-exam-start="${id}">${t('始める', 'Làm bài', 'Start')}</button>
+  </div>`;
+}
+
+function examMenuHtml() {
+  const groups = [
+    { id: 'tg1', title: t('① 特定技能1号', '① Kỹ năng đặc định số 1', '① SSW (i)'), rows: ['ssw1_w', 'ssw1_p'], topic: 'stage_tg1', official: true },
+    { id: 'gse', title: t('② NGO構内運転', '② Bằng lái sân đỗ NGO', '② NGO airside driving'), rows: ['ngo', 'ngo_all'], topic: 'ngo_driving',
+      note: t('合格ラインは本アプリの目標値（80%）です。', 'Mốc đỗ 80% là mục tiêu do app đặt ra.', 'The 80% pass line is this app\'s own target.') },
+    { id: 'cargo', title: t('③ 搭載・ULD・危険物', '③ Xếp hàng, ULD & DGR', '③ Loading, ULD & DGR'), rows: ['cargo'], topic: 'stage_cargo',
+      note: t('合格ラインは本アプリの目標値（70%）です。', 'Mốc đỗ 70% là mục tiêu do app đặt ra.', 'The 70% pass line is this app\'s own target.') },
+    { id: 'tg2', title: t('④ 特定技能2号', '④ Kỹ năng đặc định số 2', '④ SSW (ii)'), rows: ['ssw2_w', 'ssw2_p'], topic: 'stage_tg2', official: true }
+  ];
+  if (quizState.examFocus) groups.sort((a, b) => (b.id === quizState.examFocus) - (a.id === quizState.examFocus));
+  const officialNote = t('問題数・時間・合格点は国土交通省の試験実施要領（2026年8月1日適用）と同じです。学科と実技の両方に合格が必要です。',
+    'Số câu, thời gian và mốc đỗ theo quy định thi của Bộ MLIT áp dụng từ 1/8/2026. Phải đỗ cả lý thuyết lẫn thực hành.',
+    'Question count, time and pass mark follow the MLIT exam guidelines in force since 1 Aug 2026. Both parts must be passed.');
+  const hist = (appState.examHistory || []).slice(0, 5);
+  return `
+    ${isForeign() ? `<label class="qz-switch card"><input type="checkbox" id="qz-exam-ja" ${appState.examInJa ? 'checked' : ''}/><span><strong>${t('日本語で受ける', 'Làm đề bằng tiếng Nhật', 'Take the exam in Japanese')}</strong><small>${t('本番は日本語のみです。', 'Đề thật chỉ có tiếng Nhật. Lời giải sau khi nộp vẫn có tiếng Việt.', 'The real exam is in Japanese only. Explanations after submitting stay in English.')}</small></span></label>` : ''}
+    <div class="qz-exam-grid">
+      ${groups.map(g => `<section class="card qz-exam-card ${quizState.examFocus === g.id ? 'focus' : ''}">
+        <h3 class="ja">${g.title}</h3>
+        ${g.rows.map(examRow).join('')}
+        <p class="qz-note">${g.official ? officialNote : g.note}</p>
+        <button class="btn btn-sm qz-link" data-qtop-open="${g.topic}">${t(`分野の問題を練習（${questionsForTopic(g.topic).length}問）`, `Luyện câu hỏi phần này (${questionsForTopic(g.topic).length} câu)`, `Practise these questions (${questionsForTopic(g.topic).length})`)}</button>
+      </section>`).join('')}
+    </div>
+    <section class="card qz-exam-card">
+      ${examRow('sprint')}
+      ${hist.length ? `<h3 class="ja">${t('最近の結果', 'Kết quả gần đây', 'Recent results')}</h3>
+        <ul class="qz-hist-list">${hist.map(h => `<li><span>${new Date(h.t).toLocaleDateString(appState.lang === 'ja' ? 'ja-JP' : appState.lang === 'vi' ? 'vi-VN' : 'en-GB', { day: '2-digit', month: '2-digit' })}</span><span>${EXAM_NAMES[h.p] ? examName(h.p) : h.p}</span><strong class="${h.ok ? 'ok' : 'ng'}">${h.c}/${h.n}</strong></li>`).join('')}</ul>
+        ${appState.examLast ? `<button class="btn btn-sm qz-link" id="qz-last-result">${t('前回の答案を見直す', 'Xem lại bài thi gần nhất', 'Review the last exam')}</button>` : ''}` : ''}
+    </section>`;
+}
+
+function navigatorHtml(run) {
+  return `<div class="qz-navigator" role="group" aria-label="${t('問題一覧', 'Danh sách câu', 'Question list')}">
+    ${run.ids.map((id, i) => `<button class="${i === run.i ? 'cur' : ''} ${run.ans[id] !== undefined ? 'done' : ''} ${run.flag[id] ? 'flag' : ''}" data-goto="${i}" aria-label="${i + 1}">${i + 1}</button>`).join('')}
+  </div>`;
+}
+
+function examRunHtml(run) {
+  const total = run.ids.length, answered = run.ids.filter(id => run.ans[id] !== undefined).length;
+  const head = `<div class="qz-exam-head">
+      <span class="qz-exam-name">${examName(run.p)}</span>
+      <span class="qz-clock ${examLeftMs(run) < 300000 ? 'low' : ''}">⏱ <span id="quiz-exam-clock">${mmss(examLeftMs(run))}</span></span>
+      ${run.left != null ? '' : `<button class="btn btn-sm" id="qz-pause" aria-label="${t('一時停止', 'Tạm dừng', 'Pause')}" title="${t('一時停止', 'Tạm dừng', 'Pause')}">⏸</button>
+      <button class="btn btn-sm btn-primary" id="qz-finish-exam">${t('提出', 'Nộp bài', 'Submit')}</button>`}
+    </div>`;
+  if (run.left != null) {
+    return `<div class="card qz-card">${head}<div class="qz-empty">
+      <strong>${t('一時停止中', 'Đang tạm dừng', 'Paused')}</strong>
+      <p>${t(`残り ${mmss(run.left)}・${answered}/${total}問 回答済み。本番の試験は一時停止できません。`, `Còn ${mmss(run.left)} · đã làm ${answered}/${total} câu. Thi thật thì không được dừng.`, `${mmss(run.left)} left · ${answered}/${total} answered. The real exam cannot be paused.`)}</p>
+      <div class="qz-actions"><button class="btn btn-primary" id="qz-resume">${t('続ける', 'Làm tiếp', 'Continue')}</button><button class="btn" id="qz-drop">${t('この試験をやめる', 'Bỏ bài này', 'Abandon exam')}</button></div>
+    </div></div>`;
+  }
+  if (quizState.examConfirm) {
+    const blank = run.ids.map((id, i) => (run.ans[id] === undefined ? i : -1)).filter(i => i >= 0);
+    const flagged = run.ids.map((id, i) => (run.flag[id] ? i : -1)).filter(i => i >= 0);
+    const jump = list => list.map(i => `<button class="btn btn-sm" data-goto="${i}">${i + 1}</button>`).join('');
+    return `<div class="card qz-card">${head}<div class="qz-empty">
+      <strong>${blank.length ? t(`未回答が ${blank.length}問 あります`, `Còn ${blank.length} câu chưa trả lời`, `${blank.length} unanswered`) : t('すべて回答済みです', 'Đã trả lời hết các câu', 'All questions answered')}</strong>
+      ${blank.length ? `<div class="qz-jump">${jump(blank)}</div>` : ''}
+      ${flagged.length ? `<p>${t('見直しマーク', 'Câu đã đánh dấu xem lại', 'Flagged for review')}</p><div class="qz-jump">${jump(flagged)}</div>` : ''}
+      <div class="qz-actions"><button class="btn" id="qz-confirm-back">${t('戻る', 'Làm tiếp', 'Keep working')}</button><button class="btn btn-primary" id="qz-confirm-submit">${t('提出して採点', 'Nộp bài và chấm', 'Submit and grade')}</button></div>
+    </div></div>`;
+  }
+  const q = QUESTION_BY_ID[run.ids[run.i]];
+  const lang = examLang();
+  return `
+    <div class="card qz-card">
+      ${head}
+      <div class="qz-card-head">
+        <span class="qz-count">${t(`${run.i + 1} / ${total}問`, `Câu ${run.i + 1} / ${total}`, `Question ${run.i + 1} / ${total}`)}</span>
+        <span class="qz-hist">${t(`回答済み ${answered}`, `đã làm ${answered}`, `${answered} answered`)}</span>
+        <button class="btn btn-sm qz-tool ${run.flag[q.id] ? 'on' : ''}" id="qz-flag" aria-pressed="${!!run.flag[q.id]}">🚩 ${t('見直す', 'Xem lại sau', 'Flag')}</button>
+      </div>
+      ${questionBody(q, { picked: run.ans[q.id], graded: false, attr: 'data-eopt', lang })}
+    </div>
+    <div class="qz-nav">
+      <button class="btn" id="qz-prev" ${run.i === 0 ? 'disabled' : ''}>◀ ${t('前へ', 'Trước', 'Prev')}</button>
+      <button class="btn ${run.ans[q.id] !== undefined ? 'btn-primary' : ''}" id="qz-next">${run.i >= total - 1 ? t('提出へ', 'Nộp bài', 'Finish') : t('次へ', 'Tiếp', 'Next')} ▶</button>
+    </div>
+    ${navigatorHtml(run)}`;
+}
+
+function examResultHtml(last) {
+  const r = last.res;
+  const qs = last.ids.map(id => QUESTION_BY_ID[id]).filter(Boolean);
+  const wrong = qs.filter(q => last.ans[q.id] !== q.ans);
+  const shown = quizState.examShowAll ? qs : wrong;
+  const rows = Object.entries(r.topics).map(([id, s]) => ({ id, ...s, pct: Math.round((s.ok / s.total) * 100) })).sort((a, b) => a.pct - b.pct);
+  const st = EXAM_PRESETS[r.p].stage;
+  const other = { ssw1_w: 'ssw1_p', ssw1_p: 'ssw1_w', ssw2_w: 'ssw2_p', ssw2_p: 'ssw2_w' }[r.p];
+  const otherBest = other && (appState.examBest || {})[other];
+  const min = Math.floor(r.sec / 60);
+  return `
+    <div class="card qz-card qz-result ${r.ok ? 'ok' : 'ng'}">
+      <div class="qz-big">${r.c} / ${r.n}</div>
+      <strong>${r.ok ? t('合格ラインに達しました', 'Đạt mốc đỗ', 'Pass mark reached') : t(`合格まであと ${r.pass - r.c}問`, `Còn thiếu ${r.pass - r.c} câu để đỗ`, `${r.pass - r.c} short of passing`)}</strong>
+      <p>${examName(r.p)} · ${t(`合格 ${r.pass}問・所要 ${min}分`, `mốc đỗ ${r.pass} câu · làm trong ${min} phút`, `pass ${r.pass} · took ${min} min`)}</p>
+      ${other ? `<p class="qz-note">${otherBest && otherBest.ok && r.ok ? t('学科・実技とも合格ラインです。', 'Đã đạt cả lý thuyết lẫn thực hành.', 'Both parts are at pass level.') : t(`次は「${examName(other)}」も確認しましょう。`, `Làm tiếp phần “${examName(other)}” để đủ cả hai phần.`, `Next, try “${examName(other)}” to cover both parts.`)}</p>` : ''}
+      <div class="qz-actions">
+        ${wrong.length ? `<button class="btn btn-primary" id="qz-go-review">${t(`間違えた ${wrong.length}問 を復習`, `Ôn ngay ${wrong.length} câu sai`, `Review ${wrong.length} missed`)}</button>` : ''}
+        ${other && !(otherBest && otherBest.ok) ? `<button class="btn" data-exam-start="${other}">${examName(other)}</button>` : ''}
+        <button class="btn" id="qz-back-menu">${t('試験一覧へ', 'Về danh sách đề', 'Back to exams')}</button>
+      </div>
+    </div>
+    ${rows.length > 1 ? `<section class="card qz-exam-card"><h3 class="ja">${t('分野別', 'Theo chủ đề', 'By topic')}</h3>
+      ${rows.map(x => `<button class="qz-topic-score" data-qtop-open="${x.id}"><span class="ja">${topicName(x.id)}</span><span class="qz-progress-bar"><i class="${x.pct >= 65 ? 'ok' : 'ng'}" style="width:${x.pct}%"></i></span><strong>${x.ok}/${x.total}</strong></button>`).join('')}</section>` : ''}
+    <div class="qz-list-head"><h3 class="ja">${quizState.examShowAll ? t(`全問題（${qs.length}）`, `Tất cả câu (${qs.length})`, `All questions (${qs.length})`) : t(`間違えた問題（${wrong.length}）`, `Câu sai (${wrong.length})`, `Missed questions (${wrong.length})`)}</h3>
+      <button class="btn btn-sm" id="qz-toggle-all">${quizState.examShowAll ? t('間違いだけ', 'Chỉ câu sai', 'Missed only') : t('すべて表示', 'Xem tất cả', 'Show all')}</button></div>
+    ${shown.map(q => {
+      const pick = last.ans[q.id], ok = pick === q.ans, opts = qOpts(q);
+      return `<article class="card qz-review-item ${ok ? 'ok' : 'ng'}">
+        <div class="qz-hist">${t('問', 'Câu', 'Q')} ${last.ids.indexOf(q.id) + 1} · ${topicName(q.topic)}</div>
+        ${q.visual ? `<div class="quiz-visual-box">${renderVisual(q.visual)}</div>` : ''}
+        <div class="ja qz-question-text">${qText(q)}</div>
+        ${isForeign() && appState.quizShowJa ? `<div class="ja qz-ja-line" lang="ja">${q.qJa}</div>` : ''}
+        ${ok ? '' : `<div class="qz-ans-line ng"><b>✗</b><span class="ja">${pick !== undefined ? opts[pick] : t('未回答', 'Chưa trả lời', 'Not answered')}</span></div>`}
+        <div class="qz-ans-line ok"><b>✓</b><span class="ja">${opts[q.ans]}${isForeign() && appState.quizShowJa ? `<small class="qz-ja-line" lang="ja">${q.optsJa[q.ans]}</small>` : ''}</span></div>
+        <div class="ja qz-exp">${qExp(q)}</div>
+      </article>`;
+    }).join('') || `<div class="card qz-empty"><strong>${t('全問正解です', 'Đúng hết tất cả các câu', 'Every answer was correct')}</strong></div>`}`;
+}
+
+function submitExam() {
+  const res = finishExam(QUESTION_BY_ID);
+  quizState.examConfirm = false;
+  quizState.examShowAll = false;
+  quizState.examView = 'result';
   quizState.mode = 'exam';
-  quizState.examType = examType;
-  quizState.examActive = true;
-  quizState.examFinished = false;
-  quizState.examQuestions = shuffled;
-  quizState.examAnswers = {};
-  quizState.idx = 0;
-  quizState.examDurationSec = minutes * 60;
-  quizState.examRemainingSec = minutes * 60;
-  quizState.examTimer = setInterval(() => {
-    quizState.examRemainingSec = Math.max(0, quizState.examRemainingSec - 1);
-    const clockEl = document.getElementById('quiz-exam-clock');
-    if (clockEl) {
-      const m = Math.floor(quizState.examRemainingSec / 60);
-      const s = String(quizState.examRemainingSec % 60).padStart(2, '0');
-      clockEl.textContent = `${m}:${s}`;
-    }
-    if (quizState.examRemainingSec <= 0) finishTimedExam();
-  }, 1000);
-  renderQuizModule();
-  if (typeof window !== 'undefined') window.scrollTo(0, 0);
-}
-
-function finishTimedExam() {
-  stopQuizTimer();
-  quizState.examActive = false;
-  quizState.examFinished = true;
-  let correct = 0;
-  quizState.examQuestions.forEach(q => {
-    const pick = quizState.examAnswers[q.id];
-    if (pick === q.ans) {
-      correct++;
-      if (appState.srsWrong[q.id]) delete appState.srsWrong[q.id];
-    } else {
-      appState.srsWrong[q.id] = (appState.srsWrong[q.id] || 0) + 1;
-    }
-  });
-  const pct = quizState.examQuestions.length > 0 ? Math.round((correct / quizState.examQuestions.length) * 100) : 0;
-  if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('quiz', null, pct, 0, null);
-  appState.quizStats.answered += quizState.examQuestions.length;
-  appState.quizStats.correct += correct;
-  if (quizState.examType === 'tg2') {
-    if (appState.quizStats.bestTg2Exam == null || pct > appState.quizStats.bestTg2Exam) appState.quizStats.bestTg2Exam = pct;
-  } else if (quizState.examType === 'ngo') {
-    if (appState.quizStats.bestNgoExam === null || pct > appState.quizStats.bestNgoExam) appState.quizStats.bestNgoExam = pct;
-  } else {
-    if (appState.quizStats.bestExam === null || pct > appState.quizStats.bestExam) appState.quizStats.bestExam = pct;
-  }
-  saveState();
+  if (res && typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('quiz', null, res.pct, 0, null);
   updateProgressBadges();
   renderQuizModule();
-  if (typeof window !== 'undefined') window.scrollTo(0, 0);
+  toTop();
 }
 
+function ensureTicker() {
+  stopQuizTimer();
+  const run = appState.examRun;
+  if (!run || run.left != null) return;
+  ticker = setInterval(() => {
+    const cur = appState.examRun;
+    if (!cur || cur.left != null) { stopQuizTimer(); return; }
+    const left = examLeftMs(cur);
+    document.querySelectorAll('#quiz-exam-clock, [data-exam-clock]').forEach(el => { el.textContent = mmss(left); });
+    if (left <= 0) submitExam();
+  }, 500);
+}
+
+// ---------- Vẽ toàn màn hình ----------
 export function renderQuizModule() {
   const mount = document.getElementById('quiz-mount');
   if (!mount) return;
+  // Hết giờ khi đang ở màn hình khác: chấm ngay lúc quay lại
+  if (appState.examRun && examLeftMs() <= 0) { submitExam(); return; }
 
-  const srsCount = Object.keys(appState.srsWrong || {}).length;
-  const bmCount = Object.keys(appState.quizBookmarks || {}).filter(k => appState.quizBookmarks[k]).length;
-  const visualCount = ALL_QUESTIONS.filter(q => q.visual).length;
-  const acc = appState.quizStats.answered > 0
-    ? Math.round((appState.quizStats.correct / appState.quizStats.answered) * 100)
-    : 0;
-
-  let bodyHtml = '';
-
+  const run = appState.examRun;
+  const due = dueIds().filter(id => QUESTION_BY_ID[id]).length;
+  const bm = bookmarkList().length;
+  const tab = (id, label, n) => `<button class="seg-tab ${quizState.mode === id ? 'active' : ''}" data-qmode="${id}">${label}${n ? ` <span class="qz-tab-n">${n}</span>` : ''}</button>`;
+  let body;
   if (quizState.mode === 'exam') {
-    if (!quizState.examActive && !quizState.examFinished) {
-      bodyHtml = `
-        <div class="workspace-grid">
-          <div class="card">
-            <div class="card-title">
-              <span class="ja">🚗 ${t('中部国際空港 (NGO) 車両運転講習 模擬試験', 'Thi thử Bằng lái Sân đỗ NGO Centrair', 'NGO Centrair Airside Driving License Mock Exam')}</span>
-              <span class="badge badge-warn">PASS ≥ 80%</span>
-            </div>
-            <p class="ja" style="font-size:13px;color:var(--text-secondary);margin-top:0;">
-              ${t(`公式教材（J01〜J08）50問＋NGO現場運用補足（${BANK_NGO.length - 50}問）の計${BANK_NGO.length}問からランダム出題。制限速度・パス色・ERA・PBB危険区域・サービスレーン・ILS・指向信号灯・COC連絡先を網羅。`,
-                  `Ra đề ngẫu nhiên từ ${BANK_NGO.length} câu (50 câu giáo trình chính thức Centrair J01–J08 + ${BANK_NGO.length - 50} câu vận hành thực tế NGO): tốc độ 40/30/15/10, 5 màu thẻ Pass, ERA, PBB, Service Lane, ILS, Light Gun & COC.`,
-                  `Randomized from ${BANK_NGO.length} questions (50 official Chubu Centrair J01–J08 + ${BANK_NGO.length - 50} NGO field ops) covering speed limits, pass colors, ERA, PBB danger zone, Service Lanes, ILS, Light Gun & COC.`)}
-            </p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
-              <button class="btn btn-primary" id="qz-start-ngo-30">🚗 ${t('NGO運転 30問模試（25分）', 'Thi thử Bằng lái NGO 30 câu (25 phút)', 'NGO Driving 30-Q Exam (25 min)')}</button>
-              <button class="btn" id="qz-start-ngo-50">🏆 ${t(`NGO運転 全${BANK_NGO.length}問完全模試（40分）`, `Thi toàn bộ ${BANK_NGO.length} câu NGO (40 phút)`, `Full ${BANK_NGO.length}-Q NGO Exam (40 min)`)}</button>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-title">
-              <span class="ja">④ ${t('特定技能2号 評価試験テキスト準拠 模擬試験', 'Thi thử Kỹ năng đặc định số 2 (theo giáo trình chính thức)', 'SSW (ii) Mock Exam — Official Textbook')}</span>
-              <span class="badge badge-accent">PASS ≥ 70%</span>
-            </div>
-            <p class="ja" style="font-size:13px;color:var(--text-secondary);margin-top:0;">
-              ${t(`「特定技能2号評価試験テキスト グランドハンドリング」vol.1・vol.2に基づく${QUIZ_BANK_S2.length}問からランダム出題。各問に出典（章・ページ）付き。`,
-                  `Đề ngẫu nhiên từ ${QUIZ_BANK_S2.length} câu soạn theo giáo trình chính thức 特定技能2号 グランドハンドリング vol.1 và vol.2. Mỗi câu ghi rõ nguồn (mục, trang).`,
-                  `Randomized from ${QUIZ_BANK_S2.length} questions based on the official SSW (ii) Ground Handling textbook vol.1 and vol.2, each with its source section and page.`)}
-            </p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
-              <button class="btn btn-primary" id="qz-start-tg2-30">④ ${t('2号 30問模試（40分）', 'Đề số 2 · 30 câu (40 phút)', 'SSW-2 30-Q Exam (40 min)')}</button>
-              <button class="btn" id="qz-start-tg2-all">🏆 ${t('2号 全問模試', 'Đề số 2 · toàn bộ câu', 'SSW-2 Full Exam')}</button>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-title">
-              <span class="ja">🎓 ${t('特定技能 航空分野（グランドハンドリング）模擬試験', 'Thi thử Kỹ năng Đặc định Hàng không (Mặt đất)', 'Japan SSW Aviation Ground Handling Mock Exam')}</span>
-              <span class="badge badge-accent">PASS ≥ 70%</span>
-            </div>
-            <p class="ja" style="font-size:13px;color:var(--text-secondary);margin-top:0;">
-              ${t(`全${QUIZ_BANK.length}問（図版問題含む）からランダム出題。不正解問題は自動的にSRS復習キューへ登録されます。`,
-                  `Đề ngẫu nhiên từ ${QUIZ_BANK.length} câu hỏi chuyên ngành (kèm câu hình ảnh trực quan). Câu làm sai tự động lưu vào hàng đợi ôn SRS.`,
-                  `Randomized from ${QUIZ_BANK.length} SSW aviation questions with visual diagrams. Missed questions are automatically queued for SRS review.`)}
-            </p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
-              <button class="btn btn-primary" id="qz-start-15">⏱ ${t('15問スピード模試（15分）', 'Đề nhanh 15 câu (15 phút)', '15-Q Sprint Exam (15 min)')}</button>
-              <button class="btn" id="qz-start-30">🎓 ${t('30問本番形式模試（30分）', 'Đề chuẩn 30 câu (30 phút)', '30-Q Full Mock Exam (30 min)')}</button>
-            </div>
-          </div>
-        </div>
-      `;
-    } else if (quizState.examFinished) {
-      let correct = 0;
-      quizState.examQuestions.forEach(q => { if (quizState.examAnswers[q.id] === q.ans) correct++; });
-      const pct = Math.round((correct / quizState.examQuestions.length) * 100);
-      const passMark = quizState.examType === 'ngo' ? 80 : 70;
-      const pass = pct >= passMark;
-      const byTopic = {};
-      quizState.examQuestions.forEach(q => {
-        if (!byTopic[q.topic]) byTopic[q.topic] = { total: 0, ok: 0 };
-        byTopic[q.topic].total++;
-        if (quizState.examAnswers[q.id] === q.ans) byTopic[q.topic].ok++;
-      });
-      const topicRows = Object.entries(byTopic).map(([tpId, st]) => {
-        const p = Math.round((st.ok / st.total) * 100);
-        const tp = UNIFIED_TOPICS[tpId] || { ja: tpId, vi: tpId, en: tpId };
-        return { tpId, label: t(tp.ja, tp.vi, tp.en).replace(TOPIC_PREFIX_RE, ''), ok: st.ok, total: st.total, pct: p };
-      }).sort((a, b) => a.pct - b.pct);
-      bodyHtml = `
-        <div class="card">
-          <div class="alert ${pass ? 'alert-ok' : 'alert-danger'}" style="margin-bottom:14px;">
-            <div style="font-size:18px;font-weight:800;">
-              ${pass ? t('🎉 合格！', '🎉 ĐẠT CHUẨN!', '🎉 PASSED!') : t('⚠ 不合格（要復習）', '⚠ CHƯA ĐẠT — CẦN ÔN LẠI', '⚠ NOT PASSED — REVIEW NEEDED')}
-              — ${correct} / ${quizState.examQuestions.length} (${pct}% · ${t(`合格基準 ${passMark}%`, `Điểm đỗ ${passMark}%`, `Pass mark ${passMark}%`)})
-            </div>
-            <div class="ja" style="font-size:12.5px;margin-top:4px;">
-              ${t('不正解の問題は「SRS弱点復習」タブに自動登録されました。', 'Các câu trả lời sai đã tự động lưu vào tab Ôn lỗi sai SRS.', 'Incorrect answers have been added to your SRS review queue.')}
-            </div>
-          </div>
-          ${topicRows.length > 1 ? `
-            <div style="margin-bottom:14px;padding:10px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);">
-              <div style="font-size:12px;font-weight:700;margin-bottom:8px;">📊 ${t('分野別 正答率分析（弱点順）', 'Phân tích tỷ lệ đúng theo chủ đề (từ yếu nhất)', 'Topic Accuracy Breakdown (Weakest First)')}</div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                ${topicRows.map(r => `<button class="btn btn-sm" data-weak-top="${r.tpId}" style="border-color:${r.pct < 60 ? 'var(--danger)' : (r.pct < 80 ? 'var(--warn)' : 'var(--ok)')};">${r.label}: <strong>${r.ok}/${r.total} (${r.pct}%)</strong></button>`).join('')}
-              </div>
-            </div>
-          ` : ''}
-          <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-            <button class="btn btn-primary" id="qz-back-menu">↻ ${t('別の模試を選ぶ', 'Chọn đề thi khác', 'Choose Another Exam')}</button>
-            <button class="btn" id="qz-go-srs">🔁 ${t(`SRS復習へ (${Object.keys(appState.srsWrong).length}問)`, `Ôn SRS (${Object.keys(appState.srsWrong).length} câu)`, `Review SRS (${Object.keys(appState.srsWrong).length})`)}</button>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            ${quizState.examQuestions.map((q, i) => {
-              const pick = quizState.examAnswers[q.id];
-              const ok = pick === q.ans;
-              const opts = getQOpts(q);
-              return `
-                <div style="padding:10px 12px;border-radius:8px;border:1px solid ${ok ? 'var(--ok)' : 'var(--danger)'};background:var(--surface-2);">
-                  <div style="font-size:12px;font-weight:700;color:${ok ? 'var(--ok)' : 'var(--danger)'};">
-                    Q${i + 1} [${q.id}] ${ok ? t('✓ 正解', '✓ ĐÚNG', '✓ CORRECT') : t('✗ 不正解', '✗ SAI', '✗ INCORRECT')}
-                  </div>
-                  <div class="ja" style="font-weight:600;margin:4px 0;">${getQText(q)}</div>
-                  <div style="font-size:12px;color:var(--text-secondary);">
-                    ${t('正解:', 'Đáp án đúng:', 'Correct answer:')} <strong>${opts[q.ans]}</strong>
-                    ${!ok && pick !== undefined ? ` | ${t('あなたの回答:', 'Bạn chọn:', 'Your answer:')} ${opts[pick]}` : ''}
-                  </div>
-                  <div class="ja" style="font-size:12px;margin-top:4px;color:var(--accent);">${getQExp(q)}</div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    } else {
-      const q = quizState.examQuestions[quizState.idx];
-      const opts = getQOpts(q);
-      const m = Math.floor(quizState.examRemainingSec / 60);
-      const s = String(quizState.examRemainingSec % 60).padStart(2, '0');
-      const answeredCount = Object.keys(quizState.examAnswers).length;
-      bodyHtml = `
-        <div class="card">
-          <div class="qz-exam-sticky-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <span class="badge badge-accent">Q ${quizState.idx + 1} / ${quizState.examQuestions.length} (${answeredCount} ${t('回答済', 'đã chọn', 'answered')})</span>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <span class="badge badge-danger" style="font-family:var(--font-mono);font-size:13px;">⏱ <span id="quiz-exam-clock">${m}:${s}</span></span>
-              <button class="btn btn-sm btn-primary" id="qz-finish-exam">${t('採点・提出', 'Nộp bài & Chấm điểm', 'Submit & Grade')}</button>
-            </div>
-          </div>
-          ${q.visual ? `<div class="quiz-visual-box" style="margin-bottom:12px;">${renderVisual(q.visual)}</div>` : ''}
-          <div class="ja qz-question-text" style="font-size:15px;font-weight:700;margin-bottom:12px;">${getQText(q)}</div>
-          <div class="qz-opts-col" style="display:flex;flex-direction:column;gap:8px;">
-            ${opts.map((optTxt, oi) => {
-              const sel = quizState.examAnswers[q.id] === oi;
-              return `
-                <button class="quiz-opt ${sel ? 'selected' : ''}" data-eopt="${oi}" style="text-align:left;padding:10px 14px;border-radius:8px;border:1px solid ${sel ? 'var(--accent)' : 'var(--border)'};background:${sel ? 'var(--accent-soft)' : 'var(--surface-2)'};cursor:pointer;color:var(--text-primary);">
-                  <strong style="margin-right:8px;">${['A', 'B', 'C', 'D'][oi]}.</strong>
-                  <span class="ja">${optTxt}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-          <div class="qz-sticky-nav" style="display:flex;justify-content:space-between;margin-top:14px;">
-            <button class="btn btn-sm" id="qz-prev" ${quizState.idx === 0 ? 'disabled' : ''}>◀ ${t('前の問題', 'Câu trước', 'Previous')}</button>
-            <button class="btn btn-sm btn-primary" id="qz-next" ${quizState.idx >= quizState.examQuestions.length - 1 ? 'disabled' : ''}>${t('次の問題', 'Câu tiếp', 'Next')} ▶</button>
-          </div>
-        </div>
-      `;
-    }
-  } else {
-    const list = getFilteredQuestions();
-    if (list.length === 0) {
-      bodyHtml = `
-        <div class="card">
-          <div class="alert alert-ok" style="margin:0;">
-            ${quizState.mode === 'bookmarks'
-              ? `⭐ ${t('ブックマークした問題はまだありません。各問題の☆ボタンで保存できます。', 'Chưa có câu hỏi nào được đánh dấu. Bấm nút ☆ trên mỗi câu để lưu lại ôn nhanh.', 'No bookmarked questions yet. Tap ☆ on any question to save it here.')}`
-              : `🎉 ${t('SRS復習キューは空です！不正解問題はありません。', 'Hàng đợi SRS trống! Bạn chưa có câu sai nào cần ôn lại.', 'Your SRS review queue is empty — no missed questions!')}`}
-          </div>
-        </div>
-      `;
-    } else {
-      if (quizState.idx >= list.length) quizState.idx = 0;
-      const q = list[quizState.idx];
-      const opts = getQOpts(q);
-      const picked = quizState.answeredMap[q.id];
-      const hasAnswered = picked !== undefined;
-      const isBm = !!(appState.quizBookmarks && appState.quizBookmarks[q.id]);
-      bodyHtml = `
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <span class="badge badge-accent">${quizState.idx + 1} / ${list.length}</span>
-              <span class="badge badge-neutral">${q.id}</span>
-              ${q.topic === 'ngo_driving' ? `<span class="badge badge-warn">NGO CENTRAIR</span>` : ''}
-              ${q.visual ? `<span class="badge badge-ok">🖼 ${t('図版問題', 'HÌNH MINH HỌA', 'VISUAL')}</span>` : ''}
-              ${appState.srsWrong[q.id] ? `<span class="badge badge-danger">SRS ×${appState.srsWrong[q.id]}</span>` : ''}
-            </div>
-            <div class="qz-top-nav-btns" style="display:flex;gap:6px;">
-              <button class="btn btn-sm ${isBm ? 'btn-primary' : ''}" id="qz-bm-btn" title="${t('ブックマーク', 'Đánh dấu câu khó', 'Bookmark')}">${isBm ? '★' : '☆'}</button>
-              <button class="btn btn-sm" id="qz-prev" ${quizState.idx === 0 ? 'disabled' : ''}>◀</button>
-              <button class="btn btn-sm" id="qz-rand" title="Random">🎲</button>
-              <button class="btn btn-sm btn-primary" id="qz-next" ${quizState.idx >= list.length - 1 ? 'disabled' : ''}>▶</button>
-            </div>
-          </div>
-          ${q.visual ? `<div class="quiz-visual-box" style="margin-bottom:12px;">${renderVisual(q.visual)}</div>` : ''}
-          <div class="ja qz-question-text" style="font-size:15px;font-weight:700;margin-bottom:12px;line-height:1.6;">${getQText(q)}</div>
-          <div class="qz-opts-col" style="display:flex;flex-direction:column;gap:8px;">
-            ${opts.map((optTxt, oi) => {
-              let border = 'var(--border)';
-              let bg = 'var(--surface-2)';
-              if (hasAnswered) {
-                if (oi === q.ans) { border = 'var(--ok)'; bg = 'var(--ok-soft)'; }
-                else if (oi === picked) { border = 'var(--danger)'; bg = 'var(--danger-soft)'; }
-              }
-              return `
-                <button class="quiz-opt qz-practice-opt" data-popt="${oi}" style="text-align:left;padding:10px 14px;border-radius:8px;border:1.5px solid ${border};background:${bg};cursor:pointer;color:var(--text-primary);font-size:13.5px;">
-                  <strong style="margin-right:8px;">${['A', 'B', 'C', 'D'][oi]}.</strong>
-                  <span class="ja">${optTxt}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-          ${hasAnswered ? `
-            <div class="alert ${picked === q.ans ? 'alert-ok' : 'alert-danger'}" style="margin-top:12px;margin-bottom:0;">
-              <strong>${picked === q.ans
-                ? t('✓ 正解です！', '✓ CHÍNH XÁC!', '✓ CORRECT!')
-                : t('✗ 不正解（SRS復習リストへ追加しました）', '✗ CHƯA ĐÚNG (Đã lưu vào hàng đợi ôn SRS)', '✗ INCORRECT (Added to SRS review queue)')}</strong>
-              <div class="ja" style="margin-top:4px;font-size:13px;">${getQExp(q)}</div>
-            </div>
-          ` : ''}
-        </div>
-        <div class="qz-sticky-nav" style="display:none;">
-          <button class="btn" id="qz-m-prev" ${quizState.idx === 0 ? 'disabled' : ''}>◀ ${t('前の問題', 'Câu trước', 'Prev')}</button>
-          <button class="btn" id="qz-m-rand" aria-label="Random">🎲</button>
-          <button class="btn btn-primary" id="qz-m-next" ${quizState.idx >= list.length - 1 ? 'disabled' : ''}>${t('次の問題', 'Câu tiếp', 'Next')} ▶</button>
-        </div>
-      `;
-    }
-  }
-
-  const curTopicObj = UNIFIED_TOPICS[quizState.topic] || UNIFIED_TOPICS.all;
-  const curTopicLabel = t(curTopicObj.ja, curTopicObj.vi, curTopicObj.en).replace(TOPIC_PREFIX_RE, '');
-  const curTopicCnt = questionsForTopic(quizState.topic).length;
+    body = run ? examRunHtml(run) : (quizState.examView === 'result' && appState.examLast ? examResultHtml(appState.examLast) : examMenuHtml());
+  } else if (quizState.mode === 'review') body = reviewHtml();
+  else if (quizState.mode === 'bookmarks') body = bookmarksHtml();
+  else body = practiceHtml();
 
   mount.innerHTML = `
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <div class="seg-tabs">
-        <button class="seg-tab ${quizState.mode === 'practice' ? 'active' : ''}" data-qmode="practice">📘 ${t(`練習 (${ALL_QUESTIONS.length}問 · 図版${visualCount})`, `Luyện tập (${ALL_QUESTIONS.length} câu · ${visualCount} hình)`, `Practice (${ALL_QUESTIONS.length} Qs · ${visualCount} Visual)`)}</button>
-        <button class="seg-tab ${quizState.mode === 'srs' ? 'active' : ''}" data-qmode="srs">🔁 ${t(`SRS弱点復習 (${srsCount})`, `Ôn lỗi sai SRS (${srsCount})`, `SRS Review (${srsCount})`)}</button>
-        <button class="seg-tab ${quizState.mode === 'bookmarks' ? 'active' : ''}" data-qmode="bookmarks">★ ${t(`保存 (${bmCount})`, `Đã lưu (${bmCount})`, `Saved (${bmCount})`)}</button>
-        <button class="seg-tab ${quizState.mode === 'exam' ? 'active' : ''}" data-qmode="exam">🎓 ${t('タイマー模擬試験', 'Thi thử bấm giờ', 'Timed Mock Exams')}</button>
-      </div>
-      <div class="qz-header-stats" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-        <span class="badge badge-neutral">${t(`正答率 ${acc}%`, `Đúng ${acc}%`, `Accuracy ${acc}%`)}</span>
-        <span class="badge badge-warn">NGO: ${appState.quizStats.bestNgoExam !== null ? appState.quizStats.bestNgoExam + '%' : '—'}</span>
-        <span class="badge badge-ok">SSW: ${appState.quizStats.bestExam !== null ? appState.quizStats.bestExam + '%' : '—'}</span>
-        <span class="badge badge-ok">2号: ${appState.quizStats.bestTg2Exam != null ? appState.quizStats.bestTg2Exam + '%' : '—'}</span>
-      </div>
+    <div class="seg-tabs qz-tabs">
+      ${tab('practice', t('練習', 'Luyện tập', 'Practice'))}
+      ${tab('review', t('復習', 'Ôn lại', 'Review'), due)}
+      ${tab('exam', t('模擬試験', 'Thi thử', 'Mock exam'))}
+      ${tab('bookmarks', t('保存', 'Đã lưu', 'Saved'), bm)}
     </div>
+    ${run && quizState.mode !== 'exam' ? `<button class="qz-running" id="qz-back-exam"><span>${examName(run.p)} · ${run.left != null ? t('一時停止中', 'đang tạm dừng', 'paused') : t('実施中', 'đang làm dở', 'in progress')} · <b data-exam-clock>${mmss(examLeftMs(run))}</b></span><span>${t('試験に戻る', 'Quay lại bài thi', 'Back to exam')} ▶</span></button>` : ''}
+    <div class="qz-body">${body}</div>`;
 
-    ${quizState.mode === 'practice' ? `
-      <div class="qz-mobile-topic-bar">
-        <button class="btn qz-mobile-topic-btn" id="qz-mobile-topic-btn">
-          <span class="qz-mobile-topic-name">📚 ${t('分野', 'Chủ đề', 'Topic')}: ${curTopicLabel}${quizState.topic === 'all' || quizState.topic === 'ngo_driving' ? '' : ` (${curTopicCnt})`}</span>
-          <span>▾</span>
-        </button>
-      </div>
-      <div class="qz-topic-groups">
-        ${TOPIC_GROUPS.map(g => `
-          <div class="qz-topic-row">
-            <span class="qz-topic-label">${t(g.ja, g.vi, g.en)}</span>
-            <div class="qz-topic-chips">
-              ${g.ids.filter(id => UNIFIED_TOPICS[id]).map(tpId => {
-                const tp = UNIFIED_TOPICS[tpId];
-                const cnt = questionsForTopic(tpId).length;
-                const label = t(tp.ja, tp.vi, tp.en).replace(TOPIC_PREFIX_RE, '');
-                return `<button class="btn btn-sm ${quizState.topic === tpId ? 'btn-primary' : ''}" data-qtop="${tpId}">${label}${tpId === 'all' || tpId === 'ngo_driving' ? '' : ` (${cnt})`}</button>`;
-              }).join('')}
-            </div>
-          </div>`).join('')}
-      </div>
-      <div class="sheet-backdrop" id="qz-topic-sheet-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
-        <div class="bottom-sheet">
-          <div class="sheet-handle"></div>
-          <div class="sheet-head">
-            <strong>📚 ${t('出題分野を選択', 'Chọn chủ đề ôn thi', 'Select Exam Topic')}</strong>
-            <button class="sheet-close-btn" id="qz-topic-sheet-close" aria-label="Close">✕</button>
-          </div>
-          <div class="sheet-body">
-            ${TOPIC_GROUPS.map(g => `
-              <div class="qz-sheet-group">
-                <div class="qz-sheet-group-lbl">${t(g.ja, g.vi, g.en)}</div>
-                <div class="qz-sheet-chips">
-                  ${g.ids.filter(id => UNIFIED_TOPICS[id]).map(tpId => {
-                    const tp = UNIFIED_TOPICS[tpId];
-                    const cnt = questionsForTopic(tpId).length;
-                    const label = t(tp.ja, tp.vi, tp.en).replace(TOPIC_PREFIX_RE, '');
-                    return `<button class="btn qz-sheet-chip ${quizState.topic === tpId ? 'btn-primary' : ''}" data-qtop="${tpId}"><span>${label}</span><span class="badge badge-neutral">${cnt}</span></button>`;
-                  }).join('')}
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    ` : ''}
+  bind(mount);
+  ensureTicker();
+}
 
-    ${bodyHtml}
-  `;
+function bind(mount) {
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  const each = (sel, fn) => mount.querySelectorAll(sel).forEach(b => { b.onclick = () => fn(b); });
+  const go = () => { renderQuizModule(); toTop(); };
 
-  mount.querySelectorAll('[data-qmode]').forEach(b => {
-    b.onclick = () => {
-      if (b.dataset.qmode !== 'exam') stopQuizTimer();
-      quizState.mode = b.dataset.qmode;
-      quizState.examActive = false;
-      quizState.examFinished = false;
-      quizState.idx = 0;
-      renderQuizModule();
-    };
+  each('[data-qmode]', b => {
+    const m = b.dataset.qmode;
+    quizState.mode = m;
+    if (m === 'review') quizState.review = null;
+    if (m === 'exam' && !appState.examRun) quizState.examView = 'menu';
+    go();
   });
-  mount.querySelectorAll('[data-qtop]').forEach(b => {
-    b.onclick = () => { quizState.topic = b.dataset.qtop; quizState.idx = 0; renderQuizModule(); };
-  });
-  const s15 = document.getElementById('qz-start-15');
-  if (s15) s15.onclick = () => startTimedExam(BANK_TG1, 15, 15, 'ssw');
-  const s30 = document.getElementById('qz-start-30');
-  if (s30) s30.onclick = () => startTimedExam(BANK_TG1, 30, 30, 'ssw');
-  const g30 = document.getElementById('qz-start-tg2-30');
-  if (g30) g30.onclick = () => startTimedExam(BANK_S2, 30, 40, 'tg2');
-  const gAll = document.getElementById('qz-start-tg2-all');
-  if (gAll) gAll.onclick = () => startTimedExam(BANK_S2, BANK_S2.length, Math.round(QUIZ_BANK_S2.length * 1.3), 'tg2');
-  const n30 = document.getElementById('qz-start-ngo-30');
-  if (n30) n30.onclick = () => startTimedExam(BANK_NGO, 30, 25, 'ngo');
-  const n50 = document.getElementById('qz-start-ngo-50');
-  if (n50) n50.onclick = () => startTimedExam(BANK_NGO, BANK_NGO.length, 40, 'ngo');
-  const backMenu = document.getElementById('qz-back-menu');
-  if (backMenu) backMenu.onclick = () => { quizState.examActive = false; quizState.examFinished = false; renderQuizModule(); };
-  const fin = document.getElementById('qz-finish-exam');
-  if (fin) fin.onclick = finishTimedExam;
-  const goSrs = document.getElementById('qz-go-srs');
-  if (goSrs) goSrs.onclick = () => { quizState.mode = 'srs'; quizState.idx = 0; renderQuizModule(); };
-  mount.querySelectorAll('[data-weak-top]').forEach(b => {
-    b.onclick = () => { quizState.mode = 'practice'; quizState.topic = b.dataset.weakTop; quizState.idx = 0; renderQuizModule(); };
-  });
-  const bmBtn = document.getElementById('qz-bm-btn');
-  if (bmBtn) {
-    bmBtn.onclick = () => {
-      const list = getFilteredQuestions();
-      const q = list[quizState.idx];
-      if (!q) return;
-      if (!appState.quizBookmarks) appState.quizBookmarks = {};
-      if (appState.quizBookmarks[q.id]) delete appState.quizBookmarks[q.id];
-      else appState.quizBookmarks[q.id] = true;
-      saveState();
-      renderQuizModule();
-    };
-  }
+  each('[data-qtop]', b => { setTopic(b.dataset.qtop); go(); });
+  each('[data-qtop-open]', b => openQuizTopic(b.dataset.qtopOpen));
+  on('qz-back-exam', () => { quizState.mode = 'exam'; go(); });
 
-  const prev = document.getElementById('qz-prev');
-  const goPrev = () => { quizState.idx = Math.max(0, quizState.idx - 1); renderQuizModule(); };
-  const goNext = () => { quizState.idx++; renderQuizModule(); };
-  const goRand = () => {
-    const list = getFilteredQuestions();
-    quizState.idx = Math.floor(Math.random() * Math.max(1, list.length));
+  // Công cụ trên thẻ câu hỏi
+  const run = appState.examRun;
+  const cur = quizState.mode === 'exam' ? (run ? QUESTION_BY_ID[run.ids[run.i]] : null)
+    : quizState.mode === 'review' ? (quizState.review ? QUESTION_BY_ID[quizState.review.ids[quizState.review.i]] : null)
+      : quizState.mode === 'bookmarks' ? bookmarkList()[quizState.bmIdx] : questionsForTopic(quizState.topic)[quizState.idx];
+  on('qz-ja-toggle', () => { appState.quizShowJa = !appState.quizShowJa; saveState(); renderQuizModule(); });
+  on('qz-speak', () => { if (cur) speakJapaneseTerm(cur.qJa.replace(/^【[^】]*】/, '')); });
+  on('qz-bm-btn', () => {
+    if (!cur) return;
+    if (appState.quizBookmarks[cur.id]) delete appState.quizBookmarks[cur.id]; else appState.quizBookmarks[cur.id] = true;
+    saveState();
     renderQuizModule();
-  };
-  if (prev) prev.onclick = goPrev;
-  const next = document.getElementById('qz-next');
-  if (next) next.onclick = goNext;
-  const rand = document.getElementById('qz-rand');
-  if (rand) rand.onclick = goRand;
-  const mPrev = document.getElementById('qz-m-prev');
-  if (mPrev) mPrev.onclick = goPrev;
-  const mNext = document.getElementById('qz-m-next');
-  if (mNext) mNext.onclick = goNext;
-  const mRand = document.getElementById('qz-m-rand');
-  if (mRand) mRand.onclick = goRand;
-
-  const mobTopicBtn = document.getElementById('qz-mobile-topic-btn');
-  const topicSheet = document.getElementById('qz-topic-sheet-backdrop');
-  const topicSheetClose = document.getElementById('qz-topic-sheet-close');
-  const closeTopicSheet = () => {
-    if (topicSheet) { topicSheet.classList.remove('open'); topicSheet.setAttribute('aria-hidden', 'true'); }
-  };
-  if (mobTopicBtn && topicSheet) {
-    mobTopicBtn.onclick = () => { topicSheet.classList.add('open'); topicSheet.setAttribute('aria-hidden', 'false'); };
-    topicSheet.onclick = e => { if (e.target === topicSheet) closeTopicSheet(); };
-  }
-  if (topicSheetClose) topicSheetClose.onclick = closeTopicSheet;
-
-  mount.querySelectorAll('[data-popt]').forEach(b => {
-    b.onclick = () => {
-      const list = getFilteredQuestions();
-      const q = list[quizState.idx];
-      if (!q) return;
-      const oi = Number(b.dataset.popt);
-      quizState.answeredMap[q.id] = oi;
-      appState.quizStats.answered++;
-      if (oi === q.ans) {
-        appState.quizStats.correct++;
-        if (appState.srsWrong[q.id]) delete appState.srsWrong[q.id];
-      } else {
-        appState.srsWrong[q.id] = (appState.srsWrong[q.id] || 0) + 1;
-      }
-      saveState();
-      updateProgressBadges();
-      renderQuizModule();
-    };
   });
 
-  mount.querySelectorAll('[data-eopt]').forEach(b => {
-    b.onclick = () => {
-      const q = quizState.examQuestions[quizState.idx];
-      if (!q) return;
-      quizState.examAnswers[q.id] = Number(b.dataset.eopt);
+  // Luyện tập · câu đã lưu
+  if (quizState.mode === 'practice' || quizState.mode === 'bookmarks') {
+    const key = quizState.mode === 'practice' ? 'idx' : 'bmIdx';
+    const list = quizState.mode === 'practice' ? questionsForTopic(quizState.topic) : bookmarkList();
+    const step = i => { quizState[key] = Math.max(0, Math.min(list.length - 1, i)); go(); };
+    on('qz-prev', () => step(quizState[key] - 1));
+    on('qz-next', () => step(quizState[key] + 1));
+    on('qz-rand', () => step(Math.floor(Math.random() * list.length)));
+    each('[data-popt]', b => {
+      if (!cur || quizState.picks[cur.id] !== undefined) return;
+      const oi = Number(b.dataset.popt);
+      quizState.picks[cur.id] = oi;
+      quizState.after[cur.id] = recordAnswer(cur.id, oi === cur.ans);
+      saveState();
       renderQuizModule();
-    };
+      revealFeedback();
+    });
+  }
+
+  // Ôn lại
+  const startReview = ids => { quizState.review = { ids, i: 0, picks: {}, after: {} }; go(); };
+  on('qz-review-start', () => startReview(dueIds().filter(id => QUESTION_BY_ID[id])));
+  on('qz-review-ahead', () => startReview(queueIds().filter(id => QUESTION_BY_ID[id])));
+  on('qz-review-stop', () => { if (Object.keys(quizState.review.picks).length) quizState.review.i = quizState.review.ids.length; else quizState.review = null; go(); });
+  on('qz-review-next', () => { quizState.review.i += 1; go(); });
+  each('[data-ropt]', b => {
+    const r = quizState.review;
+    if (!r || !cur || r.picks[cur.id] !== undefined) return;
+    const oi = Number(b.dataset.ropt);
+    r.picks[cur.id] = oi;
+    r.after[cur.id] = recordAnswer(cur.id, oi === cur.ans);
+    saveState();
+    renderQuizModule();
+    revealFeedback();
+  });
+
+  // Thi thử
+  const jaSw = document.getElementById('qz-exam-ja');
+  if (jaSw) jaSw.onchange = () => { appState.examInJa = jaSw.checked; saveState(); };
+  each('[data-exam-start]', b => {
+    const id = b.dataset.examStart;
+    startExam(id, EXAM_POOLS[EXAM_PRESETS[id].pool]);
+    quizState.examConfirm = false;
+    quizState.mode = 'exam';
+    go();
+  });
+  on('qz-last-result', () => { quizState.examView = 'result'; go(); });
+  on('qz-back-menu', () => { quizState.examView = 'menu'; go(); });
+  on('qz-toggle-all', () => { quizState.examShowAll = !quizState.examShowAll; renderQuizModule(); });
+  on('qz-go-review', openQuizReview);
+  if (run && quizState.mode === 'exam') {
+    const move = i => { run.i = Math.max(0, Math.min(run.ids.length - 1, i)); quizState.examConfirm = false; saveState(); go(); };
+    on('qz-prev', () => move(run.i - 1));
+    on('qz-next', () => { if (run.i >= run.ids.length - 1) { quizState.examConfirm = true; go(); } else move(run.i + 1); });
+    on('qz-flag', () => { if (run.flag[cur.id]) delete run.flag[cur.id]; else run.flag[cur.id] = 1; saveState(); renderQuizModule(); });
+    on('qz-finish-exam', () => { quizState.examConfirm = true; go(); });
+    on('qz-confirm-back', () => { quizState.examConfirm = false; go(); });
+    on('qz-confirm-submit', submitExam);
+    on('qz-pause', () => { pauseExam(); renderQuizModule(); });
+    on('qz-resume', () => { resumeExam(); renderQuizModule(); });
+    on('qz-drop', () => { dropExam(); quizState.examView = 'menu'; go(); });
+    each('[data-goto]', b => move(Number(b.dataset.goto)));
+    each('[data-eopt]', b => { run.ans[cur.id] = Number(b.dataset.eopt); saveState(); renderQuizModule(); });
+  }
+
+  // Bảng chọn chủ đề trên điện thoại
+  const sheet = document.getElementById('qz-topic-sheet-backdrop');
+  const toggleSheet = open => { if (sheet) { sheet.classList.toggle('open', open); sheet.setAttribute('aria-hidden', open ? 'false' : 'true'); } };
+  on('qz-mobile-topic-btn', () => toggleSheet(true));
+  on('qz-topic-sheet-close', () => toggleSheet(false));
+  if (sheet) sheet.onclick = e => { if (e.target === sheet) toggleSheet(false); };
+}
+
+// Lời giải nằm dưới các lựa chọn: cuộn vừa đủ để thấy mà không nhảy trang
+function revealFeedback() {
+  const el = document.querySelector('#quiz-mount .qz-feedback');
+  if (!el || typeof window === 'undefined') return;
+  const nav = document.querySelector('#quiz-mount .qz-nav');
+  const limit = window.innerHeight - (nav && getComputedStyle(nav).position === 'sticky' ? nav.offsetHeight + 80 : 24);
+  const over = el.getBoundingClientRect().bottom - limit;
+  if (over > 0) window.scrollBy({ top: Math.min(over, el.getBoundingClientRect().top - 120), behavior: 'smooth' });
+}
+
+// Bàn phím trên máy tính: 1–4 chọn đáp án, ← → chuyển câu
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', e => {
+    if (appState.activeModule !== 'quiz' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (document.querySelector('.cmdk-backdrop.open, .sheet-backdrop.open')) return;
+    const root = document.getElementById('quiz-mount');
+    if (!root) return;
+    if (/^[1-5]$/.test(e.key)) {
+      const opt = root.querySelectorAll('.quiz-opt')[Number(e.key) - 1];
+      if (opt && !opt.disabled) { e.preventDefault(); opt.click(); }
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const btn = e.key === 'ArrowRight' ? (root.querySelector('#qz-next') || root.querySelector('#qz-review-next')) : root.querySelector('#qz-prev');
+      if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+    }
   });
 }

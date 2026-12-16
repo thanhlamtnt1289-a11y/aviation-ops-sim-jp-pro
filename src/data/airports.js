@@ -107,7 +107,7 @@ export const JP_AIRPORTS = {
       ja: '乗客搭乗（PRM優先・機内持込手荷物＆PPBM確認）', vi: 'Hành khách lên tàu (Ưu tiên PRM · Kiểm tra xách tay & PPBM)', en: 'Passenger Boarding (PRM Priority, Carry-on & PPBM)',
       detailJa: 'WCHC/WCHS/WCHR優先案内、ゲート預け切り替え時は予備リチウム電池を必ず取り出し確認', detailVi: 'Hỗ trợ khách xe lăn lên trước; nếu chuyển vali xuống hầm tại gate bắt buộc lấy sạc dự phòng/pin lithium ra', detailEn: 'Board PRM first; remove all spare lithium batteries/power banks before gate-checking any carry-on bag' },
     { id: 'pushback', duration: 4, req: ['gpu', 'fuel', 'lav', 'water', 'load', 'board'], outdoor: true,
-      ja: '全ドア閉鎖・GSE退避・バイパスピン確認・プッシュバック', vi: 'Đóng cửa, rút GSE khỏi ERA, rút Bypass Pin & Pushback', en: 'Doors Closed, ERA Clear, Bypass Pin & Pushback',
+      ja: '全ドア閉鎖・GSE退避・バイパスピン確認・プッシュバック', vi: 'Đóng cửa, rút GSE khỏi ERA, kiểm tra Bypass Pin & Pushback', en: 'Doors Closed, ERA Clear, Bypass Pin & Pushback',
       detailJa: '全扉閉鎖・PBB/GSEがERA外へ完全退避・ウォークアラウンド・バイパスピン抜去左前方提示・お見送り', detailVi: 'Đóng kín cửa, rút hết GSE ra ngoài vạch đỏ ERA, kiểm tra vòng cuối, đẩy lùi, giơ cờ Bypass Pin bên trái & vẫy chào', detailEn: 'Verify all doors closed, GSE clear of ERA, walkaround complete, pushback, show bypass pin on left & wave off' }
   ];
 
@@ -294,9 +294,9 @@ export const PAX_SCENARIOS = [
         { ok: false, ja: '電源が切れていればモバイルバッテリーは入れたままでよい', vi: 'Pin dự phòng tắt nguồn rồi thì để nguyên trong vali ký gửi được', en: 'Power banks may stay inside checked bags as long as they are switched off' },
         { ok: false, ja: 'お客様に自分で貨物室ベルトまで運んでもらう', vi: 'Nhờ khách tự mang xuống băng chuyền sân đỗ', en: 'Ask the passenger to walk onto the apron and load it onto the belt loader themselves' }
       ],
-      expJa: '予備リチウムイオン電池（モバイルバッテリー）は発火リスクのため貨物室への預け入れが法令・IATA規定で禁止されています。',
-      expVi: 'Pin lithium rời / sạc dự phòng bị CẤM tuyệt đối trong hành lý ký gửi do nguy cơ cháy nhiệt trong hầm hàng không thể dập trực tiếp.',
-      expEn: 'Spare lithium-ion batteries and power banks are strictly prohibited in cargo holds under Civil Aeronautics Law and IATA DGR due to thermal runaway fire risk.'
+      expJa: '予備リチウムイオン電池（モバイルバッテリー）は発火リスクのため貨物室に預けられません。機内へは1人2個・各160Wh以下まで、機内での充電や給電も禁止です（2026年4月24日から）。',
+      expVi: 'Pin lithium rời và sạc dự phòng không được ký gửi vì cháy trong hầm hàng thì không dập trực tiếp được. Lên khoang mỗi khách tối đa 2 cục, mỗi cục không quá 160 Wh, và không được sạc trên máy bay (từ 24/4/2026).',
+      expEn: 'Spare lithium batteries and power banks may not go in the hold, where a fire cannot be fought directly. In the cabin each passenger may carry two at most, 160 Wh or less each, with no charging on board (since 24 April 2026).'
     },
     {
       id: 'P5',
@@ -597,53 +597,6 @@ export const ULD_CATALOG = [
     }
   ];
 
-  // Vẽ nhãn nguy hiểm IATA DGR dạng SVG sắc nét
-  export function renderDgrSvg(type) {
-    const diamond = (bg, fg, clsNum, line1, line2 = '') => `
-      <svg width="74" height="74" viewBox="0 0 80 80" style="flex-shrink:0;">
-        <polygon points="40,4 76,40 40,76 4,40" fill="${bg}" stroke="#111" stroke-width="2.5"/>
-        <polygon points="40,9 71,40 40,71 9,40" fill="none" stroke="${fg}" stroke-width="1"/>
-        <text x="40" y="37" text-anchor="middle" font-size="9.5" font-weight="700" fill="${fg}">${line1}</text>
-        <text x="40" y="48" text-anchor="middle" font-size="8.5" font-weight="700" fill="${fg}">${line2}</text>
-        <text x="40" y="64" text-anchor="middle" font-size="12" font-weight="800" fill="${fg}">${clsNum}</text>
-      </svg>`;
-    if (type === 'class2') return diamond('#D92D20', '#FFF', '2', 'FLAMMABLE', 'GAS');
-    if (type === 'class3') return diamond('#D92D20', '#FFF', '3', 'FLAMMABLE', 'LIQUID');
-    if (type === 'class7_ti') return `
-      <svg width="74" height="74" viewBox="0 0 80 80" style="flex-shrink:0;">
-        <polygon points="40,4 76,40 40,76 4,40" fill="#FFF" stroke="#111" stroke-width="2.5"/>
-        <polygon points="40,4 76,40 4,40" fill="#FACC15" stroke="#111" stroke-width="1.5"/>
-        <circle cx="40" cy="26" r="6" fill="#111"/>
-        <text x="40" y="51" text-anchor="middle" font-size="7.8" font-weight="900" fill="#111">RADIOACTIVE</text>
-        <text x="40" y="60" text-anchor="middle" font-size="7.5" font-weight="800" fill="#B91C1C">TI MAX ≤ 50</text>
-        <text x="40" y="71" text-anchor="middle" font-size="11" font-weight="900" fill="#111">7</text>
-      </svg>`;
-    if (type === 'class9_dryice') return `
-      <svg width="74" height="74" viewBox="0 0 80 80" style="flex-shrink:0;">
-        <polygon points="40,4 76,40 40,76 4,40" fill="#FFF" stroke="#111" stroke-width="2.5"/>
-        <line x1="25" y1="20" x2="25" y2="40" stroke="#111" stroke-width="3"/>
-        <line x1="33" y1="12" x2="33" y2="40" stroke="#111" stroke-width="3"/>
-        <line x1="40" y1="6" x2="40" y2="40" stroke="#111" stroke-width="3"/>
-        <line x1="47" y1="12" x2="47" y2="40" stroke="#111" stroke-width="3"/>
-        <line x1="55" y1="20" x2="55" y2="40" stroke="#111" stroke-width="3"/>
-        <text x="40" y="53" text-anchor="middle" font-size="8.5" font-weight="700" fill="#111">UN1845</text>
-        <text x="40" y="66" text-anchor="middle" font-size="12" font-weight="800" fill="#111">9</text>
-      </svg>`;
-    if (type === 'class9_li') return `
-      <svg width="80" height="74" viewBox="0 0 90 80" style="flex-shrink:0;">
-        <rect x="4" y="6" width="82" height="68" fill="#FFF" stroke="#D92D20" stroke-width="4" stroke-dasharray="8 4"/>
-        <text x="45" y="34" text-anchor="middle" font-size="10" font-weight="800" fill="#111">LITHIUM</text>
-        <text x="45" y="48" text-anchor="middle" font-size="10" font-weight="800" fill="#111">UN3481</text>
-        <text x="45" y="63" text-anchor="middle" font-size="8" fill="#555">BATTERY MARK</text>
-      </svg>`;
-    return `
-      <svg width="84" height="74" viewBox="0 0 96 80" style="flex-shrink:0;">
-        <rect x="4" y="8" width="88" height="64" rx="4" fill="#F97316" stroke="#111" stroke-width="2.5"/>
-        <text x="48" y="32" text-anchor="middle" font-size="11" font-weight="800" fill="#111">CARGO</text>
-        <text x="48" y="46" text-anchor="middle" font-size="10" font-weight="800" fill="#111">AIRCRAFT</text>
-        <text x="48" y="60" text-anchor="middle" font-size="11" font-weight="800" fill="#111">ONLY</text>
-      </svg>`;
-  }
 
 export const SAFETY_CHECKLIST_GROUPS = [
     {
@@ -771,149 +724,8 @@ export const A3D_SPOTS = [
     return [{ id: slug, x1: b.x1, x2: b.x2, z1: b.z1, z2: b.z2, name: b.id }];
   });
 
-  // Official Chubu Centrair (NGO / RJGG) 1:1 Scale Facility Guide (JA / VI / EN — T09 B5 & B9)
   const _twrBld = _ngoBld(/^ATC Tower/);
   const _pierBld = _ngoBld(/^T1 Centre Pier/);
-  const _ict1Bld = _ngoBld(/^Int'l Cargo Terminal 1/);
-  export const A3D_FACILITIES = [
-    {
-      id: 'runway', cam: { tx: NGO_FRAME.RWY_X, ty: 0, tz: NGO_FRAME.RWY_Z, dist: 920, yaw: 0.35, pitch: 0.48 }, badge: 'FORBIDDEN', badgeCls: 'badge-danger',
-      ja: '滑走路 RWY 36/18（実寸 3,500m × 60m・ピア先端から約400m · J08-1）',
-      vi: 'Đường băng RWY 36/18 (Tỷ lệ thật 3.500m × 60m · Cách mũi Pier ~400m · J08-1)',
-      en: 'Runway 36/18 (True 1:1 Scale 3,500m × 60m · ~400m West of Pier Tip · J08-1)',
-      ruleJa: '【絶対進入禁止】中部国際空港（RJGG）実寸の3,500m×60m滑走路。地上車両の無許可進入は滑走路誤進入（Runway Incursion）となります。',
-      ruleVi: '[CẤM TUYỆT ĐỐI] Đường băng chuẩn 3.500m × 60m của Centrair NGO. Xe mặt đất đi vào khi chưa có phép ATC là vi phạm xâm nhập đường băng.',
-      ruleEn: '[STRICTLY FORBIDDEN] Full-scale 3,500m × 60m Centrair runway. Entering without ATC Tower clearance constitutes a Runway Incursion.'
-    },
-    {
-      id: 'taxiway', cam: { tx: NGO_FRAME.RWY_X, ty: 0, tz: -484, dist: 520, yaw: 0.42, pitch: 0.50 }, badge: 'FORBIDDEN', badgeCls: 'badge-danger',
-      ja: '平行誘導路 A・B・C・エプロン誘導路 ＆ 高速離脱誘導路 (A1〜A10)',
-      vi: 'Hệ thống Đường lăn A · B · C · エプロン誘導路 & Thoát nhanh (A1–A10)',
-      en: 'Parallel Taxiways A, B, C, Apron Taxiway & Rapid Exits (A1–A10)',
-      ruleJa: '【進入禁止】航空機専用。地上車両は赤実線（ABL）を越えて誘導路へ出てはなりません（横断はサービスレーンのみ）。',
-      ruleVi: '[CẤM LÁI VÀO] Đường lăn chỉ dành cho tàu bay. Xe GSE cấm vượt vạch đỏ ABL (chỉ được băng qua tại đúng vạch trắng Service Lane).',
-      ruleEn: '[NO GSE ENTRY] Taxiways are aircraft-only. GSE must never cross the solid red ABL boundary except via marked Service Lanes.'
-    },
-    {
-      id: 'engine', cam: { tx: _st6.x, ty: 2, tz: _st6.z, dist: 64, yaw: 0.65, pitch: 0.55 }, badge: 'DANGER', badgeCls: 'badge-danger',
-      ja: 'エンジン吸込・ブラスト危険区域 & 翼下走行禁止',
-      vi: 'Vùng hút động cơ, Luồng phản lực Jet Blast & Cấm chui cánh',
-      en: 'Engine Suction, Jet Blast Hazard Zone & No Under-Wing Driving',
-      ruleJa: '【危険区域】赤色ビーコン点灯時はエンジン前方（吸込）・後方（ジェットブラスト）へ絶対接近禁止。消灯時も翼下・胴体下走行は厳禁。',
-      ruleVi: '[NGUY HIỂM] Khi đèn beacon sáng cấm vào vùng hút phía trước & luồng phản lực sau. Luôn cấm lái xe luồn dưới cánh/bụng máy bay.',
-      ruleEn: '[DANGER ZONE] Never approach forward intake or aft jet blast while the red beacon is ON; driving beneath wings or fuselage is always prohibited.'
-    },
-    {
-      id: 'gse_holds', cam: { tx: _st7.x + 2, ty: 2.5, tz: _st7.z + 2, dist: 56, yaw: -0.95, pitch: 0.45 }, badge: 'GSE MATCH', badgeCls: 'badge-accent',
-      ja: '右舷貨物室 GSE配置（Low-Deck High-Loader vs Belt Loader）',
-      vi: 'Vị trí GSE Hầm hàng Phải: Low-Deck High-Loader & Belt Loader',
-      en: 'Starboard Cargo GSE Layout (High-Lift Loader vs Belt Loader)',
-      ruleJa: '【機材別GSE使い分け】A320(Spot 7)・B787(Spot 14)の前・後部コンテナ室は「ローデッキ・ハイリフトローダー」、バルク室とB737(Spot 6)全室は「ベルトローダー」を右舷側へ装着。',
-      ruleVi: '[CHUẨN DÙNG ĐÚNG GSE] Hầm container A320 (Spot 7) & B787 (Spot 14) dùng Low-Deck High-Lift Loader; hầm Bulk & toàn bộ B737 (Spot 6) dùng Belt Loader ở mạn PHẢI.',
-      ruleEn: '[FLEET GSE MATCH] A320 (Spot 7) and B787 (Spot 14) container holds use Low-Deck High-Lift Loaders; Bulk holds and B737 (Spot 6) use Belt Loaders on Starboard.'
-    },
-    {
-      id: 'pbb_ngo', cam: { tx: (_pierBld.x1 + _pierBld.x2) * 0.5, ty: 8, tz: _st14.z, dist: 140, yaw: 0.72, pitch: 0.42 }, badge: 'PORT SIDE', badgeCls: 'badge-warn',
-      ja: 'NGO準拠 PBB（左舷側ロータンダから直角装着）＆ センターピア',
-      vi: 'Ống lồng PBB tiến ngang từ mạn Trái (L1/L2) & Center Pier (~410m)',
-      en: 'Port-Side PBB Docking (L1/L2) & Center Pier Sky Deck (~410m)',
-      ruleJa: '【PBB標準動線】PBB（搭乗橋）は左舷（Port側）の固定橋ロータンダからL1/L2ドアへ真横に接続。赤斜線のPBB危険区域は車両進入厳禁。',
-      ruleVi: '[CHUẨN PBB] Ống lồng PBB tiến VUÔNG GÓC từ tháp xoay Rotunda mạn TRÁI vào cửa L1/L2; vùng gạch chéo đỏ dưới gầm PBB cấm tuyệt đối mọi loại xe.',
-      ruleEn: '[PBB CLEARANCE] PBBs dock perpendicular to Port doors L1/L2; the red cross-hatched PBB operating zone is strictly off-limits to all vehicles.'
-    },
-    {
-      id: 'serviceroad', cam: { tx: _st7.x, ty: 0, tz: 50, dist: 160, yaw: 0.15, pitch: 0.56 }, badge: 'MAX 30km/h', badgeCls: 'badge-ok',
-      ja: '構内車両通路（R1幹線道路・固定橋下高さ制限3.8m）',
-      vi: 'Đường giao thông GSE nội bộ (Trục chính R1 · Gầm cầu 3,8m)',
-      en: 'Airside GSE Spine Road (R1 Arterial · 3.8m Under-Bridge Limit)',
-      ruleJa: '【走行可能】左側通行・制限速度30km/h以下（牽引時15km/h）・固定橋下は高さ制限3.8m・航空機最優先。',
-      ruleVi: '[ĐƯỢC PHÉP LÁI] Đi bên trái, tối đa 30 km/h (kéo moóc 15 km/h), gầm cầu cố định giới hạn cao 3,8m, luôn nhường tàu bay.',
-      ruleEn: '[AUTHORIZED ROAD] Keep left, max 30 km/h (15 km/h towing), 3.8m height clearance under fixed bridges, and always yield to aircraft.'
-    },
-    {
-      id: 'gse', cam: { tx: _st7.x - 58, ty: 2, tz: 24, dist: 78, yaw: 0.72, pitch: 0.55 }, badge: 'MAX 15km/h', badgeCls: 'badge-ok',
-      ja: 'GSE待機エリア・機材待機区域 (ESA)',
-      vi: 'Khu đỗ & Tập kết xe GSE (ESA / GSE待機エリア)',
-      en: 'Equipment Staging Area (ESA)',
-      ruleJa: '【待機・駐車区域】白破線枠内に整頓駐車し、降車時はPブレーキ・エンジン停止・輪止めを徹底。',
-      ruleVi: '[KHU TẬP KẾT GSE] Đỗ gọn trong ô vạch trắng đứt nét bên ngoài ERA; rời xe bắt buộc kéo phanh tay, tắt máy & chèn bánh.',
-      ruleEn: '[GSE STAGING] Park neatly inside white-dashed ESA bays outside red ERA; set parking brake, shut off engine, and chock wheels.'
-    },
-    {
-      id: 'tower', cam: { tx: (_twrBld.x1 + _twrBld.x2) * 0.5, ty: 42, tz: (_twrBld.z1 + _twrBld.z2) * 0.5, dist: 185, yaw: 0.65, pitch: 0.36 }, badge: 'ATC 86.75m', badgeCls: 'badge-accent',
-      ja: '中部管制塔 (Centrair Tower · 高さ86.75m)',
-      vi: 'Đài kiểm soát không lưu Chubu (Cao 86,75m)',
-      en: 'Chubu ATC Control Tower (Height 86.75m)',
-      ruleJa: '高さ86.75mの管制塔から滑走路36/18・誘導路A/B/C・全エプロン・場周道路を見渡し統括します。',
-      ruleVi: 'Đài không lưu cao 86,75m điều hành toàn bộ đường băng 36/18, đường lăn A/B/C, sân đỗ T1/T2/沖留/Cargo.',
-      ruleEn: 'Standing 86.75m tall, Centrair Tower oversees RWY 36/18, Taxiways A/B/C, T1, T2, Remote, and Cargo aprons.'
-    },
-    {
-      id: 'cargo_fire', cam: { tx: (_ict1Bld.x1 + _ict1Bld.x2) * 0.5, ty: 12, tz: -185, dist: 460, yaw: -0.55, pitch: 0.48 }, badge: 'CARGO #101-119', badgeCls: 'badge-accent',
-      ja: '北貨物地区 (#101〜#119)・空港消防所・海保N地区',
-      vi: 'Khu Hàng hóa Bắc (#101–#119), Trạm Cứu hỏa & Căn cứ Hải cảnh N',
-      en: 'North Cargo Apron (#101–#119), ARFF Fire Station & Coast Guard N-Area',
-      ruleJa: 'B777F大型貨物機スポット#101〜#119、空港消防所、北端の海上保安庁航空基地（N1〜N6）を再現。',
-      ruleVi: 'Dãy bãi tàu hàng #101–#119, Trạm cứu hỏa và căn cứ tuần duyên N1–N6 ở mũi Bắc đảo.',
-      ruleEn: 'Freighter stands #101–#119, ARFF Fire Station, and Coast Guard N-Area (N1–N6) on the north tip.'
-    },
-    {
-      id: 'cargo_wh', cam: { tx: (_ict1Bld.x1 + _ict1Bld.x2) * 0.5, ty: 8, tz: (_ict1Bld.z1 + _ict1Bld.z2) * 0.5, dist: 420, yaw: -0.35, pitch: 0.55 }, badge: '貨物地区 26ha', badgeCls: 'badge-accent',
-      ja: '貨物地区：第1〜第3国際貨物上屋・国内上屋・貨物事務棟',
-      vi: 'Khu Cargo: Kho Quốc tế số 1–3, Kho Nội địa & Tòa văn phòng Cargo',
-      en: 'Cargo District: Int\'l Cargo Terminals 1–3, Domestic Sheds & Cargo Office',
-      ruleJa: '空港島北側の貨物地区（約26ha）。第1国際貨物上屋（全長約535m・41,757㎡）・第2（13,772㎡）・第3（16,351㎡）・国内エアライン上屋・国内フォワーダー上屋、貨物事務棟（1Fローソン）。主なハンドリング会社：ANA中部空港／ドリームスカイ名古屋・中部スカイサポート／スカイポートサービス。',
-      ruleVi: 'Khu Cargo phía Bắc đảo (~26ha): Kho Quốc tế số 1 (dài ~535m · 41.757㎡), số 2 (13.772㎡), số 3 (16.351㎡), Kho Nội địa & Tòa văn phòng Cargo (Lawson tầng 1). Các công ty handling chính: ANA Chubu Airport / Dream Sky Nagoya – Chubu Sky Support / Skyport Service.',
-      ruleEn: 'North Cargo District (~26ha): Int\'l Cargo Terminal 1 (~535m · 41,757㎡), 2 (13,772㎡), 3 (16,351㎡), Domestic Sheds and Cargo Office (Lawson 1F). Main handlers: ANA Chubu Airport / Dream Sky Nagoya – Chubu Sky Support / Skyport Service.'
-    }
-  ];
-
-  // 3 Guided Airside GSE Missions (JA / VI / EN)
-  export const A3D_MISSIONS = [
-    {
-      id: 'M1',
-      titleJa: '任務1: GSE待機所 → 構内通路 → NGO Spot 7 (A320) 右舷前部貨物室へ接近',
-      titleVi: 'Nhiệm vụ 1: Khu GSE → Đường nội bộ → Tiếp cận hầm hàng PHẢI Spot 7 (A320)',
-      titleEn: 'Mission 1: GSE Staging → Service Road → Dock at Spot 7 Starboard Fwd Hold',
-      descJa: '構内通路（30km/h以下）を経由し、Spot 7右舷側のERA赤線手前でブレーキ点検停止（Space）後、10km/h以下で緑の搭載ポイントへ停止してください。',
-      descVi: 'Đi theo đường nội bộ (≤30 km/h), dừng phanh kiểm tra (Space) ngoài vạch đỏ ERA mạn PHẢI Spot 7, rồi tiến chậm (≤10 km/h) vào điểm xếp hàng.',
-      descEn: 'Drive via the GSE road (≤30 km/h), make a brake-check stop (Space) outside Spot 7\'s starboard red ERA line, then creep (≤10 km/h) to the load point.',
-      start: { x: -112, z: 28, heading: Math.PI / 2 },
-      beacon101: true,
-      target: { x: -10, z: 20, r: 5.5 },
-      requireBrakeOutsideEra: true,
-      waypoints: [{ x: -100, z: 50 }, { x: -12, z: 50 }, { x: -12, z: 38 }, { x: -10, z: 20 }]
-    },
-    {
-      id: 'M2',
-      titleJa: '任務2: 東側通路 → NGO Spot 6 (B737) ビーコン点灯待機→消灯後右舷バルク室へ進入',
-      titleVi: 'Nhiệm vụ 2: Đường nội bộ → Spot 6 (B737) Chờ tắt đèn Beacon rồi vào hầm hàng PHẢI',
-      titleEn: 'Mission 2: Service Road → Hold Outside Spot 6 Red Beacon → Enter Starboard Hold',
-      descJa: 'Spot 6（B737）は赤色ビーコン点灯中！ERA赤線手前で完全停止し、「S6ビーコンOFF」後に右舷側ポイントへ進入してください。',
-      descVi: 'Spot 6 (B737) đang bật đèn Beacon đỏ! Dừng hẳn ngoài vạch đỏ ERA, bấm tắt Beacon Spot 6 rồi mới lái chậm vào hầm hàng bên phải.',
-      descEn: 'Spot 6 (B737) has its red beacon ON! Stop completely outside the red ERA line, switch S6 Beacon OFF, then creep to the starboard hold.',
-      start: { x: 84, z: 50, heading: Math.PI },
-      beacon101: true,
-      holdPt: { x: -78, z: 39, r: 6.5 },
-      target: { x: -78, z: 20, r: 5.5 },
-      requireBeaconOff: true,
-      waypoints: [{ x: -78, z: 50 }, { x: -78, z: 39 }, { x: -78, z: 20 }]
-    },
-    {
-      id: 'M3',
-      titleJa: '任務3: センターピア先端迂回・サービスロード安全巡回（誘導路越境禁止）',
-      titleVi: 'Nhiệm vụ 3: Tuần tra vòng mũi Center Pier (~410m) & Đường sau bãi đỗ (Cấm lấn đường lăn)',
-      titleEn: 'Mission 3: Center Pier (~410m) Tip Loop & Behind-Stand Patrol (Zero Taxiway Incursion)',
-      descJa: 'GSE待機所からターミナル脇通路→センターピア先端周回道路（z=-355.5m）→後方車両通行帯を制限速度内で巡回してください。',
-      descVi: 'Lái theo đường GSE sát nhà ga → vòng qua mũi Center Pier (~410m, z=-355,5m) → về đường xe sau bãi đỗ đúng tốc độ, không lấn vạch đỏ ABL.',
-      descEn: 'Patrol along the Terminal GSE Road, loop around the Center Pier West Tip (~410m, z=-355.5m), and return via the Behind-Stand Road without crossing red ABL.',
-      start: { x: -112, z: 28, heading: Math.PI / 2 },
-      beacon101: true,
-      checkpoints: [{ x: 0, z: 50, r: 9 }, { x: 46, z: -194, r: 12 }, { x: -98, z: -38, r: 9 }],
-      target: { x: -98, z: -38, r: 9 },
-      waypoints: [{ x: -100, z: 50 }, { x: 18, z: 50 }, { x: 18, z: -194 }, { x: 74, z: -194 }, { x: -98, z: -38 }]
-    }
-  ];
 
   // PURE FUNCTION: EVALUATE 1:1 SCALE NGO CENTRAIR AIRSIDE ZONES & SPEED RULES FROM ngoLayout.js (T09 B7 + D2/D4/D5/D6)
   const _inBox = (x, z, b) => x >= b.x1 && x <= b.x2 && z >= b.z1 && z <= b.z2;
@@ -1946,7 +1758,8 @@ export function computeViewpointCamera(camMode, isFlightMode, flightPose, veh, o
       };
     }
     if (camMode === 'backing') {
-      const zMul = (extra && extra.driveZoom) ? extra.driveZoom : 1.0;
+      // Điện thoại dọc: khung hẹp nên lùi camera ra để thấy cả đầu kéo, rơ-moóc và ô đỗ
+      const zMul = ((extra && extra.driveZoom) ? extra.driveZoom : 1.0) * (extra && extra.aspect && extra.aspect < 1 ? 1.45 : 1);
       const tr = (extra && extra.trailerPose) ? extra.trailerPose : veh;
       const bay = (extra && extra.backingBay) ? extra.backingBay : null;
       const focusX = bay ? (tr.x * 0.62 + bay.cx * 0.38) : (veh.x * 0.45 + tr.x * 0.55);
@@ -1966,6 +1779,8 @@ export function computeViewpointCamera(camMode, isFlightMode, flightPose, veh, o
         const midZ = (veh.z + bay.cz) * 0.5;
         return { pos: [midX, Math.min(220, 38 * zMul), midZ + 2.5], target: [midX, 0, midZ], fov: 48, povKind: 'top' };
       }
+      // T18: khi lái xe, "Từ trên" là góc nhìn thẳng xuống quanh xe (toàn đảo đã có ở bản đồ nhỏ)
+      if (!isFlightMode) return { pos: [veh.x, Math.min(420, 86 * zMul), veh.z + 14], target: [veh.x, 0, veh.z - 2], fov: 48, povKind: 'top' };
       // Full 1:1 Chubu Centrair 4.37km Island Aerial Panorama!
       return { pos: [40, Math.min(3600, 1850 * zMul), 520], target: [40, 0, -210], fov: 52, povKind: 'top' };
     }

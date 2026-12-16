@@ -462,7 +462,12 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
   }
   const eventLog = [];
   let simTime = 0;
-  let playerObb = null;
+  let playerObbs = []; // xe của người học + từng toa đang kéo
+  // T18: bài lái đang chạy — { key, holdNorth, ac:{x,z,yaw,length,width,speed}|null, closed:box|null }
+  let scen = null;
+  let scenKey = null;
+  let stash = []; // xe AI tạm cất khỏi các đường dành cho bài lái
+  const inNorthTaxiArea = a => a.x > -80 && a.x < 430 && a.z > -330 && a.z < 40;
   let runwayOwner = null;
   let runwayLockTime = 0;
   let nextArrId = 1;
@@ -721,6 +726,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
     const isNorth = ACTIVE_NORTH_STANDS.includes(st.no);
     const laneZ = isCargo ? -352 : -111;
     const entryX = isCargo ? 1380 : (isNorth ? 352 : -405);
+    if (isNorth && scen && scen.holdNorth) return true; // T18: đường lăn phía Bắc dành cho máy bay của bài lái
     return aircraft.some(o => {
       if (o.id === excludeId || o.state === 'parked') return false;
       // 1. Any non-parked aircraft near this stand's taxilane entry/exit
@@ -750,6 +756,7 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       let freeNo = null;
       for (let k = 0; k < activePool.length; k++) {
         const cand = activePool[(standPickCursor + k) % activePool.length];
+        if (scen && scen.holdNorth && ACTIVE_NORTH_STANDS.includes(cand)) continue;
         if (!occupiedStands.has(cand) && !reservedStands.has(cand)) {
           freeNo = cand;
           standPickCursor = (standPickCursor + k + 1) % activePool.length;
@@ -1012,6 +1019,8 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
     for (const v of vehicles) vehObbs.set(v.id, makeObb(v.x, v.z, v.yaw, v.length, v.width));
 
     const toRemove = new Set();
+    const scenAc = scen && scen.ac;
+    const scenObb = scenAc ? makeObb(scenAc.x, scenAc.z, scenAc.yaw, scenAc.length, scenAc.width) : null;
 
     for (const v of vehicles) {
       if (v._justSpawned) {
@@ -1154,7 +1163,11 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       // Strict OBB overlap checks (vehicle-vehicle, vehicle-aircraft, vehicle-player)
       if (!blocked) {
         const candObb = makeObb(nx, nz, nyaw, v.length, v.width);
-        if (playerObb && obbOverlap(candObb, playerObb, 1.5)) blocked = true;
+        if (playerObbs.some(po => obbOverlap(candObb, po, 1.5))) blocked = true;
+        // T18: giám sát viên của bài lái chặn làn (xe đang ở trong thì được chạy ra) và máy bay của bài
+        if (scen && scen.closed && inBox(nx, nz, scen.closed, 2.5) && !inBox(v.x, v.z, scen.closed, 2.5)) blocked = true;
+        if (scenObb && !blocked && Math.hypot(nx - scenAc.x, nz - scenAc.z) < 85
+          && obbOverlap(candObb, scenObb, scenAc.speed > 0.3 ? 14.0 : 0.8)) blocked = true;
         if (!blocked) {
           for (const other of vehicles) {
             if (other.id === v.id) continue;
@@ -1233,7 +1246,31 @@ export function createNgoTraffic({ seed = 1, level = 'normal', schedule = null }
       return out;
     },
     setPlayer(obb) {
-      playerObb = obb || null;
+      playerObbs = !obb || !obb.length ? [] : (Array.isArray(obb[0][0]) ? obb : [obb]);
+    },
+    // T18: bài lái mới bắt đầu → dọn máy bay AI đang lăn ở đường lăn phía Bắc rồi giữ khu đó trống cho tới khi xong bài
+    setScenario(sc) {
+      if (sc && sc.holdNorth && sc.key !== scenKey) {
+        for (let i = aircraft.length - 1; i >= 0; i--) {
+          const a = aircraft[i];
+          if (a.state === 'parked' || !inNorthTaxiArea(a)) continue;
+          if (runwayOwner === a.id) runwayOwner = null;
+          if (a.role === 'arrival') reservedStands.delete(a.stand);
+          aircraft.splice(i, 1);
+        }
+      }
+      if ((sc ? sc.key : null) !== scenKey) {
+        // trả xe cũ về đường, rồi cất xe trên các đường của bài mới (bài có chấm điểm thì đường phải thoáng)
+        const back = stash; stash = [];
+        back.forEach(v => { if (!playerObbs.some(po => obbOverlap(makeObb(v.x, v.z, v.yaw, v.length, v.width), po, 4))) { v._justSpawned = true; vehicles.push(v); } else stash.push(v); });
+        const quiet = (sc && sc.quiet) || [];
+        for (let i = vehicles.length - 1; i >= 0; i--) {
+          const v = vehicles[i];
+          if (v.role === 'roam' && quiet.some(q => String(v.lane).startsWith(q))) { stash.push(v); vehicles.splice(i, 1); }
+        }
+      }
+      scen = sc || null;
+      scenKey = sc ? sc.key : null;
     },
     events() {
       return eventLog.slice();

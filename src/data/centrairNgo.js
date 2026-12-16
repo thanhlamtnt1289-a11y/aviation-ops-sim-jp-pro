@@ -96,7 +96,7 @@ export const NGO_MCA_RADIO_DRILLS = [
     phaseJa: '1. 航空機走行区域への進入前準備',
     phaseVi: '1. Chuẩn bị trước khi vào Khu vực tàu bay di chuyển',
     phaseEn: '1. Pre-Entry Preparation (Movement Area)',
-    towerLine: '[SYSTEM] 滑走路・誘導路（着陸帯緑地部含む）の手前に到着しました。',
+    sceneJa: '滑走路・誘導路（着陸帯の緑地部を含む）の手前に着きました。', sceneVi: 'Bạn vừa tới sát khu vực đường băng, đường lăn (kể cả thảm cỏ của dải cất hạ cánh).', sceneEn: 'You have reached the edge of the runway and taxiway area (including the grass of the strip).',
     qJa: '管制塔と交信する前に、車両側で必ず行う操作はどれですか？',
     qVi: 'Trước khi gọi Đài kiểm soát không lưu xin phép vào đường lăn/đường băng, lái xe bắt buộc phải làm gì?',
     qEn: 'Before contacting the Control Tower for clearance into the aircraft movement area, what must you do?',
@@ -114,7 +114,7 @@ export const NGO_MCA_RADIO_DRILLS = [
     phaseJa: '2. 管制塔への進入許可要求（MCA無線）',
     phaseVi: '2. Xin phép vào đường lăn/đường băng qua MCA Radio',
     phaseEn: '2. Requesting Entry Clearance via MCA Radio',
-    towerLine: '[TOWER] 作業者A、こちら管制塔です。（どうぞ）',
+    towerJa: '作業者A、こちら管制塔です。どうぞ。', sceneVi: '“Người làm việc A, đây là đài kiểm soát. Mời nói.”', sceneEn: '“Worker A, this is the tower. Go ahead.”',
     qJa: '作業予定日報に記載されたコールサインを使い、正しく進入許可を求める言い方は？',
     qVi: 'Dùng đúng Callsign ghi trên kế hoạch công việc ngày, câu xin phép chuẩn là gì?',
     qEn: 'Using your assigned callsign from the daily work schedule, what is the proper clearance request?',
@@ -132,7 +132,7 @@ export const NGO_MCA_RADIO_DRILLS = [
     phaseJa: '3. 管制許可の復唱（リードバック）と作業中監視',
     phaseVi: '3. Nhắc lại lệnh (Readback) & Nghe trực bộ đàm liên tục',
     phaseEn: '3. Clearance Readback & Continuous Monitoring',
-    towerLine: '[TOWER] 〇〇からB経由で××地区まで、車両1台、走行支障ありません。',
+    towerJa: '〇〇からB経由で××地区まで、車両1台、走行支障ありません。', sceneVi: '“Từ 〇〇 qua B tới khu ××, một xe, được phép chạy.”', sceneEn: '“From 〇〇 via B to area ××, one vehicle, cleared to proceed.”',
     qJa: '許可を受けた直後の応答と、作業中の無線管理として正しいのは？',
     qVi: 'Phản hồi ngay sau khi nhận phép và cách quản lý bộ đàm trong lúc làm việc là gì?',
     qEn: 'How must you acknowledge the clearance and manage radio communication during work?',
@@ -150,7 +150,7 @@ export const NGO_MCA_RADIO_DRILLS = [
     phaseJa: '4. 滑走路・誘導路からの離脱許可と完了報告',
     phaseVi: '4. Xin phép rời khỏi khu vực & Báo cáo hoàn tất',
     phaseEn: '4. Exit Clearance & Vacated Report',
-    towerLine: '[SYSTEM] 作業終了。航空機走行区域から退出しようとしています。',
+    sceneJa: '作業が終わり、航空機走行区域から出ようとしています。', sceneVi: 'Công việc đã xong, bạn chuẩn bị ra khỏi khu vực tàu bay di chuyển.', sceneEn: 'The work is done and you are about to leave the aircraft movement area.',
     qJa: '退出から完了報告までの正しい手順はどれですか？',
     qVi: 'Trình tự chuẩn từ lúc rút ra khỏi đường lăn/đường băng cho đến khi hoàn tất là gì?',
     qEn: 'What is the required procedure for vacating the movement area?',
@@ -180,7 +180,7 @@ export const NGO_QUICK_REFERENCE = {
     { color: '#EAB308', nameJa: '共通パス（黄）', nameVi: 'Thẻ Chung — Không 船陸交通 (Vàng)', nameEn: 'Common Pass — No Ramp-Vessel Transfer (Yellow)', issuer: 'CJIAC + Customs', scopeJa: 'CJIAC区域＋税関区域（船陸交通等許可なし）', scopeVi: 'Khu CJIAC + Khu Hải quan (không có phép giao nhận hàng tàu-đất)', scopeEn: 'CJIAC + Customs areas (without vessel/aircraft goods-transfer permit)' },
     { color: '#DC2626', nameJa: '共通パス（赤）', nameVi: 'Thẻ Chung — Có 船陸交通 (Đỏ)', nameEn: 'Common Pass — With Transfer Permit (Red)', issuer: 'CJIAC + Customs', scopeJa: 'CJIAC区域＋税関区域（船陸交通等許可あり）', scopeVi: 'Khu CJIAC + Khu Hải quan (có phép giao nhận hàng 船陸交通)', scopeEn: 'CJIAC + Customs areas (with goods-transfer permit)' },
     { color: '#38BDF8', nameJa: '特別パス / ビジターパス（水色）', nameVi: 'Thẻ Đặc biệt (<1 tháng) / Khách CJIAC (<24h) (Xanh nhạt)', nameEn: 'Special (<1 mo) / Visitor Pass (<24h) (Light Blue)', issuer: 'CJIAC', scopeJa: '特別：他空港有効パス保持者（1ヶ月未満）／ビジター：一時立入（24H未満）', scopeVi: 'Đặc biệt: người có thẻ sân bay nội địa khác (<1 tháng) / Khách tạm (<24h)', scopeEn: 'Special: holders of other JP airport passes (<1 mo) / Visitor: temporary CJIAC (<24h)' },
-    { color: '#9333EA', nameJa: '税関ビジターパス（紫）', nameVi: 'Thẻ Khách Hải quan CIQ (Tím)', nameEn: 'Customs Visitor Pass (Purple)', issuer: 'Customs (税関)', scopeJa: '税関管理の国際保安区域・CIQ構内への一時立入（7日未満）', scopeVi: 'Vào tạm khu vực Hải quan CIQ / An ninh Quốc tế (<7 ngày)', scopeEn: 'Temporary entry into Customs-controlled International CIQ area (<7 days)' }
+    { color: '#9333EA', nameJa: '税関ビジターパス（紫）', nameVi: 'Thẻ Khách Hải quan CIQ (Tím)', nameEn: 'Customs Visitor Pass (Purple)', issuer: 'CIQ', scopeJa: '税関管理の国際保安区域・CIQ構内への一時立入（7日未満）', scopeVi: 'Vào tạm khu vực Hải quan CIQ / An ninh Quốc tế (<7 ngày)', scopeEn: 'Temporary entry into Customs-controlled International CIQ area (<7 days)' }
   ],
   pushbackSigns: [
     { ja: '機体からGSEが離れている', vi: 'Các xe/thiết bị GSE đã tách rời khỏi thân tàu bay', en: 'All GSE vehicles/equipment are clear of the aircraft' },
@@ -231,144 +231,6 @@ export const NGO_EXTRA_DICTIONARY = [
   { ja: '沖留スポット', kana: 'おきどめすぽっと', en: 'Remote Parking Stand (#200–#500)', vi: 'Bãi đỗ xa không nối ống lồng PBB (#200–#500)', cat: 'ramp' }
 ];
 
-// 8 Crisp Bespoke Vector SVGs for Centrair NGO Driving Exam & Quick Study
-export function renderNgoVisualSvg(type) {
-  if (type === 'ngo_front_priority') {
-    return `<svg viewBox="0 0 360 155" style="width:100%;max-width:380px;display:block;margin:0 auto;border-radius:8px;background:#334155;">
-      <rect x="0" y="0" width="360" height="155" fill="#475569"/>
-      <line x1="24" y1="128" x2="336" y2="128" stroke="#FFFFFF" stroke-width="6"/>
-      <polygon points="180,112 115,24 245,24" fill="#DC2626" stroke="#FFFFFF" stroke-width="3"/>
-      <polygon points="180,96 134,34 226,34" fill="#CBD5E1"/>
-      <path d="M180 42 L185 56 L205 63 L205 68 L185 65 L184 78 L192 83 L192 87 L180 84 L168 87 L168 83 L176 78 L175 65 L155 68 L155 63 L175 56 Z" fill="#DC2626"/>
-      <text x="180" y="146" text-anchor="middle" fill="#F8FAFC" font-size="11" font-weight="700" font-family="sans-serif">STOP LINE / 停止線 (MANDATORY FULL STOP)</text>
-    </svg>`;
-  }
-  if (type === 'ngo_pass_colors') {
-    const cards = [
-      { x: 10, col: '#2563EB', t1: 'BLUE', t2: 'CJIAC' },
-      { x: 80, col: '#EAB308', t1: 'YELLOW', t2: 'No Transfer' },
-      { x: 150, col: '#DC2626', t1: 'RED', t2: '+Transfer' },
-      { x: 220, col: '#38BDF8', t1: 'LT-BLUE', t2: 'Spec/Vis' },
-      { x: 290, col: '#9333EA', t1: 'PURPLE', t2: 'CIQ <7d' }
-    ];
-    return `<svg viewBox="0 0 360 120" style="width:100%;max-width:380px;display:block;margin:0 auto;border-radius:8px;background:#0F172A;">
-      ${cards.map(c => `
-        <rect x="${c.x}" y="14" width="60" height="82" rx="6" fill="#F8FAFC" stroke="${c.col}" stroke-width="3"/>
-        <rect x="${c.x}" y="14" width="60" height="20" rx="4" fill="${c.col}"/>
-        <text x="${c.x + 30}" y="27" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="800" font-family="monospace">${c.t1}</text>
-        <circle cx="${c.x + 20}" cy="52" r="9" fill="#94A3B8"/>
-        <rect x="${c.x + 34}" y="46" width="18" height="4" fill="#64748B"/>
-        <rect x="${c.x + 34}" y="54" width="14" height="4" fill="#94A3B8"/>
-        <rect x="${c.x + 6}" y="72" width="48" height="16" rx="2" fill="${c.col}" fill-opacity="0.18"/>
-        <text x="${c.x + 30}" y="83" text-anchor="middle" fill="#0F172A" font-size="7.5" font-weight="700">${c.t2}</text>
-      `).join('')}
-      <text x="180" y="112" text-anchor="middle" fill="#CBD5E1" font-size="9.5" font-family="monospace">CODES: 着陸 · エプ · 場周 · G制 · 内保 · 際保 (× = NO ENTRY)</text>
-    </svg>`;
-  }
-  if (type === 'ngo_service_lane') {
-    return `<svg viewBox="0 0 360 155" style="width:100%;max-width:380px;display:block;margin:0 auto;border-radius:8px;background:#334155;">
-      <rect x="0" y="0" width="360" height="155" fill="#475569"/>
-      <rect x="0" y="34" width="360" height="86" fill="#334155"/>
-      <line x1="0" y1="34" x2="360" y2="34" stroke="#EF4444" stroke-width="4"/>
-      <line x1="0" y1="120" x2="360" y2="120" stroke="#EF4444" stroke-width="4"/>
-      <line x1="142" y1="10" x2="142" y2="145" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="10,8"/>
-      <line x1="147" y1="18" x2="147" y2="145" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="10,8"/>
-      <line x1="213" y1="10" x2="213" y2="145" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="10,8"/>
-      <line x1="218" y1="18" x2="218" y2="145" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="10,8"/>
-      <line x1="180" y1="10" x2="180" y2="145" stroke="#FFFFFF" stroke-width="2.5"/>
-      <line x1="146" y1="136" x2="180" y2="136" stroke="#FFFFFF" stroke-width="4"/>
-      <polygon points="163,130 152,115 174,115" fill="#DC2626"/>
-      <text x="70" y="74" text-anchor="middle" fill="#FDE047" font-size="11" font-weight="800">TAXILANE</text>
-      <text x="70" y="88" text-anchor="middle" fill="#CBD5E1" font-size="9">AIRCRAFT PRIORITY</text>
-      <text x="292" y="25" text-anchor="middle" fill="#FCA5A5" font-size="9.5" font-weight="700">EXIT RED LINE: DO NOT STOP</text>
-      <text x="292" y="142" text-anchor="middle" fill="#93C5FD" font-size="9.5" font-weight="700">30 km/h · NO OVERTAKING</text>
-    </svg>`;
-  }
-  if (type === 'ngo_blast_100m') {
-    return `<svg viewBox="0 0 360 150" style="width:100%;max-width:380px;display:block;margin:0 auto;border-radius:8px;background:#1E293B;">
-      <defs>
-        <linearGradient id="blastG" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#EF4444" stop-opacity="0.95"/>
-          <stop offset="65%" stop-color="#F97316" stop-opacity="0.65"/>
-          <stop offset="100%" stop-color="#FACC15" stop-opacity="0.1"/>
-        </linearGradient>
-      </defs>
-      <ellipse cx="215" cy="54" rx="110" ry="18" fill="url(#blastG)"/>
-      <ellipse cx="215" cy="96" rx="110" ry="18" fill="url(#blastG)"/>
-      <circle cx="88" cy="54" r="14" fill="#EF4444" fill-opacity="0.45"/>
-      <circle cx="88" cy="96" r="14" fill="#EF4444" fill-opacity="0.45"/>
-      <path d="M40 75 L125 75 M78 75 L108 32 M78 75 L108 118 M116 75 L130 58 M116 75 L130 92" stroke="#F8FAFC" stroke-width="5" stroke-linecap="round"/>
-      <line x1="125" y1="128" x2="325" y2="128" stroke="#38BDF8" stroke-width="2.5"/>
-      <text x="225" y="143" text-anchor="middle" fill="#38BDF8" font-size="11.5" font-weight="800" font-family="monospace">◄──── ≥ 100 m (≈ 2 SPOTS) SAFE CLEARANCE ────►</text>
-      <text x="72" y="22" fill="#FCA5A5" font-size="9.5" font-weight="700">INTAKE SUCTION</text>
-      <text x="220" y="22" fill="#FDBA74" font-size="10" font-weight="700">JET BLAST DANGER ZONE</text>
-    </svg>`;
-  }
-  if (type === 'ngo_pbb_danger') {
-    return `<svg viewBox="0 0 360 150" style="width:100%;max-width:380px;display:block;margin:0 auto;border-radius:8px;background:#334155;">
-      <defs>
-        <pattern id="redHatch" width="12" height="12" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
-          <line x1="0" y1="0" x2="0" y2="12" stroke="#EF4444" stroke-width="4"/>
-        </pattern>
-      </defs>
-      <rect x="75" y="28" width="195" height="92" fill="url(#redHatch)" stroke="#EF4444" stroke-width="3"/>
-      <rect x="20" y="54" width="165" height="26" rx="4" fill="#CBD5E1" stroke="#0F172A" stroke-width="2"/>
-      <circle cx="165" cy="86" r="10" fill="#F59E0B" stroke="#0F172A" stroke-width="2"/>
-      <text x="102" y="71" text-anchor="middle" fill="#0F172A" font-size="10.5" font-weight="800">PBB TUNNEL</text>
-      <rect x="278" y="34" width="72" height="80" rx="6" fill="#0F172A" fill-opacity="0.88"/>
-      <text x="314" y="54" text-anchor="middle" fill="#FCA5A5" font-size="9" font-weight="800">VEHICLES:</text>
-      <text x="314" y="68" text-anchor="middle" fill="#EF4444" font-size="9.5" font-weight="800">NO ENTRY</text>
-      <text x="314" y="88" text-anchor="middle" fill="#93C5FD" font-size="9" font-weight="800">STAFF:</text>
-      <text x="314" y="102" text-anchor="middle" fill="#4ADE80" font-size="8.5" font-weight="700">BEACON OFF</text>
-      <text x="172" y="140" text-anchor="middle" fill="#FCA5A5" font-size="10" font-weight="800">NO VEHICLES IN RED HATCH &amp; NEVER DRIVE UNDER PBB</text>
-    </svg>`;
-  }
-  if (type === 'ngo_solid_dashed') {
-    return `<svg viewBox="0 0 360 145" style="width:100%;max-width:380px;display:block;margin:0 auto;border-radius:8px;background:#1E293B;">
-      <rect x="16" y="14" width="154" height="116" rx="6" fill="#334155"/>
-      <line x1="93" y1="22" x2="93" y2="122" stroke="#FFFFFF" stroke-width="3.5" stroke-dasharray="12,8"/>
-      <rect x="44" y="74" width="24" height="36" rx="4" fill="#38BDF8"/>
-      <path d="M56 72 C56 48 118 52 118 32" fill="none" stroke="#4ADE80" stroke-width="2.5" marker-end="url(#arr)"/>
-      <text x="93" y="18" text-anchor="middle" fill="#4ADE80" font-size="9.5" font-weight="800">DASHED (破線): OK</text>
-      <rect x="190" y="14" width="154" height="116" rx="6" fill="#334155"/>
-      <line x1="267" y1="22" x2="267" y2="122" stroke="#FFFFFF" stroke-width="4"/>
-      <rect x="218" y="74" width="24" height="36" rx="4" fill="#38BDF8"/>
-      <path d="M230 72 C230 50 288 52 288 34" fill="none" stroke="#EF4444" stroke-width="2.5"/>
-      <text x="292" y="54" fill="#EF4444" font-size="22" font-weight="900">✕</text>
-      <text x="267" y="18" text-anchor="middle" fill="#FCA5A5" font-size="9.5" font-weight="800">SOLID (実線): PROHIBITED</text>
-    </svg>`;
-  }
-  if (type === 'ngo_ils_sign') {
-    return `<svg viewBox="0 0 360 150" style="width:100%;max-width:380px;display:block;margin:0 auto;border-radius:8px;background:#0F172A;">
-      <circle cx="180" cy="24" r="14" fill="#EF4444"/>
-      <circle cx="180" cy="24" r="20" fill="#EF4444" fill-opacity="0.28"/>
-      <rect x="64" y="42" width="232" height="72" rx="6" fill="#F8FAFC" stroke="#DC2626" stroke-width="4"/>
-      <text x="180" y="68" text-anchor="middle" fill="#DC2626" font-size="16" font-weight="900">ILS RESTRICTED AREA</text>
-      <text x="180" y="88" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">RED LAMP ON = NO ENTRY (DETOUR)</text>
-      <text x="180" y="104" text-anchor="middle" fill="#475569" font-size="9.5">50m ZONE: NO STOPPING / PARKING AT ANY TIME</text>
-      <text x="180" y="136" text-anchor="middle" fill="#93C5FD" font-size="10" font-family="monospace">Protects Instrument Landing System radio beams</text>
-    </svg>`;
-  }
-  if (type === 'ngo_light_gun') {
-    const rows = [
-      { y: 16, c: '#EF4444', dash: '', lbl: 'STEADY RED', act: 'STOP / HOLD' },
-      { y: 42, c: '#EF4444', dash: 'flash', lbl: 'FLASHING RED', act: 'CLEAR RWY/TWY' },
-      { y: 68, c: '#22C55E', dash: '', lbl: 'STEADY GREEN', act: 'CLEARED TO CROSS' },
-      { y: 94, c: '#F59E0B', dash: 'alt', lbl: 'RED ↔ GREEN', act: 'EXERCISE CAUTION' },
-      { y: 120, c: '#F8FAFC', dash: 'flash', lbl: 'FLASHING WHITE', act: 'RETURN TO START' }
-    ];
-    return `<svg viewBox="0 0 360 150" style="width:100%;max-width:380px;display:block;margin:0 auto;border-radius:8px;background:#0F172A;">
-      ${rows.map(r => `
-        <circle cx="34" cy="${r.y + 8}" r="9" fill="${r.c}" stroke="${r.dash ? '#FDE047' : 'none'}" stroke-width="2" stroke-dasharray="3,2"/>
-        <text x="58" y="${r.y + 12}" fill="#E2E8F0" font-size="10.5" font-weight="800" font-family="monospace">${r.lbl}</text>
-        <text x="205" y="${r.y + 12}" fill="#38BDF8" font-size="10.5" font-weight="700">${r.act}</text>
-      `).join('')}
-    </svg>`;
-  }
-  return '';
-}
-
-// 50 Official Chubu Centrair (NGO) Airside Vehicle Driving License Questions (Pure JA / VI / EN)
 export const NGO_DRIVING_QUIZ = [
   {
     id: 'NGO01', topic: 'ngo_driving', visual: 'ngo_pass_colors',

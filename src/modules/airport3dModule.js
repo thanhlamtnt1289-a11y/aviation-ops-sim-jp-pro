@@ -9,9 +9,7 @@ import {
   NGO_CARGO_DISTRICT,
   A3D_AIRPORTS,
   A3D_SPOTS,
-  A3D_FACILITIES,
   A3D_FLIGHT_PHASES,
-  A3D_MISSIONS,
   A3D_OBSTACLES,
   A3D_RADIO_COMMS,
   A3D_VIEWPOINTS,
@@ -23,6 +21,11 @@ import { a3dAudio } from '../engines/audioEngine.js';
 import { appState, bi, saveState, t } from '../core/state.js';
 import { wbState } from './wbModule.js';
 import { DOLLY_TYPES } from '../three3d/crewBuilder3D.js';
+import { DRIVE_SCENARIO_IDS, driveScenario } from '../data/ngoDriveScenarios.js';
+import { FAULTS, backingCoach, driveHazard, driveTarget, failDriveRun, finishDriveRun, leftOffset, newDriveRun, stepDriveRun } from '../core/driveScenario.js';
+import { driveTaskShell, nextScenarioId, renderDriveCard, scenarioListHtml, scenarioSelectHtml, scenarioTitle, syncDriveTask } from './driveCoachUI.js';
+import { shuffled } from '../core/drillUtil.js';
+import { handsOnAct, handsOnComplete, handsOnScore, makeInitialHandsOn, renderHandsOn, tickHandsOn } from './handsOnExam.js';
 
 // T10 B3: Default dolly pool derived from NGO_DOLLY_POOLS (P200W)
 const _ngoPrimaryPool = NGO_DOLLY_POOLS[0];
@@ -31,27 +34,6 @@ const NGO_DEFAULT_POOL = {
   z: Math.round((_ngoPrimaryPool.z1 + _ngoPrimaryPool.z2) * 0.5),
   r: 18
 };
-
-function makeInitialHandsOn() {
-  return {
-    beaconOn: true,
-    chocksOn: false,
-    conesOn: false,
-    pbbExt: 0,
-    loaderH: 0,
-    uldLoaded: false,
-    fods: [
-      { id: 'F1', x: -5.5, z: 24.5, ja: '金属ボルト (Nose Gear前)', vi: 'Bu-lông kim loại (Trước càng mũi)', en: 'Metal Bolt (Ahead of Nose Gear)', cleared: false },
-      { id: 'F2', x: -13.0, z: 12.0, ja: 'ビニール袋 (右エンジン前方)', vi: 'Túi nilon (Trước động cơ phải)', en: 'Plastic Sheet (Ahead of Starboard Engine)', cleared: false },
-      { id: 'F3', x: 7.5, z: -2.0, ja: '手荷物ベルト (左主翼付近)', vi: 'Dây đai hành lý (Gần cánh trái)', en: 'Baggage Strap (Near Port Wing)', cleared: false }
-    ],
-    violations: 0,
-    lastMsgJa: '到着完了！ビーコン消灯後、3D画面上の赤いFOD・PBB・ローダーを直接クリックまたは右パネルで操作して100点実技試験へ挑戦！',
-    lastMsgVi: 'Tàu bay vừa dừng tại Spot 7! Hãy tắt Beacon rồi CLICK TRỰC TIẾP lên FOD đỏ, PBB, High-Loader trên màn hình 3D (hoặc dùng bảng bên phải)!',
-    lastMsgEn: 'Aircraft on-block at Spot 7! Switch Beacon OFF first, then CLICK DIRECTLY on red 3D FOD items, PBB, and High-Loader (or use this panel) for the 100pt exam!',
-    examResult: null
-  };
-}
 
 export const a3d = {
   subtab: 'flight', // 'flight' | 'drive' | 'ops3d'
@@ -83,10 +65,12 @@ export const a3d = {
   driveGear: 'D',
   quickPlaceOpen: false,
   yubikoshi: { timer: 0, dir: 'fwd', labelJa: '', labelVi: '', labelEn: '', lastStopKey: '', lastRevAt: 0 },
-  ngoDriveScenario: 'SC1', // 'SC1' | 'SC2' | 'SC3' | 'SC4' | 'SC5' (Reverse Trailer Bay Parking)
-  ngoScenarioTime: 0,
+  ngoDriveScenario: null, // null = chưa chọn (lần đầu mở tab) | 'FREE' | 'SC1' … 'SC6' (data/ngoDriveScenarios.js)
+  run: null,              // lượt làm bài hiện tại (core/driveScenario.js)
+  runSeq: 0,
+  drive: null,            // { target, line, spotter, sim } cho khung 3D, bản đồ nhỏ và giao thông AI
   backingBay: { cx: 218, cz: 26, len: 11.4, w: 5.0 },
-  backingStatus: { hitchDeg: 0, latErr: 0, angErr: 0, depthPct: 0, jackknife: false, parked: false, hintJa: '', hintVi: '', hintEn: '' },
+  backingStatus: { hitchDeg: 0, latErr: 0, angErr: 0, depthPct: 0, jackknife: false, parked: false, alignedInBay: false, steerHint: 0 },
   prevHitch: null,
   trailerHeadings: [0, 0, 0, 0, 0, 0],
   trailerAngVels: [0, 0, 0, 0, 0, 0],
@@ -101,32 +85,22 @@ export const a3d = {
   blastActive: false,
   camMode: 'flight_follow',
   gseType: 'tractor',
-  missionId: 'M1',
-  missionDone: false,
-  checkpointIdx: 0,
-  brakeCheckedForEra: false,
-  heldOutside101: false,
   score: 100,
-  selectedFacility: 'serviceroad',
   flightPlaying: true,
   flightPhaseIdx: 0,
   flightProgress: 0,
   flightSpeed: 1,
   handsOn: makeInitialHandsOn(),
   aiTime: 0,
-  veh: { x: -48, z: -38, heading: 0, speed: 0, steerAngle: 0 },
-  vehTrail: [],
+  veh: { x: 60, z: 47.4, heading: 0, speed: 0, steerAngle: 0 },
   cartPoses: [],
   ngoLiveAc: null,
-  spotterAlert: { pushback: false, service: false, blast: false, blastDist: 999 },
   impactFlash: 0,
   impactPos: null,
   camShake: 0,
-  lastSpotterWarnTime: 0,
   cam: { tx: -10, ty: 2, tz: 10, dist: 105, yaw: 0.45, pitch: 0.50 },
   driveZoom: 1.0,
   _lastMinimapMs: 0,
-  _lastBkDomMs: 0,
   keys: { up: false, down: false, left: false, right: false, brake: false },
   freeCam: {
     mode: 'walk', // 'walk' (1.7m) | 'drone' (2..300m)
@@ -145,11 +119,17 @@ export const a3d = {
 
 let scene3d = null;
 let toastTimer = null;
+let joyMouse = null; // cần lái bằng chuột: giao diện vẽ lại nhiều lần nhưng chỉ có một cặp listener trên window
+if (typeof window !== 'undefined') {
+  window.addEventListener('mousemove', e => { if (joyMouse) joyMouse.move(e); });
+  window.addEventListener('mouseup', () => { if (joyMouse) joyMouse.up(); });
+}
 
-function showRaycastToast(msg) {
+function showRaycastToast(msg, tone = '') {
   const el = document.getElementById('a3d-raycast-toast');
   if (!el) return;
   el.textContent = msg;
+  el.dataset.tone = tone;
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
@@ -157,29 +137,43 @@ function showRaycastToast(msg) {
 
 function handle3DInteract(hit) {
   if (a3d.subtab !== 'ops3d') {
-    showRaycastToast(t('「3. 操作実習」タブで3D直接クリック操作が使えます', 'Chuyển sang Tab 3 (Thực hành 3D) để click thao tác trực tiếp!', 'Switch to Tab 3 (Direct 3D Ops) to click-interact with FOD/PBB/Loader!'));
+    showRaycastToast(t('「3D実技」タブで操作できます', 'Mở tab "Thực hành 3D" để thao tác', 'Open the "3D hands-on" tab to operate this'));
     return;
   }
-  if (hit.type === 'fod') {
-    collectHandsOnFod(hit.id);
-    showRaycastToast(`✓ ${t('3DクリックでFOD回収', 'Click 3D nhặt sạch FOD', '3D Click Collected FOD')} [${hit.id}]!`);
-  } else if (hit.type === 'pbb') {
-    setHandsOnPbb(a3d.handsOn.pbbExt > 0.5 ? 0 : 100);
-    renderHandsOnPanel();
-    showRaycastToast(a3d.handsOn.pbbExt > 0.5 ? '✓ PBB Docked (100%)' : 'PBB Retracted (0%)');
-  } else if (hit.type === 'loader') {
-    if (a3d.handsOn.loaderH < 0.85) {
-      setHandsOnLoader(100);
-      renderHandsOnPanel();
-      showRaycastToast('✓ High-Lift Loader Raised (100%) — Click again to load ULD!');
-    } else {
-      toggleHandsOnUld();
-      showRaycastToast(a3d.handsOn.uldLoaded ? '✓ AKH ULD Loaded!' : 'ULD Unloaded');
-    }
-  } else if (hit.type === 'chocks') {
-    toggleHandsOnChocks();
-    showRaycastToast(a3d.handsOn.chocksOn ? '✓ Chocks ON' : 'Chocks OFF');
+  const ho = a3d.handsOn;
+  if (hit.type === 'loader') doHandsOn(ho.loaderTo === 1 ? 'uld' : 'loader');
+  else if (['fod', 'pbb', 'chocks'].includes(hit.type)) doHandsOn(hit.type, hit.id || null);
+}
+
+// Thực hành 3D: một thao tác từ khung 3D hoặc từ danh sách việc
+function doHandsOn(action, arg = null) {
+  const ho = a3d.handsOn;
+  if (action === 'reset') { a3d.handsOn = makeInitialHandsOn(); renderHandsOnPanel(); return; }
+  if (action === 'grade') { gradeHandsOn(); return; }
+  const m = handsOnAct(ho, action, arg);
+  if (m.ok) a3dAudio.playChirp(); else a3dAudio.playBeep(360, 0.25);
+  showRaycastToast(t(m.ja, m.vi, m.en), m.ok ? 'good' : 'bad');
+  if (handsOnComplete(ho)) gradeHandsOn(); else renderHandsOnPanel();
+}
+
+function gradeHandsOn() {
+  const ho = a3d.handsOn;
+  if (ho.result) return;
+  ho.result = handsOnScore(ho);
+  ho.msg = null;
+  const { score } = ho.result;
+  if (appState.exam3dBest === null || score > appState.exam3dBest) { appState.exam3dBest = score; saveState(); }
+  if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+    const severe = ho.faults.find(f => /灯/.test(f.ja)) || null;
+    window.__reportShiftTaskResult('airport3d', 'ops3d', score, ho.faults.length, severe);
   }
+  if (score >= 80) a3dAudio.playChirp(); else a3dAudio.playBeep(300, 0.3);
+  renderHandsOnPanel();
+}
+
+function renderHandsOnPanel() {
+  const el = document.getElementById('a3d-handson-panel');
+  if (el) renderHandsOn(el, a3d.handsOn, doHandsOn);
 }
 
 function logA3d(type, ja, vi, en) {
@@ -189,164 +183,6 @@ function logA3d(type, ja, vi, en) {
   if (el) {
     el.innerHTML = a3d.logs.map(l => `<div class="alert alert-${l.type === 'ok' ? 'ok' : (l.type === 'danger' ? 'danger' : (l.type === 'warn' ? 'warn' : 'info'))}" style="padding:6px 9px;font-size:12px;margin-bottom:5px;">[${l.time}] ${t(l.ja, l.vi, l.en)}</div>`).join('');
   }
-}
-
-function checkHandsOnSafety(label) {
-  if (a3d.handsOn.beaconOn) {
-    a3d.handsOn.violations += 1;
-    a3dAudio.playBeep(360, 0.25);
-    a3d.handsOn.lastMsgJa = `⚠ 安全違反 (-15pt): 赤ビーコン点灯中に「${label}」を実施しました！先にビーコンOFFを確認してください。`;
-    a3d.handsOn.lastMsgVi = `⚠ VI PHẠM AN TOÀN (-15đ): Thao tác "${label}" khi đèn Beacon đỏ đang SÁNG! Phải tắt Beacon trước.`;
-    a3d.handsOn.lastMsgEn = `⚠ SAFETY VIOLATION (-15pt): Performed "${label}" while Red Beacon was still ON! Switch Beacon OFF first.`;
-    return false;
-  }
-  return true;
-}
-
-export function toggleHandsOnBeacon() {
-  a3d.handsOn.beaconOn = !a3d.handsOn.beaconOn;
-  a3dAudio.playChirp();
-  a3d.handsOn.lastMsgJa = a3d.handsOn.beaconOn ? '衝突防止灯 ON — 接近禁止！' : 'ビーコン消灯よし！3D上のFOD・PBB・ローダーをクリック操作できます。';
-  a3d.handsOn.lastMsgVi = a3d.handsOn.beaconOn ? 'Beacon ON — Cấm tiếp cận!' : 'Beacon OFF! Bạn có thể click thẳng FOD/PBB/Loader trên 3D hoặc thao tác bảng này.';
-  a3d.handsOn.lastMsgEn = a3d.handsOn.beaconOn ? 'Anti-Collision Beacon ON — Do Not Approach!' : 'Beacon OFF verified! Click FOD, PBB, and High-Loader directly in 3D or use controls below.';
-  renderHandsOnPanel();
-}
-export function toggleHandsOnChocks() {
-  if (!a3d.handsOn.chocksOn && !checkHandsOnSafety('Chocks')) { renderHandsOnPanel(); return; }
-  a3d.handsOn.chocksOn = !a3d.handsOn.chocksOn;
-  a3dAudio.playChirp();
-  renderHandsOnPanel();
-}
-export function toggleHandsOnCones() {
-  if (!a3d.handsOn.conesOn && !checkHandsOnSafety('Cones')) { renderHandsOnPanel(); return; }
-  a3d.handsOn.conesOn = !a3d.handsOn.conesOn;
-  a3dAudio.playChirp();
-  renderHandsOnPanel();
-}
-export function collectHandsOnFod(fid) {
-  if (!checkHandsOnSafety('FOD Walkaround')) { renderHandsOnPanel(); return; }
-  const f = a3d.handsOn.fods.find(x => x.id === fid);
-  if (f) {
-    f.cleared = true;
-    a3dAudio.playChirp();
-    a3d.handsOn.lastMsgJa = `✓ FOD [${fid}] を回収しました！`;
-    a3d.handsOn.lastMsgVi = `✓ Đã nhặt sạch FOD [${fid}] trên sân đỗ!`;
-    a3d.handsOn.lastMsgEn = `✓ Collected and cleared FOD [${fid}] from the stand!`;
-  }
-  renderHandsOnPanel();
-}
-export function setHandsOnPbb(val) {
-  const v = Math.max(0, Math.min(100, Number(val) || 0)) / 100;
-  if (v > 0.1 && !checkHandsOnSafety('PBB')) { renderHandsOnPanel(); return; }
-  a3d.handsOn.pbbExt = v;
-  const lbl = document.getElementById('ho-pbb-pct');
-  if (lbl) lbl.textContent = `${Math.round(v * 100)}%`;
-}
-export function setHandsOnLoader(val) {
-  const v = Math.max(0, Math.min(100, Number(val) || 0)) / 100;
-  if (v > 0.1 && !checkHandsOnSafety('High-Lift Loader')) { renderHandsOnPanel(); return; }
-  a3d.handsOn.loaderH = v;
-  const lbl = document.getElementById('ho-ldr-pct');
-  if (lbl) lbl.textContent = `${Math.round(v * 100)}%`;
-}
-export function toggleHandsOnUld() {
-  if (!checkHandsOnSafety('Load ULD')) { renderHandsOnPanel(); return; }
-  if (a3d.handsOn.loaderH < 0.85) {
-    a3dAudio.playBeep(480, 0.18);
-    a3d.handsOn.lastMsgJa = '⚠ ローダーを85%以上上げてからULDを押し込んでください！';
-    a3d.handsOn.lastMsgVi = '⚠ Hãy nâng sàn High-Lift Loader lên ≥85% trước khi nạp thùng ULD!';
-    a3d.handsOn.lastMsgEn = '⚠ Raise the High-Lift Loader platform to ≥85% before transferring the AKH ULD!';
-    renderHandsOnPanel();
-    return;
-  }
-  a3d.handsOn.uldLoaded = !a3d.handsOn.uldLoaded;
-  a3dAudio.playChirp();
-  renderHandsOnPanel();
-}
-export function gradeHandsOn3dExam() {
-  const ho = a3d.handsOn;
-  let score = 0;
-  const notes = [];
-  if (!ho.beaconOn) { score += 15; notes.push('✓ Beacon OFF (+15)'); } else notes.push('✗ Beacon still ON (0/15)');
-  if (ho.chocksOn && ho.conesOn) { score += 20; notes.push('✓ Chocks & Cones (+20)'); } else notes.push('✗ Missing Chocks/Cones (0/20)');
-  const fodCnt = ho.fods.filter(f => f.cleared).length;
-  score += fodCnt * 10;
-  notes.push(`${fodCnt === 3 ? '✓' : '⚠'} FOD Walkaround ${fodCnt}/3 (+${fodCnt * 10}/30)`);
-  if (ho.pbbExt >= 0.9) { score += 15; notes.push('✓ Port PBB Docked (+15)'); } else notes.push('✗ PBB not docked ≥90% (0/15)');
-  if (ho.loaderH >= 0.85 && ho.uldLoaded) { score += 20; notes.push('✓ High-Loader & AKH ULD (+20)'); } else notes.push('✗ ULD not loaded (0/20)');
-  if (ho.violations > 0) {
-    const pen = ho.violations * 15;
-    score = Math.max(0, score - pen);
-    notes.push(`⚠ Safety Violations: -${pen}pt`);
-  }
-  ho.examResult = { score, notes };
-  if (appState.exam3dBest === null || score > appState.exam3dBest) {
-    appState.exam3dBest = score;
-    saveState();
-  }
-  if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
-    const severe = ho.beaconOn ? { ja: '赤ビーコン点灯中にERA内で荷役を実施した', vi: 'Thao tác trong ERA khi đèn beacon đỏ còn sáng', en: 'Operated inside ERA while red anti-collision beacon was ON' } : null;
-    window.__reportShiftTaskResult('airport3d', 'ops3d', score, ho.violations || 0, severe);
-  }
-  a3dAudio.playChirp();
-  renderHandsOnPanel();
-}
-export function resetHandsOn3d() {
-  a3d.handsOn = makeInitialHandsOn();
-  renderHandsOnPanel();
-}
-
-function renderHandsOnPanel() {
-  const el = document.getElementById('a3d-handson-panel');
-  if (!el) return;
-  const ho = a3d.handsOn;
-  const fodCleared = ho.fods.filter(f => f.cleared).length;
-  el.innerHTML = `
-    <div class="alert ${ho.violations > 0 ? 'alert-danger' : 'alert-info'}" style="font-size:12.5px;margin-bottom:10px;">
-      ${t(ho.lastMsgJa, ho.lastMsgVi, ho.lastMsgEn)}
-    </div>
-    <div class="section-label">1. ${t('安全確認・輪止め・コーン', 'Khóa an toàn Beacon, Chèn bánh & Cọc tiêu', 'Beacon Safety Check, Chocks & Cones')}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-      <button class="btn btn-sm ${ho.beaconOn ? 'btn-danger-outline' : 'btn-primary'}" id="ho-btn-beacon">${ho.beaconOn ? '🔴 Beacon ON → OFF' : '⚪ Beacon OFF (SAFE)'}</button>
-      <button class="btn btn-sm ${ho.chocksOn ? 'btn-primary' : ''}" id="ho-btn-chocks">${ho.chocksOn ? '✓ Chocks ON' : t('輪止め (Chocks)', 'Chèn bánh (Chocks)', 'Wheel Chocks')}</button>
-      <button class="btn btn-sm ${ho.conesOn ? 'btn-primary' : ''}" id="ho-btn-cones">${ho.conesOn ? '✓ Cones ON' : t('コーン (Cones)', 'Cọc tiêu (Cones)', 'Safety Cones')}</button>
-    </div>
-    <div class="section-label">2. ${t('ウォークアラウンド FOD回収（3D上を直接クリックも可）', 'Nhặt 3 FOD (Click thẳng trên 3D hoặc bấm bên dưới)', 'Walkaround FOD Sweep (Click Directly in 3D or Below)')} (${fodCleared}/3)</div>
-    <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px;">
-      ${ho.fods.map(f => `<button class="btn btn-sm ${f.cleared ? '' : 'btn-danger-outline'}" data-fod="${f.id}" ${f.cleared ? 'disabled' : ''} style="justify-content:space-between;"><span>${f.cleared ? '✓' : '⚠'} [${f.id}] ${t(f.ja, f.vi, f.en)}</span><span>${f.cleared ? 'CLEARED' : t('回収', 'Nhặt', 'Pick Up')}</span></button>`).join('')}
-    </div>
-    <div class="section-label">3. ${t('PBB ＆ Low-Deck ハイリフト操作', 'Điều khiển PBB & High-Lift Loader', 'Port PBB & Starboard High-Lift Loader')}</div>
-    <div class="field" style="margin-bottom:8px;">
-      <label>${t('左舷 PBB スライド', 'Ống lồng PBB L1', 'Port L1 PBB Extension')}: <strong id="ho-pbb-pct">${Math.round(ho.pbbExt * 100)}%</strong></label>
-      <input type="range" id="ho-rng-pbb" min="0" max="100" value="${Math.round(ho.pbbExt * 100)}" />
-    </div>
-    <div class="field" style="margin-bottom:8px;">
-      <label>${t('右舷 High-Loader 昇降', 'Độ cao Low-Deck Loader', 'Starboard High-Loader Lift')}: <strong id="ho-ldr-pct">${Math.round(ho.loaderH * 100)}%</strong></label>
-      <input type="range" id="ho-rng-ldr" min="0" max="100" value="${Math.round(ho.loaderH * 100)}" />
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-      <button class="btn btn-sm ${ho.uldLoaded ? 'btn-primary' : ''}" id="ho-btn-uld">${ho.uldLoaded ? '✓ AKH ULD Loaded' : t('📦 AKH ULD搭載', '📦 Nạp thùng AKH ULD', '📦 Load AKH ULD')}</button>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-sm btn-primary" id="ho-btn-grade">🏆 ${t('3D実技試験 採点 (100点)', 'Chấm điểm Thi 3D (100đ)', 'Grade 3D Practical Exam (100pt)')}</button>
-      <button class="btn btn-sm" id="ho-btn-reset">↺ ${t('リセット', 'Làm lại', 'Reset')}</button>
-    </div>
-    ${ho.examResult ? `
-      <div class="alert ${ho.examResult.score >= 80 ? 'alert-ok' : 'alert-warn'}" style="margin-top:10px;margin-bottom:0;font-size:12.5px;">
-        <strong>SCORE: ${ho.examResult.score} / 100 (${ho.examResult.score >= 80 ? 'PASS 合格' : 'RETRY'})</strong>
-        <ul style="margin:5px 0 0 16px;padding:0;">${ho.examResult.notes.map(n => `<li>${n}</li>`).join('')}</ul>
-      </div>
-    ` : ''}
-  `;
-  document.getElementById('ho-btn-beacon').onclick = toggleHandsOnBeacon;
-  document.getElementById('ho-btn-chocks').onclick = toggleHandsOnChocks;
-  document.getElementById('ho-btn-cones').onclick = toggleHandsOnCones;
-  document.getElementById('ho-btn-uld').onclick = toggleHandsOnUld;
-  document.getElementById('ho-btn-grade').onclick = gradeHandsOn3dExam;
-  document.getElementById('ho-btn-reset').onclick = resetHandsOn3d;
-  document.getElementById('ho-rng-pbb').oninput = e => setHandsOnPbb(e.target.value);
-  document.getElementById('ho-rng-ldr').oninput = e => setHandsOnLoader(e.target.value);
-  el.querySelectorAll('[data-fod]').forEach(b => { b.onclick = () => collectHandsOnFod(b.dataset.fod); });
 }
 
 function renderFlightPhasePanel() {
@@ -465,9 +301,9 @@ export function triggerYubikoshi(dir = 'fwd', reason = null) {
   const isRev = dir === 'rev';
   a3d.yubikoshi.timer = 2.2;
   a3d.yubikoshi.dir = isRev ? 'rev' : 'fwd';
-  a3d.yubikoshi.labelJa = isRev ? '指差呼称「後方・左右ミラーヨシ！」' : '指差呼称「停止線・前方安全ヨシ！」';
-  a3d.yubikoshi.labelVi = isRev ? 'Chỉ tay hô: "PHÍA SAU & GƯƠNG AN TOÀN — YOSHI!"' : 'Chỉ tay hô: "VẠCH DỪNG & PHÍA TRƯỚC AN TOÀN — YOSHI!"';
-  a3d.yubikoshi.labelEn = isRev ? 'Point & Call: "REAR & MIRRORS CLEAR — YOSHI!"' : 'Point & Call: "STOP LINE & AHEAD CLEAR — YOSHI!"';
+  a3d.yubikoshi.labelJa = isRev ? '後方よし！' : '前方よし！';
+  a3d.yubikoshi.labelVi = isRev ? '後方よし！ Phía sau an toàn' : '前方よし！ Phía trước an toàn';
+  a3d.yubikoshi.labelEn = isRev ? '後方よし！ Rear clear' : '前方よし！ Ahead clear';
   a3dAudio.playChirp();
   if (reason !== 'silent') {
     logA3d('ok', `👉 ${a3d.yubikoshi.labelJa}`, `👉 ${a3d.yubikoshi.labelVi}`, `👉 ${a3d.yubikoshi.labelEn}`);
@@ -483,41 +319,177 @@ export function getEffectiveMaxTow(dollyType, load = a3d.dollyLoad) {
   return typeof spec.maxTow === 'number' ? spec.maxTow : 4;
 }
 
-export function startDollySweepMission(dollyType = 'bulk') {
-  const dt = ['ake', 'akh', 'pmc', 'bulk'].includes(dollyType) ? dollyType : 'bulk';
-  a3d.ngoDriveScenario = 'SC6';
-  a3d.ngoVehMode = 'standard';
-  a3d.dollyType = dt;
-  a3d.dollyLoad = 'empty';
-  a3d.coupledDolly = null;
-  a3d.cartPoses = [];
-  a3d.dollyChain = null;
-  const b200Pt = NGO_GSE_QUICK_POINTS.find(p => p.id === 'B200') || { x: NGO_DEFAULT_POOL.x + 15, z: NGO_DEFAULT_POOL.z, yaw: -Math.PI / 2 };
-  a3d.veh = { x: b200Pt.x, z: NGO_DEFAULT_POOL.z, heading: b200Pt.yaw, speed: 0, steerAngle: 0 };
-  a3d.score = 100;
-  a3d.dollySweep = {
-    active: true, total: 8, deposited: 0, startMs: performance.now(),
-    collisions: 0, overspeeds: 0, overLimit: 0, eraViol: 0,
-    pool: { ...NGO_DEFAULT_POOL }, done: false, score: 100
-  };
-  // T12 D1: Generate sweep dollies directly from NGO_DOLLY_POOLS (no hardcoded SW_1..SW_8!)
-  a3d.worldDollies = generatePoolDollies().map((d, idx) => (idx < 8 ? { ...d, type: dt } : d));
-  const sweepMax = getEffectiveMaxTow(dt, 'empty');
-  const bulkGrpNoteJa = dt === 'bulk' ? '（3台グループ単位で回収・最大3+3）' : '';
-  const bulkGrpNoteVi = dt === 'bulk' ? ' (gom theo nhóm 3 xe, tối đa 3+3)' : '';
-  const bulkGrpNoteEn = dt === 'bulk' ? ' (collect in 3-cart groups, max 3+3)' : '';
-  a3d.camMode = 'chase';
-  logA3d('ok',
-    `🧹 ドーリー回収任務開始（全8台・空車上限 ${sweepMax}台${bulkGrpNoteJa}）！200番台ドーリー置場 (${NGO_DEFAULT_POOL.x}, ${NGO_DEFAULT_POOL.z}) へ返却してください`,
-    `🧹 Bắt đầu Dọn Dolly (8 xe rỗng · giới hạn ${sweepMax} toa${bulkGrpNoteVi})! Gom và đưa về Bãi Dolly khối 200 (${NGO_DEFAULT_POOL.x}, ${NGO_DEFAULT_POOL.z})`,
-    `🧹 Dolly Sweep started (8 empty units · max ${sweepMax}${bulkGrpNoteEn})! Collect & deposit at Block 200 Dolly Pool (${NGO_DEFAULT_POOL.x}, ${NGO_DEFAULT_POOL.z})`
-  );
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// T18: bài lái xe có chấm điểm — nội dung ở data/ngoDriveScenarios.js, máy chấm ở core/driveScenario.js
+// ─────────────────────────────────────────────────────────────────────────────────────────
+const SWEEP_POOL = { x: 175.5, z: -262, r: 13 }; // ô trả dolly rỗng: đầu Nam bãi P200W, không có dolly nào đỗ sẵn
+const acDims = () => (scene3d && scene3d.activeAcDims ? scene3d.activeAcDims() : { L: 38, S: 36 });
+
+// Trừ điểm ở một chỗ duy nhất, để bảng kết quả luôn khớp với điểm
+function deduct(pts, code, ja, vi, en) {
+  a3d.score = Math.max(0, a3d.score - pts);
+  if (a3d.run && a3d.run.phase === 'drive') a3d.run.faults.push({ code, pts, ja, vi, en });
+}
+const shortRule = s => String(s || '').replace(/\s*[（(].*$/, '').trim();
+
+function resetDriveInputs() {
+  clearDriveInputs();
+  Object.keys(a3d.keys).forEach(k => { a3d.keys[k] = false; });
+  a3d.driveGear = 'D';
+}
+
+// id: 'SC1' … 'SC6' hoặc 'FREE' (lái tự do, giữ nguyên vị trí xe)
+export function startDriveScenario(id) {
+  const def = driveScenario(id);
+  Object.assign(a3d, {
+    incidentLock: null, hitEffects: {}, impactFlash: 0, camShake: 0, score: 100, logs: [],
+    prevHitch: null, dollyChain: null, cartPoses: [], coupledDolly: null, nearbyDolly: null,
+    blastActive: false, quickPlaceOpen: false, driveZoom: 1.0, camMode: 'chase', prevCamMode: null,
+    worldDollies: INITIAL_WORLD_DOLLIES.map(d => ({ ...d })),
+    runSeq: a3d.runSeq + 1
+  });
+  a3d.ui.drillList = false;
+  a3d.dollySweep = { active: false, total: 6, deposited: 0, startMs: 0, done: false, pool: { ...SWEEP_POOL } };
+  a3d.veh.speed = 0;
+  a3d.veh.steerAngle = 0;
+  a3d._wrongT = 0;
+  a3d._signStop = null;
+  resumeOffer = null;
+  resetDriveInputs();
+  a3d.ngoDriveScenario = def ? def.id : 'FREE';
+  a3d.run = def ? newDriveRun(def.id) : null;
+  if (!def) {
+    if (['backing', 'high38'].includes(a3d.ngoVehMode)) a3d.ngoVehMode = 'standard';
+  } else {
+    if (def.quiz) a3d.run.optOrder = shuffled(def.quiz.opts.map((_, i) => i));
+    a3d.ngoVehMode = def.veh;
+    if (def.id === 'SC5') resetBackingScenario();
+    else if (def.id === 'SC6') setupDollySweep();
+    else Object.assign(a3d.veh, def.start);
+  }
+  const h = a3d.veh.heading;
+  if (a3d.ngoDriveScenario !== 'SC5') a3d.trailerHeadings = [h, h, h, h, h, h];
   renderAirport3dUI();
 }
 
+// SC6: hai đoàn dolly rỗng (3 + 3) ở bãi Đông khối 200, gom về ô trả ở bãi Tây
+function setupDollySweep() {
+  a3d.dollyType = 'ake';
+  a3d.dollyLoad = 'empty';
+  a3d.worldDollies = a3d.worldDollies
+    .filter(d => !/^P200E_T[12]$/.test(d.id)) // chừa chỗ phía trước để lùi xe vào nối
+    .map(d => (/^P200E_T[34]$/.test(d.id) ? { ...d, type: 'ake', empty: true, sweep: true } : d));
+  a3d.dollySweep.active = true;
+  a3d.dollySweep.startMs = performance.now();
+  Object.assign(a3d.veh, { x: 206.5, z: -174, heading: Math.PI / 2 });
+}
+
+const driveCardActions = {
+  answer(i) {
+    const run = a3d.run, def = run && driveScenario(run.id);
+    if (!def || !def.quiz || run.quizOk !== null) return;
+    run.quizPick = i;
+    run.quizOk = Boolean(def.quiz.opts[i].ok);
+    if (run.quizOk) a3dAudio.playChirp();
+    else {
+      a3dAudio.playBeep(320, 0.22);
+      a3d.score -= FAULTS.quiz.pts;
+      run.faults.push({ code: 'quiz', ...FAULTS.quiz });
+    }
+    renderDriveCard(a3d, driveCardActions);
+  },
+  go() {
+    if (!a3d.run) return;
+    a3d.run.phase = 'drive';
+    a3d.dollySweep.startMs = performance.now();
+    a3dAudio.playChirp();
+    renderDriveCard(a3d, driveCardActions);
+    syncDriveTask(a3d, acDims(), true);
+  },
+  retry() { startDriveScenario(a3d.run ? a3d.run.id : a3d.ngoDriveScenario); },
+  next() { startDriveScenario(nextScenarioId(a3d.run && a3d.run.id) || 'FREE'); },
+  free() { startDriveScenario('FREE'); },
+  pick(id) { startDriveScenario(id); },
+  closeList() { a3d.ui.drillList = false; document.getElementById('a3d-oc-drills')?.classList.remove('on'); renderDriveCard(a3d, driveCardActions); }
+};
+
+function endDriveRun() {
+  const run = a3d.run;
+  if (!run || !['pass', 'fail'].includes(run.phase)) return;
+  const ok = run.phase === 'pass';
+  a3d.veh.speed = 0;
+  resetDriveInputs();
+  const best = appState.driveBest[run.id];
+  if (run.score != null && !run.failMsg && (best == null || run.score > best)) appState.driveBest[run.id] = run.score;
+  if (ok && !appState.airport3dSolved.includes(run.id)) appState.airport3dSolved.push(run.id);
+  saveState();
+  if (ok) a3dAudio.playChirp(); else a3dAudio.playWhistle();
+  if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
+    window.__reportShiftTaskResult('airport3d', 'drive', run.score, run.faults.length + (run.failMsg ? 1 : 0), run.failMsg || null);
+  }
+  renderAirport3dUI();
+}
+
+function onDriveEvent(e) {
+  const run = a3d.run;
+  if (e.type === 'fault') {
+    deduct(e.pts, e.code, e.ja, e.vi, e.en);
+    a3dAudio.playBeep(400, 0.2);
+    showRaycastToast(`−${e.pts} · ${t(e.ja, e.vi, e.en)}`, 'bad');
+    logA3d('warn', `−${e.pts} · ${e.ja}`, `−${e.pts} · ${e.vi}`, `−${e.pts} · ${e.en}`);
+  } else if (e.type === 'hold') {
+    triggerYubikoshi('fwd', 'silent');
+  } else if (e.type === 'clear') {
+    a3dAudio.playChirp();
+    showRaycastToast(t('進行よし。左右を確認して出発', 'Được đi. Nhìn hai bên rồi chạy', 'Clear to go. Check both sides, then move'), 'good');
+  } else if (e.type === 'step') {
+    a3dAudio.playChirp();
+  } else if (e.type === 'fail') {
+    endDriveRun();
+  } else if (e.type === 'done') {
+    finishDriveRun(run, a3d.score);
+    endDriveRun();
+  }
+  syncDriveTask(a3d, acDims(), true);
+}
+
+// Dữ liệu của bài cho khung 3D, bản đồ nhỏ và giao thông AI
+function updateDriveGuides(sc, run, hz, dims) {
+  const active = !!run && (run.phase === 'drive' || run.phase === 'brief');
+  let target = driveTarget(run), zone = null;
+  if (active && run.id === 'SC5') target = { x: a3d.backingBay.cx, z: a3d.backingBay.cz, kind: 'go', r: 0 };
+  if (active && run.id === 'SC6') {
+    zone = a3d.dollySweep.pool;
+    const left = a3d.worldDollies.filter(d => d.sweep && !d.coupled);
+    const cnt = a3d.coupledDolly ? a3d.coupledDolly.count : 0;
+    target = left.length && cnt < 6
+      ? { x: dollyEye(left[0])[0], z: dollyEye(left[0])[1], kind: 'go', r: 1.6 }
+      : { x: zone.x, z: zone.z, kind: 'go', r: 0 };
+  }
+  const hzPose = sc && sc.hazard ? hz.ac : null;
+  a3d.drive = {
+    target, zone,
+    route: active && sc && sc.route ? sc.route : null,
+    line: sc && sc.hold ? { ...sc.hold.line, stop: hz.blocked } : null,
+    spotter: sc && sc.spotter ? { ...sc.spotter, stop: hz.blocked } : null,
+    sim: sc && (sc.hazard || sc.quiet) ? {
+      key: a3d.runSeq, holdNorth: Boolean(sc.hazard), quiet: sc.quiet || [],
+      // máy bay đang đỗ tại Spot 7 thì giao thông AI đã tự tránh; chỉ báo khi nó rời bến hoặc ở đường lăn
+      ac: hzPose && hzPose.mode !== 'parked' && hzPose.mode !== 'runup'
+        ? { x: hzPose.x - Math.cos(hzPose.heading) * (dims.L / 2 - 6), z: hzPose.z - Math.sin(hzPose.heading) * (dims.L / 2 - 6), yaw: hzPose.heading, length: dims.L, width: dims.S, speed: run && run.hzState === 'active' ? 2 : 0 }
+        : null,
+      closed: hz.blocked && sc.closed ? sc.closed : null
+    } : null
+  };
+}
+
 // T12 Q1–Q3: Quick-place player GSE (with 0.3 s fade, 10 m × 5 busy shift along road, brings entire towed train!)
+function leaveDrill() { // đặt xe sang chỗ khác = bỏ bài đang làm, chuyển sang lái tự do
+  if (a3d.run) startDriveScenario('FREE');
+}
 export function quickPlacePlayerGse(targetX, targetZ, targetYaw, labelText = '') {
   if (a3d.subtab !== 'drive') return false;
+  leaveDrill();
   const fx = Math.cos(targetYaw), fz = Math.sin(targetYaw);
   const liveCols = (scene3d && typeof scene3d.getDynamicColliders === 'function') ? scene3d.getDynamicColliders() : [];
   const isBusyAt = (px, pz) => {
@@ -590,23 +562,36 @@ function gradeWatch(now) {
 }
 
 // T14 R1: update drive-HUD controls without rebuilding the 3D canvas (full re-render destroys WebGL).
+const gearLabel = () => (a3d.driveGear === 'R' ? t('R 後退', 'R Lùi', 'R Reverse') : t('D 前進', 'D Tiến', 'D Drive'));
+const coupleLabel = () => (a3d.coupledDolly ? `${t('切離', 'Tháo', 'Uncouple')} ${a3d.coupledDolly.count}/6` : t('連結', 'Nối', 'Couple'));
 function syncDriveHudInPlace() {
   const g = document.getElementById('a3d-drv-gear');
   if (g) {
     g.classList.toggle('a3d-drv-rev', a3d.driveGear === 'R');
-    const s = g.querySelector('span'); if (s) s.textContent = a3d.driveGear === 'R' ? 'R' : 'D';
+    const s = g.querySelector('span'); if (s) s.textContent = gearLabel();
   }
   const c = document.getElementById('a3d-drv-couple');
   if (c) {
     c.classList.toggle('a3d-drv-active', !!a3d.coupledDolly);
     const s = c.querySelector('span');
-    if (s) s.textContent = a3d.coupledDolly ? `${a3d.coupledDolly.count}/6` : t('連結/切離', 'Nối/Tháo', 'Couple');
+    if (s) s.textContent = coupleLabel();
   }
   const q = document.getElementById('a3d-drv-quick');
   if (q) q.classList.toggle('a3d-drv-active', !!a3d.quickPlaceOpen);
   const pop = document.getElementById('a3d-quickplace-pop');
   if (pop) pop.style.display = a3d.quickPlaceOpen ? '' : 'none';
 }
+
+const COUPLE_REACH = 4.5; // m: phải lùi tới đủ gần mới nối được
+const dollyEye = wd => { // vị trí vòng móc ở đầu thanh kéo của đoàn dolly đang đỗ
+  const sp = DOLLY_TYPES[wd.type] || DOLLY_TYPES.ake, l = sp.pivotZ + sp.drawbarLen;
+  return [wd.x + Math.cos(wd.heading) * l, wd.z + Math.sin(wd.heading) * l];
+};
+const toastCloser = extra => {
+  const m = Math.max(1, Math.ceil(a3d.nearbyDist - COUPLE_REACH));
+  a3dAudio.playBeep(420, 0.16);
+  showRaycastToast(t(`あと約${m} m 後退`, `Lùi thêm khoảng ${m} m`, `Reverse about ${m} m more`) + (extra ? ` · ${extra}` : ''));
+};
 
 export function toggleCoupleDolly(forceUncouple = false) {
   if (a3d.subtab !== 'drive') return;
@@ -624,6 +609,12 @@ export function toggleCoupleDolly(forceUncouple = false) {
     if (inPool) {
       const cnt = a3d.coupledDolly.count || 1;
       sw.deposited += cnt;
+      let at = 0;
+      (a3d.coupledDolly.groups || [{ id: a3d.coupledDolly.id, count: cnt }]).forEach(g => {
+        const wd = a3d.worldDollies.find(d => d.id === g.id), cp = a3d.cartPoses[at];
+        if (wd && cp) Object.assign(wd, { x: cp.x, z: cp.z, heading: cp.heading, count: g.count, coupled: false, sweep: false });
+        at += g.count;
+      });
       a3d.coupledDolly = null;
       a3d.cartPoses = [];
       a3d.dollyChain = null;
@@ -636,18 +627,11 @@ export function toggleCoupleDolly(forceUncouple = false) {
       );
       if (sw.deposited >= sw.total) {
         sw.done = true;
-        const elapsedS = Math.round((performance.now() - sw.startMs) / 1000);
-        sw.score = Math.max(0, 100 - sw.collisions * 15 - sw.overspeeds * 10 - sw.eraViol * 25 - sw.overLimit * 40);
-        logA3d('ok',
-          `🏆 ドーリー回収任務完了！スコア ${sw.score}/100（所要 ${elapsedS}秒）`,
-          `🏆 Hoàn thành Dọn Dolly! Điểm ${sw.score}/100 (Thời gian ${elapsedS}s)`,
-          `🏆 Dolly Sweep Complete! Score ${sw.score}/100 (${elapsedS}s)`
-        );
-        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) {
-          const sev = sw.overLimit > 0
-            ? { ja: 'ドーリー牽引上限超過', vi: 'Vượt giới hạn kéo dolly', en: 'Exceeded dolly max tow limit' }
-            : (sw.eraViol > 0 ? { ja: 'ERA進入違反', vi: 'Vi phạm đi vào ERA', en: 'ERA intrusion violation' } : null);
-          window.__reportShiftTaskResult('airport3d', 'drive', sw.score, sw.collisions + sw.eraViol + sw.overLimit, sev);
+        const run = a3d.run;
+        if (run && run.id === 'SC6' && run.phase === 'drive') {
+          finishDriveRun(run, a3d.score);
+          endDriveRun();
+          return;
         }
       }
       syncDriveHudInPlace();
@@ -657,20 +641,17 @@ export function toggleCoupleDolly(forceUncouple = false) {
 
   // T12 D3 & D4: When already towing, check if backing rear tail up to another uncoupled train (3+3 = 6, max NGO_TRAFFIC_RULES.maxTowedCarts!)
   if (!forceUncouple && a3d.coupledDolly) {
-    const tail = (a3d.cartPoses && a3d.cartPoses.length) ? a3d.cartPoses[a3d.cartPoses.length - 1] : a3d.veh;
-    const tx = tail.rx ?? tail.x, tz = tail.rz ?? tail.z;
-    const nearTail = (a3d.worldDollies || []).find(wd => {
-      if (wd.coupled) return false;
-      const hx = wd.x + Math.cos(wd.heading) * 2.2;
-      const hz = wd.z + Math.sin(wd.heading) * 2.2;
-      return Math.hypot(tx - hx, tz - hz) <= 4.5 || Math.hypot(tx - wd.x, tz - wd.z) <= 6.5;
-    });
+    const nearTail = a3d.nearbyDolly;
+    if (nearTail && a3d.nearbyDist > COUPLE_REACH) {
+      toastCloser(t('長押しで切離', 'nhấn giữ để tháo', 'hold to uncouple'));
+      return;
+    }
     if (nearTail) {
-      const hardMax = NGO_TRAFFIC_RULES.maxTowedCarts || 6;
+      const hardMax = Math.min(getEffectiveMaxTow(a3d.coupledDolly.type, a3d.dollyLoad), getEffectiveMaxTow(nearTail.type, nearTail.empty ? 'empty' : 'loaded'));
       const addCnt = nearTail.count || 1;
       const curCnt = a3d.coupledDolly.count || 1;
       if (curCnt + addCnt > hardMax) {
-        if (sw && sw.active) sw.overLimit += 1;
+        deduct(20, 'overTow', '牽引上限（6台）を超えて連結しようとした', 'Nối quá giới hạn 6 xe', 'Tried to tow more than 6 carts');
         a3dAudio.playBeep(260, 0.35);
         logA3d('danger',
           `🚨 最大牽引台数上限超過（現在 ${curCnt}台 + ${addCnt}台 > 上限 ${hardMax}台）！これ以上連結できません`,
@@ -752,14 +733,30 @@ export function toggleCoupleDolly(forceUncouple = false) {
     a3dAudio.playBeep(420, 0.16);
     logA3d(
       'info',
-      '🔗 青/緑のリングがあるドーリー付近へ後退して [C] または「連結/切離」を押してください。',
-      '🔗 Hãy lùi đuôi xe TT sát móc đầu đoàn Dolly có vòng xanh rồi bấm [C] hoặc "Nối/Tháo"!',
-      '🔗 Back your tug hitch close to a highlighted Dolly train drawbar and press [C] or Couple!'
+      'ドーリーの先頭（緑の輪）へ後退してから「連結」を押してください。',
+      'Lùi tới đầu đoàn dolly (vòng xanh) rồi bấm "Nối".',
+      'Reverse to the front of a dolly train (green ring), then press Couple.'
     );
     return;
   }
+  if (a3d.nearbyDist > COUPLE_REACH) { toastCloser(); return; }
+  { // nối: đưa móc của xe vào đúng vòng móc, đoàn dolly đứng yên
+    const [ex, ez] = dollyEye(near), h = a3d.veh.heading;
+    a3d.veh.x = ex + Math.cos(h) * 1.9;
+    a3d.veh.z = ez + Math.sin(h) * 1.9;
+  }
+  const load = near.empty ? 'empty' : 'loaded';
+  const have = near.count || 3;
+  const cnt = Math.min(getEffectiveMaxTow(near.type, load), have);
+  if (cnt < have) { // chỉ nối đúng số xe được phép kéo, phần còn lại để nguyên tại chỗ
+    const pitch = near.type === 'pmc' ? 3.9 : 3.5;
+    a3d.worldDollies.push({ ...near, id: `${near.id}_r${have - cnt}`, count: have - cnt, x: near.x - Math.cos(near.heading) * pitch * cnt, z: near.z - Math.sin(near.heading) * pitch * cnt, coupled: false });
+    near.count = cnt;
+    const spec = DOLLY_TYPES[near.type] || DOLLY_TYPES.ake;
+    showRaycastToast(t(`牽引上限 ${cnt}台：${spec.maxTowSourceJa}`, `Chỉ được kéo ${cnt} xe: ${spec.maxTowSourceVi}`, `Tow limit ${cnt}: ${spec.maxTowSourceEn}`));
+  }
   near.coupled = true;
-  const cnt = Math.min(NGO_TRAFFIC_RULES.maxTowedCarts || 6, near.count || 3);
+  a3d.dollyLoad = load;
   a3d.coupledDolly = {
     id: near.id,
     type: near.type,
@@ -785,9 +782,7 @@ export function toggleCoupleDolly(forceUncouple = false) {
 
 function resetBackingScenario() {
   // Wide-open Cargo Apron Practice Yard: TT faces West (-X), trailer tail points East (+X) toward BAY 01 (218, 26) — synced with AirportScene3D.js!
-  a3d.ngoDriveScenario = 'SC5';
   a3d.ngoVehMode = 'backing';
-  a3d.ngoScenarioTime = 0;
   a3d.veh.x = 197.0;
   a3d.veh.z = 22.2;
   a3d.veh.heading = Math.PI - 0.08;
@@ -795,13 +790,35 @@ function resetBackingScenario() {
   a3d.veh.steerAngle = 0;
   a3d.prevHitch = null;
   a3d.trailerHeadings = [Math.PI - 0.08, Math.PI, Math.PI, Math.PI, Math.PI, Math.PI];
-  a3d.backingStatus = { hitchDeg: 0, latErr: -3.8, angErr: 5, depthPct: 0, jackknife: false, parked: false, hintJa: '', hintVi: '', hintEn: '' };
+  a3d.backingStatus = { hitchDeg: 0, latErr: -3.8, angErr: 5, depthPct: 0, jackknife: false, parked: false, alignedInBay: false, steerHint: 0.2 };
   a3d.camMode = 'backing';
   const hx = a3d.veh.x - Math.cos(a3d.veh.heading) * 1.95;
   const hz = a3d.veh.z - Math.sin(a3d.veh.heading) * 1.95;
   const th = a3d.trailerHeadings[0];
   a3d.cartPoses = [{ x: hx - Math.cos(th) * 3.2, z: hz - Math.sin(th) * 3.2, heading: th }];
 }
+
+// Nhãn ngắn của khu vực xe đang đứng (ô trạng thái trên khung 3D)
+const ZONE_LABEL = {
+  APRON: ['エプロン', 'Sân đỗ', 'Apron'],
+  SERVICE_ROAD: ['構内道路', 'Đường GSE', 'GSE road'],
+  BEHIND_STAND_ROAD: ['スポット後方通行帯', 'Đường sau đuôi', 'Spot-rear lane'],
+  SERVICE_LANE_CROSS: ['サービスレーン', 'Service Lane', 'Service lane'],
+  SERVICE_LANE_BLOCKED: ['通行不可', 'Làn đang đóng', 'Lane closed'],
+  PERIMETER_ROAD: ['場周道路', 'Đường vành đai', 'Perimeter road'],
+  PRIORITY_STOP_SIGN: ['優先標識：停止', 'Biển ưu tiên: dừng', 'Priority sign: stop'],
+  ERA_SAFE: ['ERA内', 'Trong ERA', 'Inside ERA'],
+  ERA_BEACON_ON: ['ERA進入禁止', 'Cấm vào ERA', 'ERA: no entry'],
+  PBB_DANGER: ['PBB危険区域', 'Vùng nguy hiểm PBB', 'PBB hazard area'],
+  BLAST_CAUTION: ['ブラスト注意', 'Chú ý luồng phản lực', 'Jet blast caution'],
+  BLAST_CAUTION_ACTIVE: ['ブラスト進入禁止', 'Luồng phản lực: cấm vào', 'Jet blast: no entry'],
+  POWER_OUT_BLAST: ['ブラスト進入禁止', 'Luồng phản lực: cấm vào', 'Jet blast: no entry'],
+  TAXIWAY: ['誘導路：進入禁止', 'Đường lăn: cấm vào', 'Taxiway: no entry'],
+  RUNWAY: ['滑走路：進入禁止', 'Đường băng: cấm vào', 'Runway: no entry'],
+  HEIGHT_LIMIT_38M: ['高さ制限3.8m', 'Giới hạn cao 3,8 m', '3.8 m height limit'],
+  ILS_RESTRICTED: ['ILS制限区域', 'Vùng hạn chế ILS', 'ILS restricted area'],
+  MAX_TOW_EXCEEDED: ['牽引台数超過', 'Kéo quá số xe', 'Too many carts']
+};
 
 function stepPhysics(dt, now) {
   a3d.aiTime += dt;
@@ -811,10 +828,11 @@ function stepPhysics(dt, now) {
 
   if (a3d.subtab === 'ops3d') {
     const ho = a3d.handsOn;
+    if (tickHandsOn(ho, dt) === 'beacon') { a3dAudio.playChirp(); renderHandsOnPanel(); }
     const fCnt = ho.fods.filter(f => f.cleared).length;
-    if (hudZone) { hudZone.textContent = ho.beaconOn ? '🔴 BEACON ON — WAIT' : '🟢 CLICK 3D FOD / PBB / LOADER'; hudZone.className = `hud-pill ${ho.beaconOn ? 'danger' : 'ok'}`; }
-    if (hudSpd) hudSpd.textContent = `FOD ${fCnt}/3 | PBB ${Math.round(ho.pbbExt * 100)}%`;
-    if (hudScr) hudScr.textContent = `VIOL ${ho.violations}`;
+    if (hudZone) { hudZone.textContent = ho.beaconOn ? t('ビーコン点灯中', 'Beacon đang sáng', 'Beacon ON') : t('ビーコン消灯', 'Beacon đã tắt', 'Beacon OFF'); hudZone.className = `hud-pill ${ho.beaconOn ? 'danger' : 'ok'}`; }
+    if (hudSpd) hudSpd.textContent = `FOD ${fCnt}/3`;
+    if (hudScr) hudScr.textContent = `${t('違反', 'Lỗi', 'Faults')} ${ho.violations}`;
     return;
   }
 
@@ -930,51 +948,15 @@ function stepPhysics(dt, now) {
     renderIncidentOverlay();
   }
 
-  // Live Chubu Centrair (NGO) Driving Scenarios (Moving Departing / Taxiing Aircraft + Active Spotters!)
-  a3d.ngoScenarioTime = (a3d.ngoScenarioTime || 0) + dt;
-  const st = a3d.ngoScenarioTime;
-  let liveAc = { x: NGO_STAND7_X, z: 10, heading: Math.PI / 2, beaconOn: false, chocksOn: true, blastOn: false, mode: 'parked' };
-  const sAlert = { pushback: false, service: false, blast: false, blastDist: 999 };
-
-  if (a3d.ngoDriveScenario === 'SC1') {
-    // SC1: Aircraft at Spot 7 activates 6 Pushback/Self-Taxi-Out signs & pushes across Behind-Stand Road (-38)!
-    const cyc = st % 28;
-    if (cyc < 5) {
-      liveAc = { x: NGO_STAND7_X, z: 10, heading: Math.PI / 2, beaconOn: true, chocksOn: false, blastOn: false, mode: 'pushback' };
-      sAlert.pushback = true;
-    } else if (cyc < 16) {
-      const p = (cyc - 5) / 11;
-      liveAc = { x: NGO_STAND7_X, z: 10 - p * 54, heading: Math.PI / 2, beaconOn: true, chocksOn: false, blastOn: true, mode: 'pushback' };
-      sAlert.pushback = true;
-    } else if (cyc < 22) {
-      const p = (cyc - 16) / 6;
-      // keeps pushing straight back down the lead-in corridor (no tail swing into the Centre Pier)
-      liveAc = { x: NGO_STAND7_X, z: -44 - p * 110, heading: Math.PI / 2, beaconOn: true, chocksOn: false, blastOn: true, mode: 'pushback' };
-      sAlert.pushback = p < 0.7;
-    } else {
-      // Safe window — Spotter waves CLEAR! Aircraft moved onto D-TAXILANE (z = -111)
-      liveAc = { x: NGO_STAND7_X + 30, z: -111, heading: Math.PI, beaconOn: true, chocksOn: false, blastOn: false, mode: 'clear' };
-      sAlert.pushback = false;
-    }
-  } else if (a3d.ngoDriveScenario === 'SC2') {
-    // SC2: Taxiing aircraft on D-TAXILANE (z = -111) crosses Block-200 Service Lane (x = 191.2) — wait for >=100m clearance!
-    const cyc = st % 26;
-    const tx = 40 + (cyc / 26) * 320;
-    liveAc = { x: tx, z: -111, heading: 0, beaconOn: true, chocksOn: false, blastOn: true, mode: 'taxi_cross' };
-    const tailDist = tx >= 191.2 ? Math.max(0, Math.round((tx - 19) - 191.2)) : 0;
-    sAlert.blastDist = tailDist;
-    sAlert.service = (tx > 110 && tailDist < 100); // True 1:1 100m jet-blast clearance behind aircraft tail!
-  } else if (a3d.ngoDriveScenario === 'SC3') {
-    // SC3: 24h Engine Run-Up at Spot 7 (Anti-collision ON + Chocks STILL IN!) + #71 Blast Active
-    liveAc = { x: NGO_STAND7_X, z: 10, heading: Math.PI / 2, beaconOn: true, chocksOn: true, blastOn: true, mode: 'runup' };
-    sAlert.pushback = true;
-    sAlert.blast = true;
-  } else {
-    // SC4: High Vehicle >3.8m + ILS Red Lamp + Fire Station Check
-    liveAc = { x: NGO_STAND7_X, z: 10, heading: Math.PI / 2, beaconOn: false, chocksOn: true, blastOn: false, mode: 'parked' };
-  }
+  // T18: máy bay, giám sát viên và đích của bài lái đang làm
+  const run = a3d.run;
+  const sc = run ? driveScenario(run.id) : null;
+  const dims = acDims();
+  const hz = driveHazard(sc, run, dims);
+  const liveAc = hz.ac;
+  const locked = Boolean(a3d.incidentLock) || (run !== null && run.phase !== 'drive'); // đang đọc thẻ bài / kết quả / xử lý sự cố
   a3d.ngoLiveAc = liveAc;
-  a3d.spotterAlert = sAlert;
+  updateDriveGuides(sc, run, hz, dims);
 
   // Open-Cab TT Driving + Mass-Dependent Acceleration/Braking & Articulated Dolly Sway Physics
   const v = a3d.veh;
@@ -1028,7 +1010,7 @@ function stepPhysics(dt, now) {
   // Throttle input: keyboard OR joystick (gear 'R' flips upward push into reverse!)
   const joyThrottle = joyY !== 0 ? (a3d.driveGear === 'R' ? -Math.abs(joyY) : -joyY) : 0;
   const prevSpeed = v.speed;
-  if (a3d.incidentLock) {
+  if (locked) {
     // Mandatory Ramp Incident Lock: tractor must remain completely stationary until 4-step procedure completes!
     v.speed = 0;
   } else if (a3d.keys.brake) {
@@ -1073,7 +1055,7 @@ function stepPhysics(dt, now) {
   const nz = Math.max(NGO_WORLD_BOUNDS.minZ, Math.min(NGO_WORLD_BOUNDS.maxZ, v.z + Math.sin(v.heading) * v.speed * dt));
 
   // Full 1:1 NGO Island Collision Detection (Buildings, Parked Aircraft, Live Aircraft, Ground Crew & AI Traffic — T10 B1)
-  const liveAcBox = _makeAcBox(liveAc.x, liveAc.z, liveAc.heading === 0 ? '+x' : (Math.abs(liveAc.heading - Math.PI) < 0.1 ? '-x' : '+z'), 38, 'Active Aircraft');
+  const liveAcBox = _makeAcBox(liveAc.x, liveAc.z, liveAc.heading === 0 ? '+x' : (Math.abs(liveAc.heading - Math.PI) < 0.1 ? '-x' : '+z'), dims.L, t('航空機', 'Máy bay', 'Aircraft'));
   const dynamicObs = [
     ...A3D_OBSTACLES,
     ...NGO_STATIC_AC_COLLIDERS,
@@ -1136,7 +1118,8 @@ function stepPhysics(dt, now) {
     a3d.impactPos = { x: hitCol.x, z: hitCol.z };
     a3d.camShake = Math.min(1.0, 0.45 + impactKmh / 20);
     const pen = hitCol.kind === 'person' ? 40 : 25;
-    a3d.score = Math.max(0, a3d.score - pen);
+    if (hitCol.kind === 'person') deduct(pen, 'hitPerson', '人に接触', 'Va chạm với người', 'Hit a person');
+    else deduct(pen, 'hitVehicle', '車両に接触', 'Va chạm với xe khác', 'Hit another vehicle');
     a3dAudio.playCrash(hitCol.kind === 'person' ? 1.3 : Math.min(1.4, impactKmh / 12));
     logA3d(
       'danger',
@@ -1182,7 +1165,7 @@ function stepPhysics(dt, now) {
       a3d.impactPos = { x: nx, z: nz };
       a3d.camShake = Math.min(1.0, 0.35 + impactKmh / 25);
       const pen = impactKmh > 15 ? 25 : 15;
-      a3d.score = Math.max(0, a3d.score - pen);
+      deduct(pen, 'hitObstacle', '障害物に接触', 'Va chạm chướng ngại vật', 'Hit an obstacle');
       a3dAudio.playCrash(Math.min(1.4, impactKmh / 14));
       logA3d(
         'danger',
@@ -1204,25 +1187,20 @@ function stepPhysics(dt, now) {
     const curHx0 = v.x - Math.cos(v.heading) * hitchArm;
     const curHz0 = v.z - Math.sin(v.heading) * hitchArm;
 
-    // Detect nearby uncoupled World Dolly for interactive Coupling [C] — both initial couple (tug hitch) AND 3+3 tail couple!
+    // Đoàn dolly gần nhất, đo từ móc sau của xe (hoặc của toa cuối) tới vòng móc ở đầu đoàn
     let nearest = null, bestDist = 9.5;
-    if (!isBacking) {
-      const refPt = (a3d.coupledDolly && a3d.cartPoses && a3d.cartPoses.length)
-        ? { x: a3d.cartPoses[a3d.cartPoses.length - 1].rx ?? a3d.cartPoses[a3d.cartPoses.length - 1].x, z: a3d.cartPoses[a3d.cartPoses.length - 1].rz ?? a3d.cartPoses[a3d.cartPoses.length - 1].z }
-        : { x: curHx0, z: curHz0 };
-      const maxLim = NGO_TRAFFIC_RULES.maxTowedCarts || 6;
-      const canAppend = !a3d.coupledDolly || (a3d.coupledDolly.count || 0) < maxLim;
-      if (canAppend) {
-        for (const wd of (a3d.worldDollies || [])) {
-          if (wd.coupled) continue;
-          const hx = wd.x + Math.cos(wd.heading) * 2.2;
-          const hz = wd.z + Math.sin(wd.heading) * 2.2;
-          const d = Math.min(Math.hypot(refPt.x - wd.x, refPt.z - wd.z), Math.hypot(refPt.x - hx, refPt.z - hz));
-          if (d < bestDist) { bestDist = d; nearest = wd; }
-        }
+    const maxLim = NGO_TRAFFIC_RULES.maxTowedCarts || 6;
+    if (!isBacking && (!a3d.coupledDolly || a3d.coupledDolly.count < maxLim)) {
+      const tail = a3d.coupledDolly && a3d.cartPoses.length ? a3d.cartPoses[a3d.cartPoses.length - 1] : null;
+      const rx = tail ? (tail.rx ?? tail.x) : curHx0, rz = tail ? (tail.rz ?? tail.z) : curHz0;
+      for (const wd of a3d.worldDollies) {
+        if (wd.coupled || (a3d.dollySweep.active && !wd.sweep)) continue;
+        const [ex, ez] = dollyEye(wd), d = Math.hypot(rx - ex, rz - ez);
+        if (d < bestDist) { bestDist = d; nearest = wd; }
       }
     }
     a3d.nearbyDolly = nearest;
+    a3d.nearbyDist = nearest ? bestDist : null;
 
     if (!isTowingActive || numUnits <= 0) {
       a3d.cartPoses = [];
@@ -1376,7 +1354,7 @@ function stepPhysics(dt, now) {
         v.speed = -v.speed * 0.35;
         a3d.impactFlash = 0.65;
         a3d.camShake = 0.55;
-        a3d.score = Math.max(0, a3d.score - 10);
+        deduct(10, 'bayHit', hitBackWall ? 'ドック後壁に接触' : 'コーンに接触', hitBackWall ? 'Chạm tường cuối ô' : 'Chạm cọc tiêu', hitBackWall ? 'Hit the dock wall' : 'Hit a cone');
         a3dAudio.playCrash(0.65);
         logA3d(
           'danger',
@@ -1391,66 +1369,15 @@ function stepPhysics(dt, now) {
       const parked = alignedInBay && Math.abs(v.speed) < 0.35;
       if (parked && !wasParked) {
         a3dAudio.playChirp();
-        if (!appState.airport3dSolved.includes('SC5_BAY')) {
-          appState.airport3dSolved.push('SC5_BAY');
-          saveState();
-        }
-        logA3d(
-          'ok',
-          `🎉 牽引バック車庫入れ合格（PASS）！スコア ${a3d.score}/100（横ズレ ${Math.abs(latErr)}m・角度誤差 ${angErr}°）`,
-          `🎉 ĐỖ CHUỒNG RƠ-MOÓC THÀNH CÔNG (PASS)! Điểm ${a3d.score}/100 (Lệch ngang ${Math.abs(latErr)}m · Lệch góc ${angErr}°)`,
-          `🎉 TRAILER BAY PARKING PASS! Score ${a3d.score}/100 (Lat ${Math.abs(latErr)}m · Angle ${angErr}°)`
-        );
-      }
-
-      // Live real-time counter-steer coaching hint!
-      let hintJa, hintVi, hintEn;
-      if (parked) {
-        hintJa = '✅ 完璧！枠内中央にまっすぐ停車完了！';
-        hintVi = '✅ XUẤT SẮC! Rơ-moóc đã nằm gọn & thẳng tắp trong chuồng!';
-        hintEn = '✅ PERFECT! Trailer cleanly aligned & stopped inside bay!';
-      } else if (jackknife) {
-        hintJa = '⚠️ ジャックナイフ危険！一度前進(▲)して頭と荷台を真っ直ぐに戻せ！';
-        hintVi = '⚠️ NGUY CƠ GẬP MOÓC (JACKKNIFE)! Bấm TIẾN (▲) kéo thẳng đầu xe và moóc ra ngay!';
-        hintEn = '⚠️ JACKKNIFE RISK! Pull FORWARD (▲) to straighten tractor & trailer!';
-      } else if (alignedInBay) {
-        hintJa = '🟢 枠内進入OK！ブレーキ（Space）で停止すると合格判定！';
-        hintVi = '🟢 Đã lọt chuẩn vào chuồng! Phanh dừng hẳn (Space) để chốt đạt chuẩn PASS!';
-        hintEn = '🟢 Inside Bay! Brake to a full stop (Space) to complete PASS!';
-      } else if (latErr < -0.65) {
-        hintJa = '↙ バック(▼)＋左ハンドル(◀)で荷台後端を枠中央(+Z側)へ誘導 → 揃ったら右(▶)で追従！';
-        hintVi = '↪ Lùi (▼) + đánh lái TRÁI (◀) để đẩy đuôi moóc dịch sang tâm BAY 01 → rồi trả PHẢI (▶) bám thẳng!';
-        hintEn = '↪ Reverse (▼) + Steer LEFT (◀) to swing trailer tail into bay center, then chase RIGHT (▶)!';
-      } else if (latErr > 0.65) {
-        hintJa = '↖ バック(▼)＋右ハンドル(▶)で荷台後端を枠中央(-Z側)へ誘導 → 揃ったら左(◀)で追従！';
-        hintVi = '↩ Lùi (▼) + đánh lái PHẢI (▶) để đẩy đuôi moóc dịch vào tâm BAY 01 → rồi trả TRÁI (◀) bám thẳng!';
-        hintEn = '↩ Reverse (▼) + Steer RIGHT (▶) to swing trailer tail into bay center, then chase LEFT (◀)!';
-      } else {
-        hintJa = '🎯 枠中心線に一致！小刻みに微調整しながらゆっくり後退(▼)してBAY 01奥へ！';
-        hintVi = '🎯 Đuôi moóc đã thẳng tâm chuồng! Giữ tay lái êm, lùi chậm (▼) vào vạch BAY 01!';
-        hintEn = '🎯 Aligned with Bay Center! Ease gently in REVERSE (▼) into BAY 01!';
-      }
-
-      a3d.backingStatus = { hitchDeg, latErr, angErr, depthPct, jackknife, parked, hintJa, hintVi, hintEn };
-      // Throttle DOM innerHTML updates to ~8fps (prevents 60fps DOM thrashing & lag!)
-      if (now - (a3d._lastBkDomMs || 0) > 125) {
-        a3d._lastBkDomMs = now;
-        const bkEl = document.getElementById('a3d-backing-live');
-        if (bkEl) {
-          const badgeCls = parked ? 'badge-ok' : (jackknife ? 'badge-danger' : 'badge-accent');
-          bkEl.innerHTML = `
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-              <span class="badge ${jackknife ? 'badge-danger' : (hitchDeg > 40 ? 'badge-warn' : 'badge-ok')}">${t('折れ角', 'Góc gập moóc', 'Hitch')}: ${hitchDeg}°</span>
-              <span class="badge badge-neutral">${t('横ズレ', 'Lệch ngang', 'Lat')}: ${latErr >= 0 ? '+' : ''}${latErr}m</span>
-              <span class="badge badge-neutral">${t('角度差', 'Lệch góc', 'Angle')}: ${angErr}°</span>
-              <span class="badge ${badgeCls}">${t('進入', 'Vào chuồng', 'Depth')}: ${depthPct}%</span>
-            </div>
-            <div class="alert ${parked ? 'alert-ok' : (jackknife ? 'alert-danger' : 'alert-info')}" style="margin:0;padding:7px 9px;font-size:12px;">
-              ${t(hintJa, hintVi, hintEn)}
-            </div>
-          `;
+        if (run && run.id === 'SC5' && run.phase === 'drive') {
+          finishDriveRun(run, a3d.score);
+          setTimeout(() => { if (a3d.run === run) endDriveRun(); }, 900); // cho thấy khung ô chuyển xanh rồi mới hiện kết quả
         }
       }
+
+      // Hướng dẫn đánh lái khi lùi, hiện trên thanh nhiệm vụ (driveCoachUI.js)
+      const steerHint = backingCoach({ lat: latErr, ang: wrapAngle(tr.heading - Math.PI), hitch: wrapAngle(tr.heading - v.heading) });
+      a3d.backingStatus = { hitchDeg, latErr, angErr, depthPct, jackknife, parked, alignedInBay, steerHint };
     }
   }
 
@@ -1459,82 +1386,61 @@ function stepPhysics(dt, now) {
     towingCarts: a3d.ngoVehMode === 'towing' || Boolean(a3d.coupledDolly),
     over38m: a3d.ngoVehMode === 'high38',
     ilsRedOn: a3d.ilsRedOn,
-    blastActive: a3d.blastActive || a3d.ngoDriveScenario === 'SC3'
+    blastActive: a3d.blastActive
   });
 
-  // Live Ground Spotter Danger Intervention (whistle + STOP alert if driver ignores active Pushback / Service Lane 100m / Run-Up!)
-  const inPushbackDanger = sAlert.pushback && v.x >= -17 && v.x <= 18 && v.z >= -44 && v.z <= -28;
-  const inServiceBlastDanger = sAlert.service && v.x >= -38 && v.x <= -24 && v.z < -42 && v.z > -76;
-  if ((inPushbackDanger || inServiceBlastDanger) && now - a3d.lastSpotterWarnTime > 2400) {
-    a3d.lastSpotterWarnTime = now;
-    a3d.score = Math.max(0, a3d.score - 20);
-    a3dAudio.playWhistle();
-    if (inPushbackDanger) {
-      logA3d(
-        'danger',
-        '🛑 [地上監視員 警告 -20pt] 航空機出発／エンジン試運転中！後方の通行禁止、監視員の手前で停止せよ！',
-        '🛑 [GIÁM SÁT VIÊN CẢNH BÁO -20đ] Máy bay đang đẩy lùi / thử nổ động cơ! Cấm đi phía sau, hãy dừng trước giám sát viên!',
-        '🛑 [SPOTTER WARNING -20pt] Aircraft departing / engine run-up active! Stop short of the spotter!'
-      );
-    } else {
-      logA3d(
-        'danger',
-        `🛑 [地上監視員 警告 -20pt] 航空機通過後の離隔不足（${sAlert.blastDist}m）！ブラスト回避のため100m以上待機せよ！`,
-        `🛑 [GIÁM SÁT VIÊN CẢNH BÁO -20đ] Chưa đủ 100m sau tàu bay (mới ${sAlert.blastDist}m)! Dừng tránh luồng phản lực Jet Blast!`,
-        `🛑 [SPOTTER WARNING -20pt] Insufficient jet blast clearance (${sAlert.blastDist}m)! Wait until ≥100m behind aircraft!`
-      );
+  // Bài lái: chấm theo từng bước. Lái tự do: chỉ nhắc khi chạy sai bên.
+  if (run && run.phase === 'drive') {
+    for (const e of stepDriveRun(run, dt, v, { score: a3d.score, zone: ev.zone, dims })) onDriveEvent(e);
+  } else if (!run) {
+    const off = v.speed > 1.2 ? leftOffset(v.x, v.z, v.heading) : null;
+    a3d._wrongT = off != null && off < -0.4 ? (a3d._wrongT || 0) + dt : 0;
+    if (a3d._wrongT > 1.6 && now - (a3d._wrongAt || 0) > 7000) {
+      a3d._wrongT = 0;
+      a3d._wrongAt = now;
+      onDriveEvent({ type: 'fault', code: 'wrongSide', ...FAULTS.wrongSide });
     }
   }
+  syncDriveTask(a3d, dims);
 
-  if ((!ev.allowed || ev.speeding) && now - a3d.lastViolTime > 2500) {
+  // Đã dừng hẳn ở biển ưu tiên thì được đi tiếp, không trừ điểm vì chạy quá 5 km/h sau đó
+  if (ev.zone === 'PRIORITY_STOP_SIGN') {
+    if (kmh < 0.8) a3d._signStop = true;
+  } else a3d._signStop = null;
+  const signOk = ev.zone === 'PRIORITY_STOP_SIGN' && (a3d._signStop || (run && run.phase === 'drive'));
+  const isViol = !ev.allowed || (ev.speeding && !signOk);
+  // Cắt góc khi rẽ làm xe ra khỏi mặt đường trong chốc lát: chỉ tính quá tốc độ khi kéo dài trên 1 giây
+  a3d._overT = isViol && ev.allowed ? (a3d._overT || 0) + dt : 0;
+  if (!locked && isViol && (!ev.allowed || a3d._overT > 1) && now - a3d.lastViolTime > 2500) {
     a3d.lastViolTime = now;
-    a3d.score = Math.max(0, a3d.score - ev.penalty);
+    deduct(ev.penalty, ev.zone + (ev.allowed ? '_spd' : ''), shortRule(ev.ja), shortRule(ev.vi), shortRule(ev.en || ev.vi));
     a3dAudio.playBeep(400, 0.2);
+    showRaycastToast(`−${ev.penalty} · ${t(shortRule(ev.ja), shortRule(ev.vi), shortRule(ev.en || ev.vi))}`, 'bad');
     logA3d(ev.allowed ? 'warn' : 'danger', `[違反 -${ev.penalty}pt] ${ev.ja}`, `[Vi phạm -${ev.penalty}đ] ${ev.vi}`, `[Violation -${ev.penalty}pt] ${ev.en || ev.vi}`);
-    if (typeof window !== 'undefined' && window.__reportShiftTaskResult && (ev.speeding || ev.zone === 'ERA_DANGER' || ev.zone === 'PBB_DANGER')) {
-      window.__reportShiftTaskResult('airport3d', 'drive', null, 1, { ja: ev.ja, vi: ev.vi, en: ev.en || ev.vi });
-    }
-  }
-  const m = A3D_MISSIONS.find(x => x.id === a3d.missionId);
-  if (m && !a3d.missionDone && m.target) {
-    if (Math.hypot(v.x - m.target.x, v.z - m.target.z) <= m.target.r && kmh < 1.2 && (!m.requireBeaconOff || !a3d.spot101BeaconOn)) {
-      a3d.missionDone = true;
-      if (!appState.airport3dSolved.includes(m.id)) { appState.airport3dSolved.push(m.id); saveState(); }
-      if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('airport3d', 'drive', a3d.score, 0, null);
-      logA3d('ok', `🎉 ミッション ${m.id} 達成 (${a3d.score}/100)`, `🎉 Hoàn thành ${m.id} (${a3d.score}/100)!`, `🎉 Mission ${m.id} Complete (${a3d.score}/100)!`);
-    }
   }
   if (hudZone) {
-    const warnTxt = inPushbackDanger
-      ? t('🛑 地上監視員停止指示 — 航空機出発待機！', '🛑 GIÁM SÁT VIÊN RA HIỆU DỪNG — CHỜ MÁY BAY RA!', '🛑 SPOTTER STOP — HOLD FOR DEPARTING AIRCRAFT!')
-      : (inServiceBlastDanger ? t(`🛑 ブラスト危険！後方100m待機 (${sAlert.blastDist}m)`, `🛑 NGUY HIỂM JET BLAST! ĐỢI ĐỦ 100m (${sAlert.blastDist}m)`, `🛑 JET BLAST HAZARD! HOLD FOR 100m (${sAlert.blastDist}m)`) : t(ev.ja, ev.vi, ev.en));
-    // T15: the speed pill already shows the limit → drop a trailing "(制限…)/(giới hạn…)/(limit…)" in the badge; full text in tooltip
-    const shortTxt = warnTxt.replace(/\s*[（(][^（()）]*(?:制限|giới hạn|limit|km\/h)[^（()）]*[）)]\s*$/i, '') || warnTxt;
+    const z = ZONE_LABEL[ev.zone] || ZONE_LABEL.APRON;
+    const shortTxt = t(...z), warnTxt = t(ev.ja, ev.vi, ev.en || ev.vi);
     if (hudZone.textContent !== shortTxt) { hudZone.textContent = shortTxt; hudZone.title = warnTxt; }
-    hudZone.className = `hud-pill ${!ev.allowed || ev.speeding || inPushbackDanger || inServiceBlastDanger ? 'danger' : 'ok'}`;
+    hudZone.className = `hud-pill ${isViol ? 'danger' : 'ok'}`;
   }
   if (hudSpd) {
-    const towTag = (isTowingActive && numUnits > 0) ? `🧳 ${numUnits}/${NGO_TRAFFIC_RULES.maxTowedCarts || 6} · ` : '';
     const effLim = Math.min(ev.speedLimit, capKmh);
-    const massTag = (a3d.totalMassKg || 3400) > 3500 ? ` · ${(a3d.totalMassKg / 1000).toFixed(1)}t` : '';
-    const swayTag = (a3d.swayIntensity || 0) > 0.55 ? ` · ⚠SWAY` : '';
-    hudSpd.textContent = `${towTag}${kmh.toFixed(0)} / ${effLim} km/h${massTag}${swayTag}`;
-    hudSpd.className = `hud-pill ${(a3d.swayIntensity || 0) > 0.55 ? 'danger' : ''}`;
+    const massTag = window.innerWidth > 900 && totalMassKg > 3500 ? ` · ${(totalMassKg / 1000).toFixed(1)} t` : '';
+    hudSpd.textContent = `${kmh.toFixed(0)} / ${effLim} km/h${massTag}`;
+    hudSpd.className = `hud-pill ${a3d.swayIntensity > 0.55 || kmh > effLim + 1.5 ? 'danger' : ''}`;
   }
-  if (hudScr) hudScr.textContent = `SCORE ${a3d.score}/100`;
+  if (hudScr) hudScr.textContent = `${t('点数', 'Điểm', 'Score')} ${a3d.score}`;
 }
+
+let resumeOffer = null; // bản lưu của LẦN MỞ APP TRƯỚC; phiên đang chạy không tự mời "tiếp tục" chính nó
 
 export function isResumableA3dState(r) {
   if (!r || typeof r !== 'object') return false;
-  if ((r.flightPhaseIdx || 0) > 0) return true;
-  if (r.subtab === 'drive' || r.subtab === 'ops3d') return true;
-  if (r.dollySweepActive) return true;
-  return false;
+  return (r.flightPhaseIdx || 0) > 0 || r.subtab === 'drive' || r.subtab === 'ops3d';
 }
 
 export function saveA3dResume() {
-  // T08 H2: Never overwrite an unhandled pending resume snapshot before user clicks Resume / Fresh start
-  if (appState.a3dResume && !a3d._resumeHandled && isResumableA3dState(appState.a3dResume)) return;
   const snap = {
     subtab: a3d.subtab,
     flightPhaseIdx: a3d.flightPhaseIdx,
@@ -1542,8 +1448,7 @@ export function saveA3dResume() {
     fleetAircraftId: a3d.fleetAircraftId,
     camMode: a3d.camMode,
     veh: { x: Number(a3d.veh.x.toFixed(2)), z: Number(a3d.veh.z.toFixed(2)), heading: Number(a3d.veh.heading.toFixed(3)) },
-    missionId: a3d.missionId,
-    dollySweepActive: Boolean(a3d.dollySweep && a3d.dollySweep.active && !a3d.dollySweep.done),
+    drill: a3d.ngoDriveScenario,
     savedAt: Date.now()
   };
   if (!isResumableA3dState(snap)) return;
@@ -1551,9 +1456,33 @@ export function saveA3dResume() {
   saveState();
 }
 
+function resumeLabel(r) {
+  if (r.subtab === 'drive') return `${t('構内運転', 'Lái xe NGO', 'NGO driving')} · ${scenarioTitle(r.drill)}`;
+  if (r.subtab === 'ops3d') return t('3D操作実習', 'Thực hành 3D', '3D hands-on');
+  const ph = A3D_FLIGHT_PHASES[r.flightPhaseIdx] || A3D_FLIGHT_PHASES[0];
+  return `${r.fleetAircraftId || 'A320'} · ${(r.flightPhaseIdx || 0) + 1}/10 ${t(ph.tagJa, ph.tagVi, ph.tagEn)}`;
+}
+
+function applyResume(r) {
+  resumeOffer = null;
+  if (r.subtab === 'drive') {
+    a3d.subtab = 'drive';
+    startDriveScenario(r.drill && r.drill !== 'FREE' ? r.drill : 'FREE');
+    if (!a3d.run && r.veh) { Object.assign(a3d.veh, r.veh); renderAirport3dUI(); }
+    return;
+  }
+  if (r.subtab === 'ops3d') { openA3dSubtab('ops3d'); return; }
+  a3d.subtab = 'flight';
+  a3d.flightPhaseIdx = Math.max(0, Math.min(A3D_FLIGHT_PHASES.length - 1, r.flightPhaseIdx || 0));
+  a3d.flightProgress = r.flightProgress ?? 0;
+  a3d.fleetAircraftId = AIRCRAFT_PROFILES[r.fleetAircraftId] ? r.fleetAircraftId : 'A320';
+  a3d.camMode = A3D_VIEWPOINTS.some(v => v.id === r.camMode) ? r.camMode : 'flight_follow';
+  renderAirport3dUI();
+}
+
 export function stopAirport3dLoop() {
   if (a3d.rafId) { cancelAnimationFrame(a3d.rafId); a3d.rafId = null; }
-  saveA3dResume();
+  if (!resumeOffer) saveA3dResume();
 }
 
 function drawNgoMinimap() {
@@ -1631,7 +1560,24 @@ function drawNgoMinimap() {
     ctx.restore();
   };
   if (isFlight) drawPlane(px, pz, pose.heading ?? Math.PI / 2, '#22d3ee', 40);
-  else drawPlane(st7.x, st7.z, Math.PI / 2, '#e2e8f0', 40);
+  else {
+    const la = a3d.ngoLiveAc || { x: st7.x, z: st7.z, heading: Math.PI / 2 };
+    drawPlane(la.x, la.z, la.heading, la.beaconOn ? '#fb7185' : '#e2e8f0', 40);
+  }
+  // Bài lái: tuyến đường, ô trả dolly và điểm cần tới
+  const guide = isFlight ? null : a3d.drive;
+  if (guide) {
+    if (guide.route) {
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.9)'; ctx.lineWidth = 1.8 * dpr; ctx.setLineDash([5 * dpr, 4 * dpr]);
+      ctx.beginPath(); guide.route.forEach(([x, z], i) => (i ? ctx.lineTo(mx(x), mz(z)) : ctx.moveTo(mx(x), mz(z)))); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (guide.zone) { ctx.strokeStyle = '#34d399'; ctx.lineWidth = 1.6 * dpr; ctx.beginPath(); ctx.arc(mx(guide.zone.x), mz(guide.zone.z), Math.max(4 * dpr, guide.zone.r * k), 0, Math.PI * 2); ctx.stroke(); }
+    if (guide.target) {
+      const pulse = 1 + 0.25 * Math.sin(now / 220);
+      ctx.fillStyle = guide.target.kind === 'hold' ? '#fbbf24' : '#34d399'; ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 1.4 * dpr;
+      ctx.beginPath(); ctx.arc(mx(guide.target.x), mz(guide.target.z), 4.4 * dpr * pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
 
   // World dolly trains (blue = free, green = in coupling range)
   (a3d.worldDollies || []).filter(d => !d.coupled).forEach(d => {
@@ -1670,20 +1616,27 @@ function drawNgoMinimap() {
   ctx.textAlign = 'right'; ctx.fillText(local ? '🔍 −' : '🔍 +', W - 6 * dpr, 12 * dpr);
 }
 
+let sceneLoading = false;
 export async function startAirport3dLoop() {
+  if (appState.activeModule !== 'airport3d' || sceneLoading) return;
   const glCanvas = document.getElementById('airport3d-gl');
   const hudCanvas = document.getElementById('airport3d-hud2d');
   if (!glCanvas || !hudCanvas) return;
 
   if (!scene3d || scene3d.canvas !== glCanvas) {
-    if (scene3d) scene3d.dispose();
+    if (scene3d) { scene3d.dispose(); scene3d = null; }
     try {
+      sceneLoading = true;
       const { AirportScene3D } = await import('../three3d/AirportScene3D.js');
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // cho dòng "đang dựng…" kịp hiện trước khi máy bận
+      sceneLoading = false;
+      if (!glCanvas.isConnected) return startAirport3dLoop(); // giao diện đã vẽ lại trong lúc chờ: dùng canvas mới
       scene3d = new AirportScene3D(glCanvas, hudCanvas, { onInteract: handle3DInteract });
       // T14: test hook for automated checks (read-only handles, no behaviour change)
       if (typeof window !== 'undefined') window.__a3dTest = { a3d, scene: () => scene3d };
       if (typeof window !== "undefined" && window.__DEV3D) window.__scene = scene3d;
     } catch (err) {
+      sceneLoading = false;
       const ctx = hudCanvas.getContext('2d');
       ctx.fillStyle = '#0B1324'; ctx.fillRect(0, 0, hudCanvas.width, hudCanvas.height);
       ctx.fillStyle = '#7DD3FC'; ctx.font = '14px monospace';
@@ -1698,16 +1651,19 @@ export async function startAirport3dLoop() {
       if (appState.activeModule !== 'airport3d') { a3d.rafId = null; return; }
       const dt = a3d.lastFrame ? Math.min(0.05, (now - a3d.lastFrame) / 1000) : 0.016;
       a3d.lastFrame = now;
+      a3d.rafId = requestAnimationFrame(loop); // đặt trước: một khung hình lỗi không làm dừng hẳn mô phỏng
+      if (!scene3d) return;
       stepPhysics(dt, now);
       scene3d.renderFrame({ ...a3d, lang: appState.lang, liveryId: appState.livery || 'ANA', wbConseq: wbState.aircraftId === a3d.fleetAircraftId ? wbState.lastConseq : null }, now);
       drawNgoMinimap();
       gradeWatch(now);
       if (!a3d._lastResumeSave) a3d._lastResumeSave = now;
-      if (now - a3d._lastResumeSave > 5000 && (a3d._resumeHandled || !isResumableA3dState(appState.a3dResume))) {
+      if (now - a3d._lastResumeSave > 5000) {
         a3d._lastResumeSave = now;
-        saveA3dResume();
+        if (!resumeOffer) saveA3dResume(); // còn đang hỏi "tiếp tục?" thì chưa ghi đè bản lưu cũ
       }
-      a3d.rafId = requestAnimationFrame(loop);
+      const wait = document.getElementById('a3d-loading');
+      if (wait) wait.remove();
     };
     a3d.rafId = requestAnimationFrame(loop);
   }
@@ -1716,8 +1672,9 @@ export async function startAirport3dLoop() {
 export function initAirport3dModule() {
   if (!a3d.initialized) {
     a3d.initialized = true;
+    resumeOffer = isResumableA3dState(appState.a3dResume) ? { ...appState.a3dResume } : null;
     window.addEventListener('keydown', e => {
-      if (appState.activeModule !== 'airport3d') return;
+      if (appState.activeModule !== 'airport3d' || e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
@@ -1750,7 +1707,8 @@ export function initAirport3dModule() {
         toggleCoupleDolly();
       }
       const vp = A3D_VIEWPOINTS.find(v => v.key.toLowerCase() === String(e.key).toLowerCase());
-      if (vp) setA3dViewpoint(vp.id);
+      if (a3d.subtab === 'drive' && e.key === '1') setA3dViewpoint('chase');
+      else if (vp && drawerViewList().includes(vp.id)) setA3dViewpoint(vp.id);
     });
     window.addEventListener('keyup', e => {
       const fk = a3d.freeCam.keys;
@@ -1764,7 +1722,8 @@ export function initAirport3dModule() {
       if (e.key === ' ') a3d.keys.brake = false;
     });
   }
-  renderAirport3dUI();
+  // Không dựng sân bay 3D lúc mở app: chỉ khi người dùng vào mục 3D (main.js gọi renderAirport3dUI)
+  if (appState.activeModule === 'airport3d') renderAirport3dUI();
 }
 
 // ── T17: drive control style (analog joystick OR direction buttons), switchable on the stage and in Settings ──
@@ -1864,9 +1823,14 @@ function saveOcPrefs() {
   try { localStorage.setItem(OC_PREF_KEY, JSON.stringify({ oc: a3d.ui.oc !== false, pad: a3d.ui.pad !== false, bar: a3d.ui.bar !== false, ctl: a3d.ui.ctl === 'dpad' ? 'dpad' : 'joy' })); } catch (e) { /* storage blocked */ }
 }
 function onStageViewList(isFlight, isDrive) {
-  if (isDrive) return ['chase', 'gse_cab', 'backing', 'top', 'orbit'];
+  if (isDrive) return drawerViewList().filter(id => !['free', 'tower', 'terminal'].includes(id));
   if (isFlight) return BASIC_VIEWS;
   return ['orbit', 'top', 'terminal', 'tower'];
+}
+// Góc nhìn trong ngăn "Góc nhìn": chỉ những camera có nghĩa với tab đang mở
+function drawerViewList() {
+  if (a3d.subtab === 'drive') return ['chase', 'gse_cab', ...(a3d.ngoDriveScenario === 'SC5' ? ['backing'] : []), 'top', 'orbit', 'free', 'tower', 'terminal'];
+  return A3D_VIEWPOINTS.map(v => v.id);
 }
 function viewLabel(id) {
   if (id === 'chase') return t('🚗 車両追従', '🚗 Sau xe', '🚗 Chase');
@@ -1886,7 +1850,8 @@ function renderOnStageControls(isFlight, isDrive) {
     ocBtn('a3d-oc-map', '🗺', t('地図', 'Bản đồ', 'Map'), a3d.ui.map),
   ];
   if (isDrive) {
-    items.push(ocBtn('a3d-oc-couple', a3d.coupledDolly ? '⛓‍💥' : '🔗', a3d.coupledDolly ? t('切離', 'Tháo', 'Uncouple') : t('連結', 'Nối', 'Couple'), a3d.coupledDolly));
+    items.push(ocBtn('a3d-oc-drills', '📋', t('課題', 'Bài', 'Drills'), a3d.ui.drillList));
+    if (!a3d.run || a3d.run.id === 'SC6') items.push(ocBtn('a3d-oc-couple', a3d.coupledDolly ? '⛓‍💥' : '🔗', a3d.coupledDolly ? t('切離', 'Tháo', 'Uncouple') : t('連結', 'Nối', 'Couple'), a3d.coupledDolly));
     items.push(ocBtn('a3d-oc-yubi', '👉', t('指差', 'Yoshi', 'Yoshi')));
     items.push(ocBtn('a3d-oc-pad', '🎮', t('操作キー', 'Phím lái', 'Keys'), a3d.ui.pad !== false));
   }
@@ -1967,6 +1932,7 @@ function wireOnStageControls() {
     const tm = $('a3d-toggle-map'); if (tm) tm.classList.toggle('btn-primary', a3d.ui.map);
   };
   const c = $('a3d-oc-couple'); if (c) c.onclick = () => { toggleCoupleDolly(); };
+  const dl = $('a3d-oc-drills'); if (dl) dl.onclick = () => { a3d.ui.drillList = !a3d.ui.drillList; dl.classList.toggle('on', a3d.ui.drillList); renderDriveCard(a3d, driveCardActions); };
   const y = $('a3d-oc-yubi'); if (y) y.onclick = () => triggerYubikoshi((a3d.veh.speed || 0) < -0.1 || a3d.keys.down ? 'rev' : 'fwd');
   const pd = $('a3d-oc-pad'); if (pd) pd.onclick = () => {
     a3d.ui.pad = a3d.ui.pad === false;
@@ -2096,10 +2062,18 @@ function updateMarshalDrill(dt) {
 
 export function openA3dSubtab(tab = 'flight') {
   a3d.subtab = ['flight', 'drive', 'ops3d'].includes(tab) ? tab : 'flight';
+  if (a3d.subtab === 'ops3d') { // bài đón máy bay dựng theo A320 + thùng AKH
+    if (a3d.fleetAircraftId !== 'A320') { a3d._fleetPrev = a3d.fleetAircraftId; a3d.fleetAircraftId = 'A320'; }
+    if (a3d.handsOn.result || a3d.handsOn.beaconOn) a3d.handsOn = makeInitialHandsOn();
+  } else if (a3d._fleetPrev) { a3d.fleetAircraftId = a3d._fleetPrev; a3d._fleetPrev = null; }
   if (a3d.subtab !== 'flight') stopMarshalDrill();
   if (a3d.subtab === 'ops3d') { a3d.camMode = 'orbit'; a3d.cam = { tx: NGO_STAND7_X, ty: 3, tz: 12, dist: 46, yaw: -0.55, pitch: 0.42 }; }
-  else if (a3d.subtab === 'drive') a3d.camMode = 'chase';
+  else if (a3d.subtab === 'drive') a3d.camMode = a3d.ngoDriveScenario === 'SC5' ? 'backing' : 'chase';
   else if (!a3d.marshalDrill.active) a3d.camMode = 'flight_follow';
+  resumeOffer = null;
+  resetDriveInputs();
+  // Lần đầu mở tab lái xe: vào thẳng bài đầu tiên chưa đạt
+  if (a3d.subtab === 'drive' && a3d.ngoDriveScenario === null) { startDriveScenario(nextScenarioId() || 'FREE'); return; }
   renderAirport3dUI();
 }
 
@@ -2110,25 +2084,28 @@ export function renderAirport3dUI() {
   const isFlight = a3d.subtab === 'flight';
   const isDrive = a3d.subtab === 'drive';
   const isOps3d = a3d.subtab === 'ops3d';
-  const m = A3D_MISSIONS.find(x => x.id === a3d.missionId) || A3D_MISSIONS[0];
-  const fac = A3D_FACILITIES.find(f => f.id === a3d.selectedFacility) || A3D_FACILITIES[0];
-  const curVp = A3D_VIEWPOINTS.find(v => v.id === a3d.camMode) || A3D_VIEWPOINTS[0];
+  const isFree = isDrive && !a3d.run;
+  const solved = appState.airport3dSolved.filter(id => driveScenario(id)).length;
+  const curVp = A3D_VIEWPOINTS.find(v => v.id === a3d.camMode) || null;
 
-  const resumeBanner = (appState.a3dResume && !a3d._resumeHandled && isResumableA3dState(appState.a3dResume)) ? `
-    <div id="a3d-resume-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1.5px solid var(--accent);font-size:13px;">
-      <span>🔄 ${t('前回の3Dシミュレーションの続きから再開しますか？', 'Tiếp tục mô phỏng 3D từ vị trí lần trước?', 'Resume 3D simulation where you left off?')} (${appState.a3dResume.fleetAircraftId} · ${appState.a3dResume.subtab === 'flight' ? `Phase ${(appState.a3dResume.flightPhaseIdx || 0) + 1}/10` : appState.a3dResume.subtab})</span>
+  const resumeBanner = resumeOffer ? `
+    <div id="a3d-resume-bar" class="a3d-resume">
+      <span>${t('前回の続きから再開しますか？', 'Tiếp tục từ lần trước?', 'Continue from last time?')} <b>${resumeLabel(resumeOffer)}</b></span>
       <div style="display:flex;gap:6px;">
-        <button class="btn btn-sm btn-primary" id="a3d-resume-yes">▶ ${t('再開する', 'Tiếp tục', 'Resume')}</button>
-        <button class="btn btn-sm" id="a3d-resume-no">✕ ${t('最初から', 'Từ đầu', 'Fresh start')}</button>
+        <button class="btn btn-sm btn-primary" id="a3d-resume-yes">▶ ${t('再開', 'Tiếp tục', 'Resume')}</button>
+        <button class="btn btn-sm" id="a3d-resume-no">${t('最初から', 'Từ đầu', 'Start over')}</button>
       </div>
     </div>
   ` : '';
 
+  // Giữ nguyên hai canvas khi vẽ lại giao diện. Canvas mới = dựng lại cả sân bay 3D (1,5–2,5 giây, dễ mất WebGL trên iPhone).
+  const keepGl = document.getElementById('airport3d-gl');
+  const keepHud = document.getElementById('airport3d-hud2d');
   mount.innerHTML = `${resumeBanner}
     <div class="subtabs">
-      <button class="subtab ${isFlight ? 'active' : ''}" data-st="flight">${t('1. 離着陸・地上スタッフ連携 (Three.js PBR)', '1. Cất/Hạ cánh & Nhân viên (Three.js PBR)', '1. Flight Cycle & Ground Crew (Three.js PBR)')}</button>
-      <button class="subtab ${isDrive ? 'active' : ''}" data-st="drive">${t(`2. NGOセントレア構内運転実習 (${appState.airport3dSolved.length}/3)`, `2. Thực hành Lái xe NGO Centrair (${appState.airport3dSolved.length}/3)`, `2. NGO Centrair Airside Driving (${appState.airport3dSolved.length}/3)`)}</button>
-      <button class="subtab ${isOps3d ? 'active' : ''}" data-st="ops3d">${t(`3. 3D直接クリック実習・実技試験 (${appState.exam3dBest !== null ? appState.exam3dBest + 'pt' : '100pt'})`, `3. Click 3D FOD/PBB/Loader & Thi 3D (${appState.exam3dBest !== null ? appState.exam3dBest + 'đ' : '100đ'})`, `3. Direct 3D Raycast Ops & Exam (${appState.exam3dBest !== null ? appState.exam3dBest + 'pt' : '100pt'})`)}</button>
+      <button class="subtab ${isFlight ? 'active' : ''}" data-st="flight">${t('離着陸の流れ', 'Chu trình bay', 'Flight cycle')}</button>
+      <button class="subtab ${isDrive ? 'active' : ''}" data-st="drive">${t('NGO構内運転', 'Lái xe NGO', 'NGO driving')} <span class="subtab-n">${solved}/${DRIVE_SCENARIO_IDS.length}</span></button>
+      <button class="subtab ${isOps3d ? 'active' : ''}" data-st="ops3d">${t('3D実技', 'Thực hành 3D', '3D hands-on')}${appState.exam3dBest !== null ? ` <span class="subtab-n">${appState.exam3dBest}</span>` : ''}</button>
     </div>
 
     <div class="workspace-grid wide-left a3d-layout ${a3d.ui.landSide ? 'land-side-open' : ''}">
@@ -2146,46 +2123,9 @@ export function renderAirport3dUI() {
                   ${Object.values(AIRCRAFT_PROFILES).map(p => `<option value="${p.id}" ${a3d.fleetAircraftId === p.id ? 'selected' : ''}>✈ ${p.id}</option>`).join('')}
                 </select>
               ` : (isDrive ? `
-                <select id="a3d-ngo-veh-sel" class="a3d-select">
-                  <option value="standard" ${a3d.ngoVehMode === 'standard' ? 'selected' : ''}>🚗 ${t('通常GSE (30km/h)', 'GSE thường (30km/h)', 'Standard GSE (30km/h)')}</option>
-                  <option value="towing" ${a3d.ngoVehMode === 'towing' ? 'selected' : ''}>🚜 ${t('ドーリー牽引 (15km/h)', 'Kéo Dolly (15km/h)', 'Towing Dollies (15km/h)')}</option>
-                  <option value="backing" ${a3d.ngoVehMode === 'backing' ? 'selected' : ''}>🅿 ${t('牽引バック車庫入れ', 'Lùi rơ-moóc vào chuồng', 'Semi-Trailer Reverse Bay')}</option>
-                  <option value="high38" ${a3d.ngoVehMode === 'high38' ? 'selected' : ''}>🚛 ${t('全高3.8m超', 'Xe cao >3.8m', 'High Vehicle >3.8m')}</option>
-                </select>
-                <select id="a3d-dolly-type-sel" class="a3d-select" title="${t('ドーリー種別', 'Loại Dolly', 'Dolly Type')}">
-                  ${Object.values(DOLLY_TYPES).map(d => `<option value="${d.id}" ${a3d.dollyType === d.id ? 'selected' : ''}>${t(d.nameJa, d.nameVi, d.nameEn)}</option>`).join('')}
-                </select>
-                <select id="a3d-dolly-count-sel" class="a3d-select" title="${t('牽引台数', 'Số lượng toa kéo', 'Towed Units Count')}">
-                  ${(() => {
-                    const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
-                    if ((a3d.dollyCount || 1) > maxT) a3d.dollyCount = maxT;
-                    return Array.from({ length: maxT }, (_, i) => i + 1).map(n =>
-                      `<option value="${n}" ${(a3d.dollyCount || 1) === n ? 'selected' : ''}>${n}${t('台', ' toa', 'u')}</option>`
-                    ).join('');
-                  })()}
-                </select>
-                <select id="a3d-dolly-load-sel" class="a3d-select" title="${t('積載重量（軽／重）', 'Tải trọng (Nhẹ/Nặng)', 'Load Mass (Light/Heavy)')}">
-                  <option value="loaded" ${a3d.dollyLoad === 'loaded' ? 'selected' : ''}>📦 ${t('実車 (重)', 'Đầy tải (Nặng)', 'Loaded (Heavy)')}</option>
-                  <option value="empty" ${a3d.dollyLoad === 'empty' ? 'selected' : ''}>🪶 ${t('空車 (軽)', 'Rỗng (Nhẹ)', 'Empty (Light)')}</option>
-                </select>
-                <span id="a3d-dolly-max-note" style="font-size:12px;color:var(--text-secondary);white-space:nowrap;">
-                  ${(() => {
-                    const sp = DOLLY_TYPES[a3d.dollyType] || DOLLY_TYPES.ake;
-                    const cnt = a3d.coupledDolly ? a3d.coupledDolly.count : (a3d.dollyCount || 1);
-                    const grp = (a3d.dollyType === 'bulk' && cnt > 3)
-                      ? ` · <strong>${t(`グループA: 1–3 / グループB: 4–${cnt}`, `Nhóm A: 1–3 · Nhóm B: 4–${cnt}`, `Group A: 1–3 · Group B: 4–${cnt}`)}</strong>`
-                      : '';
-                    return `${t(sp.maxTowSourceJa, sp.maxTowSourceVi, sp.maxTowSourceEn)}${grp}`;
-                  })()}
-                </span>
-                <button class="btn btn-sm ${a3d.coupledDolly ? 'btn-danger-outline' : 'btn-primary'}" id="a3d-btn-couple" title="Key: C">${a3d.coupledDolly ? `⛓‍💥 ${t('切離(C)', 'Tháo(C)', 'Uncouple(C)')}` : `🔗 ${t('連結(C)', 'Nối(C)', 'Couple(C)')}`}</button>
-                <button class="btn btn-sm" id="a3d-btn-yubi" title="Key: Y">👉 ${t('指差呼称(Y)', 'Chỉ tay hô(Y)', 'Yoshi!(Y)')}</button>
-                <span class="pro-only" style="display:contents;">
-                  <button class="btn btn-sm ${a3d.spot101BeaconOn ? 'btn-danger-outline' : ''}" id="a3d-toggle-beacon">S6:${a3d.spot101BeaconOn ? '🔴' : '⚪'}</button>
-                  <button class="btn btn-sm ${a3d.ilsRedOn ? 'btn-danger-outline' : ''}" id="a3d-toggle-ils">ILS:${a3d.ilsRedOn ? '🔴' : '⚪'}</button>
-                  <button class="btn btn-sm ${a3d.blastActive ? 'btn-danger-outline' : ''}" id="a3d-toggle-blast">#71:${a3d.blastActive ? '🔥' : '⚪'}</button>
-                </span>
-              ` : `<span class="badge badge-ok">${t('3Dクリック操作', 'Click trực tiếp trên 3D', 'Click directly in 3D')}</span>`)}
+                ${scenarioSelectHtml(a3d.ngoDriveScenario)}
+                ${a3d.run ? `<button class="btn btn-sm" id="a3d-sc-retry" aria-label="${t('やり直す', 'Làm lại', 'Try again')}">↺<span class="a3d-btn-lbl"> ${t('やり直す', 'Làm lại', 'Try again')}</span></button>` : ''}
+              ` : `<span class="badge badge-ok">${t('3D画面をタップして操作', 'Chạm vào vật trên khung 3D', 'Tap objects in the 3D view')}</span>`)}
             </div>
             <div class="a3d-toolbar-right">
               <button class="btn btn-sm ${a3d.ui.views ? 'btn-primary' : ''}" data-drawer="views" aria-label="${t('視点', 'Góc nhìn', 'Views')}">🎥<span class="a3d-btn-lbl"> ${t('視点', 'Góc nhìn', 'Views')} ▾</span></button>
@@ -2198,7 +2138,10 @@ export function renderAirport3dUI() {
 
           <div class="a3d-drawer ${a3d.ui.views ? 'open' : ''}" id="a3d-drawer-views">
             <div class="pov-bar">
-              ${A3D_VIEWPOINTS.map(vp => `<button class="btn btn-sm ${a3d.camMode === vp.id ? 'btn-primary' : ''} ${BASIC_VIEWS.includes(vp.id) ? '' : 'pro-only'}" data-vp="${vp.id}"><span class="kbd-hint">${vp.key}</span> ${t(vp.ja, vp.vi, vp.en)}</button>`).join('')}
+              ${drawerViewList().map(id => {
+                const vp = A3D_VIEWPOINTS.find(v => v.id === id);
+                return `<button class="btn btn-sm ${a3d.camMode === id ? 'btn-primary' : ''} ${isDrive || BASIC_VIEWS.includes(id) ? '' : 'pro-only'}" data-vp="${id}"><span class="kbd-hint">${vp ? vp.key : 1}</span> ${viewLabel(id)}</button>`;
+              }).join('')}
             </div>
           </div>
 
@@ -2253,10 +2196,11 @@ export function renderAirport3dUI() {
             </div>
           </div>
 
-          <div class="airport3d-stage ${a3d.ui.hudInfo ? 'hud-info-open' : ''}" id="a3d-stage-box">
+          <div class="airport3d-stage ${a3d.ui.hudInfo ? 'hud-info-open' : ''} ${isDrive ? 'is-drive' : ''}" id="a3d-stage-box">
             <canvas id="airport3d-gl"></canvas>
             <canvas id="airport3d-hud2d"></canvas>
             <div class="a3d-vignette" aria-hidden="true"></div>
+            ${scene3d ? '' : `<div class="a3d-loading" id="a3d-loading" role="status"><span class="a3d-spin" aria-hidden="true"></span>${t('3D空港を準備しています…', 'Đang dựng sân bay 3D…', 'Building the 3D airport…')}</div>`}
             <button class="a3d-land-exit-btn" id="a3d-land-exit-btn" aria-label="${t('メニュー・戻る', 'Menu / Quay lại', 'Menu / Exit')}">☰</button>
             <div class="a3d-minimap-wrap ${a3d.ui.map ? '' : 'hidden'} ${a3d.ui.mapBig ? 'big' : ''}" id="a3d-minimap-box" title="${t('タップ：拡大／全体切替', 'Chạm: phóng to / toàn đảo', 'Tap: zoom / island')}">
               <canvas id="a3d-minimap"></canvas>
@@ -2279,12 +2223,13 @@ export function renderAirport3dUI() {
               <button class="btn btn-sm" id="a3d-diag-copy" style="margin-left:8px;padding:2px 7px;font-size:10.5px;">${t('コピー', 'Sao chép', 'Copy')}</button>
             </div>
             <div class="hud-banner">
-              <div class="hud-pill pro-only a3d-hud-secondary" id="a3d-vp-desc" style="font-family:var(--font-sans);font-size:11.5px;">
+              ${!isDrive && curVp ? `<div class="hud-pill pro-only a3d-hud-secondary" id="a3d-vp-desc" style="font-size:11.5px;">
                 [${curVp.key}] ${t(curVp.ja, curVp.vi, curVp.en)} — ${t(curVp.descJa, curVp.descVi, curVp.descEn)}
-              </div>
+              </div>` : ''}
               <button class="btn btn-sm btn-primary" id="a3d-return-vp" style="display:${a3d.camMode === 'orbit' && a3d.prevCamMode && a3d.prevCamMode !== 'orbit' ? 'inline-flex' : 'none'};pointer-events:auto;margin-left:6px;">↺ ${t('元の視点へ', 'Về góc đã chọn', 'Back to view')}</button>
             </div>
             <div id="a3d-fade-overlay" class="a3d-fade-overlay"></div>
+            ${isDrive ? `${driveTaskShell()}<div id="a3d-dcard" class="a3d-dcard" hidden></div>` : ''}
             ${isDrive ? `
               <div class="a3d-quickplace-pop" id="a3d-quickplace-pop" style="display:${a3d.quickPlaceOpen ? '' : 'none'}">
                 <div class="a3d-qp-head">
@@ -2316,11 +2261,11 @@ export function renderAirport3dUI() {
                 </div>
               ` : `
                 <div class="a3d-drv-btns" id="a3d-drv-btns">
-                  <button class="a3d-drv-btn a3d-drv-brake" id="a3d-drv-brake" aria-label="${t('ブレーキ', 'Phanh', 'Brake')}">🛑<span>${t('ブレーキ', 'Phanh', 'Brake')}</span></button>
-                  <button class="a3d-drv-btn ${a3d.driveGear === 'R' ? 'a3d-drv-rev' : ''}" id="a3d-drv-gear" aria-label="${t('ギア R/D', 'Số R/D', 'Gear R/D')}">⚙️<span>${a3d.driveGear === 'R' ? 'R' : 'D'}</span></button>
-                  <button class="a3d-drv-btn ${a3d.coupledDolly ? 'a3d-drv-active' : ''}" id="a3d-drv-couple" title="${t('長押しで後方3台切離', 'Nhấn giữ để tháo 3 toa cuối', 'Hold to detach last 3')}">🔗<span>${a3d.coupledDolly ? `${a3d.coupledDolly.count}/6` : t('連結/切離', 'Nối/Tháo', 'Couple')}</span></button>
-                  <button class="a3d-drv-btn" id="a3d-drv-quick">📍<span>${t('配置', 'Đặt nhanh', 'Quick')}</span></button>
-                  <button class="a3d-drv-btn" id="a3d-drv-cam">🎥<span>${t('視点', 'Camera', 'Cam')}</span></button>
+                  ${isFree || (a3d.run && a3d.run.id === 'SC6') ? `<button class="a3d-drv-btn ${a3d.coupledDolly ? 'a3d-drv-active' : ''}" id="a3d-drv-couple" title="${t('C キー・長押しで後方3台を切離', 'Phím C · nhấn giữ để tháo 3 xe cuối', 'Key C · hold to detach the last 3')}">🔗<span>${coupleLabel()}</span></button>` : ''}
+                  ${isFree ? `<button class="a3d-drv-btn" id="a3d-drv-quick">📍<span>${t('配置', 'Đặt xe', 'Place')}</span></button>` : ''}
+                  <button class="a3d-drv-btn" id="a3d-drv-cam">🎥<span>${t('視点', 'Góc nhìn', 'View')}</span></button>
+                  <button class="a3d-drv-btn ${a3d.driveGear === 'R' ? 'a3d-drv-rev' : ''}" id="a3d-drv-gear" aria-label="${t('ギア', 'Số', 'Gear')}">⚙️<span>${gearLabel()}</span></button>
+                  <button class="a3d-drv-btn a3d-drv-brake" id="a3d-drv-brake">🛑<span>${t('ブレーキ', 'Phanh', 'Brake')}</span></button>
                 </div>
               `}
             </div>
@@ -2360,84 +2305,63 @@ export function renderAirport3dUI() {
           `, true)}
           ${panel('roles', `👷 ${t('地上スタッフ担当役割', 'Vai trò Nhân viên Mặt đất', 'Ground Crew Roles')}`, `<div id="a3d-flight-roles-panel"></div>`, appState.userLevel === 'pro')}
         ` : (isOps3d ? `
-          ${panel('handson', `🖱 ${t('3D直接クリック ＆ 実技検定', 'Thao tác 3D trực tiếp & Thi 100đ', 'Direct 3D Ops & 100pt Exam')}`, `<div id="a3d-handson-panel"></div>`, true)}
+          ${panel('handson', t('到着機の受け入れ', 'Đón máy bay vào bến', 'Receiving an arrival'), `<div id="a3d-handson-panel"></div>`, true)}
         ` : `
-          ${panel('drive', `🚜 ${t('NGO構内運転 実習', 'Bài tập lái xe NGO', 'NGO Driving Drills')}`, `
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
-              ${[
-                ['SC5', t('🅿 SC5: トレーラー牽引バック車庫入れ実習（大型牽引・逆ハンドル練習）', '🅿 SC5: Luyện kéo rơ-moóc lùi vô chuồng BAY 01 (Như lái xe đầu kéo — đánh lái ngược)', '🅿 SC5: Semi-Trailer Reverse Bay Parking Drill (Articulated Counter-Steer)')],
-                ['SC6', t('🧹 SC6: 空ドーリー回収・集積ミッション（8台・上限厳守）', '🧹 SC6: Nhiệm vụ Dọn Dolly rỗng (Gom 8 xe về Bãi Dolly)', '🧹 SC6: Empty Dolly Sweep Mission (Collect 8 to Dolly Pool)')],
-                ['SC1', t('SC1: 航空機プッシュバック・自走アウト待機（地上監視員の停止合図）', 'SC1: Máy bay sắp đẩy lùi / tự chạy ra — Dừng chờ hiệu lệnh Giám sát viên', 'SC1: Aircraft Pushback / Self-Taxi-Out — Hold for Ground Spotter')],
-                ['SC2', t('SC2: サービスレーン横断・通過後100mブラスト待機', 'SC2: Băng qua Service Lane — Đợi tàu bay đi xa ≥100m tránh Jet Blast', 'SC2: Service Lane Crossing — Wait ≥100m Behind Passing Aircraft')],
-                ['SC3', t('SC3: 24時間エンジン試運転（チョーク有＋赤灯）＆ #71ブラスト警戒', 'SC3: Thử nổ động cơ 24h (còn chèn bánh + đèn đỏ) & Cảnh báo #71', 'SC3: 24h Engine Run-Up (Chocks In + Red Beacon) & #71 Blast Caution')],
-                ['SC4', t('SC4: 全高3.8m超迂回・消防所赤回転灯・場周道路ILS赤灯', 'SC4: Xe cao >3.8m vòng mũi Center Pier, Trạm cứu hỏa & Đèn đỏ ILS', 'SC4: High Vehicle >3.8m Detour, Fire Station & Perimeter ILS Red Lamp')]
-              ].map(([scid, lbl]) => `<button class="btn btn-sm ${a3d.ngoDriveScenario === scid ? 'btn-primary' : ''}" data-ngosc="${scid}" style="justify-content:flex-start;text-align:left;height:auto;padding:7px 10px;">${lbl}</button>`).join('')}
-            </div>
-            ${a3d.ngoDriveScenario === 'SC5' || a3d.ngoVehMode === 'backing' ? `
-              <div style="padding:10px;border-radius:8px;border:1.5px solid var(--accent);background:var(--surface-2);margin-bottom:10px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-                  <strong style="font-size:12.5px;">🅿 ${t('牽引バック車庫入れモニター (BAY 01)', 'Đồng hồ Lùi Chuồng Xe Đầu Kéo (BAY 01)', 'Trailer Backing Telemetry (BAY 01)')}</strong>
-                  <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                    <button class="btn btn-sm ${a3d.camMode === 'backing' ? 'btn-primary' : ''}" id="a3d-bk-cam-3q">🎥 ${t('斜め後方', 'Góc lùi', 'Backing')}</button>
-                    <button class="btn btn-sm ${a3d.camMode === 'top' ? 'btn-primary' : ''}" id="a3d-bk-cam-top">🦅 ${t('真上', 'Từ trên', 'Top')}</button>
-                    <button class="btn btn-sm ${a3d.camMode === 'gse_cab' ? 'btn-primary' : ''}" id="a3d-bk-cam-cab">🪞 ${t('運転席', 'Cabin', 'Cab')}</button>
-                    <button class="btn btn-sm" id="a3d-bk-reset">↺ ${t('やり直し', 'Đặt lại', 'Reset')}</button>
-                  </div>
-                </div>
-                <div id="a3d-backing-live">
-                  <div class="alert alert-info" style="margin:0;padding:7px 9px;font-size:12px;">
-                    ${t('▼（S）で後退しながら◀/▶（A/D）で逆ハンドル操作：左に切ると荷台後端は右へ、右に切ると左へ曲がります！',
-                        'Nhấn ▼ (S) để LÙI kết hợp ◀/▶ (A/D) đánh lái ngược: đánh TRÁI (◀) đuôi moóc bẻ sang PHẢI, đánh PHẢI (▶) đuôi moóc bẻ sang TRÁI — phanh dừng gọn trong BAY 01!',
-                        'Hold ▼ (S) to REVERSE with ◀/▶ (A/D) counter-steering: steer LEFT to kick trailer tail RIGHT, steer RIGHT to kick tail LEFT — stop straight inside BAY 01!')}
-                  </div>
-                </div>
+          ${panel('drive', `<span>${t('運転課題', 'Bài lái xe', 'Driving drills')} <span class="subtab-n">${solved}/${DRIVE_SCENARIO_IDS.length}</span></span>`, `
+            ${scenarioListHtml(a3d.ngoDriveScenario)}
+            <p class="dc-note">${t('接触したら停止し、現場を保存してCOCへ通報：', 'Va chạm: dừng xe, giữ nguyên hiện trường, báo COC ', 'After any contact: stop, preserve the scene, call COC ')}<span class="nowrap">0569-38-1500</span> ${t('（内線3000）', '(nội bộ 3000)', '(ext. 3000)')}</p>
+          `, true)}
+          ${isFree ? panel('freedrive', t('車両と移動', 'Xe và vị trí', 'Vehicle and location'), `
+            <select id="a3d-ngo-veh-sel" class="a3d-select dc-veh" aria-label="${t('車両', 'Loại xe', 'Vehicle')}">
+              <option value="standard" ${a3d.ngoVehMode === 'standard' ? 'selected' : ''}>${t('通常GSE（30km/h）', 'Xe thường (30 km/h)', 'Standard GSE (30 km/h)')}</option>
+              <option value="towing" ${a3d.ngoVehMode === 'towing' ? 'selected' : ''}>${t('ドーリー牽引（15km/h）', 'Kéo dolly (15 km/h)', 'Towing dollies (15 km/h)')}</option>
+              <option value="high38" ${a3d.ngoVehMode === 'high38' ? 'selected' : ''}>${t('全高3.8m超の車両', 'Xe cao trên 3,8 m', 'Vehicle over 3.8 m')}</option>
+            </select>
+            ${a3d.ngoVehMode === 'towing' ? `
+              <div class="dc-tow">
+                <label class="a3d-set"><span>${t('ドーリー', 'Loại dolly', 'Dolly')}</span>
+                  <select id="a3d-dolly-type-sel" class="a3d-select">
+                    ${Object.values(DOLLY_TYPES).filter(d => d.id !== 'semi').map(d => `<option value="${d.id}" ${a3d.dollyType === d.id ? 'selected' : ''}>${t(d.nameJa, d.nameVi, d.nameEn)}</option>`).join('')}
+                  </select></label>
+                <label class="a3d-set"><span>${t('台数', 'Số xe', 'Count')}</span>
+                  <select id="a3d-dolly-count-sel" class="a3d-select">
+                    ${(() => {
+                      const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
+                      if ((a3d.dollyCount || 1) > maxT) a3d.dollyCount = maxT;
+                      return Array.from({ length: maxT }, (_, i) => i + 1).map(n => `<option value="${n}" ${(a3d.dollyCount || 1) === n ? 'selected' : ''}>${n}</option>`).join('');
+                    })()}
+                  </select></label>
+                <label class="a3d-set"><span>${t('積載', 'Tải', 'Load')}</span>
+                  <select id="a3d-dolly-load-sel" class="a3d-select">
+                    <option value="loaded" ${a3d.dollyLoad === 'loaded' ? 'selected' : ''}>${t('実車', 'Có hàng', 'Loaded')}</option>
+                    <option value="empty" ${a3d.dollyLoad === 'empty' ? 'selected' : ''}>${t('空車', 'Rỗng', 'Empty')}</option>
+                  </select></label>
               </div>
-            ` : ''}
-            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">
-              <span style="font-size:11px;font-weight:700;color:var(--text-secondary);width:100%;">${t('🗺 4.37kmセントレア島 クイック移動 (実寸地区ジャンプ):', '🗺 Nhảy nhanh tới các phân khu Sân bay NGO 4,37km:', '🗺 Quick Jump Across 1:1 4.37km NGO Island:')}</span>
-              <button class="btn btn-sm" data-ngojump="dolly">🚜 ${t('ドーリー待機所', 'Bãi Dolly GSE', 'Dolly Staging')}</button>
-              <button class="btn btn-sm" data-ngojump="t1">✈ T1 Spot 7</button>
-              <button class="btn btn-sm" data-ngojump="pier">🌉 ${t('ピア先端', 'Mũi Pier', 'Pier Tip')}</button>
-              <button class="btn btn-sm" data-ngojump="t2">🛫 T2 (#71–80)</button>
-              <button class="btn btn-sm" data-ngojump="cargo">📦 Cargo (#101+)</button>
-              <button class="btn btn-sm" data-ngojump="ils">🚨 ${t('場周ILS赤灯', 'Vành đai ILS', 'Perimeter ILS')}</button>
+              <p class="dc-note" id="a3d-dolly-max-note">${(() => { const sp = DOLLY_TYPES[a3d.dollyType] || DOLLY_TYPES.ake; return t(sp.maxTowSourceJa, sp.maxTowSourceVi, sp.maxTowSourceEn); })()}</p>` : ''}
+            <div class="dc-places">
+              ${NGO_GSE_QUICK_POINTS.map(q => `<button class="btn btn-sm" data-qp="${q.id}">${q.label[appState.lang] || q.label.vi}</button>`).join('')}
             </div>
-            <div class="alert alert-warn" style="font-size:12px;margin-bottom:8px;">
-              <strong>${t('実車衝突＆COC通報訓練', 'Va chạm vật lý & Quy trình báo COC', 'Collision Physics & COC Protocol')}:</strong>
-              ${t('障害物へ接触すると衝撃・反動・衝突音が発生し、現場保存＆COC（0569-38-1500 / 内線3000）通報指示が出ます。',
-                  'Đụng chướng ngại vật sẽ có phản lực bật lại, rung camera, âm thanh va chạm và lệnh giữ nguyên hiện trường báo COC (0569-38-1500 / nội bộ 3000).',
-                  'Hitting obstacles triggers physical recoil, camera shake, crash audio, and the Centrair COC (0569-38-1500 / Ext. 3000) accident alert.')}
-            </div>
-            <div id="a3d-log-list" style="max-height:200px;overflow-y:auto;"></div>
-        `, true)}
+          `, true) : ''}
+          ${panel('drivelog', t('運転記録', 'Nhật ký lái', 'Drive log'), `<div id="a3d-log-list" class="dc-log"></div>`, false)}
         `)}
       </div>
     </div>
   `;
 
+  if (keepGl && keepHud && scene3d && scene3d.canvas === keepGl && !scene3d.disposed) {
+    document.getElementById('airport3d-gl').replaceWith(keepGl);
+    document.getElementById('airport3d-hud2d').replaceWith(keepHud);
+  }
+  a3d._lastMinimapMs = 0;
+
   const resYes = document.getElementById('a3d-resume-yes');
-  if (resYes) resYes.onclick = () => {
-    const r = appState.a3dResume;
-    a3d._resumeHandled = true;
-    a3d._lastResumeSave = performance.now();
-    if (r) {
-      a3d.subtab = r.subtab || 'flight';
-      a3d.flightPhaseIdx = r.flightPhaseIdx ?? 0;
-      a3d.flightProgress = r.flightProgress ?? 0;
-      a3d.fleetAircraftId = r.fleetAircraftId || 'A320';
-      a3d.camMode = r.camMode || 'flight_follow';
-      if (r.veh) { a3d.veh.x = r.veh.x; a3d.veh.z = r.veh.z; a3d.veh.heading = r.veh.heading; }
-      if (r.missionId) a3d.missionId = r.missionId;
-    }
-    renderAirport3dUI();
-  };
+  if (resYes) resYes.onclick = () => applyResume(resumeOffer);
   const resNo = document.getElementById('a3d-resume-no');
   if (resNo) resNo.onclick = () => {
-    a3d._resumeHandled = true;
+    resumeOffer = null;
     appState.a3dResume = null;
     saveState();
-    const bar = document.getElementById('a3d-resume-bar');
-    if (bar) bar.remove();
+    document.getElementById('a3d-resume-bar')?.remove();
   };
 
   mount.querySelectorAll('[data-st]').forEach(b => { b.onclick = () => openA3dSubtab(b.dataset.st); });
@@ -2606,155 +2530,28 @@ export function renderAirport3dUI() {
   } else if (isOps3d) {
     renderHandsOnPanel();
   } else {
-    const tb = document.getElementById('a3d-toggle-beacon');
-    if (tb) tb.onclick = () => { a3d.spot101BeaconOn = !a3d.spot101BeaconOn; tb.textContent = `S6:${a3d.spot101BeaconOn ? '🔴' : '⚪'}`; tb.classList.toggle('btn-danger-outline', a3d.spot101BeaconOn); };
-    const tv = document.getElementById('a3d-ngo-veh-sel');
-    if (tv) {
-      tv.onchange = e => {
-        a3d.ngoVehMode = e.target.value;
-        if (a3d.ngoVehMode === 'backing') {
-          resetBackingScenario();
-          renderAirport3dUI();
-        }
-      };
-    }
-    const dlSel = document.getElementById('a3d-dolly-load-sel');
-    if (dlSel) {
-      dlSel.onchange = e => {
-        a3d.dollyLoad = e.target.value;
-        const spec = DOLLY_TYPES[a3d.dollyType] || DOLLY_TYPES.ake;
-        const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
-        if ((a3d.dollyCount || 1) > maxT) {
-          const prev = a3d.dollyCount;
-          a3d.dollyCount = maxT;
-          a3d.dollyChain = null;
-          if (a3d.coupledDolly && a3d.coupledDolly.count > maxT) a3d.coupledDolly.count = maxT;
-          a3dAudio.playBeep(360, 0.22);
-          logA3d(
-            'warn',
-            `⚠ 実車切替により牽引台数を ${prev}台 → ${maxT}台 へ自動調整しました（${spec.maxTowSourceJa}）`,
-            `⚠ Đã tự hạ số toa từ ${prev} → ${maxT} do chuyển sang Đầy tải (${spec.maxTowSourceVi})`,
-            `⚠ Auto-clamped towed count ${prev} → ${maxT} for Loaded mode (${spec.maxTowSourceEn})`
-          );
-          renderAirport3dUI();
-          return;
-        }
-        logA3d(
-          'info',
-          a3d.dollyLoad === 'loaded' ? '📦 積載モード: 実車（重）— 制動距離延長＆遠心力増大' : '🪶 積載モード: 空車（軽）— 後部ドーリーが振られやすい状態',
-          a3d.dollyLoad === 'loaded' ? '📦 Chế độ Đầy tải (Nặng) — Gia tốc chậm, quãng phanh dài hơn' : '🪶 Chế độ Rỗng (Nhẹ) — Đuôi Dolly dễ nảy & quăng hơn khi cua nhanh',
-          a3d.dollyLoad === 'loaded' ? '📦 Load Mode: Loaded (Heavy) — Longer braking distance & high inertia' : '🪶 Load Mode: Empty (Light) — Rear dollies whip/fishtail easily in sharp turns'
-        );
-        renderAirport3dUI();
-      };
-    }
-    const dtSel = document.getElementById('a3d-dolly-type-sel');
-    if (dtSel) {
-      dtSel.onchange = e => {
-        a3d.dollyType = e.target.value;
-        const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
-        if ((a3d.dollyCount || 1) > maxT) a3d.dollyCount = maxT;
-        if (a3d.coupledDolly) a3d.coupledDolly.type = a3d.dollyType;
-        if (a3d.dollyType === 'semi') {
-          a3d.ngoVehMode = 'backing';
-          resetBackingScenario();
-        } else {
-          a3d.ngoVehMode = 'towing';
-          a3d.prevHitch = null;
-        }
-        renderAirport3dUI();
-      };
-    }
-    const dcSel = document.getElementById('a3d-dolly-count-sel');
-    if (dcSel) {
-      dcSel.onchange = e => {
-        const req = Number(e.target.value);
-        const spec = DOLLY_TYPES[a3d.dollyType] || DOLLY_TYPES.ake;
-        const maxT = getEffectiveMaxTow(a3d.dollyType, a3d.dollyLoad);
-        if (req > maxT) {
-          a3dAudio.playBeep(320, 0.25);
-          logA3d('danger',
-            `🚫 牽引上限超過（${req}台 > 上限${maxT}台）：${spec.maxTowSourceJa}`,
-            `🚫 Quá giới hạn kéo (${req} toa > tối đa ${maxT} toa): ${spec.maxTowSourceVi}`,
-            `🚫 Exceeds max tow limit (${req} > ${maxT}): ${spec.maxTowSourceEn}`
-          );
-          dcSel.value = String(a3d.dollyCount || Math.min(3, maxT));
-          return;
-        }
-        a3d.dollyCount = req;
-        a3d.dollyChain = null;
-        a3d.ngoVehMode = a3d.dollyType === 'semi' ? 'backing' : 'towing';
-        renderAirport3dUI();
-      };
-    }
-    const swBtn = document.getElementById('a3d-btn-dolly-sweep');
-    if (swBtn) swBtn.onclick = () => startDollySweepMission(a3d.dollyType === 'semi' ? 'bulk' : a3d.dollyType);
-    const cBtn = document.getElementById('a3d-btn-couple');
-    if (cBtn) cBtn.onclick = () => toggleCoupleDolly();
-    const yBtn = document.getElementById('a3d-btn-yubi');
-    if (yBtn) yBtn.onclick = () => triggerYubikoshi((a3d.veh.speed || 0) < -0.1 || a3d.keys.down ? 'rev' : 'fwd');
-    const ti = document.getElementById('a3d-toggle-ils');
-    if (ti) ti.onclick = () => { a3d.ilsRedOn = !a3d.ilsRedOn; ti.textContent = `ILS:${a3d.ilsRedOn ? '🔴' : '⚪'}`; ti.classList.toggle('btn-danger-outline', a3d.ilsRedOn); };
-    const tbl = document.getElementById('a3d-toggle-blast');
-    if (tbl) tbl.onclick = () => { a3d.blastActive = !a3d.blastActive; tbl.textContent = `#71:${a3d.blastActive ? '🔥' : '⚪'}`; tbl.classList.toggle('btn-danger-outline', a3d.blastActive); };
-    mount.querySelectorAll('[data-ngosc]').forEach(b => {
-      b.onclick = () => {
-        const sc = b.dataset.ngosc;
-        if (sc === 'SC5') {
-          resetBackingScenario();
-          renderAirport3dUI();
-          return;
-        }
-        if (sc === 'SC6') {
-          startDollySweepMission(a3d.dollyType === 'semi' ? 'bulk' : a3d.dollyType);
-          return;
-        }
-        a3d.ngoDriveScenario = sc;
-        if (a3d.ngoVehMode === 'backing') a3d.ngoVehMode = 'standard';
-        a3d.ngoScenarioTime = 0;
-        a3d.prevHitch = null;
-        a3d.vehTrail = [];
-        a3d.veh.speed = 0;
-        if (a3d.ngoDriveScenario === 'SC1') { a3d.veh.x = -38; a3d.veh.z = -38; a3d.veh.heading = 0; }
-        else if (a3d.ngoDriveScenario === 'SC2') { a3d.veh.x = -31; a3d.veh.z = -32; a3d.veh.heading = -Math.PI / 2; }
-        else if (a3d.ngoDriveScenario === 'SC3') { a3d.veh.x = -85; a3d.veh.z = -38; a3d.veh.heading = 0; a3d.blastActive = true; }
-        else { a3d.veh.x = -12; a3d.veh.z = 50; a3d.veh.heading = 0; a3d.ngoVehMode = 'high38'; a3d.ilsRedOn = true; }
-        a3d.trailerHeadings = [a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading];
-        a3d.camMode = 'chase';
-        renderAirport3dUI();
-      };
+    const bySel = (id, fn) => { const el = document.getElementById(id); if (el) el.onchange = e => fn(e.target.value); };
+    bySel('a3d-sc-sel', startDriveScenario);
+    mount.querySelectorAll('[data-ngosc]').forEach(b => { b.onclick = () => { startDriveScenario(b.dataset.ngosc); document.getElementById('a3d-stage-box')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; });
+    const retry = document.getElementById('a3d-sc-retry');
+    if (retry) retry.onclick = () => driveCardActions.retry();
+    // Lái tự do: loại xe và dolly
+    const refit = () => { a3d.dollyChain = null; a3d.prevHitch = null; renderAirport3dUI(); };
+    bySel('a3d-ngo-veh-sel', val => {
+      a3d.ngoVehMode = val;
+      if (val !== 'towing') { a3d.coupledDolly = null; a3d.cartPoses = []; }
+      refit();
     });
-    const bk3q = document.getElementById('a3d-bk-cam-3q');
-    if (bk3q) bk3q.onclick = () => { setA3dViewpoint('backing'); renderAirport3dUI(); };
-    const bkTop = document.getElementById('a3d-bk-cam-top');
-    if (bkTop) bkTop.onclick = () => { setA3dViewpoint('top'); renderAirport3dUI(); };
-    const bkCab = document.getElementById('a3d-bk-cam-cab');
-    if (bkCab) bkCab.onclick = () => { setA3dViewpoint('gse_cab'); renderAirport3dUI(); };
-    const bkRst = document.getElementById('a3d-bk-reset');
-    if (bkRst) bkRst.onclick = () => { resetBackingScenario(); renderAirport3dUI(); };
-    mount.querySelectorAll('[data-ngojump]').forEach(jb => {
-      jb.onclick = () => {
-        const dest = jb.dataset.ngojump;
-        const qp = id => NGO_GSE_QUICK_POINTS.find(p => p.id === id);
-        a3d.veh.speed = 0;
-        a3d.prevHitch = null;
-        if (dest === 'dolly') { const p = qp('B200'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
-        else if (dest === 't1') { const p = qp('R1_PIER'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
-        else if (dest === 'pier') { a3d.veh.x = -225; a3d.veh.z = -355.5; a3d.veh.heading = Math.PI; }
-        else if (dest === 't2') { const p = qp('T2'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
-        else if (dest === 'cargo') { const p = qp('CARGO'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; }
-        else if (dest === 'ils') { const p = qp('R1_W'); a3d.veh.x = p.x; a3d.veh.z = p.z; a3d.veh.heading = p.yaw; a3d.ilsRedOn = true; }
-        a3d.trailerHeadings = [a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading, a3d.veh.heading];
-        a3d.camMode = 'chase';
-        renderAirport3dUI();
-      };
+    bySel('a3d-dolly-type-sel', val => { a3d.dollyType = val; if (a3d.coupledDolly) a3d.coupledDolly.type = val; refit(); });
+    bySel('a3d-dolly-count-sel', val => { a3d.dollyCount = Number(val); refit(); });
+    bySel('a3d-dolly-load-sel', val => {
+      a3d.dollyLoad = val;
+      const maxT = getEffectiveMaxTow(a3d.dollyType, val);
+      if (a3d.coupledDolly && a3d.coupledDolly.count > maxT) a3d.coupledDolly.count = maxT;
+      refit();
     });
-    mount.querySelectorAll('#a3d-drive-pad .drive-key').forEach(btn => {
-      const k = btn.dataset.k;
-      const on = e => { e.preventDefault(); a3d.keys[k] = true; btn.classList.add('pressed'); };
-      const off = () => { a3d.keys[k] = false; btn.classList.remove('pressed'); };
-      btn.onmousedown = on; btn.onmouseup = off; btn.onmouseleave = off; btn.ontouchstart = on; btn.ontouchend = off;
-    });
+    renderDriveCard(a3d, driveCardActions);
+    syncDriveTask(a3d, acDims(), true);
   }
 
   const retVpBtn = document.getElementById('a3d-return-vp');
@@ -2864,8 +2661,7 @@ export function renderAirport3dUI() {
     };
     fJoy.ontouchcancel = resetJoy;
     fJoy.onmousedown = e => { e.stopPropagation(); e.preventDefault(); mouseDrag = true; setJoy(e.clientX, e.clientY); };
-    window.addEventListener('mousemove', e => { if (mouseDrag) setJoy(e.clientX, e.clientY); });
-    window.addEventListener('mouseup', () => { if (mouseDrag) resetJoy(); });
+    joyMouse = { move: e => { if (mouseDrag && fJoy.isConnected) setJoy(e.clientX, e.clientY); }, up: () => { if (mouseDrag) resetJoy(); } };
   }
 
   wireDriveDpad();
@@ -2913,9 +2709,8 @@ export function renderAirport3dUI() {
   const drvCam = document.getElementById('a3d-drv-cam');
   if (drvCam) drvCam.onclick = e => {
     e.stopPropagation();
-    const order = ['chase', 'cab', 'top'];
-    const nxt = order[(order.indexOf(a3d.camMode) + 1) % order.length];
-    a3d.camMode = nxt;
+    const order = a3d.ngoDriveScenario === 'SC5' ? ['backing', 'gse_cab', 'top'] : ['chase', 'gse_cab', 'top'];
+    setA3dViewpoint(order[(order.indexOf(a3d.camMode) + 1) % order.length]);
     syncDriveHudInPlace();
   };
   const qpClose = document.getElementById('a3d-qp-close');
@@ -3073,6 +2868,12 @@ function renderIncidentOverlay() {
         a3d.incidentLock = null;
         if (prev) { a3d.camMode = prev.mode; a3d.cam = prev.cam; }
         triggerYubikoshi('fwd');
+        // Va chạm người trong bài có chấm điểm: làm xong quy trình xử lý rồi kết thúc bài (không thể đạt)
+        if (inc.kind === 'person' && a3d.run && a3d.run.phase === 'drive') {
+          failDriveRun(a3d.run, { ja: '人に接触しました。', vi: 'Bạn đã va chạm với người.', en: 'You hit a person.' }, a3d.score);
+          endDriveRun();
+          return;
+        }
         logA3d(
           'ok',
           '✅ 事故処理4手順完了・指差呼称確認！周囲に注意して徐行発進してください。',

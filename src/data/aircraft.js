@@ -118,11 +118,11 @@ export const AIRCRAFT_PROFILES = {
         { id: 'H5', labelJa: 'バルク貨物室 (Bulk Hold 5)', labelVi: 'Hầm Bulk (バルク室 H5)', labelEn: 'Bulk Hold 5', maxWeight: 1490, arm: 26.80 }
       ],
       uldPositions: [
-        { id: '11P', holdId: 'H1', type: 'AKH', arm: 11.40, maxWeight: 1588 },
-        { id: '12P', holdId: 'H1', type: 'AKH', arm: 13.00, maxWeight: 1588 },
-        { id: '31P', holdId: 'H3', type: 'AKH', arm: 21.80, maxWeight: 1588 },
-        { id: '32P', holdId: 'H3', type: 'AKH', arm: 23.40, maxWeight: 1588 },
-        { id: '41P', holdId: 'H3', type: 'AKH', arm: 24.80, maxWeight: 1588 }
+        { id: '11P', holdId: 'H1', type: 'AKH', arm: 11.40, maxWeight: 1134 },
+        { id: '12P', holdId: 'H1', type: 'AKH', arm: 13.00, maxWeight: 1134 },
+        { id: '31P', holdId: 'H3', type: 'AKH', arm: 21.80, maxWeight: 1134 },
+        { id: '32P', holdId: 'H3', type: 'AKH', arm: 23.40, maxWeight: 1134 },
+        { id: '41P', holdId: 'H3', type: 'AKH', arm: 24.80, maxWeight: 1134 }
       ],
       envelope: {
         fwd: [{ w: 42000, mac: 17.0 }, { w: 60000, mac: 18.5 }, { w: 77000, mac: 21.5 }],
@@ -212,12 +212,12 @@ export const AIRCRAFT_PROFILES = {
         { id: 'H5', labelJa: 'バルク室 (Bulk Hold 5)', labelVi: 'Hầm Bulk (バルク H5)', labelEn: 'Bulk Hold 5', maxWeight: 1490, arm: 33.40 }
       ],
       uldPositions: [
-        { id: '11P', holdId: 'H1', type: 'AKH', arm: 12.60, maxWeight: 1588 },
-        { id: '12P', holdId: 'H1', type: 'AKH', arm: 14.40, maxWeight: 1588 },
-        { id: '13P', holdId: 'H1', type: 'AKH', arm: 16.00, maxWeight: 1588 },
-        { id: '31P', holdId: 'H3', type: 'AKH', arm: 27.00, maxWeight: 1588 },
-        { id: '32P', holdId: 'H3', type: 'AKH', arm: 28.80, maxWeight: 1588 },
-        { id: '41P', holdId: 'H3', type: 'AKH', arm: 30.40, maxWeight: 1588 }
+        { id: '11P', holdId: 'H1', type: 'AKH', arm: 12.60, maxWeight: 1134 },
+        { id: '12P', holdId: 'H1', type: 'AKH', arm: 14.40, maxWeight: 1134 },
+        { id: '13P', holdId: 'H1', type: 'AKH', arm: 16.00, maxWeight: 1134 },
+        { id: '31P', holdId: 'H3', type: 'AKH', arm: 27.00, maxWeight: 1134 },
+        { id: '32P', holdId: 'H3', type: 'AKH', arm: 28.80, maxWeight: 1134 },
+        { id: '41P', holdId: 'H3', type: 'AKH', arm: 30.40, maxWeight: 1134 }
       ],
       envelope: {
         fwd: [{ w: 50000, mac: 18.0 }, { w: 75600, mac: 20.5 }, { w: 93500, mac: 23.0 }],
@@ -578,17 +578,17 @@ export const WB_SCENARIOS = [
       descEn: 'Baggage and three AKH ULDs concentrated in Aft Hold H3 exceed its 4,500 kg structural limit and shift CG aft. Redistribute forward.',
       input: {
         pax: { A: 36, B: 50, C: 48 },
-        holds: { H1: { bag: 300, cargo: 0 }, H3: { bag: 1200, cargo: 600 }, H5: { bag: 500, cargo: 0 } },
-        ulds: { '11P': 400, '12P': 0, '31P': 1300, '32P': 1200, '41P': 1100 },
+        holds: { H1: { bag: 300, cargo: 0 }, H3: { bag: 1300, cargo: 800 }, H5: { bag: 500, cargo: 0 } },
+        ulds: { '11P': 400, '12P': 0, '31P': 1100, '32P': 1100, '41P': 1100 },
         fuel: { block: 7400, taxi: 200, trip: 4000 }
       },
-      solutionNoteJa: 'H3合計5,400kg（上限4,500kg超過）。ULD 41P(1,100kg)を12Pへ移設し、H3バラ貨物600kgをH1へ移動。',
-      solutionNoteVi: 'H3 đạt 5,400 kg (vượt 900 kg). Chuyển ULD 41P (1,100 kg) lên 12P và chuyển 600 kg hàng H3 sang H1.',
-      solutionNoteEn: 'H3 totals 5,400 kg (+900 kg over). Move ULD 41P (1,100 kg) to forward position 12P and shift 600 kg loose cargo from H3 to H1.',
+      solutionNoteJa: 'H3合計5,400kg（上限4,500kg超過）。ULD 41P(1,100kg)を12Pへ移設し、H3バラ貨物800kgをH1へ移動。',
+      solutionNoteVi: 'H3 đạt 5,400 kg (vượt 900 kg). Chuyển ULD 41P (1,100 kg) lên 12P và chuyển 800 kg hàng rời H3 sang H1.',
+      solutionNoteEn: 'H3 totals 5,400 kg (+900 kg over). Move ULD 41P (1,100 kg) to forward position 12P and shift 800 kg loose cargo from H3 to H1.',
       solutionInput: {
         pax: { A: 36, B: 50, C: 48 },
-        holds: { H1: { bag: 300, cargo: 600 }, H3: { bag: 1200, cargo: 0 }, H5: { bag: 500, cargo: 0 } },
-        ulds: { '11P': 400, '12P': 1100, '31P': 1300, '32P': 1200, '41P': 0 },
+        holds: { H1: { bag: 300, cargo: 800 }, H3: { bag: 1300, cargo: 0 }, H5: { bag: 500, cargo: 0 } },
+        ulds: { '11P': 400, '12P': 1100, '31P': 1100, '32P': 1100, '41P': 0 },
         fuel: { block: 7400, taxi: 200, trip: 4000 }
       }
     },
@@ -628,17 +628,17 @@ export const WB_SCENARIOS = [
       descEn: 'Passengers concentrated in Zone A plus two heavy forward ULDs with empty aft holds push CG forward of the minimum %MAC limit.',
       input: {
         pax: { A: 52, B: 30, C: 4 },
-        holds: { H1: { bag: 400, cargo: 200 }, H3: { bag: 100, cargo: 0 }, H5: { bag: 0, cargo: 0 } },
-        ulds: { '11P': 1400, '12P': 1350, '31P': 0, '32P': 0, '41P': 0 },
+        holds: { H1: { bag: 400, cargo: 750 }, H3: { bag: 100, cargo: 0 }, H5: { bag: 0, cargo: 0 } },
+        ulds: { '11P': 1100, '12P': 1100, '31P': 0, '32P': 0, '41P': 0 },
         fuel: { block: 9200, taxi: 200, trip: 4800 }
       },
-      solutionNoteJa: 'ULD 12P(1,350kg)を後部31Pへ移動し、Zone Aの旅客16名をZone Cへ移すことで全フェーズのCGが正常範囲に入ります。',
-      solutionNoteVi: 'Chuyển ULD 12P (1,350 kg) ra vị trí sau 31P và dời 16 khách từ Zone A xuống Zone C để kéo CG vào trong envelope.',
-      solutionNoteEn: 'Move ULD 12P (1,350 kg) aft to 31P and reseat 16 passengers from Zone A to Zone C to bring all flight phases inside the envelope.',
+      solutionNoteJa: 'ULD 12P(1,100kg)を後部31Pへ移動し、Zone Aの旅客16名をZone Cへ移すことで全フェーズのCGが正常範囲に入ります。',
+      solutionNoteVi: 'Chuyển ULD 12P (1,100 kg) ra vị trí sau 31P và dời 16 khách từ Zone A xuống Zone C để kéo CG vào trong envelope.',
+      solutionNoteEn: 'Move ULD 12P (1,100 kg) aft to 31P and reseat 16 passengers from Zone A to Zone C to bring all flight phases inside the envelope.',
       solutionInput: {
         pax: { A: 36, B: 30, C: 20 },
-        holds: { H1: { bag: 400, cargo: 200 }, H3: { bag: 100, cargo: 0 }, H5: { bag: 0, cargo: 0 } },
-        ulds: { '11P': 1400, '12P': 0, '31P': 1350, '32P': 0, '41P': 0 },
+        holds: { H1: { bag: 400, cargo: 750 }, H3: { bag: 100, cargo: 0 }, H5: { bag: 0, cargo: 0 } },
+        ulds: { '11P': 1100, '12P': 0, '31P': 1100, '32P': 0, '41P': 0 },
         fuel: { block: 9200, taxi: 200, trip: 4800 }
       }
     },
@@ -721,24 +721,24 @@ export const WB_SCENARIOS = [
       id: 'S09',
       aircraft: 'A320',
       titleJa: '09. ULDポジション単体上限超過（重量コンテナ誤配置）',
-      titleVi: '09. ULD vượt tải trọng đơn lẻ (AKH > 1,588 kg)',
-      titleEn: '09. Single ULD Position Overload (AKH 11P > 1,588 kg)',
-      descJa: '11PポジションにAKHコンテナ許容重量(1,588kg)を超える2,100kgのコンテナが割り当てられています。2基に分割してください。',
-      descVi: 'Vị trí 11P đang xếp container nặng 2,100 kg vượt ngưỡng 1,588 kg của AKH. Hãy chia tải sang vị trí 12P hoặc 31P.',
-      descEn: 'Position 11P is assigned a 2,100 kg container exceeding the 1,588 kg AKH position limit. Split load across two positions.',
+      titleVi: '09. ULD vượt tải trọng đơn lẻ (AKH > 1,134 kg)',
+      titleEn: '09. Single ULD Position Overload (AKH 11P > 1,134 kg)',
+      descJa: '11PポジションにAKHコンテナ許容重量(1,134kg)を超える1,500kgのコンテナが割り当てられています。2基に分割してください。',
+      descVi: 'Vị trí 11P đang xếp container nặng 1,500 kg, vượt ngưỡng 1,134 kg của AKH trên A320. Hãy chia tải sang vị trí 12P hoặc 31P.',
+      descEn: 'Position 11P is assigned a 1,500 kg container exceeding the 1,134 kg AKH limit on the A320. Split load across two positions.',
       input: {
         pax: { A: 40, B: 54, C: 46 },
         holds: { H1: { bag: 500, cargo: 0 }, H3: { bag: 700, cargo: 300 }, H5: { bag: 300, cargo: 0 } },
-        ulds: { '11P': 2100, '12P': 400, '31P': 900, '32P': 700, '41P': 0 },
+        ulds: { '11P': 1500, '12P': 400, '31P': 900, '32P': 700, '41P': 0 },
         fuel: { block: 7600, taxi: 200, trip: 4100 }
       },
-      solutionNoteJa: '11P(2,100kg)から800kgを12Pへ分割し、11P=1,300kg / 12P=1,200kg とすることでポジション・貨物室上限ともにクリア。',
-      solutionNoteVi: 'Chia 800 kg từ 11P sang 12P (11P=1,300 kg, 12P=1,200 kg) để vừa đạt giới hạn vị trí AKH vừa giữ tổng hầm H1 hợp lệ.',
-      solutionNoteEn: 'Split 800 kg from 11P into 12P (11P = 1,300 kg, 12P = 1,200 kg), clearing both position and H1 compartment limits.',
+      solutionNoteJa: '11P(1,500kg)から500kgを12Pへ分割し、11P=1,000kg / 12P=900kg とすることでポジション・貨物室上限ともにクリア。',
+      solutionNoteVi: 'Chia 500 kg từ 11P sang 12P (11P = 1,000 kg, 12P = 900 kg) để vừa đạt giới hạn vị trí AKH vừa giữ tổng hầm H1 hợp lệ.',
+      solutionNoteEn: 'Split 500 kg from 11P into 12P (11P = 1,000 kg, 12P = 900 kg), clearing both position and H1 compartment limits.',
       solutionInput: {
         pax: { A: 40, B: 54, C: 46 },
         holds: { H1: { bag: 500, cargo: 0 }, H3: { bag: 700, cargo: 300 }, H5: { bag: 300, cargo: 0 } },
-        ulds: { '11P': 1300, '12P': 1200, '31P': 900, '32P': 700, '41P': 0 },
+        ulds: { '11P': 1000, '12P': 900, '31P': 900, '32P': 700, '41P': 0 },
         fuel: { block: 7600, taxi: 200, trip: 4100 }
       }
     },
@@ -778,17 +778,17 @@ export const WB_SCENARIOS = [
       descEn: 'The stretched A321neo has a tight 9.7° tail-strike pitch angle. Heavy aft loading exceeds the Aft CG limit — shift load forward.',
       input: {
         pax: { A: 20, B: 60, C: 70 },
-        holds: { H1: { bag: 200, cargo: 0 }, H3: { bag: 1100, cargo: 800 }, H5: { bag: 1000, cargo: 300 } },
-        ulds: { '11P': 0, '12P': 0, '13P': 0, '31P': 1300, '32P': 1300, '41P': 1100 },
+        holds: { H1: { bag: 200, cargo: 0 }, H3: { bag: 1100, cargo: 1200 }, H5: { bag: 1000, cargo: 300 } },
+        ulds: { '11P': 0, '12P': 0, '13P': 0, '31P': 1100, '32P': 1100, '41P': 1100 },
         fuel: { block: 12400, taxi: 300, trip: 7500 }
       },
-      solutionNoteJa: '後部ULD(31P/32P/41P)の一部を前部11P/12P/13Pへ移設し、H3貨物・バルクを前部へ分散、Zone Cから30名をZone Aへ再配席して%MACを25.6%の中央へ安定化。',
-      solutionNoteVi: 'Chuyển ULD từ sau lên 11P/12P/13P, dời hàng H3/Bulk sang H1 và điều 30 khách từ Zone C lên Zone A để kéo %MAC về 25.6% an toàn.',
-      solutionNoteEn: 'Move aft ULDs to forward positions 11P/12P/13P, shift H3/Bulk cargo to H1, and reseat 30 passengers from Zone C to Zone A (~25.6% MAC).',
+      solutionNoteJa: '後部ULD 32P・41Pを前部11P・12Pへ移設し、H3貨物1,200kgとバルク貨物300kgをH1へ、Zone Cから30名をZone Aへ再配席。総搭載量は変えずに%MACを約28%へ戻します。',
+      solutionNoteVi: 'Chuyển ULD 32P và 41P lên 11P và 12P, dời 1,200 kg hàng H3 cùng 300 kg hàng Bulk sang H1, điều 30 khách từ Zone C lên Zone A. Tổng tải giữ nguyên, %MAC về khoảng 28%.',
+      solutionNoteEn: 'Move ULDs 32P and 41P to 11P and 12P, shift 1,200 kg of H3 cargo and 300 kg of bulk cargo to H1, and reseat 30 passengers from Zone C to Zone A. Total load is unchanged; CG returns to about 28% MAC.',
       solutionInput: {
         pax: { A: 50, B: 60, C: 40 },
-        holds: { H1: { bag: 600, cargo: 800 }, H3: { bag: 700, cargo: 0 }, H5: { bag: 400, cargo: 0 } },
-        ulds: { '11P': 1300, '12P': 1300, '13P': 600, '31P': 1100, '32P': 900, '41P': 0 },
+        holds: { H1: { bag: 200, cargo: 1500 }, H3: { bag: 1100, cargo: 0 }, H5: { bag: 1000, cargo: 0 } },
+        ulds: { '11P': 1100, '12P': 1100, '13P': 0, '31P': 1100, '32P': 0, '41P': 0 },
         fuel: { block: 12400, taxi: 300, trip: 7500 }
       }
     },
@@ -807,13 +807,13 @@ export const WB_SCENARIOS = [
         ulds: { ML1: 3000, ML2: 4000, MR1: 10500, MR2: 11000, '11P': 1500, '31P': 4400 },
         fuel: { block: 68000, taxi: 900, trip: 58000 }
       },
-      solutionNoteJa: 'メインデッキ後部の重量パレットとバラ貨物をM1（ML1/ML2）へ移設し、ロワー前後も均等化。原則通り「前部から積み、後部から降ろす」ことで25.4% MACに安定。',
-      solutionNoteVi: 'Phân bổ lại pallet PMC tầng chính (ML1/ML2) & hàng M1/M2 cân bằng trước-sau, hạ tải H5 Bulk → đưa %MAC về 25.4% hoàn toàn an toàn.',
-      solutionNoteEn: 'Rebalance main-deck pallets/cargo forward into M1 (ML1/ML2) and equalize lower holds (\'Load Forward First\'), stabilizing CG at ~25.4% MAC.',
+      solutionNoteJa: 'メインデッキ後部の重量パレットとバラ貨物をM1（ML1/ML2）へ移設し、ロワー前後も均等化。総搭載量は変えずに約27% MACに戻します。積むときは前部から、降ろすときは後部からが原則です。',
+      solutionNoteVi: 'Phân bổ lại pallet PMC tầng chính (ML1/ML2) & hàng M1/M2 và hầm dưới cân bằng trước-sau. Tổng tải giữ nguyên, %MAC về khoảng 27%. Nhớ nguyên tắc: xếp từ trước, dỡ từ sau.',
+      solutionNoteEn: 'Rebalance main-deck pallets/cargo forward into M1 (ML1/ML2) and equalize the lower holds. Total load is unchanged and CG returns to about 27% MAC. Remember: load forward first, unload aft first.',
       solutionInput: {
         pax: { A: 2, B: 0, C: 0 },
-        holds: { M1: { bag: 0, cargo: 14000 }, M2: { bag: 0, cargo: 12000 }, H1: { bag: 0, cargo: 4500 }, H3: { bag: 0, cargo: 4500 }, H5: { bag: 0, cargo: 1000 } },
-        ulds: { ML1: 9000, ML2: 9500, MR1: 8500, MR2: 7500, '11P': 3500, '31P': 3000 },
+        holds: { M1: { bag: 0, cargo: 14000 }, M2: { bag: 0, cargo: 12000 }, H1: { bag: 0, cargo: 4000 }, H3: { bag: 0, cargo: 5000 }, H5: { bag: 0, cargo: 2000 } },
+        ulds: { ML1: 7500, ML2: 8000, MR1: 7500, MR2: 5500, '11P': 2900, '31P': 3000 },
         fuel: { block: 68000, taxi: 900, trip: 58000 }
       }
     },

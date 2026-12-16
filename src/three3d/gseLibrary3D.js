@@ -14,6 +14,7 @@
 // =====================================================================================
 import * as THREE from 'three';
 import { createOpenCabTowingTractor3D, createBaggageCart3D } from './crewBuilder3D.js';
+import { ULD_DIMS, uldShellGeometry, uldUpper } from './uldShapes.js';
 
 // ---------------------------------------------------------------- Palette & materials
 export const GSE_PALETTE = {
@@ -345,11 +346,15 @@ function makeKit(g) {
         const net = GSE_MAT.color(0x1f2937, 0.0, 0.9);
         for (let i = -2; i <= 2; i++) kit.box(w - 0.06, 0.04, 0.04, net, 0, 0.06 + h * (0.5 + i * 0.22), d / 2 - 0.02, ug);
       } else {
-        const isAkh = code === 'AKH';
-        const w = isAkh ? 2.44 : 2.01, h = isAkh ? 1.14 : 1.63, d = 1.53;
-        const body = kit.rbox(w, h, d, GSE_MAT.color(0xd7dee8, 0.6, 0.28), 0, h / 2 + 0.02, 0, 0.05, ug);
-        kit.box(w + 0.02, 0.16, d + 0.02, GSE_MAT.accent(), 0, h * 0.72, 0, ug);
-        kit.box(w * 0.86, h * 0.7, 0.03, GSE_MAT.color(0xa9b4c2, 0.3, 0.6), 0, h * 0.45, d / 2 + 0.005, ug); // door curtain
+        // Thùng LD-3 / LD-3-45 đúng dáng thật: đáy hẹp, vát một bên (AKE) hoặc hai bên (AKH)
+        const key = ULD_DIMS[code] ? code : 'AKE', u = uldUpper(key);
+        const body = new THREE.Mesh(uldShellGeometry(key), GSE_MAT.color(0xd7dee8, 0.6, 0.28));
+        body.position.y = 0.02; body.castShadow = true; body.receiveShadow = true;
+        ug.add(body);
+        const bandH = 0.2, bandY = u.height * 0.8;
+        kit.box(u.width + 0.02, bandH, u.depth + 0.02, GSE_MAT.accent(), u.cx, bandY, 0, ug);
+        const doorH = bandY - bandH / 2 - 0.16, base = ULD_DIMS[key].base;
+        kit.box(base * 0.9, doorH, 0.03, GSE_MAT.color(0xa9b4c2, 0.3, 0.6), 0, 0.1 + doorH / 2, u.depth / 2 + 0.005, ug); // door curtain
         ug.userData.body = body;
       }
       parent.add(ug);

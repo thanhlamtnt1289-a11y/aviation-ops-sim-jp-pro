@@ -2,13 +2,21 @@
 import {
   JP_AIRPORTS, TA_STEPS, TA_EVENTS,
   PAX_SCENARIOS,
-  ULD_CATALOG, EXPORT_STEPS, IMPORT_STEPS, DGR_CASES, renderDgrSvg,
+  ULD_CATALOG, EXPORT_STEPS, IMPORT_STEPS, DGR_CASES,
   SAFETY_CHECKLIST_GROUPS
 } from '../data/airports.js';
+import { renderDgrSvg } from '../data/quizVisuals.js';
 import { AIRPORT_GEO_DATA } from '../data/airport_geo_data.js';
 import { AIRCRAFT_3D_SPECS, AIRLINE_LIVERIES } from '../three3d/aircraft_3d_models.js';
 import { renderUldBuildupUI, stopUldBuildup3D } from './uldBuildupModule.js';
 import { appState, saveState, updateProgressBadges, t, bi } from '../core/state.js';
+import { reshuffleOptions, shuffleInPlace } from '../core/drillUtil.js';
+import { planStep, spanOf, criticalIds, turnaroundScore } from '../core/turnaroundPlan.js';
+
+// Đáp án đúng trong dữ liệu gốc luôn đứng đầu: xáo mỗi lần mở app và mỗi khi làm lại
+reshuffleOptions(PAX_SCENARIOS);
+reshuffleOptions(DGR_CASES);
+reshuffleOptions(TA_EVENTS);
 
 // ============================================================
 // MODULE A: TURNAROUND SIMULATOR + REAL-GEO 3D AIRPORT ENGINE
@@ -21,6 +29,8 @@ export const taState = {
   cameraPreset: 'spot', // 'overview' | 'tower' | 'spot'
   showBlastZone: true,
   done: [],
+  sched: {}, // { mã bước: { s: phút bắt đầu, e: phút xong } }
+  delayMin: 0, // thời gian mất thêm do sự cố
   elapsedMin: 0,
   safetyScore: 100,
   activeEvent: null,
@@ -59,6 +69,25 @@ function _enforceStandMaxCode(geo, spotId) {
 
 let taScene3d = null;
 let taOpenWbCb = null;
+
+// Tên ngắn của từng bước (bỏ phần trong ngoặc) cho nhật ký, biểu đồ và câu báo lỗi
+function stepName(id) {
+  const st = TA_STEPS.find(x => x.id === id);
+  return st ? t(st.ja, st.vi, st.en).replace(/\s*[（(][^（）()]*[）)]\s*/g, ' ').trim() : id;
+}
+
+// Biểu đồ thời gian: việc nào chạy song song, việc nào nằm trên đường găng
+function ganttHtml(targetMin) {
+  const rows = taState.done.filter(id => taState.sched[id]);
+  if (!rows.length) return '';
+  const crit = criticalIds(taState.sched);
+  const max = Math.max(targetMin, taState.elapsedMin, 10);
+  return `<div class="card-title"><span class="ja">${t('作業タイムライン', 'Dòng thời gian', 'Timeline')}</span></div>
+    <div class="ta-gantt" style="--goal:${(targetMin / max) * 100}%">
+      ${rows.map(id => { const x = taState.sched[id]; return `<div class="ta-gantt-row"><span class="ja">${stepName(id)}</span><div><i class="${crit.has(id) ? 'crit' : ''}" style="left:${(x.s / max) * 100}%;width:${((x.e - x.s) / max) * 100}%"></i></div></div>`; }).join('')}
+    </div>
+    <p class="ta-gantt-note">${t('濃い色の作業が全体の時間を決めています。それ以外は並行して進められます。', 'Thanh đậm là chuỗi việc quyết định tổng thời gian. Các việc còn lại làm song song được.', 'Dark bars set the total time. The rest can run in parallel.')}</p>`;
+}
 
 export function setTurnaroundNavCallback(cb) {
   taOpenWbCb = cb;
@@ -110,8 +139,11 @@ function resetTurnaround(airportCode) {
   const geo = AIRPORT_GEO_DATA[taState.airport] || AIRPORT_GEO_DATA.NGO;
   _enforceStandMaxCode(geo, taState.spotId);
   taState.done = [];
+  taState.sched = {};
+  taState.delayMin = 0;
   taState.elapsedMin = 0;
   taState.safetyScore = 100;
+  reshuffleOptions(TA_EVENTS);
   taState.activeEvent = null;
   taState.eventResolved = {};
   taState.logs = [];
@@ -133,8 +165,8 @@ function renderTurnaroundShell(mount) {
       <div class="ta-3d-stage">
         <canvas id="ta-3d-canvas"></canvas>
         <div class="ta-3d-hud-top">
-          <span class="ta-hud-pill" id="ta-3d-status">✈ 3D GEO ENGINE LIVE</span>
-          <span class="ta-hud-pill" id="ta-3d-hint">🖱 Drag: Orbit · Wheel: Zoom · Shift+Drag: Pan</span>
+          <span class="ta-hud-pill" id="ta-3d-status"></span>
+          <span class="ta-hud-pill" id="ta-3d-hint"></span>
         </div>
         <div class="ta-cam-bar" id="ta-cam-bar"></div>
       </div>
@@ -155,6 +187,7 @@ function renderTurnaroundControlsAndChecklist() {
   const liv = AIRLINE_LIVERIES[taState.liveryId] || AIRLINE_LIVERIES.ANA;
   const finished = taState.done.length === TA_STEPS.length;
   const delayMin = Math.max(0, taState.elapsedMin - ap.targetMin);
+  const finalScore = turnaroundScore(taState.safetyScore, taState.elapsedMin, ap.targetMin);
 
   // 1. Airport Selector + Timer Bar
   const topBar = document.getElementById('ta-top-bar');
@@ -171,8 +204,8 @@ function renderTurnaroundControlsAndChecklist() {
             </div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <span class="badge badge-accent">⏱ ${taState.elapsedMin} / ${ap.targetMin} min</span>
-            <span class="badge ${taState.safetyScore >= 85 ? 'badge-ok' : 'badge-danger'}">🛡 Safety ${taState.safetyScore}pt</span>
+            <span class="badge ${delayMin ? 'badge-warn' : 'badge-accent'}">⏱ ${taState.elapsedMin} / ${ap.targetMin} ${t('分', 'phút', 'min')}</span>
+            <span class="badge ${taState.safetyScore >= 85 ? 'badge-ok' : 'badge-danger'}">🛡 ${t('安全', 'An toàn', 'Safety')} ${taState.safetyScore}</span>
             <button class="btn btn-sm ${taState.showBlastZone ? 'btn-danger-outline' : ''}" id="ta-toggle-blast">🔥 ${t('ブラスト危険域', 'Vùng nguy hiểm sau máy bay', 'Jet Blast Zone')}</button>
             <button class="btn btn-sm" id="ta-sync-wb">⚖ ${t('W&Bへ同期', 'Mở W&B tàu bay này', 'Sync to W&B')}</button>
             <button class="btn btn-sm" id="ta-reset">↺ ${t('リセット', 'Làm lại', 'Reset')}</button>
@@ -246,6 +279,11 @@ function renderTurnaroundControlsAndChecklist() {
 
   const statusEl = document.getElementById('ta-3d-status');
   if (statusEl) {
+    const hint = document.getElementById('ta-3d-hint');
+    const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+    if (hint) hint.textContent = touch
+      ? t('1本指で回転・2本指で拡大と移動', '1 ngón: xoay · 2 ngón: phóng to, dời', '1 finger: orbit · 2 fingers: zoom, pan')
+      : t('ドラッグ：回転・ホイール：拡大・Shift+ドラッグ：移動', 'Kéo: xoay · Lăn chuột: phóng to · Shift+kéo: dời', 'Drag: orbit · Wheel: zoom · Shift+drag: pan');
     statusEl.textContent = `✈ ${geo.code} (${geo.icao}) · ${taState.spotId} · ${spec.shortName} [${liv.shortName}] · ${spec.lengthM}m × ${spec.wingspanM}m`;
   }
 
@@ -276,7 +314,7 @@ function renderTurnaroundControlsAndChecklist() {
     body.innerHTML = `
       ${taState.activeEvent ? `
         <div class="card" style="margin-bottom:14px;border:2px solid var(--warn);">
-          <div class="card-title"><span class="ja">⚡ ${bi(taState.activeEvent.titleJa, taState.activeEvent.titleVi, taState.activeEvent.titleEn)}</span><span class="badge badge-warn">ABNORMAL EVENT</span></div>
+          <div class="card-title"><span class="ja">⚡ ${bi(taState.activeEvent.titleJa, taState.activeEvent.titleVi, taState.activeEvent.titleEn)}</span><span class="badge badge-warn">${t('イレギュラー', 'Sự cố', 'Irregular')}</span></div>
           <p class="ja" style="font-size:13px;margin-top:0;">${t(taState.activeEvent.descJa, taState.activeEvent.descVi, taState.activeEvent.descEn)}</p>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${taState.activeEvent.options.map((ch, idx) => `
@@ -289,11 +327,11 @@ function renderTurnaroundControlsAndChecklist() {
       ` : ''}
 
       ${finished ? `
-        <div class="alert ${taState.safetyScore >= 80 && delayMin <= 5 ? 'alert-ok' : 'alert-warn'}" style="margin-bottom:14px;">
-          <strong>🏁 OFF-BLOCK COMPLETE!</strong>
-          ${t(`総時間: ${taState.elapsedMin}分（遅延 ${delayMin}分） / 安全スコア: ${taState.safetyScore}点`,
-              `Tổng thời gian: ${taState.elapsedMin} phút (Trễ ${delayMin} phút) / Điểm an toàn: ${taState.safetyScore}đ`,
-              `Total time: ${taState.elapsedMin} min (Delay ${delayMin} min) / Safety Score: ${taState.safetyScore}pt`)}
+        <div class="alert ${finalScore >= 80 ? 'alert-ok' : 'alert-warn'}" style="margin-bottom:14px;">
+          <strong>🏁 ${t('オフブロック完了', 'Tàu bay đã rời bãi', 'Off-block complete')} · ${finalScore}/100</strong>
+          <div>${t(`所要 ${taState.elapsedMin}分（目標 ${ap.targetMin}分${delayMin ? `・${delayMin}分遅れ` : '・定時'}）。1分遅れるごとに2点引かれます。`,
+              `Mất ${taState.elapsedMin} phút (mục tiêu ${ap.targetMin} phút${delayMin ? `, trễ ${delayMin} phút` : ', đúng giờ'}). Mỗi phút trễ trừ 2 điểm.`,
+              `Took ${taState.elapsedMin} min (target ${ap.targetMin} min${delayMin ? `, ${delayMin} min late` : ', on time'}). Each late minute costs 2 points.`)}</div>
         </div>
       ` : ''}
 
@@ -315,7 +353,7 @@ function renderTurnaroundControlsAndChecklist() {
                     <div class="ja" style="font-size:11.5px;color:var(--text-secondary);">${t(st.detailJa, st.detailVi, st.detailEn)}</div>
                   </div>
                   <button class="btn btn-sm ${isDone ? '' : (ready ? 'btn-primary' : '')}" data-ta-step="${st.id}" ${isDone || taState.activeEvent ? 'disabled' : ''}>
-                    ${isDone ? '✓ DONE' : t('実行', 'Thực hiện', 'Execute')}
+                    ${isDone ? '✓' : t('実行', 'Thực hiện', 'Execute')}
                   </button>
                 </div>
               `;
@@ -324,7 +362,8 @@ function renderTurnaroundControlsAndChecklist() {
         </div>
 
         <div class="card">
-          <div class="card-title"><span class="ja">${t('運用ログ（安全違反・GSE出動・遅延履歴）', 'Nhật ký vận hành, GSE 3D & An toàn', 'Operations, 3D GSE & Safety Log')}</span></div>
+          ${ganttHtml(ap.targetMin)}
+          <div class="card-title"><span class="ja">${t('運用ログ', 'Nhật ký vận hành', 'Operations log')}</span></div>
           <div style="display:flex;flex-direction:column;gap:6px;max-height:540px;overflow-y:auto;">
             ${taState.logs.length === 0
               ? `<div style="font-size:12.5px;color:var(--text-muted);">${t('ステップ1「駐機誘導」から開始すると、3D画面上でGSE車両がサービスロードを通って自動接近します。', 'Bắt đầu từ bước 1 (Marshalling) — các xe GSE trên sân đỗ 3D sẽ tự động chạy theo đường dịch vụ tới đúng vị trí quanh tàu bay.', 'Start from Step 1 (Marshalling) to watch GSE vehicles drive along the 3D service road to exact aircraft attach points.')}</div>`
@@ -395,11 +434,12 @@ function renderTurnaroundControlsAndChecklist() {
     b.onclick = () => {
       const ev = taState.activeEvent;
       const ch = ev.options[Number(b.dataset.taEv)];
-      taState.elapsedMin += ch.timeDelta || 0;
+      taState.delayMin += ch.timeDelta || 0;
+      taState.elapsedMin = spanOf(taState.sched) + taState.delayMin;
       taState.safetyScore = Math.max(0, Math.min(100, taState.safetyScore + (ch.safetyDelta || 0)));
       taState.logs.unshift({
         type: ch.ok ? 'ok' : 'danger',
-        msg: `⚡ ${t(ev.reasonJa, ev.reasonVi, ev.reasonEn)} (${ch.timeDelta ? '+' + ch.timeDelta + 'm' : '0m'}, Safety ${ch.safetyDelta >= 0 ? '+' : ''}${ch.safetyDelta})`
+        msg: `⚡ ${t(ev.reasonJa, ev.reasonVi, ev.reasonEn)} (${t(`${ch.timeDelta || 0}分`, `+${ch.timeDelta || 0} phút`, `+${ch.timeDelta || 0} min`)}${ch.safetyDelta ? t(`・安全 ${ch.safetyDelta}点`, ` · an toàn ${ch.safetyDelta}đ`, ` · safety ${ch.safetyDelta}`) : ''})`
       });
       taState.eventResolved[ev.id] = true;
       taState.activeEvent = null;
@@ -416,14 +456,16 @@ function renderTurnaroundControlsAndChecklist() {
         taState.safetyScore = Math.max(0, taState.safetyScore - 15);
         taState.logs.unshift({
           type: 'danger',
-          msg: `⚠ ${t('手順違反 (-15pt): 先に必要工程を完了してください → ', 'Vi phạm quy trình (-15đ): Phải hoàn thành bước trước → ', 'Sequence Violation (-15pt): Complete prerequisite step(s) first → ')}${missing.join(', ')}`
+          msg: `⚠ ${t('手順違反 (-15pt): 先に必要工程を完了してください → ', 'Vi phạm quy trình (-15đ): Phải hoàn thành bước trước → ', 'Sequence Violation (-15pt): Complete prerequisite step(s) first → ')}${missing.map(stepName).join(' · ')}`
         });
         renderTurnaroundControlsAndChecklist();
         return;
       }
+      taState.sched[st.id] = planStep(st.id, taState.sched);
       taState.done.push(st.id);
-      taState.elapsedMin += st.duration;
-      taState.logs.unshift({ type: 'ok', msg: `✓ ${t(st.ja, st.vi, st.en)} (+${st.duration}m)` });
+      taState.elapsedMin = spanOf(taState.sched) + taState.delayMin;
+      const { s: t0, e: t1 } = taState.sched[st.id];
+      taState.logs.unshift({ type: 'ok', msg: `✓ ${stepName(st.id)} · ${t(`${t0}〜${t1}分`, `phút ${t0}–${t1}`, `min ${t0}–${t1}`)}` });
       if (taScene3d) taScene3d.syncTurnaroundSteps(taState.done);
 
       if ((taState.done.length === 5 || taState.done.length === 9) && TA_EVENTS.length > 0) {
@@ -434,13 +476,13 @@ function renderTurnaroundControlsAndChecklist() {
       }
 
       if (taState.done.length === TA_STEPS.length) {
-        const finalScore = Math.max(0, taState.safetyScore - Math.max(0, taState.elapsedMin - ap.targetMin) * 2);
-        if (appState.taBestScore === null || finalScore > appState.taBestScore) {
-          appState.taBestScore = finalScore;
+        const score = turnaroundScore(taState.safetyScore, taState.elapsedMin, ap.targetMin);
+        if (appState.taBestScore === null || score > appState.taBestScore) {
+          appState.taBestScore = score;
           saveState();
           updateProgressBadges();
         }
-        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('turnaround', null, finalScore, taState.safetyScore < 100 ? 1 : 0, null);
+        if (typeof window !== 'undefined' && window.__reportShiftTaskResult) window.__reportShiftTaskResult('turnaround', null, score, taState.safetyScore < 100 ? 1 : 0, null);
       }
       renderTurnaroundControlsAndChecklist();
     };
@@ -456,6 +498,28 @@ export function renderTurnaroundModule() {
 // MODULE B: PASSENGER SERVICE (Check-in, Baggage, PRM)
 // ============================================================
 const paxState = { idx: 0, picked: {} };
+// Số đo ULD trong dữ liệu ghi kèm vài chữ Nhật: đổi sang ngôn ngữ đang dùng
+const ULD_WORDS = [
+  ['防水パン / ツナパン / バイクスキッド', 'Khay chống nước / Khay cá ngừ / Khung xe máy', 'Waterproof pan / Tuna pan / Motorbike skid'],
+  ['LD3防水パン', 'Khay chống nước LD3', 'LD3 waterproof pan'], ['ツナパン', 'Khay cá ngừ', 'Tuna pan'], ['保冷・定温', 'giữ lạnh', 'temperature-controlled'],
+  ['上幅', 'rộng phía trên', 'top width'], ['内寸', 'lọt lòng', 'usable'], ['LD高', 'cao hầm dưới ', 'lower-deck height '], ['MD高', 'cao tầng chính ', 'main-deck height '],
+  ['横積み', 'xếp ngang ', 'crosswise '], ['縦積み', 'xếp dọc ', 'lengthwise '], ['上部テーパー', 'phần trên vát', 'tapered top'], ['最大 ', 'tối đa ', 'max '], ['高', 'cao ', 'height '],
+  ['（', ' (', ' ('], ['）', ')', ')'], ['・', ', ', ', '], ['※', '*', '*']
+];
+const uldText = str => (appState.lang === 'ja' ? str : ULD_WORDS.reduce((s, [ja, vi, en]) => s.split(ja).join(t(ja, vi, en)), str || ''));
+const PAX_SHORT = {
+  P1: ['座席超過', 'Dư khách', 'Overbooking'],
+  P2: ['旅券紛失', 'Mất hộ chiếu', 'Lost passport'],
+  P3: ['36kgの手荷物', 'Vali 36 kg', '36 kg bag'],
+  P4: ['ゲート預け', 'Gửi tại cửa', 'Gate check'],
+  P5: ['電動車椅子', 'Xe lăn điện', 'Power wheelchair']
+};
+const paxShort = id => (PAX_SHORT[id] ? t(...PAX_SHORT[id]) : id);
+
+// Nút làm lại dùng chung: xáo lại đáp án rồi cho trả lời từ đầu
+function retryButton(attr, ok) {
+  return ok ? '' : `<button class="btn btn-sm btn-primary" ${attr} style="margin-top:10px;">↺ ${t('もう一度', 'Làm lại câu này', 'Try again')}</button>`;
+}
 
 export function renderPaxModule() {
   const mount = document.getElementById('pax-mount');
@@ -467,13 +531,13 @@ export function renderPaxModule() {
     <div class="h-scroll-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
       ${PAX_SCENARIOS.map((s, i) => {
         const solved = appState.paxSolved.includes(s.id);
-        return `<button class="btn btn-sm ${i === paxState.idx ? 'btn-primary' : ''}" data-pax-i="${i}">${solved ? '✓ ' : ''}${s.id}: ${t(s.titleJa, s.titleVi, s.titleEn).slice(0, 22)}…</button>`;
+        return `<button class="btn btn-sm ${i === paxState.idx ? 'btn-primary' : ''}" data-pax-i="${i}">${solved ? '✓ ' : ''}${i + 1}. ${paxShort(s.id)}</button>`;
       }).join('')}
     </div>
     <div class="card">
       <div class="card-title">
         <span class="ja">${bi(sc.titleJa, sc.titleVi, sc.titleEn)}</span>
-        <span class="badge ${appState.paxSolved.includes(sc.id) ? 'badge-ok' : 'badge-accent'}">${appState.paxSolved.includes(sc.id) ? 'SOLVED' : sc.id}</span>
+        <span class="badge ${appState.paxSolved.includes(sc.id) ? 'badge-ok' : 'badge-accent'}">${appState.paxSolved.includes(sc.id) ? t('✓ 達成', '✓ Đã đạt', '✓ Solved') : `${paxState.idx + 1}/${PAX_SCENARIOS.length}`}</span>
       </div>
       <div class="alert alert-info" style="font-size:13.5px;">${bi(sc.descJa, sc.descVi, sc.descEn)}</div>
       <div class="qz-opts-col" style="display:flex;flex-direction:column;gap:8px;">
@@ -482,7 +546,7 @@ export function renderPaxModule() {
           const border = pick !== undefined ? (ch.ok ? 'var(--ok)' : (isPicked ? 'var(--danger)' : 'var(--border)')) : 'var(--border)';
           const bg = pick !== undefined ? (ch.ok ? 'var(--ok-soft)' : (isPicked ? 'var(--danger-soft)' : 'var(--surface-2)')) : 'var(--surface-2)';
           return `
-            <button class="quiz-opt" data-pax-c="${ci}" style="text-align:left;padding:11px 14px;border-radius:8px;border:1.5px solid ${border};background:${bg};cursor:pointer;color:var(--text-primary);font-size:13.5px;">
+            <button class="quiz-opt" data-pax-c="${ci}" ${pick !== undefined ? 'disabled' : ''} style="text-align:left;padding:11px 14px;border-radius:8px;border:1.5px solid ${border};background:${bg};cursor:pointer;color:var(--text-primary);font-size:13.5px;">
               <strong style="margin-right:8px;">${['A', 'B', 'C', 'D'][ci]}.</strong>
               <span class="ja">${bi(ch.ja, ch.vi, ch.en)}</span>
             </button>
@@ -493,14 +557,18 @@ export function renderPaxModule() {
         <div class="alert ${sc.options[pick].ok ? 'alert-ok' : 'alert-danger'}" style="margin-top:12px;margin-bottom:0;">
           <strong>${sc.options[pick].ok ? t('✓ 適切な対応です！', '✓ XỬ LÝ CHUẨN XÁC!', '✓ CORRECT PROCEDURE!') : t('✗ 見直しが必要です', '✗ CẦN ĐIỀU CHỈNH LẠI', '✗ NEEDS CORRECTION')}</strong>
           <div class="ja" style="margin-top:4px;font-size:13px;">${t(sc.expJa, sc.expVi, sc.expEn)}</div>
+          ${retryButton('id="pax-retry"', sc.options[pick].ok)}
         </div>
       ` : ''}
     </div>
   `;
 
   mount.querySelectorAll('[data-pax-i]').forEach(b => { b.onclick = () => { paxState.idx = Number(b.dataset.paxI); renderPaxModule(); }; });
+  const paxRetry = document.getElementById('pax-retry');
+  if (paxRetry) paxRetry.onclick = () => { delete paxState.picked[sc.id]; reshuffleOptions([sc]); renderPaxModule(); };
   mount.querySelectorAll('[data-pax-c]').forEach(b => {
     b.onclick = () => {
+      if (paxState.picked[sc.id] !== undefined) return;
       const ci = Number(b.dataset.paxC);
       paxState.picked[sc.id] = ci;
       if (sc.options[ci].ok && !appState.paxSolved.includes(sc.id)) {
@@ -530,22 +598,29 @@ const DGR_SEG_PAIRS = [
     expJa: '【隔離必須 (X)】毒物は生動物や食料品と同一ULD・隣接位置に搭載できません（汚染・中毒防止）。',
     expVi: '[BẮT BUỘC CÁCH LY (X)] Chất độc tuyệt đối không xếp chung ULD hoặc liền kề động vật sống (AVI) và thực phẩm.',
     expEn: '[MUST SEGREGATE (X)] Toxic substances must never share a ULD or be stowed adjacent to live animals or foodstuffs.' },
-  { id: 'S3', a: 'Class 8 (Corrosive)', b: 'Class 4.1 (Flammable Solid)', forbid: true,
-    ja: 'Class 8（腐食性物質）× Class 4.1（可燃性固体）', vi: 'Class 8 (Chất ăn mòn) × Class 4.1 (Chất rắn dễ cháy)', en: 'Class 8 (Corrosive) × Class 4.1 (Flammable Solid)',
-    expJa: '【隔離必須 (X)】酸・アルカリ漏洩が可燃性固体と反応し発熱・発火する危険があります。',
-    expVi: '[BẮT BUỘC CÁCH LY (X)] Axit/kiềm rò rỉ phản ứng với chất rắn dễ cháy gây sinh nhiệt và bốc cháy.',
-    expEn: '[MUST SEGREGATE (X)] Leaking acids/alkalis react exothermically with flammable solids and can ignite them.' },
+  { id: 'S3', a: 'Class 8 (Corrosive)', b: 'Division 4.3 (Dangerous When Wet)', forbid: true,
+    ja: 'Class 8（腐食性物質）× 区分4.3（水反応性物質）', vi: 'Class 8 (Chất ăn mòn) × Nhóm 4.3 (Nguy hiểm khi ướt)', en: 'Class 8 (Corrosive) × Division 4.3 (Dangerous When Wet)',
+    expJa: '【隔離必須 (X)】腐食性液体には水を含むものが多く、漏れると4.3が反応して可燃性ガスを出します（IATA DGR Table 9.3.A）。',
+    expVi: '[BẮT BUỘC CÁCH LY (X)] Nhiều chất ăn mòn dạng lỏng có chứa nước. Nếu rò rỉ, nhóm 4.3 sẽ phản ứng và sinh khí dễ cháy (IATA DGR Table 9.3.A).',
+    expEn: '[MUST SEGREGATE (X)] Many corrosive liquids contain water. If one leaks, Division 4.3 reacts and gives off flammable gas (IATA DGR Table 9.3.A).' },
   { id: 'S4', a: 'Class 9 (Dry Ice UN1845)', b: 'AVI (Live Animals)', forbid: true,
     ja: 'Class 9（ドライアイス UN1845）× 生動物 (AVI)', vi: 'Class 9 (Đá khô UN1845) × Động vật sống (AVI)', en: 'Class 9 (Dry Ice UN1845) × Live Animals (AVI)',
     expJa: '【隔離必須 (X)】昇華したCO2ガスは空気より重く下へ溜まり、生動物が窒息死する重大リスクがあります。',
     expVi: '[BẮT BUỘC CÁCH LY (X)] Khí CO2 từ đá khô nặng hơn không khí tích tụ phía dưới gây ngạt thở cho động vật sống.',
     expEn: '[MUST SEGREGATE (X)] Heavy sublimated CO2 gas sinks and can suffocate live animals in the same compartment.' },
+  { id: 'S6', a: 'Class 3 (Flammable Liquid)', b: 'Class 8 (Corrosive)', forbid: false,
+    ja: 'Class 3（引火性液体）× Class 8（腐食性物質）', vi: 'Class 3 (Lỏng dễ cháy) × Class 8 (Chất ăn mòn)', en: 'Class 3 (Flammable Liquid) × Class 8 (Corrosive)',
+    expJa: '【混載可能 (OK)】Table 9.3.Aに、この組み合わせの隔離指定はありません。Class 8が隔離を求められるのは区分4.3です。',
+    expVi: '[ĐƯỢC XẾP CHUNG (OK)] Bảng 9.3.A không yêu cầu cách ly cặp này. Class 8 chỉ phải cách ly với nhóm 4.3.',
+    expEn: '[COMPATIBLE (OK)] Table 9.3.A does not require segregation for this pair. Class 8 must be kept from Division 4.3.' },
   { id: 'S5', a: 'Class 2.2 (Non-flammable Gas)', b: 'Class 9 (Magnetized / Misc)', forbid: false,
     ja: 'Class 2.2（非引火性ガス）× Class 9（一般雑品危険物）', vi: 'Class 2.2 (Khí không cháy) × Class 9 (Hàng nguy hiểm khác)', en: 'Class 2.2 (Non-flammable Gas) × Class 9 (Misc DG)',
     expJa: '【混載可能 (OK)】Table 9.3.A上、Class 2.2とClass 9間の必須隔離指定はありません（通常の固縛・点検は必須）。',
     expVi: '[ĐƯỢC XẾP CHUNG (OK)] Bảng 9.3.A không cấm cách ly giữa Class 2.2 và Class 9 (vẫn phải chằng buộc đúng chuẩn).',
     expEn: '[COMPATIBLE (OK)] No mandatory segregation applies between Class 2.2 and Class 9 under Table 9.3.A.' }
 ];
+
+shuffleInPlace(DGR_SEG_PAIRS);
 
 const NOTOC_AUDIT_ROWS = [
   { id: 'N1', pos: '11L (FWD)', un: 'UN1845', cls: '9 (Dry Ice)', detail: 'Dry Ice — Net Wt: MISSING (— kg)', bad: true,
@@ -570,28 +645,75 @@ const NOTOC_AUDIT_ROWS = [
     expEn: 'Error 4: Class 6.1 Toxic Liquid cannot be co-loaded with Live Animals (AVI) in the bulk hold!' }
 ];
 
-const SAFETY_DRILLS = [
-  { id: 'SD1', qJa: '到着機の赤色ビーコンがまだ点滅中ですが、定時性確保のため輪止めを先に入れようとする同僚がいます。どう対応する？',
-    qVi: 'Đèn chống va chạm Beacon đỏ của máy bay vừa dừng vẫn đang chớp, nhưng đồng nghiệp định chạy vào đặt chèn bánh trước cho kịp giờ. Bạn xử lý thế nào?',
-    qEn: 'An arriving aircraft\'s red anti-collision beacon is still flashing, yet a teammate moves in early to place chocks. What do you do?',
+const SAFETY_DRILLS = reshuffleOptions([
+  { id: 'SD1', qJa: '到着機の赤いビーコンがまだ点滅している。定時出発を守ろうと、同僚が先に輪止めを入れようとしている。どうする？',
+    qVi: 'Đèn beacon đỏ của tàu vừa đến vẫn đang chớp. Đồng nghiệp muốn vào chèn bánh trước cho kịp giờ. Bạn làm gì?',
+    qEn: 'The arriving aircraft\'s red beacon is still flashing. To stay on time, a teammate moves in to place the chocks early. What do you do?',
     opts: [
-      { ok: true, ja: '直ちに大声で制止し、エンジン停止・赤ビーコン消灯確認までERA外で待機させる', vi: 'Lập tức hô to ngăn lại, yêu cầu đứng chờ ngoài vạch đỏ ERA tới khi động cơ dừng & Beacon đỏ TẮT hẳn', en: 'Immediately shout STOP and hold outside the red ERA line until engines spool down and red beacon is OFF' },
-      { ok: false, ja: 'プロペラ機でなければ問題ないのでそのまま任せる', vi: 'Không phải máy bay cánh quạt nên cứ để đồng nghiệp làm cho nhanh', en: 'Let them proceed since it is not a turboprop' }
+      { ok: true, ja: '大声で止め、消灯を確認するまでERAの外で待たせる', vi: 'Hô to ngăn lại, bắt chờ ngoài vạch ERA tới khi đèn tắt', en: 'Shout to stop and hold outside the ERA until the light is off' },
+      { ok: false, ja: 'ジェット機なので吸い込みは前だけと考え、後ろから入れさせる', vi: 'Nghĩ là chỉ phía trước mới hút nên cho vào từ phía sau', en: 'Assume only the front is dangerous and let him go in from behind' },
+      { ok: false, ja: '自分が見張り役になり、短時間だけ作業させる', vi: 'Mình đứng canh để đồng nghiệp làm thật nhanh', en: 'Stand watch yourself while he does it quickly' }
     ],
-    expJa: '赤ビーコン点灯中はエンジン稼働中（吸込・ブラスト危険）のため例外なく接近厳禁です。',
-    expVi: 'Beacon đỏ còn sáng = động cơ đang chạy/có lực hút cực mạnh, tuyệt đối không tiếp cận.',
-    expEn: 'Flashing red beacon means active engine suction/blast hazard — zero exceptions.' },
-  { id: 'SD2', qJa: 'エプロン点検中、駐機スポット7の誘導線上に金属ボルト（FOD）1本を発見しました。正しい対応は？',
-    qVi: 'Khi đi kiểm tra sân đỗ trước khi đón tàu bay tại Spot 7, bạn thấy 1 con ốc kim loại (FOD) nằm trên vạch dẫn. Xử lý đúng là gì?',
-    qEn: 'During a pre-arrival walkaround at Spot 7, you spot a single metal bolt (FOD) on the lead-in line. What is the right action?',
+    expJa: 'ビーコン点灯中はエンジンが動いているとみなします。前は吸い込み、後ろはブラストで、どちらも危険です。',
+    expVi: 'Beacon còn sáng thì coi như động cơ đang chạy. Phía trước bị hút, phía sau bị thổi, cả hai đều nguy hiểm.',
+    expEn: 'A lit beacon means the engines are treated as running: suction in front, blast behind. Both are dangerous.' },
+  { id: 'SD2', qJa: '到着前の点検で、スポットの誘導線の上にボルトが1本落ちていた。どうする？',
+    qVi: 'Kiểm tra bãi trước khi tàu vào, bạn thấy một con bu lông nằm trên vạch dẫn. Bạn làm gì?',
+    qEn: 'On the pre-arrival check you find a bolt lying on the lead-in line. What do you do?',
     opts: [
-      { ok: true, ja: '直ちに拾い上げて所定のFODボックスへ廃棄し、周辺も追加点検する', vi: 'Nhặt ngay lập tức bỏ vào thùng FOD chuyên dụng và rà soát thêm xung quanh trước khi máy bay vào', en: 'Pick it up immediately, dispose of it in the designated FOD bin, and inspect the surrounding stand' },
-      { ok: false, ja: 'タイヤの脇へ足で蹴ってどかすだけにする', vi: 'Dùng chân đá sang lề bên cạnh cho khuất mắt', en: 'Kick it to the edge of the stand with your boot' }
+      { ok: true, ja: 'その場で拾ってFOD箱に入れ、周りも見て回る', vi: 'Nhặt ngay bỏ vào thùng FOD và đi xem quanh đó', en: 'Pick it up, bin it as FOD and check the area around it' },
+      { ok: false, ja: 'タイヤに踏まれない線の外側へ足でどける', vi: 'Lấy chân gạt ra ngoài vạch để bánh không cán phải', en: 'Kick it off the line so no wheel runs over it' },
+      { ok: false, ja: '到着後の点検でまとめて拾うため、場所だけ覚える', vi: 'Nhớ vị trí để lát nữa kiểm tra xong nhặt một lượt', en: 'Remember where it is and collect it after arrival' }
     ],
-    expJa: '小さなボルト1本でもジェットエンジン吸込で数億円規模の損傷・欠航を引き起こします。FODは必ず回収廃棄します。',
-    expVi: 'Chỉ 1 con ốc nhỏ bị hút vào động cơ phản lực có thể phá hủy cánh quạt gây thiệt hại hàng triệu USD — luôn nhặt bỏ thùng FOD.',
-    expEn: 'Even one loose bolt ingested into a turbofan causes catastrophic blade damage; always collect and bin FOD.' }
-];
+    expJa: '小さな部品でもエンジンに吸い込まれると大きな損傷になります。見つけたその場で回収します。',
+    expVi: 'Vật nhỏ bị hút vào động cơ cũng gây hỏng nặng. Thấy là nhặt ngay tại chỗ.',
+    expEn: 'Even a small part can wreck an engine. Remove it the moment you see it.' },
+  { id: 'SD3', qJa: 'PBBの回転灯が点いている。赤い斜線の中に、同僚の無線機が落ちている。どうする？',
+    qVi: 'Đèn xoay của ống lồng PBB đang sáng. Bộ đàm của đồng nghiệp rơi trong ô gạch chéo đỏ. Bạn làm gì?',
+    qEn: 'The boarding bridge rotating light is on. A teammate\'s radio has fallen inside the red hatched area. What do you do?',
+    opts: [
+      { ok: true, ja: '回転灯が消え、PBBが止まったのを確かめてから拾う', vi: 'Chờ đèn xoay tắt và ống lồng dừng hẳn rồi mới vào nhặt', en: 'Wait until the light is off and the bridge has stopped, then pick it up' },
+      { ok: false, ja: 'PBBはゆっくり動くので、走って取りに行く', vi: 'Ống lồng chạy chậm nên chạy nhanh vào lấy rồi ra', en: 'The bridge moves slowly, so run in and grab it' },
+      { ok: false, ja: 'トーイングトラクターで近づき、車の上から取る', vi: 'Lái xe kéo lại gần rồi với lấy từ trên xe', en: 'Drive a tractor up close and reach for it from the seat' }
+    ],
+    expJa: '回転灯が点いている間、人は赤い斜線の中に入れません。車両は灯火に関係なく常に進入禁止です。',
+    expVi: 'Đèn xoay còn sáng thì người không được vào ô gạch chéo đỏ. Xe thì cấm vào mọi lúc, dù đèn sáng hay tắt.',
+    expEn: 'While the light is on, nobody enters the red hatched area. Vehicles are never allowed in, light or not.' },
+  { id: 'SD4', qJa: '給油中、ホースの接続部から燃料がしみ出しているのに気づいた。最初の行動は？',
+    qVi: 'Đang tra dầu, bạn thấy nhiên liệu rỉ ra ở chỗ nối ống. Việc đầu tiên là gì?',
+    qEn: 'During fuelling you notice fuel seeping from the hose connection. What comes first?',
+    opts: [
+      { ok: true, ja: '給油を止めさせ、人と火気を遠ざけて責任者へ知らせる', vi: 'Cho ngừng tra dầu, đưa người và nguồn lửa ra xa, báo phụ trách', en: 'Have fuelling stopped, keep people and ignition sources away, report it' },
+      { ok: false, ja: 'ウエスを巻いて漏れを押さえ、給油が終わるまで待つ', vi: 'Quấn giẻ giữ chỗ rỉ và chờ tra xong mẻ dầu này', en: 'Wrap a rag around the leak and wait for fuelling to finish' },
+      { ok: false, ja: '水をまいて燃料を流し、作業を続ける', vi: 'Dội nước cho trôi dầu rồi làm tiếp', en: 'Wash the fuel away with water and carry on' }
+    ],
+    expJa: '燃料の漏れは小さくても火災につながります。まず供給を止め、離れて、知らせる。この順番です。',
+    expVi: 'Dầu rỉ ít cũng có thể gây cháy. Thứ tự là: ngắt nguồn dầu, tránh ra, rồi báo.',
+    expEn: 'Even a small fuel leak can start a fire. Stop the flow, move away, then report.' },
+  { id: 'SD5', qJa: '燃料ハイドラントピットのふたの上に、空のドーリーが停まっている。どうする？',
+    qVi: 'Một dolly trống đang đậu ngay trên nắp hố tiếp nhiên liệu ngầm. Bạn làm gì?',
+    qEn: 'An empty dolly is parked on top of a fuel hydrant pit cover. What do you do?',
+    opts: [
+      { ok: true, ja: 'すぐに決められた置き場へ移し、周りの人にも伝える', vi: 'Chuyển ngay về chỗ quy định và nhắc những người xung quanh', en: 'Move it to its proper place at once and tell the others' },
+      { ok: false, ja: '空で軽いので、給油車が来るまではそのままにする', vi: 'Xe trống nhẹ nên cứ để đó tới khi xe dầu đến', en: 'It is empty and light, so leave it until the fueller arrives' },
+      { ok: false, ja: '輪止めをかけて、動かないようにしておく', vi: 'Chèn bánh để xe không trôi đi là được', en: 'Chock it so it cannot roll' }
+    ],
+    expJa: '緊急のときに遮断弁へすぐ手が届かなければなりません。ピットの上には短時間でも物を置きません。',
+    expVi: 'Khi khẩn cấp phải với tới van ngắt ngay lập tức. Không được để bất cứ thứ gì trên hố, dù chỉ một lúc.',
+    expEn: 'In an emergency the shut-off valve must be reachable at once. Nothing is parked on a pit, not even briefly.' },
+  { id: 'SD6', qJa: '同僚が高視認性ベストを着ないまま、夜のランプへ出ようとしている。どうする？',
+    qVi: 'Đồng nghiệp định ra sân đỗ ban đêm mà không mặc áo phản quang. Bạn làm gì?',
+    qEn: 'A teammate is about to walk onto the ramp at night without a hi-vis vest. What do you do?',
+    opts: [
+      { ok: true, ja: '呼び止めて、着てから一緒に出る', vi: 'Gọi lại, chờ mặc áo rồi cùng ra', en: 'Call him back and go out together once he is wearing it' },
+      { ok: false, ja: '自分が着ているので、後ろに付いてもらう', vi: 'Mình có mặc rồi nên bảo đi sát phía sau', en: 'You are wearing one, so have him walk behind you' },
+      { ok: false, ja: 'ランプは照明が明るいので、今回は見送る', vi: 'Sân đỗ có đèn sáng nên lần này bỏ qua', en: 'The ramp is well lit, so let it go this time' }
+    ],
+    expJa: '夜の運転席からは、反射材のない人がほとんど見えません。気づいた人が止めるのがルールです。',
+    expVi: 'Ban đêm, người lái xe gần như không thấy ai không có vật phản quang. Ai nhận ra thì phải nhắc.',
+    expEn: 'At night a driver can barely see anyone without reflective gear. Whoever notices must speak up.' }
+], 'opts');
+shuffleInPlace(SAFETY_DRILLS);
 
 export const cargoState = { tab: 'buildup', dgrSub: 'cases', dgrIdx: 0, dgrPicked: {}, segIdx: 0, segPicked: null, segScore: 0, notocSel: {}, notocChecked: false, safDrillIdx: 0, safDrillPicked: null, safDrillScore: 0 };
 
@@ -621,16 +743,16 @@ export function renderCargoModule() {
         ${ULD_CATALOG.map(u => `
           <div class="card" style="padding:14px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="font-family:var(--font-mono);font-size:14.5px;color:var(--accent);">${u.code}</strong>
-              <span class="badge badge-neutral">Tare: ${u.tare} kg</span>
+              <strong style="font-family:var(--font-mono);font-size:14.5px;color:var(--accent);">${uldText(u.code)}</strong>
+              <span class="badge badge-neutral" style="font-family:var(--font-sans);">${t('自重', 'Vỏ', 'Tare')} ${u.tare} kg</span>
             </div>
             <div style="font-size:12px;font-family:var(--font-mono);color:var(--text-primary);margin-top:5px;">
-              📏 ${u.dimsCm || ''}
+              ${uldText(u.dimsCm)}
             </div>
             <div style="font-size:12.5px;color:var(--ok);font-weight:700;margin-top:4px;">
-              Max Gross: ${u.maxGross.toLocaleString()} kg ${u.maxGrossMain ? `(Main Deck: ${u.maxGrossMain.toLocaleString()} kg)` : ''}
+              ${t('最大総重量', 'Tổng tối đa', 'Max gross')} ${u.maxGross.toLocaleString('en-US')} kg${u.maxGrossMain ? t(`（メインデッキ ${u.maxGrossMain.toLocaleString('en-US')} kg）`, ` (tầng chính ${u.maxGrossMain.toLocaleString('en-US')} kg)`, ` (main deck ${u.maxGrossMain.toLocaleString('en-US')} kg)`) : ''}
             </div>
-            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:3px;">✈ ${u.ac}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:3px;">✈ ${uldText(u.ac)}</div>
             <div class="ja" style="font-size:12px;margin-top:6px;color:var(--text-secondary);">${bi(u.noteJa, u.noteVi, u.noteEn)}</div>
           </div>
         `).join('')}
@@ -657,7 +779,7 @@ export function renderCargoModule() {
     const dgrSubTabs = `
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
         <button class="btn btn-sm ${cargoState.dgrSub === 'cases' ? 'btn-primary' : ''}" data-dsub="cases">☢ ${t('6ケース DGR実践', '6 Ca DGR thực tế', '6 DGR Cases')}</button>
-        <button class="btn btn-sm ${cargoState.dgrSub === 'seg' ? 'btn-primary' : ''}" data-dsub="seg">🧪 ${t('隔離表テスト (Segregation)', 'Test Bảng Cách Ly (5 cặp)', 'Segregation Drill (5)')}</button>
+        <button class="btn btn-sm ${cargoState.dgrSub === 'seg' ? 'btn-primary' : ''}" data-dsub="seg">🧪 ${t('隔離判定テスト', `Bài tập cách ly (${DGR_SEG_PAIRS.length} cặp)`, `Segregation Drill (${DGR_SEG_PAIRS.length})`)}</button>
         <button class="btn btn-sm ${cargoState.dgrSub === 'notoc' ? 'btn-primary' : ''}" data-dsub="notoc">📋 ${t('NOTOC 誤記監査 (4つの違反発見)', 'Soi lỗi phiếu NOTOC (4 lỗi)', 'NOTOC Audit Drill (4 Errors)')}</button>
       </div>
     `;
@@ -762,7 +884,7 @@ export function renderCargoModule() {
             const border = pick !== undefined ? (ch.ok ? 'var(--ok)' : (isPicked ? 'var(--danger)' : 'var(--border)')) : 'var(--border)';
             const bg = pick !== undefined ? (ch.ok ? 'var(--ok-soft)' : (isPicked ? 'var(--danger-soft)' : 'var(--surface-2)')) : 'var(--surface-2)';
             return `
-              <button class="quiz-opt" data-dgr-c="${ci}" style="text-align:left;padding:10px 14px;border-radius:8px;border:1.5px solid ${border};background:${bg};cursor:pointer;color:var(--text-primary);font-size:13.5px;">
+              <button class="quiz-opt" data-dgr-c="${ci}" ${pick !== undefined ? 'disabled' : ''} style="text-align:left;padding:10px 14px;border-radius:8px;border:1.5px solid ${border};background:${bg};cursor:pointer;color:var(--text-primary);font-size:13.5px;">
                 <span class="ja">${bi(ch.ja, ch.vi, ch.en)}</span>
               </button>
             `;
@@ -772,6 +894,7 @@ export function renderCargoModule() {
           <div class="alert ${c.options[pick].ok ? 'alert-ok' : 'alert-danger'}" style="margin-top:12px;margin-bottom:0;">
             <strong>${c.options[pick].ok ? t('✓ 正解です！', '✓ CHÍNH XÁC!', '✓ CORRECT!') : t('✗ 不正解（DGR規定違反）', '✗ CHƯA ĐÚNG (Sai quy định DGR)', '✗ INCORRECT (DGR Violation)')}</strong>
             <div class="ja" style="margin-top:4px;font-size:13px;">${t(c.expJa, c.expVi, c.expEn || c.expVi)}</div>
+            ${retryButton('id="dgr-retry"', c.options[pick].ok)}
           </div>
         ` : ''}
       </div>
@@ -810,7 +933,7 @@ export function renderCargoModule() {
   const segNext = document.getElementById('dgr-seg-next');
   if (segNext) segNext.onclick = () => {
     if (cargoState.segIdx < DGR_SEG_PAIRS.length - 1) cargoState.segIdx += 1;
-    else { cargoState.segIdx = 0; cargoState.segScore = 0; }
+    else { cargoState.segIdx = 0; cargoState.segScore = 0; shuffleInPlace(DGR_SEG_PAIRS); }
     cargoState.segPicked = null;
     renderCargoModule();
   };
@@ -832,9 +955,12 @@ export function renderCargoModule() {
   const nr = document.getElementById('notoc-reset');
   if (nr) nr.onclick = () => { cargoState.notocSel = {}; cargoState.notocChecked = false; renderCargoModule(); };
   mount.querySelectorAll('[data-dgr-i]').forEach(b => { b.onclick = () => { cargoState.dgrIdx = Number(b.dataset.dgrI); renderCargoModule(); }; });
+  const dgrRetry = document.getElementById('dgr-retry');
+  if (dgrRetry) dgrRetry.onclick = () => { const c = DGR_CASES[cargoState.dgrIdx]; delete cargoState.dgrPicked[c.id]; reshuffleOptions([c]); renderCargoModule(); };
   mount.querySelectorAll('[data-dgr-c]').forEach(b => {
     b.onclick = () => {
       const c = DGR_CASES[cargoState.dgrIdx];
+      if (cargoState.dgrPicked[c.id] !== undefined) return;
       const ci = Number(b.dataset.dgrC);
       cargoState.dgrPicked[c.id] = ci;
       if (c.options[ci].ok && !appState.cargoSolved.includes(c.id)) {
@@ -875,7 +1001,7 @@ export function renderSafetyModule() {
     <div class="card" style="margin-bottom:14px;">
       <div class="card-title">
         <span class="ja">🛡 ${t('現場安全・FOD 瞬時判断ドリル', 'Bài tập phản xạ An toàn & FOD tại hiện trường', 'Live Ramp Safety & FOD Reflex Drill')}</span>
-        <span class="badge badge-accent">${(cargoState.safDrillIdx % SAFETY_DRILLS.length) + 1}/${SAFETY_DRILLS.length} · Best ${appState.safetyDrillBest || 0}/${SAFETY_DRILLS.length}</span>
+        <span class="badge badge-accent">${(cargoState.safDrillIdx % SAFETY_DRILLS.length) + 1}/${SAFETY_DRILLS.length} · ${t('最高', 'Cao nhất', 'Best')} ${Math.min(SAFETY_DRILLS.length, appState.safetyDrillBest || 0)}/${SAFETY_DRILLS.length}</span>
       </div>
       <div class="alert alert-warn" style="font-size:13px;margin-bottom:10px;">${t(sd.qJa, sd.qVi, sd.qEn)}</div>
       <div style="display:flex;flex-direction:column;gap:8px;">
@@ -905,7 +1031,7 @@ export function renderSafetyModule() {
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
           ${isShiftSafety
             ? `<span class="badge ${sessionDone >= 4 ? 'badge-ok' : 'badge-warn'}">${t('今回シフト点検', 'Lượt kiểm tra ca này', 'This Shift Check')}: ${Math.min(4, sessionDone)} / 4</span>`
-            : `<span class="badge ${done >= total ? 'badge-ok' : 'badge-accent'}">${done} / ${total} CHECKED</span>`}
+            : `<span class="badge ${done >= total ? 'badge-ok' : 'badge-accent'}">${done} / ${total}</span>`}
         </div>
       </div>
       <div class="progress-bar-wrap" style="margin-top:10px;"><div class="progress-bar-fill" style="width:${isShiftSafety ? Math.min(100, Math.round((sessionDone / 4) * 100)) : Math.round((done / Math.max(1, total)) * 100)}%"></div></div>
@@ -946,7 +1072,7 @@ export function renderSafetyModule() {
   const sdn = document.getElementById('sdrill-next');
   if (sdn) sdn.onclick = () => {
     if (cargoState.safDrillIdx < SAFETY_DRILLS.length - 1) cargoState.safDrillIdx += 1;
-    else { cargoState.safDrillIdx = 0; cargoState.safDrillScore = 0; }
+    else { cargoState.safDrillIdx = 0; cargoState.safDrillScore = 0; reshuffleOptions(shuffleInPlace(SAFETY_DRILLS), 'opts'); }
     cargoState.safDrillPicked = null;
     renderSafetyModule();
   };

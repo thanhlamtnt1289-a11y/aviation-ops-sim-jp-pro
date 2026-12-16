@@ -1651,7 +1651,10 @@ export class AirportScene3D {
     this._poolPmcInst = new THREE.InstancedMesh(pmcPack.geometry, pmcPack.material, MAX_POOL_INST);
     // Single InstancedMesh proxy for distant dolly pools (> 400 m from camera — T12 Section 3 & G2!)
     this._poolFarInst = new THREE.InstancedMesh(dFarGeo, new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, metalness: 0.3 }), MAX_POOL_INST);
-    [this._poolAkeInst, this._poolPmcInst, this._poolFarInst].forEach(im => {
+    // T18: dolly rỗng của bài SC6 (tối đa 12 chiếc, không chở ULD)
+    const emptyPack = buildGseInstancedGeometry('uld_dolly', { type: 'AKE' });
+    this._poolEmptyInst = new THREE.InstancedMesh(emptyPack.geometry, emptyPack.material, 12);
+    [this._poolAkeInst, this._poolPmcInst, this._poolFarInst, this._poolEmptyInst].forEach(im => {
       im.count = 0;
       im.frustumCulled = false;
       im.castShadow = false;
@@ -1761,20 +1764,11 @@ export class AirportScene3D {
     this.crewFueler.rotation.y = Math.PI * 0.45;
     this.dynamicGroup.add(this.crewFueler);
 
-    this.spotterPushback = createArticulatedCrew3D('spotter');
-    this.spotterPushback.position.set(-19, 0, -35.5);
-    this.spotterPushback.rotation.y = -Math.PI / 2;
-    this.dynamicGroup.add(this.spotterPushback);
-
-    this.spotterService = createArticulatedCrew3D('spotter');
-    this.spotterService.position.set(-22.5, 0, -40.5);
-    this.spotterService.rotation.y = 0;
-    this.dynamicGroup.add(this.spotterService);
-
-    this.spotterBlast = createArticulatedCrew3D('spotter');
-    this.spotterBlast.position.set(-103, 0, -24);
-    this.spotterBlast.rotation.y = Math.PI / 2;
-    this.dynamicGroup.add(this.spotterBlast);
+    // T18: giám sát viên của bài lái — chỉ xuất hiện khi bài cần, đứng đúng chỗ do ngoDriveScenarios.js quy định
+    this.driveSpotter = createArticulatedCrew3D('spotter');
+    this.driveSpotter.visible = false;
+    this.dynamicGroup.add(this.driveSpotter);
+    this._buildDriveGuides();
 
     this.jetBlastCone = new THREE.Group();
     this.jetBlastCone.visible = false;
@@ -2014,6 +2008,62 @@ export class AirportScene3D {
     this._computeSpot7Layout(spec, s);
   }
 
+  activeAcDims() {
+    const spec = (this.activeAc && this.activeAc.userData.spec) || AIRCRAFT_3D_SPECS.A320, k = this.activeAcScale || 1;
+    return { L: spec.lengthM * k, S: spec.wingspanM * k };
+  }
+
+  // T18: vạch dừng, vòng đích và ô trả dolly của bài lái. Dữ liệu `state.drive` do airport3dModule.js tính mỗi khung hình.
+  _buildDriveGuides() {
+    const root = new THREE.Group();
+    root.visible = false;
+    this.dynamicGroup.add(root);
+    const basic = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+    const flat = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 4; root.add(m); return m; };
+    const goMat = basic(0x34d399, 0.95), beamMat = basic(0x34d399, 0.3), lineMat = basic(0xf8fafc, 0.98), lineEdge = basic(0xef4444, 0.95), zoneMat = basic(0x34d399, 0.16), zoneEdge = basic(0x34d399, 0.9);
+    const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64;
+    const cx = cv.getContext('2d'), gr = cx.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); cx.fillStyle = gr; cx.fillRect(0, 0, 4, 64);
+    beamMat.alphaMap = new THREE.CanvasTexture(cv);
+    const ring = flat(new THREE.RingGeometry(0.8, 1, 48), goMat, 0.17);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.96, 1, 32, 1, true), beamMat); beam.renderOrder = 5; root.add(beam);
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 20), goMat); arrow.rotation.x = Math.PI; arrow.renderOrder = 6; root.add(arrow);
+    const line = flat(new THREE.PlaneGeometry(1, 1), lineMat, 0.18), edge = flat(new THREE.PlaneGeometry(1, 1), lineEdge, 0.175);
+    const zone = flat(new THREE.CircleGeometry(1, 48), zoneMat, 0.15), zoneRing = flat(new THREE.RingGeometry(0.965, 1, 64), zoneEdge, 0.16);
+    this.driveGuides = { root, ring, beam, arrow, line, edge, zone, zoneRing, goMat, beamMat, lineEdge };
+  }
+
+  _updateDriveGuides(state, tSec) {
+    const g = this.driveGuides, d = state.subtab === 'drive' ? state.drive : null;
+    if (!g) return;
+    g.root.visible = Boolean(d && (d.target || d.line || d.zone));
+    if (!g.root.visible) return;
+    const tg = d.target, hold = tg && tg.kind === 'hold';
+    const showRing = Boolean(tg && tg.r > 0 && !hold);
+    g.ring.visible = g.beam.visible = showRing;
+    g.arrow.visible = Boolean(tg);
+    const col = hold ? (d.line && !d.line.stop ? 0x34d399 : 0xfbbf24) : 0x34d399;
+    g.goMat.color.setHex(col); g.beamMat.color.setHex(col);
+    if (tg) {
+      const pulse = 1 + 0.06 * Math.sin(tSec * 3.4);
+      if (showRing) {
+        g.ring.position.set(tg.x, 0.17, tg.z); g.ring.scale.setScalar(tg.r * pulse);
+        g.beam.position.set(tg.x, 4.2, tg.z); g.beam.scale.set(tg.r, 8.4, tg.r);
+      }
+      g.arrow.position.set(tg.x, (hold ? 4.4 : 5.6) + 0.35 * Math.sin(tSec * 2.6), tg.z);
+    }
+    g.line.visible = g.edge.visible = Boolean(d.line);
+    if (d.line) {
+      const alongZ = d.line.along === 'z';
+      g.line.position.set(d.line.x, 0.18, d.line.z); g.edge.position.set(d.line.x, 0.175, d.line.z);
+      g.line.scale.set(alongZ ? 0.42 : d.line.w, alongZ ? d.line.w : 0.42, 1);
+      g.edge.scale.set(alongZ ? 0.95 : d.line.w + 0.3, alongZ ? d.line.w + 0.3 : 0.95, 1);
+      g.lineEdge.color.setHex(d.line.stop ? 0xef4444 : 0x22c55e);
+    }
+    g.zone.visible = g.zoneRing.visible = Boolean(d.zone);
+    if (d.zone) { g.zone.position.set(d.zone.x, 0.15, d.zone.z); g.zoneRing.position.set(d.zone.x, 0.16, d.zone.z); g.zone.scale.setScalar(d.zone.r); g.zoneRing.scale.setScalar(d.zone.r); }
+  }
+
   // All Spot 7 GSE / crew / chock / cone / PBB positions derived from the active aircraft's real door
   // attach points → every vehicle docks at the correct door for EVERY aircraft type.
   _computeSpot7Layout(spec, s) {
@@ -2143,17 +2193,15 @@ export class AirportScene3D {
     // 1. Step pure-logic NGO traffic sim (passing player vehicle OBB so AI vehicles yield — T11 V5)
     if (this.ngoTraffic) {
       if (state.subtab === 'drive' && state.veh) {
-        const v = state.veh;
-        const c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
-        const hl = 2.4, hw = 1.2;
-        this.ngoTraffic.setPlayer([
-          [v.x + hl * c - hw * s, v.z + hl * s + hw * c],
-          [v.x + hl * c + hw * s, v.z + hl * s - hw * c],
-          [v.x - hl * c + hw * s, v.z - hl * s - hw * c],
-          [v.x - hl * c - hw * s, v.z - hl * s + hw * c]
-        ]);
+        const obb = (x, z, h, hl, hw) => {
+          const c = Math.cos(h || 0), s = Math.sin(h || 0);
+          return [[x + hl * c - hw * s, z + hl * s + hw * c], [x + hl * c + hw * s, z + hl * s - hw * c], [x - hl * c + hw * s, z - hl * s - hw * c], [x - hl * c - hw * s, z - hl * s + hw * c]];
+        };
+        this.ngoTraffic.setPlayer([obb(state.veh.x, state.veh.z, state.veh.heading, 2.4, 1.2), ...(state.cartPoses || []).map(cp => obb(cp.x, cp.z, cp.heading, 1.9, 1.1))]);
+        this.ngoTraffic.setScenario(state.drive ? state.drive.sim : null);
       } else {
         this.ngoTraffic.setPlayer(null);
+        this.ngoTraffic.setScenario(null);
       }
       if (dt > 0) this.ngoTraffic.step(dt);
 
@@ -2388,9 +2436,11 @@ export class AirportScene3D {
 
     if (isOps3d) {
       const ho = state.handsOn;
-      loaderAt(1, 0.65 + ho.loaderH * (sillLift - 0.65), ho.uldLoaded ? 3.8 : -1.2);
+      // Xe nâng chờ ở ESA, được gọi mới vào sát cửa khoang (nửa đầu) rồi nâng sàn (nửa sau)
+      const near = Math.min(1, ho.loaderH * 2), up = Math.max(0, ho.loaderH * 2 - 1);
+      loaderAt(near, 0.65 + up * (sillLift - 0.65), ho.uldLoaded ? 3.8 : -1.2);
       if (!ho.beaconOn && ho.chocksOn) dockGpu(1);
-      return { cargoOpen: ho.loaderH > 0.2, galleyOpen: false };
+      return { cargoOpen: up > 0.1, galleyOpen: false };
     }
 
     if (!isFlight) {
@@ -2402,6 +2452,7 @@ export class AirportScene3D {
         dockBelt(1, 1);
       } else {
         loaderAt(0, 0.85, -1.2);
+        stage(this.spot7Tug, L.tugStandby.x, L.tugStandby.z, -PI / 2);
         if (drvSc.mode === 'pushback' && flightPose === null) {
           const nz = L.tugCoupleZ - 10;
           const noseX = drvSc.x + Math.cos(drvSc.heading) * nz;
@@ -2523,13 +2574,32 @@ export class AirportScene3D {
       this.crewHeadset.rotation.y = Math.PI * 0.65;
       animateCrewSignal(this.crewHeadset, isOps3d ? 'point_and_call' : 'm_allclear', tSec);
 
-      const spotAlert = state.spotterAlert || {};
-      animateCrewSignal(this.spotterPushback, spotAlert.pushback ? 'spotter_stop' : 'spotter_clear', tSec);
-      animateCrewSignal(this.spotterService, spotAlert.service ? 'spotter_stop' : 'spotter_clear', tSec);
-      animateCrewSignal(this.spotterBlast, (state.blastActive || spotAlert.blast) ? 'spotter_stop' : 'spotter_clear', tSec);
+      const mode = state.ngoLiveAc ? state.ngoLiveAc.mode : 'parked';
+      if (state.subtab === 'drive' && mode === 'pushback') {
+        // Tổ đẩy lùi đi theo máy bay: người đeo tai nghe cạnh mũi, hai người canh đầu cánh
+        const h = acPose.heading, ch = Math.cos(h), sh = Math.sin(h);
+        const put = (crew, fwd, port) => {
+          crew.position.set(acPose.x + ch * fwd - sh * port, 0, acPose.z + sh * fwd + ch * port);
+          crew.rotation.y = Math.PI / 2 - h + Math.PI;
+          animateCrewSignal(crew, 'walk_escort', tSec);
+        };
+        put(this.crewHeadset, 7.5, 5.6);
+        put(this.crewWingL, tipZ - 10, tipX);
+        put(this.crewWingR, tipZ - 10, -tipX);
+      } else if (state.subtab === 'drive' && mode === 'taxi_cross') {
+        [this.crewMarshaller, this.crewWingL, this.crewWingR, this.crewHeadset].forEach(c => { c.visible = false; });
+      }
+      const sp = state.subtab === 'drive' && state.drive ? state.drive.spotter : null;
+      this.driveSpotter.visible = Boolean(sp);
+      if (sp) {
+        this.driveSpotter.position.set(sp.x, 0, sp.z);
+        this.driveSpotter.rotation.y = Math.PI / 2 - sp.yaw;
+        animateCrewSignal(this.driveSpotter, sp.stop ? 'spotter_stop' : 'spotter_clear', tSec);
+      }
       return;
     }
 
+    this.driveSpotter.visible = false;
     const ph = state.flightPhaseIdx;
     const p = state.flightProgress || 0;
 
@@ -2710,9 +2780,7 @@ export class AirportScene3D {
     pushPer('crew_load', this.crewLoadmaster, 1.35, 'ロードマスター', 'Nhân viên Loadmaster', 'Loadmaster');
     pushPer('crew_wingL', this.crewWingL, 1.25, 'ウォッチマン(左)', 'Người canh cánh trái', 'Port Wingwalker');
     pushPer('crew_wingR', this.crewWingR, 1.25, 'ウォッチマン(右)', 'Người canh cánh phải', 'Starboard Wingwalker');
-    pushPer('crew_spot_pb', this.spotterPushback, 1.35, '地上監視員 (プッシュバック)', 'Giám sát viên Pushback', 'Pushback Spotter');
-    pushPer('crew_spot_sl', this.spotterService, 1.35, '地上監視員 (サービスレーン)', 'Giám sát viên Service Lane', 'Service Lane Spotter');
-    pushPer('crew_spot_71', this.spotterBlast71, 1.35, '地上監視員 (#71ブラスト)', 'Giám sát viên #71 Blast', '#71 Blast Spotter');
+    pushPer('crew_spot', this.driveSpotter, 1.35, '地上監視員', 'Giám sát viên', 'Ground Marshal');
     return out;
   }
 
@@ -2867,7 +2935,7 @@ export class AirportScene3D {
       if (drvSc) {
         acPose = { x: drvSc.x, y: 0, z: drvSc.z, heading: drvSc.heading, pitch: 0, beaconOn: drvSc.beaconOn };
       }
-      const isDeparting = drvSc && (drvSc.mode === 'pushback' || drvSc.mode === 'taxi_cross');
+      const isDeparting = drvSc && drvSc.mode !== 'parked'; // đẩy lùi, đang lăn hoặc thử động cơ: ống lồng đã thu, cọc tiêu đã cất
       this.updatePbbExt(this.spot7Pbb, isDeparting ? 0.0 : 1.0);
       this.chocksGroup.visible = drvSc ? drvSc.chocksOn : true;
       this.conesGroup.visible = !isDeparting;
@@ -2918,6 +2986,7 @@ export class AirportScene3D {
           const cp = state.cartPoses[ci];
           if (usePool && cp) {
             cart.visible = true;
+            (cart.userData.cargo || []).forEach(m => { m.visible = state.dollyLoad !== 'empty'; });
             const visPhi = cp.heading + (cp.visualSway || 0);
             cart.position.set(cp.x, 0, cp.z);
             cart.rotation.y = Math.PI / 2 - visPhi;
@@ -2944,7 +3013,7 @@ export class AirportScene3D {
         this.worldDollyGroup.visible = true;
         const camP = this.camera ? this.camera.position : { x: 0, z: 0 };
         const dm = this._poolDummy;
-        let nAke = 0, nPmc = 0, nFar = 0;
+        let nAke = 0, nPmc = 0, nFar = 0, nEmpty = 0;
         let ringShown = false;
         const MAX_POOL_INST = 200;
 
@@ -2971,6 +3040,12 @@ export class AirportScene3D {
                 dm.updateMatrix();
                 this._poolFarInst.setMatrixAt(nFar++, dm.matrix);
               }
+            } else if (wd.empty && nEmpty < 12) {
+              dm.position.set(ux, 0, uz);
+              dm.rotation.set(0, rotY, 0);
+              dm.scale.set(1, 1, 1);
+              dm.updateMatrix();
+              this._poolEmptyInst.setMatrixAt(nEmpty++, dm.matrix);
             } else if (isPmc && nPmc < MAX_POOL_INST) {
               dm.position.set(ux, 0, uz);
               dm.rotation.set(0, rotY, 0);
@@ -2997,6 +3072,8 @@ export class AirportScene3D {
         this._poolAkeInst.count = nAke;
         this._poolPmcInst.count = nPmc;
         this._poolFarInst.count = nFar;
+        this._poolEmptyInst.count = nEmpty;
+        this._poolEmptyInst.instanceMatrix.needsUpdate = true;
         this._poolAkeInst.instanceMatrix.needsUpdate = true;
         this._poolPmcInst.instanceMatrix.needsUpdate = true;
         this._poolFarInst.instanceMatrix.needsUpdate = true;
@@ -3017,9 +3094,9 @@ export class AirportScene3D {
           const dist14 = Math.hypot(this.camera.position.x - (-286), this.camera.position.z - (-310));
           this.spot14Gse.forEach(m => { if (m) m.visible = dist14 < 500; });
         }
-        if (this.chockGroup) this.chockGroup.visible = showNear7 && this.chockGroup.visible;
-        if (this.coneGroup) this.coneGroup.visible = showNear7 && this.coneGroup.visible;
-        if (this.marshaller) this.marshaller.visible = showNear7 && this.marshaller.visible;
+        this._near7 = showNear7; // dùng lại sau khi xếp vị trí tổ mặt đất (bên dưới)
+        this.chocksGroup.visible = showNear7 && this.chocksGroup.visible;
+        this.conesGroup.visible = showNear7 && this.conesGroup.visible;
       }
 
       if (this.impactRing) {
@@ -3052,6 +3129,10 @@ export class AirportScene3D {
 
     const doorFlags = this._animateSpot7GseFleet(isFlight, isOps3d, state, flightPose, tSec);
     this._animateGroundCrewChoreography(isFlight, isOps3d, state, flightPose, acPose, tSec);
+    if (state.subtab === 'drive' && this._near7 === false) {
+      [this.crewMarshaller, this.crewWingL, this.crewWingR, this.crewHeadset].forEach(c => { c.visible = false; });
+    }
+    this._updateDriveGuides(state, tSec);
 
     // Apply physical knockback / tumble effects on collided crew & traffic vehicles
     if (state.hitEffects && !isFlight) {
@@ -3065,7 +3146,7 @@ export class AirportScene3D {
         gse_loader: this.spot7Loader, gse_dolly: this.spot7DollyTrain,
         crew_marsh: this.crewMarshaller, crew_head: this.crewHeadset,
         crew_load: this.crewLoadmaster, crew_wingL: this.crewWingL, crew_wingR: this.crewWingR,
-        crew_spot_pb: this.spotterPushback, crew_spot_sl: this.spotterService, crew_spot_71: this.spotterBlast71
+        crew_spot: this.driveSpotter
       };
       this._hitTouched = this._hitTouched || new Set();
       const live = new Set();
@@ -3160,6 +3241,7 @@ export class AirportScene3D {
         loadmaster: crewPos(this.crewLoadmaster)
       };
       camExtra.freeCam = state.freeCam || null;
+      camExtra.aspect = W / H;
       targetCam = computeViewpointCamera(state.camMode, isFlight, flightPose, state.veh, state.cam, state.flightPhaseIdx, camExtra);
     }
 
@@ -3363,10 +3445,10 @@ export class AirportScene3D {
     const lang = state.lang || 'ja';
     if (state.subtab === 'ops3d') {
       state.handsOn.fods.filter(f => !f.cleared).forEach(f => {
-        drawTag([f.x, 1.8, f.z], `⚠ CLICK FOD ${f.id}`, 'rgba(225,29,72,0.95)', '#FEF08A', 2);
+        drawTag([f.x, 1.8, f.z], `⚠ FOD ${f.id}`, 'rgba(225,29,72,0.95)', '#FEF08A', 2);
       });
-      drawTag([this.spot7Layout ? this.spot7Layout.doorL1.x + 8 : 10, 6.2, this.spot7Layout ? this.spot7Layout.doorL1.z : 21.5], 'CLICK: PBB Dock', 'rgba(14,116,144,0.88)', '#FFF', 1);
-      drawTag([this.spot7Loader.position.x, 4.5, this.spot7Loader.position.z], 'CLICK: High-Loader', 'rgba(14,116,144,0.88)', '#FFF', 1);
+      drawTag([this.spot7Layout ? this.spot7Layout.doorL1.x + 8 : 10, 6.2, this.spot7Layout ? this.spot7Layout.doorL1.z : 21.5], lang === 'ja' ? 'タップ：PBB' : (lang === 'en' ? 'Tap: PBB' : 'Chạm: PBB'), 'rgba(14,116,144,0.88)', '#FFF', 1);
+      drawTag([this.spot7Loader.position.x, 4.5, this.spot7Loader.position.z], lang === 'ja' ? 'タップ：ハイリフトローダー' : (lang === 'en' ? 'Tap: high-lift loader' : 'Chạm: xe nâng High-Loader'), 'rgba(14,116,144,0.88)', '#FFF', 1);
     } else if (state.subtab === 'flight' && flightPose) {
       const ph = A3D_FLIGHT_PHASES[state.flightPhaseIdx];
       const phTag = lang === 'ja' ? ph.tagJa : (lang === 'en' ? (ph.tagEn || ph.id.toUpperCase()) : ph.tagVi);
@@ -3407,15 +3489,12 @@ export class AirportScene3D {
     }
 
     if (state.subtab === 'drive') {
-      const sa = state.spotterAlert || {};
-      if (sa.pushback) {
-        drawTag([-19, 3.6, -35.5], lang === 'ja' ? '🛑 地上監視員: 停止！航空機出発中' : (lang === 'en' ? '🛑 SPOTTER: STOP! AIRCRAFT DEPARTING' : '🛑 GIÁM SÁT VIÊN: DỪNG LẠI! MÁY BAY SẮP RA'), 'rgba(220,38,38,0.95)', '#FEF08A', 2);
-      }
-      if (sa.service) {
-        drawTag([-22.5, 3.6, -40.5], lang === 'ja' ? `🛑 監視員: 後方100m待機 (現在 ${sa.blastDist || 0}m)` : (lang === 'en' ? `🛑 SPOTTER: HOLD FOR 100m BLAST (${sa.blastDist || 0}m)` : `🛑 GIÁM SÁT VIÊN: ĐỢI CÁCH 100m (Hiện ${sa.blastDist || 0}m)`), 'rgba(220,38,38,0.95)', '#FEF08A', 2);
-      }
-      if (state.blastActive || sa.blast) {
-        drawTag([-103, 3.6, -24], lang === 'ja' ? '🛑 監視員: #71 ブラスト注意・進入禁止！' : (lang === 'en' ? '🛑 SPOTTER: #71 JET BLAST — NO ENTRY!' : '🛑 GIÁM SÁT VIÊN: #71 LUỒNG PHẢN LỰC — CẤM VÀO!'), 'rgba(234,88,12,0.95)', '#FEF08A', 2);
+      const sp = state.drive && state.drive.spotter;
+      if (sp) {
+        const txt = sp.stop
+          ? (lang === 'ja' ? '🛑 地上監視員：停止' : (lang === 'en' ? '🛑 Ground marshal: STOP' : '🛑 Giám sát viên: DỪNG'))
+          : (lang === 'ja' ? '✅ 地上監視員：進行よし' : (lang === 'en' ? '✅ Ground marshal: GO' : '✅ Giám sát viên: ĐI'));
+        drawTag([sp.x, 3.4, sp.z], txt, sp.stop ? 'rgba(220,38,38,0.96)' : 'rgba(5,150,105,0.96)', '#FFFFFF', 3);
       }
       if (state.yubikoshi && state.yubikoshi.timer > 0) {
         const yTxt = lang === 'ja' ? state.yubikoshi.labelJa : (lang === 'en' ? state.yubikoshi.labelEn : state.yubikoshi.labelVi);

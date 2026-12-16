@@ -24,6 +24,10 @@ const PREFIX_KANJI = new Set(['全', '各', '約', '第', '計', '総', '非', '
 // Inside Japanese text, a label followed by a number must stay on one line: Spot 7 · RWY 36 · BAY 01
 const LABEL_NUM_RE = /([A-Za-z0-9])\x20(?=[0-9])/g;
 
+// Mọi ngôn ngữ: số và đơn vị luôn nằm chung một dòng ("100 m", "30 km/h", "15 giây", "Bài 2")
+const UNIT_RE = /(\d) (?=(?:m|km|cm|mm|kg|g|t|lb|lbs|kt|ft|s|min|Wh|V|Hz|kHz|MHz|giây|phút|giờ|ngày|tháng|câu|điểm|xe|bài|người|lần|chiếc|years?|days?|minutes?|seconds?|carts?|points?|questions?)(?![\p{L}\d]))/gu;
+export const glueUnits = text => text.replace(UNIT_RE, '$1\u00a0');
+
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'OPTGROUP', 'SELECT', 'CODE', 'PRE', 'CANVAS', 'NOSCRIPT', 'TITLE']);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MIN_LEN = 6;
@@ -88,9 +92,14 @@ function processTextNode(node) {
   if (processed.has(node)) return;
   const parent = node.parentElement;
   const text = node.nodeValue;
-  if (!parent || !text || text.length < MIN_LEN || !JA_RE.test(text)) return;
+  if (!parent || !text) return;
+  if (text.length < MIN_LEN || !JA_RE.test(text)) {
+    const g = glueUnits(text);
+    if (g !== text && !shouldSkip(parent)) node.nodeValue = g;
+    return;
+  }
   if (shouldSkip(parent)) return;
-  const glued = text.replace(LABEL_NUM_RE, '$1\u00a0');
+  const glued = glueUnits(text).replace(LABEL_NUM_RE, '$1\u00a0');
   const phrases = splitJaPhrases(glued);
   processed.add(node);
   if (!phrases && glued !== text) { node.nodeValue = glued; return; }
@@ -116,13 +125,13 @@ function processTree(root) {
   const nodes = [];
   let n;
   while ((n = walker.nextNode())) {
-    if (!processed.has(n) && n.nodeValue.length >= MIN_LEN && JA_RE.test(n.nodeValue)) nodes.push(n);
+    if (!processed.has(n) && ((n.nodeValue.length >= MIN_LEN && JA_RE.test(n.nodeValue)) || /\d [\p{L}]/u.test(n.nodeValue))) nodes.push(n);
   }
   nodes.forEach(processTextNode);
 }
 
 export function initJaPhraseWrap() {
-  if (typeof document === 'undefined' || !document.body || !getSegmenter()) return;
+  if (typeof document === 'undefined' || !document.body) return;
   processTree(document.body);
   const observer = new MutationObserver(records => {
     for (const r of records) {

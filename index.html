@@ -19,6 +19,7 @@
   <link rel="apple-touch-icon" href="./public/icon.svg" />
   <link rel="stylesheet" href="./src/styles/app.css" />
   <link rel="stylesheet" href="./src/styles/mobile.css" />
+  <link rel="stylesheet" href="./src/styles/learn.css" />
   <!-- Zero-Node 100% Local Offline Three.js + GLTFLoader Import Map (Zero external CDN dependency) -->
   <script type="importmap">
   {
@@ -37,7 +38,7 @@
       <div class="brand-logo">✈</div>
       <div>
         <div class="brand-title">Aviation Ops Sim <span style="color:#38BDF8;">Pro</span></div>
-        <div class="brand-sub" data-i18n="brandSub">Three.js PBR・EFB・特定技能＆NGO運転講習</div>
+        <div class="brand-sub" data-i18n="brandSub">特定技能・NGO構内運転・搭載</div>
       </div>
     </div>
 
@@ -45,17 +46,17 @@
     <div class="nav-scroll" id="nav-roadmap"></div>
 
     <div class="sidebar-footer">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:#94A3B8;margin-bottom:4px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:4px;">
         <span data-i18n="readinessLbl">READINESS</span>
-        <span style="font-family:var(--font-mono);">PRO PWA</span>
+        <span id="app-version"></span>
       </div>
       <div class="progress-bar-wrap" style="background:rgba(148,163,184,0.2);height:6px;margin-bottom:10px;">
         <div class="progress-bar-fill" id="overall-bar" style="width:0%"></div>
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button class="btn btn-sm" id="btn-export-json" data-i18n="btnExport" style="flex:1;background:rgba(15,23,42,0.5);color:#CBD5E1;border-color:rgba(148,163,184,0.25);">Export</button>
-        <button class="btn btn-sm" id="btn-import-json" data-i18n="btnImport" style="flex:1;background:rgba(15,23,42,0.5);color:#CBD5E1;border-color:rgba(148,163,184,0.25);">Import</button>
-        <button class="btn btn-sm" id="btn-reset-progress" style="background:rgba(220,38,38,0.18);color:#FCA5A5;border-color:rgba(248,113,113,0.35);">↺</button>
+        <button class="btn btn-sm side-tool" id="btn-export-json" data-i18n="btnExport">Export</button>
+        <button class="btn btn-sm side-tool" id="btn-import-json" data-i18n="btnImport">Import</button>
+        <button class="btn btn-sm side-tool danger" id="btn-reset-progress" data-i18n-title="btnReset" title="Reset">↺</button>
         <input type="file" id="input-import-json" accept="application/json" style="display:none;" />
       </div>
     </div>
@@ -325,7 +326,7 @@
   <div class="bottom-sheet" id="more-sheet">
     <div class="sheet-handle"></div>
     <div class="sheet-head">
-      <strong id="more-sheet-title">その他モジュール</strong>
+      <strong id="more-sheet-title"></strong>
       <button class="sheet-close-btn" id="more-sheet-close" aria-label="Close">✕</button>
     </div>
     <div class="sheet-body" id="more-sheet-body"></div>
