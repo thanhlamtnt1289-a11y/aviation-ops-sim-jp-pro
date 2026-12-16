@@ -32,6 +32,7 @@
 - `src/core/roadmap.js` — **Menu theo lộ trình thi** (`ROADMAP`): ① 特定技能1号 → ② GSE運転許可 (NGO) → ③ 搭載・ULD → ④ 特定技能2号, mỗi mục trỏ tới module + tab con / chủ đề thi. Cấp độ `appState.userLevel` = `basic` (Người mới, ẩn các phần tử `.pro-only`) / `pro` (đầy đủ).
 - `src/core/jaPhraseWrap.js` — Ngắt dòng tiếng Nhật theo cụm từ (dùng `Intl.Segmenter`, chèn `<wbr>`), kết hợp `word-break: keep-all` trong `app.css` để không bao giờ cắt đôi một từ (VD: `シミ / ュレーション`). Tự chạy cho mọi nội dung render mới qua `MutationObserver`; thêm class `no-phrase-wrap` để bỏ qua một vùng.
 - `src/core/quizEngine.js` — Đề thi, chấm điểm, ôn ngắt quãng (không đụng giao diện). `src/core/progress.js` — nơi duy nhất tính tiến độ.
+- `src/core/examCalendar.js` + `src/data/examSchedule.js` — Lịch thi và hạn đăng ký ở đầu trang chủ. JAEA đăng lịch mới thì sửa `examSchedule.js` (cách làm ghi ở đầu file) rồi chạy `scripts/check_exam_schedule.mjs`.
 - `src/core/driveScenario.js` + `src/data/ngoDriveScenarios.js` — 6 bài lái xe NGO (SC1–SC6) và cách chấm.
 - `src/core/uldBuild.js` + `src/data/uldBuildData.js` — Luật xếp ULD, 6 bài, chấm lỗi (không đụng giao diện).
 - `src/core/wbScenario.js`, `src/core/turnaroundPlan.js` — Chấm bài W&B; lịch song song và điểm Turnaround.
@@ -47,7 +48,7 @@
 - `src/data/dictionary.js` — Từ điển thuật ngữ mặt đất, tín hiệu Marshaller (`OPS_MARSHALLING_SIGNALS`) và các bước Pushback (`OPS_PUSHBACK_STEPS`).
 
 ### Mô-đun giao diện (`src/modules/`)
-- `src/modules/dashboard.js` — Tổng quan & tiến độ học tập.
+- `src/modules/dashboard.js` — Trang chủ: lịch thi, việc hôm nay, lộ trình. `src/modules/examCalendarUI.js` vẽ phần lịch thi.
 - `src/modules/airport3dModule.js` — Module 3D Chubu Centrair (Flight 10 pha, Drive TT/Xe đầu kéo 6 bài `SC1–SC6`, Ops3D click trực tiếp FOD/PBB/Loader, minimap 1:1).
 - `src/modules/wbModule.js` — Thực hành Weight & Balance.
 - `src/modules/uldBuildupModule.js` — Thực hành xếp hàng ULD (AKE, AKH, PMC, PLA, PGA; hàng nhẹ xếp tay vs hàng nặng dùng Forklift + ván Spreader + đo Contour).
@@ -122,6 +123,8 @@
 - **2026-11-27 (2):** Menu theo lộ trình thi 4 chặng + chế độ Người mới/Pro; trang chủ thành bản đồ lộ trình; màn 3D gọn (thanh công cụ, ngăn Góc nhìn/Cài đặt, bản đồ nhỏ bật/tắt, bảng thu gọn); góc "Sau lưng Marshaller" + chế độ tập dẫn tàu (máy bay phản ứng theo tín hiệu, chấm điểm vạch dừng); đường taxi/tốc độ thật cho hạ cánh, lăn vào, đẩy lùi, lăn ra, cất cánh; sửa biển 前方優先道路 bị chồng ở giao service lane; Ground 121.8; `CACHE_NAME` → `v21`.
 
 - **2026-12-16 (T18, v64):** Quét toàn bộ app. Ôn thi và trang chủ mới, 6 bài lái NGO, xếp ULD 3D dựng lại, Turnaround 3D ở 5 sân bay, cài được lên màn hình chính, `sw.js` tự ghi mã băm. Chi tiết: `docs/tasks/T18-quet-toan-bo-app.md`.
+
+- **2026-12-16 (T19, v65):** Đầu trang chủ có hạn đăng ký và lịch thi trong năm của 特定技能1号・2号, lấy từ thông báo của JAEA; chọn nơi thi thì app đếm ngược. Chi tiết: `docs/tasks/T19-lich-thi-han-dang-ky.md`.
 
 ## 6. Yêu cầu Chỉnh sửa Tiếp theo (Dành cho Người dùng điền khi gửi Claude Cowork)
 

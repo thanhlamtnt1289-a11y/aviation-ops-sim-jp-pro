@@ -11,6 +11,7 @@ import { updateWatermark, setWatermarkLicensee } from './core/watermark.js';
 import { ensureLicense, licenseeLabel } from './core/licenseGate.js';
 import { renderRoadmapNav, applyLevelClass, isPro } from './core/roadmap.js';
 import { renderDashboard } from './modules/dashboard.js';
+import { openExamCalendar } from './modules/examCalendarUI.js';
 import {
   wbState, initWbModule, selectWbAircraft, loadWbScenario, loadWbFromShiftFlight,
   renderWbScenarioInfo, renderWbInputs, recalcAndRenderWb, ensureWbSplit3D, stopWbSplit3D
@@ -181,6 +182,12 @@ const VALID_MODULES = new Set(Object.keys(MODULE_TITLES));
 const navActions = {
   goRoadmap: item => goRoadmap(item),
   go: mod => switchModule(mod),
+  openExamDates: () => {
+    openExamCalendar();
+    switchModule('dashboard');
+    setHash('#dashboard/exam');
+    window.scrollTo(0, 0);
+  },
   openWbWithSplit3D: () => {
     wbState.split3dOpen = true;
     switchModule('wb');
@@ -347,6 +354,7 @@ function applyHashRoute() {
   const raw = (window.location.hash || '').replace(/^#/, '').split('?')[0];
   if (!raw) return false;
   const [seg, arg, sub] = raw.split('/');
+  if (seg === 'dashboard' && arg === 'exam') openExamCalendar(); // đường dẫn thẳng tới lịch thi
   if (seg === 'wb') {
     switchModule('wb', true);
     if (arg && AIRCRAFT_PROFILES[arg]) selectWbAircraft(arg);

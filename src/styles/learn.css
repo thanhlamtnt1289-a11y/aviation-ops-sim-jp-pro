@@ -131,6 +131,59 @@ body.theme-dark .quiz-opt.correct .qz-letter, body.theme-dark .quiz-opt.wrong .q
 .qz-ans-line.ng span { color: var(--text-secondary); }
 .qz-exp { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.65; color: var(--text-secondary); }
 
+/* ---------- Trang chủ: lịch thi và hạn đăng ký ---------- */
+.exs { padding: 0; margin-bottom: 14px; overflow: hidden; }
+.exs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 20px 8px; }
+.exs-head h2 { margin: 0; font-size: 16px; line-height: 1.4; }
+.exs-head span { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
+.exs-t { font-size: 14px; }
+.exs-t th, .exs-t td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--border); font-size: inherit; line-height: 1.45; vertical-align: top; }
+.exs-t th, body.theme-dark .exs-t th { background: none; color: var(--text-primary); }
+.exs-t thead th, body.theme-dark .exs-t thead th { padding-top: 4px; padding-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+.exs-t tbody th { font-weight: 700; }
+.exs-t small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; line-height: 1.45; color: var(--text-secondary); }
+.exs-nb { white-space: nowrap; }
+.exs-next th:first-child { width: 120px; padding-left: 20px; white-space: nowrap; }
+.exs-next td:nth-child(2):not([colspan]) { width: 280px; }
+.exs-next td:nth-child(2) b { display: inline-block; min-width: 112px; white-space: nowrap; }
+.exs-t small.exs-one { white-space: nowrap; }
+.exs-next a, .exs-src a { padding: 12px 0; color: var(--accent); } /* vùng bấm cao hơn chữ, không làm giãn dòng */
+.exs-next a { font-weight: 600; }
+.exs-next td:last-child { padding-right: 20px; }
+.exs-next td b { font-size: 15.5px; font-variant-numeric: tabular-nums; }
+.exs-t small.exs-soon { color: var(--accent); font-weight: 600; }
+.exs-t small.exs-open { color: var(--ok); font-weight: 700; }
+.exs-t small.exs-last { color: var(--danger); font-weight: 700; }
+.exs-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 20px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+@media (hover: hover) { .exs-toggle:hover { background: var(--accent-soft); } }
+.exs-detail { padding: 16px 20px 18px; border-top: 1px solid var(--border); }
+.exs-detail .seg-tabs { display: inline-grid; grid-template-columns: 1fr 1fr; }
+.exs-detail .seg-tab { text-align: center; }
+.exs-detail h3 { margin: 18px 0 8px; font-size: 15px; }
+.exs-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 32px; }
+.exs-year th:first-child, .exs-year td:nth-child(2) { width: 1%; white-space: nowrap; }
+.exs-year td:last-child { padding-right: 0; }
+.exs-year tr.past th, .exs-year tr.past td, body.theme-dark .exs-year tr.past th { color: var(--text-secondary); font-weight: 500; }
+.exs-year tr.next td { font-weight: 700; }
+.exs-year tr.next th small { color: var(--accent); font-weight: 600; }
+.exs-venues { list-style: none; margin: 0; padding: 0; }
+.exs-venues li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.exs-venues small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
+.exs-venues .btn { flex-shrink: 0; white-space: nowrap; }
+.exs-venues .btn.on, body.theme-dark .exs-venues .btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.exs-hint { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.exs-how { margin: 0 0 14px; font-size: 14px; line-height: 1.6; }
+.exs-how > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.exs-how dt { color: var(--text-secondary); }
+.exs-how dd { margin: 0; }
+.exs-detail a.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px; font-size: 14px; font-weight: 700; text-decoration: none; }
+.exs-abroad { margin-top: 16px; border-top: 1px solid var(--border); }
+.exs-abroad summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
+.exs-abroad summary::-webkit-details-marker { display: none; }
+.exs-abroad summary::after { content: '▾'; color: var(--accent); }
+.exs-abroad[open] summary::after { content: '▴'; }
+.exs-src { margin: 14px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--text-muted); }
+
 /* ---------- Trang chủ: hôm nay ---------- */
 .home-today { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 0; margin-bottom: 20px; padding: 0; overflow: hidden; }
 .home-main { padding: 20px 22px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -171,6 +224,13 @@ button.home-fact:hover { background: var(--accent-soft); }
   .qz-exam-grid { grid-template-columns: 1fr; }
   .qz-navigator { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 8px; }
   .qz-navigator button { height: 44px; }
+  .exs-head { padding: 12px 16px 6px; }
+  .exs-next th, .exs-next td { padding-right: 12px; }
+  .exs-next th:first-child { width: 1%; padding-left: 16px; }
+  .exs-next td:nth-child(2):not([colspan]) { width: 1%; }
+  .exs-next td:last-child { padding-right: 16px; }
+  .exs-detail { padding: 14px 16px 16px; }
+  .exs-detail .seg-tabs { display: grid; overflow: visible; gap: 4px; max-width: 420px; }
   .home-today { grid-template-columns: 1fr; }
   .home-main { padding: 18px 16px; }
   .home-main .btn { width: 100%; }
@@ -183,6 +243,7 @@ button.home-fact:hover { background: var(--accent-soft); }
   .qz-card .qz-exam-head { position: static; margin: 0 0 12px; padding: 0 0 10px; }
 }
 @media (max-width: 520px) {
+  .exs-detail a.btn { width: 100%; }
   .seg-tabs.qz-tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; overflow: visible; }
   .qz-tabs .seg-tab { padding: 10px 4px; text-align: center; justify-content: center; min-width: 0; }
 }

@@ -33,7 +33,7 @@ run_mjs() {
   fi
 }
 
-echo "[1/20] Syntax check: src/**/*.js + sw.js"
+echo "[1/21] Syntax check: src/**/*.js + sw.js"
 JS_COUNT=0
 while IFS= read -r -d '' f; do
   JS_COUNT=$((JS_COUNT + 1))
@@ -45,16 +45,16 @@ while IFS= read -r -d '' f; do
 done < <(find src -name '*.js' -print0; printf 'sw.js\0')
 echo "  [OK] $JS_COUNT JS files passed syntax check."
 
-echo "[2/20] ERA / ESA / 3-spot standby check"
+echo "[2/21] ERA / ESA / 3-spot standby check"
 run_mjs scripts/check_era_standby.mjs
 
-echo "[3/20] Schedule & shift role integrity check"
+echo "[3/21] Schedule & shift role integrity check"
 run_mjs scripts/check_schedule.mjs
 
-echo "[4/20] W&B shift flight-load check"
+echo "[4/21] W&B shift flight-load check"
 run_mjs scripts/check_wb_shift.mjs
 
-echo "[5/20] NGO real apron layout check (full mode: data + 3D scene)"
+echo "[5/21] NGO real apron layout check (full mode: data + 3D scene)"
 if [ "$RUNTIME" = "node" ]; then
   run_mjs scripts/check_ngo_layout.mjs
 else
@@ -88,52 +88,55 @@ else
   "
 fi
 
-echo "[6/20] NGO ops layout check (dolly pools, quick points, road graph)"
+echo "[6/21] NGO ops layout check (dolly pools, quick points, road graph)"
 run_mjs scripts/check_ngo_ops.mjs
 
-echo "[7/20] Stale pre-T09 coordinate check"
+echo "[7/21] Stale pre-T09 coordinate check"
 run_mjs scripts/check_stale_frame.mjs
 
-echo "[8/20] Turnaround geo vs 3D airport sync check"
+echo "[8/21] Turnaround geo vs 3D airport sync check"
 run_mjs scripts/check_turnaround_geo.mjs
 
-echo "[9/20] Drive world bounds & road-lane collider check"
+echo "[9/21] Drive world bounds & road-lane collider check"
 run_mjs scripts/check_drive_world.mjs
 
-echo "[10/20] Shared 99-stand markings check (3D Airport vs Turnaround)"
+echo "[10/21] Shared 99-stand markings check (3D Airport vs Turnaround)"
 run_mjs scripts/check_stand_markings.mjs
 
-echo "[11/20] Parked fleet & interactive spot stop-bar check (R8/R9)"
+echo "[11/21] Parked fleet & interactive spot stop-bar check (R8/R9)"
 run_mjs scripts/check_parked_fleet.mjs
 
-echo "[12/20] NGO traffic simulation check (120 min peak)"
+echo "[12/21] NGO traffic simulation check (120 min peak)"
 run_mjs scripts/check_ngo_traffic.mjs 120 peak
 
-echo "[13/20] GSE 3D model dimensions, mesh & triangle check (T12 M2)"
+echo "[13/21] GSE 3D model dimensions, mesh & triangle check (T12 M2)"
 run_mjs scripts/check_gse_models.mjs
 
-echo "[14/20] Traffic & dolly-pool real GSE model check (T12 G1/G2)"
+echo "[14/21] Traffic & dolly-pool real GSE model check (T12 G1/G2)"
 run_mjs scripts/check_traffic_models.mjs
 
-echo "[15/20] Drive HUD keeps canvas & sim-traffic collision check (T14)"
+echo "[15/21] Drive HUD keeps canvas & sim-traffic collision check (T14)"
 run_mjs scripts/check_drive_collision.mjs
 
-echo "[16/20] Turnaround: service vehicles never overlap, every aircraft type and click order (T18)"
+echo "[16/21] Turnaround: service vehicles never overlap, every aircraft type and click order (T18)"
 run_mjs scripts/check_stand_gse.mjs
 
-echo "[17/20] ULD build-up: model answers, faults, net & straps (T18)"
+echo "[17/21] ULD build-up: model answers, faults, net & straps (T18)"
 run_mjs scripts/check_uld_build.mjs
 
-echo "[18/20] NGO driving drills SC1-SC6 with autopilot (T18)"
+echo "[18/21] NGO driving drills SC1-SC6 with autopilot (T18)"
 run_mjs scripts/check_drive_scenarios.mjs
 
+echo "[19/21] Exam calendar: dates in order, state hour by hour in Japan time, 3 languages (T19)"
+run_mjs scripts/check_exam_schedule.mjs
+
 if [ "$RUNTIME" = "node" ]; then
-  echo "[19/20] Question banks, exams, spaced review, turnaround plan, W&B cases (T18)"
+  echo "[20/21] Question banks, exams, spaced review, turnaround plan, W&B cases (T18)"
   run_mjs scripts/check_learning.mjs
-  echo "[20/20] License server: bind person+device, sharing detection, lock (T16)"
+  echo "[21/21] License server: bind person+device, sharing detection, lock (T16)"
   node scripts/check_license.mjs
 else
-  echo "[19-20/20] (skipped: needs Node.js)"
+  echo "[20-21/21] (skipped: needs Node.js)"
 fi
 
 echo "[build] offline-singlefile.html + sw.js file list"
