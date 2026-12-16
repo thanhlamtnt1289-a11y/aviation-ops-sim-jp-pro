@@ -358,7 +358,7 @@ function renderGanttTab(list, clockMin) {
       const barInner = width < 70
         ? `<span class="mono gantt-lbl"><strong>${r.arrNo}</strong></span>`
         : (width < 115
-          ? `<span class="mono gantt-lbl"><strong>${r.arrNo}</strong></span><span class="mono gantt-sub">${r.from}→${r.to}</span>`
+          ? `<span class="mono gantt-lbl"><strong>${r.arrNo}</strong></span><span class="mono gantt-sub">${r.from}-${r.to}</span>`
           : `<span class="mono gantt-lbl"><strong>${r.arrNo}</strong> · ${r.acType}</span><span class="mono gantt-sub">${r.from}→${r.to}</span>`);
       return `
         <button class="gantt-bar ${cls} ${width < 70 ? 'is-narrow' : ''}" style="left:${left}px;width:${width}px;" data-open-rot="${r.id}" title="${r.arrNo}/${r.depNo} ${r.acType} (${r.eta}–${r.etd})">

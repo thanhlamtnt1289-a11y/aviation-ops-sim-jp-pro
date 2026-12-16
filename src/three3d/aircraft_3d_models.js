@@ -277,7 +277,7 @@ Object.assign(RAW_SPECS, {
   E190: deriveSpec('B738', { id: 'E190', wbId: 'E190', name: 'Embraer E190', shortName: 'E190', lengthM: 36.24, wingspanM: 28.72, tailHeightM: 10.57, fuseRadius: 1.5, bellyClearanceM: 0.95, gseCargoType: 'belt', uldCode: 'BULK', defaultLivery: 'JAL', reg: 'JA245J' }),
   B788: deriveSpec('B789', { id: 'B788', wbId: 'B788', name: 'Boeing 787-8', shortName: 'B787-8', lengthM: 56.7, wingspanM: 60.1, tailHeightM: 16.9, fuseRadius: 2.88, defaultLivery: 'ANA', reg: 'JA801A' }),
   B763: deriveSpec('B789', { id: 'B763', wbId: 'B763', name: 'Boeing 767-300ER', shortName: 'B767-300', lengthM: 54.9, wingspanM: 47.6, tailHeightM: 15.85, fuseRadius: 2.51, defaultLivery: 'JAL', reg: 'JA623J' }),
-  A359: deriveSpec('B77W', { id: 'A359', wbId: 'A359', name: 'Airbus A350-900', shortName: 'A350-900', lengthM: 66.8, wingspanM: 64.75, tailHeightM: 17.05, fuseRadius: 2.98, defaultLivery: 'JAL', reg: 'JA01XJ' }),
+  A359: deriveSpec('B77W', { id: 'A359', wbId: 'A359', name: 'Airbus A350-900', shortName: 'A350-900', lengthM: 66.8, wingspanM: 64.75, tailHeightM: 17.05, fuseRadius: 2.98, mainGearAxles: 2, defaultLivery: 'JAL', reg: 'JA01XJ' }),
   B77F: deriveSpec('B77W', { id: 'B77F', wbId: 'B77F', name: 'Boeing 777F', shortName: 'B777F', lengthM: 63.7, wingspanM: 64.8, tailHeightM: 18.6, fuseRadius: 3.1, freighter: true, gseCargoType: 'mdl', uldCode: 'PMC', defaultLivery: 'ANA', reg: 'JA771F' })
 });
 

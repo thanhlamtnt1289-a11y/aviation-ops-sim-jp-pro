@@ -6,13 +6,13 @@
 //
 // Danh sách file + mã băm do scripts/build_singlefile.py tự ghi. ĐỪNG sửa tay phần giữa hai dấu mốc.
 /* __ASSETS_START__ */
-const BUILD = '29465f9d8ff5';
+const BUILD = 'a90eb2e4da5a';
 const ASSETS = {
   "./index.html": "5c78e64dc1d68b40",
-  "./src/styles/app.css": "7bee70267db4d55f",
-  "./src/styles/learn.css": "ca8b66a1a1368af3",
-  "./src/styles/mobile.css": "3ddb089454b5c89c",
-  "./src/styles/sim3d.css": "be52b39bc2a33bae",
+  "./src/styles/app.css": "874d1d81eaada4d0",
+  "./src/styles/learn.css": "6ff77a8dd2885523",
+  "./src/styles/mobile.css": "3634d75daab6355a",
+  "./src/styles/sim3d.css": "dae0ea3ee6e291af",
   "./vendor/BufferGeometryUtils.js": "c25b7930e570e9ec",
   "./vendor/GLTFLoader.js": "8a7db5a19d1018d7",
   "./vendor/three.module.min.js": "08fd7545d13d2c7f",
@@ -36,7 +36,7 @@ const ASSETS = {
   "./src/data/airport_geo_data.js": "4f6df35478276ae9",
   "./src/data/airports.js": "f8aa0b85d4024fb6",
   "./src/data/centrairNgo.js": "5a60ffaf351421dd",
-  "./src/data/dictionary.js": "9a66db2772ba63d5",
+  "./src/data/dictionary.js": "7834c0509c89c617",
   "./src/data/flightSchedule.js": "bd4e51c02cd7d9d2",
   "./src/data/ngoDriveScenarios.js": "3b8cfe64b8a05ae8",
   "./src/data/ngoDriveWorld.js": "7bd0528f4329a176",
@@ -54,11 +54,11 @@ const ASSETS = {
   "./src/modules/airport3dModule.js": "f18d07a3c3984363",
   "./src/modules/dashboard.js": "ea7cd499e505d195",
   "./src/modules/driveCoachUI.js": "3b1773fb12f1aae1",
-  "./src/modules/fieldDrillsModule.js": "51f7dbf81324fb5a",
+  "./src/modules/fieldDrillsModule.js": "62ca04c34b58dc32",
   "./src/modules/handsOnExam.js": "c2e3a072b7834c4d",
   "./src/modules/opsModules.js": "7acf992e6980ad33",
   "./src/modules/quizModule.js": "f7cb3e38e0936f71",
-  "./src/modules/scheduleModule.js": "facd3c5b76055a0f",
+  "./src/modules/scheduleModule.js": "1b1625966e2ce4d7",
   "./src/modules/shiftModule.js": "e2a5f2ae5ec8b969",
   "./src/modules/uldBuildupModule.js": "235ce75ae95b4e99",
   "./src/modules/wbModule.js": "8c263018954b3212",
@@ -68,7 +68,7 @@ const ASSETS = {
   "./src/three3d/TurnaroundScene3D.js": "019c0659fab17f61",
   "./src/three3d/UldBuildupScene3D.js": "0622ba329655ed41",
   "./src/three3d/aircraftBuilder3D.js": "95d3fb9c2d14cc6d",
-  "./src/three3d/aircraft_3d_models.js": "be29228465325ff0",
+  "./src/three3d/aircraft_3d_models.js": "5580804a43e005f0",
   "./src/three3d/crewBuilder3D.js": "a304c44583ef72e6",
   "./src/three3d/envLighting.js": "815a16cc8e740aa3",
   "./src/three3d/gseLibrary3D.js": "ebdfc3e988a84403",
