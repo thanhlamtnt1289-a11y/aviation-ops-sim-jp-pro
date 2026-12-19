@@ -1,10 +1,11 @@
-// T19 — Lịch thi và hạn đăng ký ở đầu trang chủ: dữ liệu đủ và đúng thứ tự, trạng thái đúng từng giờ theo giờ Nhật, đủ 3 ngôn ngữ.
+// T19 — Lịch thi và hạn đăng ký ở đầu trang chủ: dữ liệu đủ và đúng thứ tự, link đăng ký, trạng thái đúng từng giờ theo giờ Nhật, đủ 3 ngôn ngữ, sang năm mới không hỏng.
 import * as D from '../src/data/examSchedule.js';
-import { jstMs, roundState, nextRound, firstDay, lastDay } from '../src/core/examCalendar.js';
+import { jstMs, roundState, nextRound, firstDay, lastDay, fiscalYear, roundYear, shownYear } from '../src/core/examCalendar.js';
 
 const errs = [], ok = (c, m) => { if (!c) errs.push(m); };
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/, TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const real = s => { const d = s.slice(0, 10); return new Date(jstMs(d) + 9 * 3600000).toISOString().slice(0, 10) === d; }; // không có ngày 31/2
+const SHOP_RE = /^https:\/\/[a-z0-9-]+\.stores\.jp\//; // trang bán vé STORES của JAEA (jaea-exam, jaeaexamfee…)
 const three = (a, at) => ok(Array.isArray(a) && a.length === 3 && a.every(x => typeof x === 'string' && x.trim()), `${at}: thiếu một trong 3 ngôn ngữ`);
 
 // ---------- 1. Dữ liệu ----------
@@ -19,7 +20,11 @@ for (const r of all) {
   if (r.result) ok(real(r.result) && r.result > lastDay(r), `${at}: ngày có kết quả phải sau ngày thi cuối`);
   if (r.ticket) ok(r.ticket > r.close.slice(0, 10) && r.ticket < firstDay(r), `${at}: phiếu dự thi phải gửi giữa hạn nộp và ngày thi`);
   if (r.closeAlt) ok(r.closeAlt > r.close.slice(0, 10), `${at}: hai hạn khác nhau thì "close" phải là ngày sớm hơn`);
-  ok(firstDay(r) >= `${D.EXAM_YEAR}-04-01` && lastDay(r) <= `${D.EXAM_YEAR + 1}-03-31`, `${at}: không thuộc năm ${D.EXAM_YEAR} (4/${D.EXAM_YEAR} – 3/${D.EXAM_YEAR + 1})`);
+  ok(roundYear(r) === fiscalYear(lastDay(r)), `${at}: một kỳ không được nằm ở hai năm (tháng 3 và tháng 4)`);
+  ok(Math.abs(roundYear(r) - fiscalYear(D.EXAM_CHECKED)) <= 1, `${at}: kỳ cách năm hiện tại quá xa, bỏ kỳ cũ đi`);
+  // kỳ còn nhận đơn lúc kiểm tra phải có link mua vé lấy từ thông báo
+  if (r.close.slice(0, 10) >= D.EXAM_CHECKED) ok(SHOP_RE.test(r.shop || ''), `${at}: thiếu link mua vé STORES (shop) cho kỳ còn nhận đơn`);
+  if (r.shop !== undefined) ok(SHOP_RE.test(r.shop), `${at}: link mua vé phải là https://….stores.jp/`);
 }
 for (const r of D.EXAM_ROUNDS) {
   ok(r.lv === 1 || r.lv === 2, `?p=${r.p}: cấp phải là 1 hoặc 2`); ok(r.result, `?p=${r.p}: thiếu ngày có kết quả`);
@@ -31,6 +36,8 @@ for (const r of D.EXAM_ROUNDS) {
 D.EXAM_ABROAD.forEach(r => ok(D.EXAM_COUNTRY[r.c], `?p=${r.p}: không có nước "${r.c}"`));
 [['thành phố', D.EXAM_CITY], ['nơi thi', D.EXAM_VENUE], ['nước', D.EXAM_COUNTRY]].forEach(([n, o]) => Object.entries(o).forEach(([k, v]) => three(v, `${n} ${k}`)));
 ok(DAY_RE.test(D.EXAM_CHECKED) && real(D.EXAM_CHECKED), 'EXAM_CHECKED sai dạng');
+ok([D.EXAM_PAY_GUIDE, D.EXAM_FORM2].every(u => u.startsWith(D.EXAM_HOME)), 'link hướng dẫn phải nằm trên trang JAEA');
+ok(fiscalYear('2027-03-31') === 2026 && fiscalYear('2027-04-01') === 2027, 'năm 年度 tính sai');
 
 // ---------- 2. Trạng thái theo giờ Nhật, máy đặt múi giờ nào cũng ra như nhau ----------
 const R = { open: '2027-01-21T10:00', close: '2027-02-04T12:00', result: '2027-03-15', days: [['2027-02-18'], ['2027-03-05']] };
@@ -67,8 +74,29 @@ for (const lang of ['ja', 'vi', 'en']) for (const stage of ['tg1', 'tg2']) for (
   ok(!/undefined|NaN|null|\[object/.test(html), `${lang} ${stage} ${at}: có chữ hỏng trong giao diện`);
   if (lang !== 'vi') ok(!VI.test(text), `${lang} ${stage} ${at}: lẫn tiếng Việt: ${(text.match(new RegExp(`.{0,20}${VI.source}.{0,20}`)) || [''])[0]}`);
 }
-const links = [...U.examCalendarHtml(null, clock('2026-12-16T22:00')).matchAll(/href="([^"]+)"([^>]*)/g)];
-ok(links.length > 0 && links.every(m => m[1].startsWith(D.EXAM_HOME) && /rel="noopener"/.test(m[2])), 'liên kết phải trỏ về trang JAEA và mở thẻ mới an toàn');
+for (const lv of [1, 2]) {
+  Object.assign(appState, { lang: 'vi', activeStage: lv === 2 ? 'tg2' : 'tg1' });
+  const links = [...U.examCalendarHtml(null, clock('2026-12-19T09:00')).matchAll(/href="([^"]+)"([^>]*)/g)];
+  ok(links.length > 0 && links.every(m => (m[1].startsWith(D.EXAM_HOME) || SHOP_RE.test(m[1])) && /target="_blank"/.test(m[2]) && /rel="noopener"/.test(m[2])), `Số ${lv}: liên kết chỉ được trỏ về JAEA hoặc STORES và mở thẻ mới an toàn`);
+  const next = nextRound(D.EXAM_ROUNDS.filter(r => r.lv === lv), clock('2026-12-19T09:00')), urls = links.map(m => m[1]);
+  ok(urls.includes(next.shop) && urls.includes(D.EXAM_PAY_GUIDE) && urls.includes(`${D.EXAM_HOME}?p=${next.p}`), `Số ${lv}: mục link đăng ký thiếu STORES, hướng dẫn hoặc thông báo`);
+  ok(urls.includes(D.EXAM_FORM2) === (lv === 2), `Số ${lv}: phiếu 技能進度確認票 chỉ dành cho Số 2`);
+  const shut = U.examCalendarHtml(null, clock('2027-03-03T09:00'));
+  ok(!shut.includes(next.shop) && /exs-shut/.test(shut), `Số ${lv}: hết hạn thì không còn nút mua vé`);
+}
+
+// ---------- 3b. Sang năm mới: thêm kỳ tháng 5 năm sau thì bảng tự chuyển sang năm đó ----------
+const extra = { lv: 1, p: 1, open: '2027-04-20T10:00', close: '2027-04-27T12:00', result: '2027-06-07', shop: 'https://jaea-exam.stores.jp/', days: [['2027-05-21', 'tokyo']] };
+D.EXAM_ROUNDS.push(extra);
+try {
+  const lv1 = D.EXAM_ROUNDS.filter(r => r.lv === 1);
+  ok(shownYear(lv1, clock('2027-03-03T09:00')) === 2027 && shownYear(lv1, clock('2027-04-10T09:00')) === 2027, 'có kỳ năm 2027 còn nhận đơn thì bảng sang năm 2027');
+  Object.assign(appState, { lang: 'vi', activeStage: 'tg1' });
+  const html = U.examCalendarHtml(null, clock('2027-04-10T09:00')), rows = (html.match(/<table class="exs-t exs-year">[\s\S]*?<\/table>/) || [''])[0];
+  ok(html.includes('Cả năm 2027 (4/2027 – 3/2028)') && rows.includes('21/5') && !rows.includes('18/2'), 'bảng cả năm phải là năm 2027 và chỉ có kỳ của năm 2027');
+} finally { D.EXAM_ROUNDS.pop(); }
+ok(shownYear(D.EXAM_ROUNDS.filter(r => r.lv === 1), clock('2027-03-03T09:00')) === 2026, 'chưa có kỳ năm sau thì giữ năm đang thi');
+ok(shownYear([], clock('2027-04-10T09:00')) === 2027, 'không có dữ liệu thì hiện năm hiện tại');
 
 if (errs.length) { console.error('FAIL check_exam_schedule:\n- ' + errs.join('\n- ')); throw new Error('check_exam_schedule FAILED'); }
 console.log(`✓ Lịch thi OK — ${D.EXAM_ROUNDS.length} kỳ trong nước, ${D.EXAM_ABROAD.length} kỳ ở nước ngoài, ${CASES.length} mốc giờ, ${screens} màn hình`);

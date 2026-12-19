@@ -176,6 +176,16 @@ body.theme-dark .quiz-opt.correct .qz-letter, body.theme-dark .quiz-opt.wrong .q
 .exs-how > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .exs-how dt { color: var(--text-secondary); }
 .exs-how dd { margin: 0; }
+.exs-steps { list-style: none; counter-reset: exs-step; margin: 0; padding: 0; }
+.exs-steps li { counter-increment: exs-step; display: flex; align-items: center; gap: 12px; padding: 10px 0 10px 34px; border-bottom: 1px solid var(--border); position: relative; }
+.exs-steps li::before { content: counter(exs-step); position: absolute; left: 0; top: 11px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700; line-height: 24px; text-align: center; }
+.exs-steps li > div { flex: 1; min-width: 0; }
+.exs-steps b { display: block; font-size: 14.5px; line-height: 1.45; }
+.exs-steps small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.exs-steps .btn { flex-shrink: 0; white-space: nowrap; }
+.exs-more { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0; font-size: 13.5px; }
+.exs-more a, .exs-shut a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
+.exs-shut { margin: 0; font-size: 14px; color: var(--text-secondary); }
 .exs-detail a.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px; font-size: 14px; font-weight: 700; text-decoration: none; }
 .exs-abroad { margin-top: 16px; border-top: 1px solid var(--border); }
 .exs-abroad summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
@@ -244,6 +254,8 @@ button.home-fact:hover { background: var(--accent-soft); }
 }
 @media (max-width: 520px) {
   .exs-detail a.btn { width: 100%; }
+  .exs-steps li { flex-wrap: wrap; }
+  .exs-steps .btn { margin-top: 2px; }
   .seg-tabs.qz-tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; overflow: visible; }
   .qz-tabs .seg-tab { padding: 10px 4px; text-align: center; justify-content: center; min-width: 0; }
 }

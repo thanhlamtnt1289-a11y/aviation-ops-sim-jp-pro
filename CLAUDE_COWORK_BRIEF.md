@@ -126,6 +126,8 @@
 
 - **2026-12-16 (T19, v65):** Đầu trang chủ có hạn đăng ký và lịch thi trong năm của 特定技能1号・2号, lấy từ thông báo của JAEA; chọn nơi thi thì app đếm ngược. Chi tiết: `docs/tasks/T19-lich-thi-han-dang-ky.md`.
 
+- **2026-12-19 (T19, v66):** Lịch thi có mục link đăng ký (trả lệ phí trên STORES → làm theo email JAEA; 2号 thêm 技能進度確認票). Năm 年度 tự tính theo ngày thi. Việc định kỳ "Cập nhật lịch thi JAEA hằng tuần" (sáng thứ Bảy) mở PR khi JAEA có kỳ mới.
+
 ## 6. Yêu cầu Chỉnh sửa Tiếp theo (Dành cho Người dùng điền khi gửi Claude Cowork)
 
 > *(Bạn có thể giữ nguyên hoặc ghi thêm yêu cầu cụ thể bên dưới trước khi gửi cho Claude Cowork)*
