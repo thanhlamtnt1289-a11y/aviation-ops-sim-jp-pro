@@ -1,17 +1,21 @@
 // Lịch thi 特定技能評価試験（航空分野・空港グランドハンドリング）, chép từ thông báo của 日本航空技術協会 (JAEA).
 //
-// Khi JAEA đăng lịch mới (https://exam.jaea.or.jp/):
+// Khi JAEA đăng lịch mới (https://exam.jaea.or.jp/?cat=6). Việc tự chạy "Cập nhật lịch thi JAEA hằng tuần" làm các bước này mỗi sáng thứ Bảy:
 //   1. Thêm một mục vào EXAM_ROUNDS (thi trong nước) hoặc EXAM_ABROAD (thi ở nước ngoài).
-//      `p` là số trong địa chỉ ?p=… của thông báo. Kỳ sắp tới ghi thêm nơi thi và số chỗ.
+//      `p` là số trong địa chỉ ?p=… của thông báo. `shop` là link mua vé STORES ghi trong thông báo ("こちら" / "Click here").
+//      Kỳ sắp tới ghi thêm nơi thi và số chỗ.
 //   2. Mọi giờ ghi theo giờ Nhật. Thông báo thi ở nước ngoài ghi giờ địa phương: đổi sang giờ Nhật rồi mới ghi.
 //   3. Sửa EXAM_CHECKED thành ngày vừa kiểm tra, rồi chạy scripts/check_exam_schedule.mjs.
 // Trang JAEA ghi hai ngày khác nhau thì lấy ngày sớm hơn và ghi ngày kia vào `closeAlt` để app báo cho người học.
+// Năm (年度, tháng 4 đến tháng 3) tự tính theo ngày thi, nên thêm được kỳ của năm sau mà không đổi gì khác.
 
-export const EXAM_CHECKED = '2026-12-16'; // ngày đối chiếu gần nhất với trang JAEA
-export const EXAM_YEAR = 2026; // 2026年度: tháng 4/2026 đến tháng 3/2027
+export const EXAM_CHECKED = '2026-12-19'; // ngày đối chiếu gần nhất với trang JAEA
 export const EXAM_HOME = 'https://exam.jaea.or.jp/';
 export const examUrl = p => `${EXAM_HOME}?p=${p}`;
 export const EXAM_FEE = { 1: 4000, 2: 10000 }; // yên
+// Đăng ký có 2 bước: trả lệ phí trên STORES, rồi làm theo email JAEA gửi để điền thông tin (受験登録).
+export const EXAM_PAY_GUIDE = `${EXAM_HOME}?page_id=8269`; // 利用ガイド: cách mua vé trên STORES
+export const EXAM_FORM2 = `${EXAM_HOME}?page_id=28077#Checklist`; // 技能進度確認票, bắt buộc với 2号
 
 export const EXAM_CITY = {
   tokyo: ['東京', 'Tokyo', 'Tokyo'],
@@ -47,7 +51,7 @@ export const EXAM_ROUNDS = [
   { lv: 1, p: 59143, open: '2026-10-14T10:00', close: '2026-10-21T12:00', result: '2026-11-30',
     days: [['2026-11-04', 'tokyo'], ['2026-11-07', 'chiba'], ['2026-11-19', 'fukuoka'], ['2026-11-20', 'osaka']] },
   // Hạn nộp: phần chi tiết ghi 4/2 12:00, tiêu đề ghi 8/2
-  { lv: 1, p: 61220, open: '2027-01-21T10:00', close: '2027-02-04T12:00', closeAlt: '2027-02-08', ticket: '2027-02-11', result: '2027-03-15',
+  { lv: 1, p: 61220, open: '2027-01-21T10:00', close: '2027-02-04T12:00', closeAlt: '2027-02-08', ticket: '2027-02-11', result: '2027-03-15', shop: 'https://jaea-exam.stores.jp/',
     days: [['2027-02-18', 'chiba', 'naa', 160], ['2027-03-02', 'tokyo', 'pio', 160], ['2027-03-03', 'fukuoka', 'fukuokaSme', 160],
       ['2027-03-04', 'osaka', 'ebuno', 80], ['2027-03-05', 'nagoya', 'winc', 80]] },
 
@@ -55,7 +59,7 @@ export const EXAM_ROUNDS = [
   { lv: 2, p: 43361, open: '2026-04-21T10:00', close: '2026-04-23T12:00', result: '2026-06-11', days: [['2026-06-01', 'tokyo']] },
   { lv: 2, p: 59147, open: '2026-10-10T10:00', close: '2026-10-17T12:00', result: '2026-11-30',
     days: [['2026-11-05', 'tokyo'], ['2026-11-08', 'chiba'], ['2026-11-20', 'osaka']] },
-  { lv: 2, p: 61227, open: '2027-01-14T10:00', close: '2027-01-20T12:00', ticket: '2027-02-11', result: '2027-03-20',
+  { lv: 2, p: 61227, open: '2027-01-14T10:00', close: '2027-01-20T12:00', ticket: '2027-02-11', result: '2027-03-20', shop: 'https://jaea-exam.stores.jp/',
     days: [['2027-02-19', 'chiba', 'naritaHall', 160], ['2027-03-04', 'osaka', 'ebuno', 60], ['2027-03-10', 'tokyo', 'pio', 160]] }
 ];
 
@@ -68,5 +72,5 @@ export const EXAM_ABROAD = [
   { c: 'fj', p: 56519, open: '2026-09-18T10:00', close: '2026-09-25T12:00', result: '2026-10-19', days: [['2026-10-09']] },
   { c: 'ph', p: 56510, open: '2026-09-19T10:00', close: '2026-09-26T12:00', result: '2026-10-23', days: [['2026-10-10'], ['2026-10-11'], ['2026-10-13']] },
   { c: 'lk', p: 60775, open: '2026-11-10T10:00', close: '2026-11-17T12:00', result: '2026-12-09', days: [['2026-11-28'], ['2026-11-29']] },
-  { c: 'bd', p: 61195, open: '2026-12-25T10:00', close: '2027-01-08T12:00', result: '2027-02-02', days: [['2027-01-22'], ['2027-01-23']] }
+  { c: 'bd', p: 61195, open: '2026-12-25T10:00', close: '2027-01-08T12:00', result: '2027-02-02', shop: 'https://jaeaexamfee.stores.jp/', days: [['2027-01-22'], ['2027-01-23']] }
 ];

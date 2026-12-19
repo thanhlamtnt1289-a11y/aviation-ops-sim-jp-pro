@@ -9,6 +9,9 @@ export const jstMs = s => {
 const jstDay = ms => Math.floor((ms + JST) / DAY);
 export const firstDay = r => r.days[0][0];
 export const lastDay = r => r.days[r.days.length - 1][0];
+// 年度 của một ngày 'YYYY-MM-DD': tháng 4 đến tháng 3 năm sau (2027-03-05 → 2026)
+export const fiscalYear = s => { const [y, m] = s.split('-').map(Number); return m >= 4 ? y : y - 1; };
+export const roundYear = r => fiscalYear(firstDay(r));
 
 // key: soon (chưa mở) → open (đang nhận) → closed (hết hạn, chưa thi) → exam (đang thi) → wait (chờ kết quả) → done
 // days: số ngày theo lịch tới mốc kế tiếp
@@ -30,3 +33,11 @@ export function nextRound(rounds, now = Date.now()) {
   return live.find(r => now < jstMs(r.close)) || live[0] || null;
 }
 export const inOrder = rounds => [...rounds].sort(byFirstDay);
+
+// Năm hiện trong bảng "cả năm": năm của kỳ tới; hết kỳ thì năm mới nhất có dữ liệu; không có dữ liệu thì năm hiện tại
+export function shownYear(rounds, now = Date.now()) {
+  const next = nextRound(rounds, now);
+  if (next) return roundYear(next);
+  if (rounds.length) return Math.max(...rounds.map(roundYear));
+  return fiscalYear(new Date(now + JST).toISOString().slice(0, 10));
+}

@@ -6,20 +6,20 @@
 //
 // Danh sách file + mã băm do scripts/build_singlefile.py tự ghi. ĐỪNG sửa tay phần giữa hai dấu mốc.
 /* __ASSETS_START__ */
-const BUILD = 'c24e579d23d9';
+const BUILD = 'd019beefc915';
 const ASSETS = {
   "./index.html": "5c78e64dc1d68b40",
   "./src/styles/app.css": "874d1d81eaada4d0",
-  "./src/styles/learn.css": "3d27bf8039dcc2e8",
+  "./src/styles/learn.css": "8edf2d15bd4ba5be",
   "./src/styles/mobile.css": "3634d75daab6355a",
   "./src/styles/sim3d.css": "dae0ea3ee6e291af",
   "./vendor/BufferGeometryUtils.js": "c25b7930e570e9ec",
   "./vendor/GLTFLoader.js": "8a7db5a19d1018d7",
   "./vendor/three.module.min.js": "08fd7545d13d2c7f",
-  "./src/core/commandPalette.js": "d4589c8fdc890208",
+  "./src/core/commandPalette.js": "03259ba28bf7d2e9",
   "./src/core/drillUtil.js": "de1dbcda3b65fecf",
   "./src/core/driveScenario.js": "5079e9785e983204",
-  "./src/core/examCalendar.js": "6f1a3879e09658af",
+  "./src/core/examCalendar.js": "8da5b15dc6424e52",
   "./src/core/jaPhraseWrap.js": "c889688ca1c493b6",
   "./src/core/licenseConfig.js": "f14ad7eff53b9466",
   "./src/core/licenseGate.js": "adf85f98ead4e78e",
@@ -30,7 +30,7 @@ const ASSETS = {
   "./src/core/tabReveal.js": "bc28e4e4bd42c02b",
   "./src/core/turnaroundPlan.js": "4e05c99a137a3be5",
   "./src/core/uldBuild.js": "5d3d562287d4b530",
-  "./src/core/version.js": "06a6dae8aa86fede",
+  "./src/core/version.js": "54b053cf32c7d828",
   "./src/core/watermark.js": "5532b25f109eaf40",
   "./src/core/wbScenario.js": "e38ee17876479d30",
   "./src/data/aircraft.js": "957c09737c62a486",
@@ -38,7 +38,7 @@ const ASSETS = {
   "./src/data/airports.js": "f8aa0b85d4024fb6",
   "./src/data/centrairNgo.js": "5a60ffaf351421dd",
   "./src/data/dictionary.js": "7834c0509c89c617",
-  "./src/data/examSchedule.js": "fcd4db756139aaaa",
+  "./src/data/examSchedule.js": "06e84154c755c00c",
   "./src/data/flightSchedule.js": "bd4e51c02cd7d9d2",
   "./src/data/ngoDriveScenarios.js": "3b8cfe64b8a05ae8",
   "./src/data/ngoDriveWorld.js": "7bd0528f4329a176",
@@ -56,7 +56,7 @@ const ASSETS = {
   "./src/modules/airport3dModule.js": "f18d07a3c3984363",
   "./src/modules/dashboard.js": "dff62aaa6e21f8e7",
   "./src/modules/driveCoachUI.js": "3b1773fb12f1aae1",
-  "./src/modules/examCalendarUI.js": "f425707e01901b21",
+  "./src/modules/examCalendarUI.js": "7f92cc9d9ecfd106",
   "./src/modules/fieldDrillsModule.js": "62ca04c34b58dc32",
   "./src/modules/handsOnExam.js": "c2e3a072b7834c4d",
   "./src/modules/opsModules.js": "7acf992e6980ad33",
